@@ -1,11 +1,15 @@
 ---
 name: mcp-gateway
-description: Discover, inspect, and invoke external tools routed through MCP Gateway (`discover_tools`, `get_tool_schema`, `invoke_tool`) or `gatewayctl`. Use whenever the task needs external services, SaaS APIs, GitLab/GitHub/Observability tools, or Gateway-managed MCP integrations.
+description: Discover, inspect, and invoke external tools routed through MCP Gateway (`discover_tools`, `get_tool_schema`, `invoke_tool`) or `gatewayctl`. Also use `read_reference` for task-relevant Markdown guidance. Activate for Gateway-managed integrations or reference packs.
 ---
 
 # MCP Gateway
 
-Use MCP Gateway as a three-step discovery-then-execution gateway rather than guessing tool names or invoking downstream APIs blindly.
+Use MCP Gateway to find external tools and read reference material relevant to the current task.
+
+## Read Reference Material
+
+Call `read_reference` without arguments to list visible packs. Set `pack` to open its entry, then add a pack-relative Markdown `path` to follow a relevant link. For a long document, pass the returned `next_offset` as `offset` to continue reading. The same flow is available through `gatewayctl ref list` and `gatewayctl ref read [pack] [path]`.
 
 ## Standard Workflow
 
@@ -28,7 +32,8 @@ Use MCP Gateway as a three-step discovery-then-execution gateway rather than gue
 ## Scope, Safety, and Error Handling
 
 - **Never fabricate or alter `_gw_ctx` / `_gw_ctx_*` fields**: The official plugin hook or extension automatically signs and attaches workspace provenance before execution.
-- **403 `scope_required` / unbound repository**: When Gateway enforces repository isolation, the active working directory must be bound to services in the MCP Gateway desktop app (`仓库绑定`) or allowed under global defaults. Stop and inform the user which repository and agent need access rather than attempting workarounds.
+- **403 `scope_required`**: The client needs to sign the workspace context. After a Gateway upgrade, run `gatewayctl plugin check` to check the installed client plugin. For an unbound workspace, report the active repository and agent.
+- **404 `reference_not_found`**: The reference is unavailable in this context. Use the visible pack list and links from its entry.
 - **403 read-only (`RO`) / `allow_write` denial**: Do not retry write operations in a read-only scope; report the boundary clearly.
 - **Transient upstream errors**: Follow any `retry_after_seconds` guidance in structured tool errors instead of tight retry loops.
 

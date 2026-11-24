@@ -87,6 +87,9 @@ func HasInternalBypass(ctx context.Context) bool {
 }
 
 func scopeProblem(kind error, code, message string) error {
+	if code == "scope_required" {
+		message += "。若刚升级 Gateway，请运行 gatewayctl plugin check 检查客户端插件。"
+	}
 	if code != "" && !strings.Contains(message, code) {
 		message = code + ": " + message
 	}

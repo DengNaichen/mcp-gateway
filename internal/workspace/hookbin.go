@@ -6,17 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gatewaylab/internal/buildinfo"
 )
 
-var MetaToolNames = []string{"discover_tools", "get_tool_schema", "invoke_tool"}
+var MetaToolNames = []string{"discover_tools", "get_tool_schema", "invoke_tool", "read_reference"}
 
 func IsMetaTool(name string) bool {
 	return slices.Contains(MetaToolNames, name)
@@ -26,12 +28,19 @@ func IsMetaTool(name string) bool {
 // a Gateway meta-tool so prefix-less hooks (e.g. Cursor MCP:<tool>) only sign
 // payloads matching Gateway's contract.
 type MetaToolShape struct {
-	RequiredStrings []string
-	RequiredObjects []string
-	AllowedFields   []string
+	RequiredStrings  []string
+	RequiredObjects  []string
+	OptionalStrings  []string
+	OptionalIntegers []string
+	AllowedFields    []string
 }
 
 var metaToolShapes = map[string]MetaToolShape{
+	"read_reference": {
+		OptionalStrings:  []string{"pack", "path"},
+		OptionalIntegers: []string{"offset", "limit"},
+		AllowedFields:    []string{"pack", "path", "offset", "limit"},
+	},
 	"discover_tools": {
 		RequiredStrings: []string{"intent"},
 		AllowedFields:   []string{"intent", "context", "actor", "services", "summary_only", "include_demo"},
@@ -68,6 +77,18 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 			return false
 		}
 	}
+	for _, field := range shape.OptionalStrings {
+		if val, exists := input[field]; exists {
+			if _, ok := val.(string); !ok {
+				return false
+			}
+		}
+	}
+	for _, field := range shape.OptionalIntegers {
+		if val, exists := input[field]; exists && !isMetaToolInteger(val) {
+			return false
+		}
+	}
 	for key := range input {
 		if IsReservedContextField(key) {
 			continue
@@ -77,6 +98,20 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 		}
 	}
 	return true
+}
+
+func isMetaToolInteger(value any) bool {
+	switch v := value.(type) {
+	case float64:
+		return v >= -0x1p63 && v < 0x1p63 && math.Trunc(v) == v
+	case json.Number:
+		_, err := strconv.ParseInt(string(v), 10, 64)
+		return err == nil
+	case int:
+		return true
+	default:
+		return false
+	}
 }
 
 // SlugRegex returns a regular-expression fragment matching both hyphen and
