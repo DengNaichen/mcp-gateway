@@ -12,6 +12,15 @@ type ReferencePack struct {
 	UpdatedAt   string   `json:"updated_at,omitempty"`
 }
 
+// ReferencePackSummary is returned by the reference data plane.
+type ReferencePackSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	DocCount    int    `json:"doc_count"`
+	Revision    string `json:"revision,omitempty"`
+}
+
 type SaveReferencePackRequest struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
@@ -44,18 +53,18 @@ type ReadReferenceRequest struct {
 }
 
 type ReadReferenceResult struct {
-	Mode           string          `json:"mode"`
-	Packs          []ReferencePack `json:"packs,omitempty"`
-	Pack           string          `json:"pack,omitempty"`
-	Path           string          `json:"path,omitempty"`
-	Title          string          `json:"title,omitempty"`
-	SHA256         string          `json:"sha256,omitempty"`
-	Revision       string          `json:"revision,omitempty"`
-	Offset         int             `json:"offset,omitempty"`
-	Limit          int             `json:"limit,omitempty"`
-	TotalLines     int             `json:"total_lines"`
-	NextOffset     int             `json:"next_offset,omitempty"`
-	Truncated      bool            `json:"truncated"`
-	GeneratedIndex bool            `json:"generated_index"`
-	Markdown       string          `json:"markdown,omitempty"`
+	Mode           string                 `json:"mode"`
+	Packs          []ReferencePackSummary `json:"packs,omitempty"`
+	Pack           string                 `json:"pack,omitempty"`
+	Path           string                 `json:"path,omitempty"`
+	Title          string                 `json:"title,omitempty"`
+	SHA256         string                 `json:"sha256,omitempty"`
+	Revision       string                 `json:"revision,omitempty"`
+	Offset         int                    `json:"offset,omitempty"`
+	Limit          int                    `json:"limit,omitempty"`
+	TotalLines     int                    `json:"total_lines"`
+	NextOffset     int                    `json:"next_offset,omitempty"`
+	Truncated      bool                   `json:"truncated"`
+	GeneratedIndex bool                   `json:"generated_index"`
+	Markdown       string                 `json:"markdown,omitempty"`
 }

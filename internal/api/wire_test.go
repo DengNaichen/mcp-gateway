@@ -91,6 +91,7 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		wireOnly     []string
 	}{
 		{reference.Pack{}, apitypes.ReferencePack{}, nil},
+		{reference.PackSummary{}, apitypes.ReferencePackSummary{}, nil},
 		{reference.DocInput{}, apitypes.ReferenceDocInput{}, nil},
 		{gateway.ImportReferenceResult{}, apitypes.ImportReferenceResult{}, nil},
 		{gateway.ReadReferenceRequest{}, apitypes.ReadReferenceRequest{}, []string{"sim_scope?"}},

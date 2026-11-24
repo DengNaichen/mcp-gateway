@@ -91,6 +91,13 @@ func importReference(ctx context.Context, client *apiclient.Client, args []strin
 		return fmt.Errorf("ref import requires a pack ID and directory")
 	}
 
+	files, err := scanReferenceDirectory(positional[1])
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("reference import directory contains no Markdown files")
+	}
 	id := positional[0]
 	packs, err := client.ReferencePacks(ctx)
 	if err != nil {
@@ -119,10 +126,6 @@ func importReference(ctx context.Context, client *apiclient.Client, args []strin
 	})
 	if len(definition.Repos) == 0 {
 		return fmt.Errorf("new reference packs require explicit -repos")
-	}
-	files, err := scanReferenceDirectory(positional[1])
-	if err != nil {
-		return err
 	}
 	in := apitypes.ImportReferenceRequest{Files: files}
 	if index < 0 || flags.NFlag() > 0 {

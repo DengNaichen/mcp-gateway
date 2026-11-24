@@ -45,6 +45,19 @@ func TestValidateSnapshot(t *testing.T) {
 		t.Fatalf("revision did not change with the content: %q %v", other, err)
 	}
 
+	for _, content := range []string{
+		"See [guide](task-runner-best-practices-guide.md).",
+		"Configure disk-encryption-configuration-keys first.",
+		"weighs_and_measures_of_the_system",
+		"Use `highs_and_lows_tracking_value`",
+	} {
+		t.Run(content, func(t *testing.T) {
+			if _, _, err := ValidateSnapshot([]DocInput{{"doc.md", content}}, nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
 	known := "fixture-secret-value"
 	token := "ghp_" + strings.Repeat("Z", 36)
 	for _, tc := range []struct {
@@ -54,6 +67,11 @@ func TestValidateSnapshot(t *testing.T) {
 	}{
 		{"known", []DocInput{{"nested/doc.md", "line one\n" + known}}, "nested/doc.md:2: secret detected (known_secret)"},
 		{"pattern", []DocInput{{"nested/doc.md", "line one\n" + token}}, "nested/doc.md:2: secret detected (github_token)"},
+		{"model", []DocInput{{"nested/doc.md", "Key: sk-ant-" + strings.Repeat("m", 24)}}, "nested/doc.md:1: secret detected (model_token)"},
+		{"aws", []DocInput{{"nested/doc.md", "Key: AKIA" + strings.Repeat("X", 16)}}, "nested/doc.md:1: secret detected (aws_access_key)"},
+		{"google", []DocInput{{"nested/doc.md", "Key: AIza" + strings.Repeat("a", 35)}}, "nested/doc.md:1: secret detected (google_api_key)"},
+		{"slack", []DocInput{{"nested/doc.md", "Key: xoxb-" + strings.Repeat("b", 12)}}, "nested/doc.md:1: secret detected (slack_token)"},
+		{"pem", []DocInput{{"nested/doc.md", "-----BEGIN PRIVATE KEY-----"}}, "nested/doc.md:1: secret detected (private_key)"},
 		{"path", []DocInput{{token + ".md", "clean"}}, "[redacted path]:1: secret detected (github_token)"},
 		{"invalid UTF-8", []DocInput{{"doc.md", "\xff"}}, "valid UTF-8"},
 		{"duplicate", []DocInput{{"doc.md", "a"}, {"doc.md", "b"}}, "duplicate path"},
@@ -70,6 +88,21 @@ func TestValidateSnapshot(t *testing.T) {
 	}
 }
 
+func TestSnapshotTitleSkipsFrontmatterAndFences(t *testing.T) {
+	for _, tc := range []struct{ content, want string }{
+		{"---\n# YAML comment\ntags: docs\n---\n# Visible heading\n", "Visible heading"},
+		{"```sh\n# install deps\n```\n# Shell guide\n", "Shell guide"},
+		{"  ~~~~bash\n~~~\n# still code\n~~~~  \n# Tilde guide\n", "Tilde guide"},
+		{"---\n# comment\n...\n~~~\n# code\n~~~\nBody only", "fallback"},
+		{"---\n# A heading after a rule\n", "A heading after a rule"},
+	} {
+		docs, _, err := ValidateSnapshot([]DocInput{{"topic/fallback.md", tc.content}}, nil)
+		if err != nil || len(docs) != 1 || docs[0].Title != tc.want {
+			t.Errorf("content %q: docs=%+v, err=%v, want title %q", tc.content, docs, err, tc.want)
+		}
+	}
+}
+
 func TestEntryAndIndex(t *testing.T) {
 	metas := []DocMeta{{RelPath: "topic/a b.md", Title: "Details"}, {RelPath: "README.md", Title: "About"}, {RelPath: "index.md", Title: "Index"}}
 	if p, _ := EntryPath(metas); p != "index.md" {
@@ -82,8 +115,19 @@ func TestEntryAndIndex(t *testing.T) {
 		t.Fatal("unexpected entry file")
 	}
 	index := RenderIndex(Pack{Name: "Examples"}, metas)
-	if !strings.HasPrefix(index, "# Examples\n\n- [About]") || !strings.Contains(index, "[Details](topic/a%20b.md)") || metas[0].RelPath != "topic/a b.md" {
+	if !strings.HasPrefix(index, "# Examples\n\n- [About]") || !strings.Contains(index, "[Details](<topic/a b.md>)") || metas[0].RelPath != "topic/a b.md" {
 		t.Fatalf("generated index = %q, metadata = %v", index, metas)
+	}
+}
+
+func TestRenderPackListDescription(t *testing.T) {
+	got := RenderPackList([]PackSummary{
+		{ID: "described", Name: "Guide", Description: strings.Repeat("界", 201), DocCount: 2},
+		{ID: "plain", Name: "Plain", DocCount: 3},
+	})
+	want := "- **described** — Guide: " + strings.Repeat("界", 199) + "… (2 documents)\n- **plain** — Plain (3 documents)\n"
+	if got != want {
+		t.Fatalf("pack list = %q, want %q", got, want)
 	}
 }
 

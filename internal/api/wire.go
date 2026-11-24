@@ -366,7 +366,9 @@ func domainReadReferenceRequest(in apitypes.ReadReferenceRequest) gateway.ReadRe
 
 func wireReadReferenceResult(out gateway.ReadReferenceResult) apitypes.ReadReferenceResult {
 	return apitypes.ReadReferenceResult{
-		Mode: out.Mode, Packs: mapSlice(out.Packs, wireReferencePack), Pack: out.Pack, Path: out.Path,
+		Mode: out.Mode, Packs: mapSlice(out.Packs, func(pack reference.PackSummary) apitypes.ReferencePackSummary {
+			return apitypes.ReferencePackSummary(pack)
+		}), Pack: out.Pack, Path: out.Path,
 		Title: out.Title, SHA256: out.SHA256, Revision: out.Revision, Offset: out.Offset, Limit: out.Limit,
 		TotalLines: out.TotalLines, NextOffset: out.NextOffset, Truncated: out.Truncated,
 		GeneratedIndex: out.GeneratedIndex, Markdown: out.Markdown,

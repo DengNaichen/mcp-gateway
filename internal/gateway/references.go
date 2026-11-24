@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -36,6 +37,15 @@ func (g *Gateway) validateReferencePack(pack *reference.Pack) error {
 	if !registry.ValidID(pack.ID) || !utf8.ValidString(pack.Name) || pack.Name == "" || utf8.RuneCountInString(pack.Name) > 128 {
 		return invalid("A reference pack requires a valid ID and a name of 1–128 characters")
 	}
+	if !utf8.ValidString(pack.Description) || utf8.RuneCountInString(pack.Description) > 1024 {
+		return invalid("Reference pack description must be valid UTF-8 and at most 1024 characters")
+	}
+	seen := make(map[string]bool, len(pack.Repos))
+	pack.Repos = slices.DeleteFunc(slices.Clone(pack.Repos), func(id string) bool {
+		duplicate := seen[id]
+		seen[id] = true
+		return duplicate
+	})
 	if len(pack.Repos) == 0 || (slices.Contains(pack.Repos, "*") && len(pack.Repos) != 1) {
 		return invalid("Reference repos must contain a single wildcard or bound repository IDs")
 	}
@@ -44,7 +54,6 @@ func (g *Gateway) validateReferencePack(pack *reference.Pack) error {
 			return invalid("Reference repos must contain bound repository IDs")
 		}
 	}
-	pack.Repos = slices.Clone(pack.Repos)
 	return nil
 }
 
@@ -104,11 +113,14 @@ func (g *Gateway) importReferencePack(id string, files []reference.DocInput, met
 	if !registry.ValidID(id) {
 		return ImportReferenceResult{}, invalid("Invalid reference pack ID")
 	}
+	if len(files) == 0 {
+		return ImportReferenceResult{}, invalid("Reference snapshot requires at least one Markdown file")
+	}
 	files = slices.Clone(files)
 	for i := range files {
 		files[i].Path = norm.NFC.String(files[i].Path)
 	}
-	docs, revision, err := reference.ValidateSnapshot(files, g.knownSecrets())
+	docs, revision, err := reference.ValidateSnapshot(files, g.importKnownSecrets())
 	if err != nil {
 		return ImportReferenceResult{}, invalid(err.Error())
 	}
@@ -173,20 +185,20 @@ type ReadReferenceRequest struct {
 }
 
 type ReadReferenceResult struct {
-	Mode           string           `json:"mode"`
-	Packs          []reference.Pack `json:"packs,omitempty"`
-	Pack           string           `json:"pack,omitempty"`
-	Path           string           `json:"path,omitempty"`
-	Title          string           `json:"title,omitempty"`
-	SHA256         string           `json:"sha256,omitempty"`
-	Revision       string           `json:"revision,omitempty"`
-	Offset         int              `json:"offset,omitempty"`
-	Limit          int              `json:"limit,omitempty"`
-	TotalLines     int              `json:"total_lines"`
-	NextOffset     int              `json:"next_offset,omitempty"`
-	Truncated      bool             `json:"truncated"`
-	GeneratedIndex bool             `json:"generated_index"`
-	Markdown       string           `json:"markdown,omitempty"`
+	Mode           string                  `json:"mode"`
+	Packs          []reference.PackSummary `json:"packs,omitempty"`
+	Pack           string                  `json:"pack,omitempty"`
+	Path           string                  `json:"path,omitempty"`
+	Title          string                  `json:"title,omitempty"`
+	SHA256         string                  `json:"sha256,omitempty"`
+	Revision       string                  `json:"revision,omitempty"`
+	Offset         int                     `json:"offset,omitempty"`
+	Limit          int                     `json:"limit,omitempty"`
+	TotalLines     int                     `json:"total_lines"`
+	NextOffset     int                     `json:"next_offset,omitempty"`
+	Truncated      bool                    `json:"truncated"`
+	GeneratedIndex bool                    `json:"generated_index"`
+	Markdown       string                  `json:"markdown,omitempty"`
 }
 
 func (g *Gateway) ReadReference(ctx context.Context, req ReadReferenceRequest) (out ReadReferenceResult, retErr error) {
@@ -218,10 +230,10 @@ func (g *Gateway) ReadReference(ctx context.Context, req ReadReferenceRequest) (
 			out.Mode = "list"
 			for _, pack := range all {
 				if reference.Visible(pack, principal.References, shared, mode, ev.RepoID) {
-					out.Packs = append(out.Packs, pack)
+					out.Packs = append(out.Packs, pack.Summary())
 				}
 			}
-			slices.SortFunc(out.Packs, func(a, b reference.Pack) int { return strings.Compare(a.ID, b.ID) })
+			slices.SortFunc(out.Packs, func(a, b reference.PackSummary) int { return strings.Compare(a.ID, b.ID) })
 			out.Markdown = reference.RenderPackList(out.Packs)
 			return nil
 		}
@@ -264,7 +276,7 @@ func (g *Gateway) ReadReference(ctx context.Context, req ReadReferenceRequest) (
 
 func readReferenceDoc(docs store.ReferenceDocRepository, pack reference.Pack, rawPath string) (store.ReferenceDocRow, bool, error) {
 	if rawPath != "" {
-		rel, err := reference.NormalizePath(norm.NFC.String(rawPath))
+		rel, err := normalizeReferenceReadPath(rawPath)
 		if err != nil {
 			return store.ReferenceDocRow{}, false, store.ErrNotFound
 		}
@@ -285,6 +297,17 @@ func readReferenceDoc(docs store.ReferenceDocRepository, pack reference.Pack, ra
 	}
 	index := reference.RenderIndex(pack, metas)
 	return store.ReferenceDocRow{Title: pack.Name, SHA256: reference.Digest(index), Content: index}, true, nil
+}
+
+func normalizeReferenceReadPath(raw string) (string, error) {
+	raw, _, _ = strings.Cut(raw, "#")
+	if decoded, err := url.PathUnescape(raw); err == nil {
+		raw = decoded
+	}
+	for strings.HasPrefix(raw, "./") {
+		raw = raw[2:]
+	}
+	return reference.NormalizePath(norm.NFC.String(raw))
 }
 
 // RecordReferenceRejection covers requests rejected by a transport before ReadReference.
@@ -309,11 +332,11 @@ func (g *Gateway) recordReferenceRead(ctx context.Context, started time.Time, ev
 	if err != nil {
 		decision, status = "deny", "error"
 	}
-	pack, path := req.Pack, req.Path
+	pack := req.Pack
 	if !registry.ValidID(pack) {
 		pack = ""
 	}
-	path, _ = reference.NormalizePath(norm.NFC.String(path))
+	path, _ := normalizeReferenceReadPath(req.Path)
 	if out.Path != "" {
 		path = out.Path
 	}

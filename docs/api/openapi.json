@@ -2354,7 +2354,7 @@
           },
           "packs": {
             "items": {
-              "$ref": "#/components/schemas/ReferencePack"
+              "$ref": "#/components/schemas/ReferencePackSummary"
             },
             "type": [
               "array",
@@ -2447,6 +2447,32 @@
           "id",
           "name",
           "repos"
+        ],
+        "type": "object"
+      },
+      "ReferencePackSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "doc_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_count",
+          "id",
+          "name"
         ],
         "type": "object"
       },

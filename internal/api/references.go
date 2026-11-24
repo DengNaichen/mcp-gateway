@@ -13,6 +13,7 @@ import (
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/reference"
 	"gatewaylab/internal/scope"
+	"gatewaylab/internal/workspace"
 )
 
 func (g *server) registerReferences(mux *http.ServeMux) {
@@ -79,15 +80,16 @@ func (g *server) registerReferences(mux *http.ServeMux) {
 		raw, err := decodeRaw(w, r, &in)
 		ctx := r.Context()
 		req := domainReadReferenceRequest(in)
-		agent := r.URL.Query().Get("agent")
+		evidence := restScopeRequest(r)
+		evidence.NoAdminBypass = true
 		if err != nil {
-			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(agent, err), err)
+			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(evidence.Agent, err), err)
 			fail(w, err)
 			return
 		}
-		scopedCtx, err := g.resolveRESTScope(ctx, r, "read_reference", raw, mapPtr(in.SimScope, domainSimScope))
+		scopedCtx, err := g.scope.ResolveRESTScope(ctx, evidence, "read_reference", raw, mapPtr(in.SimScope, domainSimScope))
 		if err != nil {
-			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(agent, err), err)
+			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(evidence.Agent, err), err)
 			fail(w, err)
 			return
 		}
@@ -102,6 +104,10 @@ func (g *server) registerReferences(mux *http.ServeMux) {
 
 // rejectedScopeEvent describes a rejection before a scope could be resolved.
 func rejectedScopeEvent(agent string, err error) scope.EventScope {
+	agent = strings.ToLower(strings.TrimSpace(agent))
+	if !workspace.IsKnownAgent(agent) {
+		agent = ""
+	}
 	event := scope.EventScope{Agent: agent, Status: "invalid"}
 	var scopeErr *scope.Error
 	if errors.As(err, &scopeErr) {

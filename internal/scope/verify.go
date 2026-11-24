@@ -157,6 +157,8 @@ type RESTRequest struct {
 	Token  string
 	Agent  string
 	ToolID string
+	// NoAdminBypass requires an explicit simulation for unsigned admin bypass.
+	NoAdminBypass bool
 }
 
 func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string, rawBody []byte, sim *SimScope) (context.Context, error) {
@@ -239,8 +241,7 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 	if !workspace.IsKnownAgent(agent) {
 		agent = ""
 	}
-	// Reference reads only bypass repository filtering with an explicit simulation.
-	if !isAdmin || op == "read_reference" {
+	if !isAdmin || r.NoAdminBypass {
 		return WithRequestScope(ctx, ResolvedRequestScope{
 			Mode:  ModeCompatUnscoped,
 			Event: EventScope{Status: "unscoped", Agent: agent},

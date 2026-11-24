@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -30,6 +29,19 @@ type Pack struct {
 	DocCount    int      `json:"doc_count"`
 	ImportedAt  string   `json:"imported_at,omitempty"`
 	UpdatedAt   string   `json:"updated_at,omitempty"`
+}
+
+// PackSummary is the metadata available to reference readers.
+type PackSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	DocCount    int    `json:"doc_count"`
+	Revision    string `json:"revision,omitempty"`
+}
+
+func (p Pack) Summary() PackSummary {
+	return PackSummary{ID: p.ID, Name: p.Name, Description: p.Description, DocCount: p.DocCount, Revision: p.Revision}
 }
 
 type DocInput struct {
@@ -75,12 +87,12 @@ var secretPatterns = []struct {
 	name    string
 	pattern *regexp.Regexp
 }{
-	{"github_token", regexp.MustCompile(`(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{16,}`)},
-	{"model_token", regexp.MustCompile(`sk-(?:ant-)?[A-Za-z0-9_-]{20,}`)},
-	{"aws_access_key", regexp.MustCompile(`(?:AKIA|ASIA)[0-9A-Z]{16}`)},
-	{"google_api_key", regexp.MustCompile(`AIza[0-9A-Za-z_-]{35}`)},
-	{"slack_token", regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]{10,}`)},
-	{"private_key", regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)},
+	{"github_token", regexp.MustCompile(`\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{16,}`)},
+	{"model_token", regexp.MustCompile(`\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}`)},
+	{"aws_access_key", regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}`)},
+	{"google_api_key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`)},
+	{"slack_token", regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}`)},
+	{"private_key", regexp.MustCompile(`-----\bBEGIN [A-Z ]*PRIVATE KEY-----`)},
 }
 
 // secretMatch returns a rule and byte position without returning matched text.
@@ -132,7 +144,7 @@ func ValidateSnapshot(files []DocInput, knownSecrets []string) ([]Doc, string, e
 		if rule, offset := secretMatch(file.Content, knownSecrets); rule != "" {
 			return nil, "", fmt.Errorf("%s:%d: secret detected (%s)", rel, 1+strings.Count(file.Content[:offset], "\n"), rule)
 		}
-		docs = append(docs, Doc{RelPath: rel, Title: title(rel, file.Content), SHA256: Digest(file.Content), Content: file.Content})
+		docs = append(docs, Doc{RelPath: rel, Title: ExtractTitle(rel, file.Content), SHA256: Digest(file.Content), Content: file.Content})
 	}
 
 	slices.SortFunc(docs, func(a, b Doc) int { return strings.Compare(a.RelPath, b.RelPath) })
@@ -149,29 +161,56 @@ func Digest(content string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func title(rel, content string) string {
-	lines := strings.SplitSeq(strings.TrimPrefix(content, "\uFEFF"), "\n")
-	if first, rest, ok := strings.Cut(strings.TrimPrefix(content, "\uFEFF"), "\n"); ok && strings.TrimSpace(first) == "---" {
-		var frontmatterTitle string
-		for line := range strings.SplitSeq(rest, "\n") {
-			if trimmed := strings.TrimSpace(line); trimmed == "---" || trimmed == "..." {
-				if frontmatterTitle != "" {
-					return frontmatterTitle
-				}
-				break
-			}
-			if value, ok := strings.CutPrefix(line, "title:"); ok {
-				frontmatterTitle = scalarTitle(strings.TrimSpace(value))
+// ExtractTitle reads the YAML title or the first Markdown H1 outside code fences.
+func ExtractTitle(rel, content string) string {
+	frontmatter, body := splitFrontmatter(strings.TrimPrefix(content, "\uFEFF"))
+	for line := range strings.SplitSeq(frontmatter, "\n") {
+		if value, ok := strings.CutPrefix(line, "title:"); ok {
+			if title := scalarTitle(strings.TrimSpace(value)); title != "" {
+				return title
 			}
 		}
 	}
-	for line := range lines {
-		if heading, ok := strings.CutPrefix(line, "# "); ok && strings.TrimSpace(heading) != "" {
-			return strings.TrimSpace(heading)
+	var fence string
+	for raw := range strings.SplitSeq(body, "\n") {
+		line := strings.TrimLeft(raw, " ")
+		if line == "" || len(raw)-len(line) > 3 {
+			continue
+		}
+		if line[0] == '`' || line[0] == '~' {
+			rest := strings.TrimLeft(line, line[:1])
+			marker := line[:len(line)-len(rest)]
+			switch {
+			case fence == "" && len(marker) >= 3 && (marker[0] == '~' || !strings.ContainsRune(rest, '`')):
+				fence = marker
+			case fence != "" && strings.HasPrefix(marker, fence) && strings.TrimSpace(rest) == "":
+				fence = ""
+			}
+			continue
+		}
+		if fence == "" && (strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "#\t")) {
+			if heading := strings.TrimSpace(line[1:]); heading != "" {
+				return heading
+			}
 		}
 	}
 	base := path.Base(rel)
 	return strings.TrimSuffix(base, path.Ext(base))
+}
+
+func splitFrontmatter(content string) (string, string) {
+	first, rest, ok := strings.Cut(content, "\n")
+	if ok && strings.TrimRight(first, " \t\r") == "---" {
+		offset := 0
+		for line := range strings.SplitAfterSeq(rest, "\n") {
+			end := offset + len(line)
+			if marker := strings.TrimRight(line, " \t\r\n"); marker == "---" || marker == "..." {
+				return rest[:offset], rest[end:]
+			}
+			offset = end
+		}
+	}
+	return "", content
 }
 
 var quotedTitle = regexp.MustCompile(`^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(?:[ \t]+#.*)?$`)
@@ -208,22 +247,29 @@ func RenderIndex(pack Pack, metas []DocMeta) string {
 	fmt.Fprintf(&out, "# %s\n\n", markdownLabel(pack.Name))
 	ordered := slices.Clone(metas)
 	slices.SortFunc(ordered, func(a, b DocMeta) int { return strings.Compare(a.RelPath, b.RelPath) })
+	// Angle-bracket destinations accept spaces and parentheses. Escape
+	// characters that would change the Markdown or URI interpretation.
+	escape := strings.NewReplacer("%", "%25", "#", "%23", "?", "%3F", "<", "%3C", ">", "%3E", ":", "%3A", "&", "%26")
 	for _, doc := range ordered {
-		// Escape colons to keep the link relative without a leading dot segment.
-		link := url.URL{Path: doc.RelPath}
-		rel := strings.NewReplacer("(", "%28", ")", "%29", ":", "%3A").Replace(link.EscapedPath())
-		fmt.Fprintf(&out, "- [%s](%s) — %s\n", markdownLabel(doc.Title), rel, markdownLabel(doc.RelPath))
+		fmt.Fprintf(&out, "- [%s](<%s>) — %s\n", markdownLabel(doc.Title), escape.Replace(doc.RelPath), markdownLabel(doc.RelPath))
 	}
 	return out.String()
 }
 
-func RenderPackList(packs []Pack) string {
+func RenderPackList(packs []PackSummary) string {
 	if len(packs) == 0 {
 		return "No reference packs available.\n"
 	}
 	var text strings.Builder
 	for _, pack := range packs {
-		fmt.Fprintf(&text, "- **%s** — %s (%d documents)\n", pack.ID, markdownLabel(pack.Name), pack.DocCount)
+		label := markdownLabel(pack.Name)
+		if description := []rune(strings.TrimSpace(pack.Description)); len(description) > 0 {
+			if len(description) > 200 {
+				description = append(description[:199], '…')
+			}
+			label += ": " + markdownLabel(string(description))
+		}
+		fmt.Fprintf(&text, "- **%s** — %s (%d documents)\n", pack.ID, label, pack.DocCount)
 	}
 	return text.String()
 }

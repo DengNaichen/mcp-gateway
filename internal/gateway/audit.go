@@ -45,6 +45,47 @@ func (g *Gateway) knownSecrets() []string {
 	return slices.Compact(values)
 }
 
+// importKnownSecrets collects credentials for rejecting snapshots. Audit
+// redaction can be more conservative and also covers expanded literal values.
+func (g *Gateway) importKnownSecrets() []string {
+	_, modelKey := g.model.RuntimeConfig()
+	values := append([]string{modelKey}, g.upstream.TokenSecrets()...)
+	for _, prefix := range []string{"server/", "model/"} {
+		for _, key := range g.credentials.Prefix(prefix) {
+			values = append(values, g.credentials.Get(key))
+		}
+	}
+	for _, server := range g.registry.Servers() {
+		if server.OAuth {
+			values = append(values, g.upstream.StoredOAuthSecrets(server)...)
+		}
+		if server.Kind == "cli" {
+			continue // Controlled CLI resolves only stored credentials.
+		}
+		for _, name := range serverReferences(server) {
+			if !isSystemEnv(name) {
+				values = append(values, serverProcessEnv(name))
+			}
+		}
+	}
+	values = slices.DeleteFunc(values, func(value string) bool { return len(value) < 8 })
+	slices.Sort(values)
+	return slices.Compact(values)
+}
+
+func isSystemEnv(name string) bool {
+	name = strings.ToUpper(name)
+	switch name {
+	case "HOME", "PATH", "USER", "LOGNAME", "SHELL", "TMPDIR", "TMP", "TEMP",
+		"PWD", "OLDPWD", "TERM", "TERM_PROGRAM", "LANG", "LANGUAGE",
+		"USERPROFILE", "HOMEDRIVE", "HOMEPATH", "SYSTEMROOT", "COMSPEC",
+		"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME":
+		return true
+	default:
+		return strings.HasPrefix(name, "LC_")
+	}
+}
+
 func (g *Gateway) redactActivityDetail(detail json.RawMessage) (json.RawMessage, error) {
 	return g.upstream.RedactAuditDetail(detail, nil, g.knownSecrets()...)
 }

@@ -48,9 +48,9 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 
 ## Reference Registry
 
-管理员用 `GET /api/references` 列表、`PUT /api/references` 保存 Pack 元数据、`DELETE /api/references/{id}` 级联删除 Pack。用 `POST /api/references/{id}/import` 推送 `{"files":[{"path":"index.md","content":"# Index"}]}` 快照。请求体上限为 20 MiB，单篇上限为 1 MiB，每包最多 2,000 篇且正文总计最多 16 MiB。命中密钥时返回路径、行号和规则。密钥扫描覆盖导入当时的凭据，导入之后配置的新凭据不触发已存快照重扫。相同 revision 的导入返回 `unchanged: true`。导入请求可附带与 PUT 请求同形的 `metadata`，在同一个事务中创建或更新 Pack 与快照。CLI 在首次导入或传入元数据选项时使用这一行为。
+管理员用 `GET /api/references` 列表、`PUT /api/references` 保存 Pack 元数据、`DELETE /api/references/{id}` 级联删除 Pack。用 `POST /api/references/{id}/import` 推送 `{"files":[{"path":"index.md","content":"# Index"}]}` 快照。请求体上限为 20 MiB，单篇上限为 1 MiB，每包须有 1 至 2,000 篇且正文总计最多 16 MiB。Pack 描述最多 1,024 个 Unicode 字符。命中密钥时返回路径、行号和规则。密钥扫描覆盖导入当时的凭据，导入之后配置的新凭据不触发已存快照重扫。相同 revision 的导入返回 `unchanged: true`。导入请求可附带与 PUT 请求同形的 `metadata`，在同一个事务中创建或更新 Pack 与快照。CLI 在首次导入或传入元数据选项时使用这一行为。
 
-`POST /api/references/read` 与 MCP `read_reference` 使用相同的可见性规则。省略 `pack` 可列出可见 Pack，省略 `path` 会打开 `index.md`、`README.md` 或生成的索引。分页从第 1 行开始，默认 400 行，单页正文最多 2,000 行和 64 KiB。有 `next_offset` 时用它继续读取。每页提供 `sha256`，可与前一页比较以确认其间的文档没有被替换。超出字节预算的单行会在 UTF-8 字符边界截断，下一页从后续一行开始。
+`POST /api/references/read` 与 MCP `read_reference` 使用相同的可见性规则。省略 `pack` 可列出可见 Pack 的 ID、名称、描述、文档数和 revision。省略 `path` 会打开 `index.md`、`README.md` 或生成的索引。可直接传入索引链接中的路径，读取支持百分号转义、前导 `./` 与 `#fragment`。分页从第 1 行开始，默认 400 行，单页正文最多 2,000 行和 64 KiB。有 `next_offset` 时用它继续读取。每页提供 `sha256`，可与前一页比较以确认其间的文档没有被替换。超出字节预算的单行会在 UTF-8 字符边界截断，下一页从后续一行开始。
 
 共享模式下，主体的 `references` 白名单接受 Pack ID 或 `"*"`。未配置与空列表均拒绝全部 Pack，包括管理员。工具的 `tools` 白名单为空时仍沿用工具现有准入规则。示例给 `ci-reader` 授权 `project-docs`，并让管理主体仅管理 Pack。Pack 的 `repos` 必填，接受单独的 `"*"` 或已绑定的网关仓库 ID。仓库授权依附于 ID，重新绑定同一个 ID 会保留关联。[`examples/access.json`](../../examples/access.json)
 
