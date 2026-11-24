@@ -22,12 +22,14 @@ import (
 
 func runReferenceCommand(args []string, opts gatewayCommandOptions, stdout io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: gatewayctl ref import <pack_id> <dir> | delete <pack_id>")
+		return fmt.Errorf("usage: gatewayctl ref list | read [pack] [path] | import <pack_id> <dir> | delete <pack_id>")
 	}
 	ctx := context.Background()
 	client := apiclient.New(opts.Endpoint, apiclient.WithTimeout(190*time.Second),
 		apiclient.WithToken(os.Getenv("GATEWAY_TOKEN")), apiclient.WithAdminToken(os.Getenv("GATEWAY_ADMIN_TOKEN")))
 	switch args[0] {
+	case "list", "read":
+		return readReference(ctx, client, opts, args, stdout)
 	case "import":
 		return importReference(ctx, client, args[1:], stdout)
 	case "delete":
@@ -211,4 +213,40 @@ func readReferenceFile(root *os.Root, rel string, info fs.FileInfo) ([]byte, err
 		return nil, fmt.Errorf("reference file must be valid UTF-8 and at most 1 MiB")
 	}
 	return body, nil
+}
+
+func readReference(ctx context.Context, client *apiclient.Client, opts gatewayCommandOptions, args []string, stdout io.Writer) error {
+	flags := flag.NewFlagSet("ref "+args[0], flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	offset := flags.Int("offset", 0, "First line to read (1-based)")
+	limit := flags.Int("limit", 0, "Maximum lines per page")
+	raw := flags.Bool("raw", false, "Print the Markdown body")
+	positional, err := parseReferenceFlags(flags, args[1:])
+	if err != nil {
+		return err
+	}
+	if (args[0] == "list" && (len(positional) != 0 || flags.NFlag() != 0)) || len(positional) > 2 {
+		return fmt.Errorf("usage: gatewayctl ref list | read [pack] [path] [-offset N] [-limit N] [-raw]")
+	}
+	req := apitypes.ReadReferenceRequest{Offset: *offset, Limit: *limit}
+	if len(positional) > 0 {
+		req.Pack = positional[0]
+	}
+	if len(positional) == 2 {
+		req.Path = positional[1]
+	}
+	if *raw && req.Pack == "" {
+		return fmt.Errorf("-raw requires a reference pack")
+	}
+	result, err := client.ReadReference(ctx, req, func(body []byte) (string, error) {
+		return signGatewayScope(opts.ScopeMode, opts.Agent, "read_reference", body, "")
+	})
+	if err != nil {
+		return err
+	}
+	if *raw {
+		_, err := io.WriteString(stdout, result.Markdown)
+		return err
+	}
+	return writePrettyValueJSON(stdout, result)
 }

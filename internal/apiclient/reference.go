@@ -29,3 +29,9 @@ func (c *Client) ImportReferencePack(ctx context.Context, id string, in apitypes
 	err := c.doJSON(ctx, http.MethodPost, "/references/"+url.PathEscape(id)+"/import", in, &out)
 	return out, err
 }
+
+func (c *Client) ReadReference(ctx context.Context, in apitypes.ReadReferenceRequest, signScope func([]byte) (string, error)) (apitypes.ReadReferenceResult, error) {
+	var out apitypes.ReadReferenceResult
+	err := c.doJSONWithScope(ctx, http.MethodPost, "/references/read", in, &out, signScope)
+	return out, err
+}

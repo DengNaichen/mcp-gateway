@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -12,7 +11,7 @@ import (
 	"time"
 
 	"gatewaylab/internal/access"
-	"gatewaylab/internal/scope"
+	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/workspace"
 )
 
@@ -143,18 +142,13 @@ type rejectedMCPScope struct {
 
 func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScope) {
 	actor := access.RequestActor(ctx, "")
-	status := "invalid"
-	var app *scope.Error
-	if errors.As(rej.err, &app) {
-		switch app.Code {
-		case "scope_required":
-			status = "missing"
-		case "ambiguous_workspace":
-			status = "ambiguous"
-		}
-	}
-	evScope := scope.EventScope{Agent: rej.agent, Status: status}
+	evScope := rejectedScopeEvent(rej.agent, rej.err)
 	switch rej.toolName {
+	case "read_reference":
+		var in gateway.ReadReferenceRequest
+		_ = json.Unmarshal(rej.rawArgs, &in)
+		g.gw.RecordReferenceRejection(ctx, rej.start, in, evScope, rej.err)
+		return
 	case "discover_tools":
 		var in struct {
 			Intent string `json:"intent"`

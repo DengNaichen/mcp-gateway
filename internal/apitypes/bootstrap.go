@@ -111,10 +111,12 @@ type Bootstrap struct {
 
 // Principal is an authenticated identity in shared mode.
 type Principal struct {
-	ID         string   `json:"id"`
-	Groups     []string `json:"groups"`
-	Servers    []string `json:"servers"`
-	Tools      []string `json:"tools,omitempty"`
+	ID      string   `json:"id"`
+	Groups  []string `json:"groups"`
+	Servers []string `json:"servers"`
+	Tools   []string `json:"tools,omitempty"`
+	// References is an allowlist. Empty denies every pack, including for admins.
+	References []string `json:"references,omitempty"`
 	AllowWrite bool     `json:"allow_write"`
 	Admin      bool     `json:"admin"`
 }

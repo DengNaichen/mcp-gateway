@@ -109,3 +109,36 @@ func TestPage(t *testing.T) {
 		})
 	}
 }
+
+func TestVisibilityMonotonicUnderScopeSigning(t *testing.T) {
+	subsets := func(items ...string) [][]string {
+		var sets [][]string
+		for bits := range 1 << len(items) {
+			var set []string
+			for i, item := range items {
+				if bits&(1<<i) != 0 {
+					set = append(set, item)
+				}
+			}
+			sets = append(sets, set)
+		}
+		return sets
+	}
+	for _, repos := range subsets("*", "R", "S") {
+		for _, refs := range subsets("*", "pack", "other") {
+			for _, shared := range []bool{false, true} {
+				for _, enabled := range []bool{false, true} {
+					pack := Pack{ID: "pack", Repos: repos, Enabled: enabled}
+					if !Visible(pack, refs, shared, Scoped, "") {
+						continue
+					}
+					for _, signed := range []string{"R", "S", "unbound"} {
+						if !Visible(pack, refs, shared, Scoped, signed) {
+							t.Fatalf("removing %s signature grants access: pack=%+v refs=%v shared=%t", signed, pack, refs, shared)
+						}
+					}
+				}
+			}
+		}
+	}
+}

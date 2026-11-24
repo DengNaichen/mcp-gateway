@@ -25,10 +25,13 @@ import (
 )
 
 type Principal struct {
-	ID         string   `json:"id"`
-	Groups     []string `json:"groups"`
-	Servers    []string `json:"servers"`
-	Tools      []string `json:"tools,omitempty"`
+	ID      string   `json:"id"`
+	Groups  []string `json:"groups"`
+	Servers []string `json:"servers"`
+	Tools   []string `json:"tools,omitempty"`
+	// References is an allowlist. Unlike Tools, an empty list denies access,
+	// including for admins.
+	References []string `json:"references,omitempty"`
 	AllowWrite bool     `json:"allow_write"`
 	Admin      bool     `json:"admin"`
 }
@@ -86,6 +89,9 @@ func LoadPolicy(baseURL string, lookupToken func(string) string) (*Policy, error
 	for _, entry := range config.Principals {
 		if !registry.ValidID(entry.ID) || ids[entry.ID] || len(entry.Groups) == 0 || len(entry.Servers) == 0 {
 			return nil, invalid("身份需要唯一 ID、groups 和 servers 范围")
+		}
+		if slices.ContainsFunc(entry.References, func(id string) bool { return id != "*" && !registry.ValidID(id) }) {
+			return nil, invalid("references 必须包含合法的 Reference Pack ID 或 *")
 		}
 		ids[entry.ID] = true
 		if (entry.TokenEnv == "") == (entry.TokenSHA256 == "") {
@@ -207,6 +213,7 @@ func (p *Policy) Principals() []Principal {
 		v.Groups = slices.Clone(v.Groups)
 		v.Servers = slices.Clone(v.Servers)
 		v.Tools = slices.Clone(v.Tools)
+		v.References = slices.Clone(v.References)
 		out[i] = v
 	}
 	return out

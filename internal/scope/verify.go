@@ -236,7 +236,8 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 	if !workspace.IsKnownAgent(agent) {
 		agent = ""
 	}
-	if !isAdmin {
+	// Reference reads only bypass repository filtering with an explicit simulation.
+	if !isAdmin || op == "read_reference" {
 		return WithRequestScope(ctx, ResolvedRequestScope{
 			Mode:  ModeCompatUnscoped,
 			Event: EventScope{Status: "unscoped", Agent: agent},
@@ -255,8 +256,8 @@ func restAllowedOps(op string) []string {
 	switch op {
 	case "discover_tools", "discover":
 		return []string{"discover_tools", "discover"}
-	case "cli_exec":
-		return []string{"cli_exec"}
+	case "cli_exec", "read_reference":
+		return []string{op}
 	case "invoke_tool", "invoke":
 		return []string{"invoke_tool", "invoke"}
 	case "get_tool_schema", "schema":

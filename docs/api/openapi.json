@@ -2192,6 +2192,15 @@
           "id": {
             "type": "string"
           },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "servers": {
             "items": {
               "type": "string"
@@ -2277,6 +2286,95 @@
           "error",
           "start",
           "total"
+        ],
+        "type": "object"
+      },
+      "ReadReferenceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sim_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ReadReferenceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "generated_index": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencePack"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total_lines": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "generated_index",
+          "mode",
+          "total_lines",
+          "truncated"
         ],
         "type": "object"
       },
@@ -5449,6 +5547,75 @@
           }
         },
         "summary": "Save reference pack metadata",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/references/read": {
+      "post": {
+        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "operationId": "post_references_read",
+        "parameters": [
+          {
+            "description": "Agent key identifying the calling client",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Signed repository scope token issued by the scope hook",
+            "in": "header",
+            "name": "X-Gateway-Scope",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadReferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadReferenceResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "summary": "List visible reference packs or read a Markdown page",
         "tags": [
           "references"
         ]

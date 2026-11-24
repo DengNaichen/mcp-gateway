@@ -33,3 +33,28 @@ type ImportReferenceResult struct {
 	Pack      ReferencePack `json:"pack"`
 	Unchanged bool          `json:"unchanged"`
 }
+
+type ReadReferenceRequest struct {
+	Pack     string    `json:"pack,omitempty"`
+	Path     string    `json:"path,omitempty"`
+	Offset   int       `json:"offset,omitempty"`
+	Limit    int       `json:"limit,omitempty"`
+	SimScope *SimScope `json:"sim_scope,omitempty"`
+}
+
+type ReadReferenceResult struct {
+	Mode           string          `json:"mode"`
+	Packs          []ReferencePack `json:"packs,omitempty"`
+	Pack           string          `json:"pack,omitempty"`
+	Path           string          `json:"path,omitempty"`
+	Title          string          `json:"title,omitempty"`
+	SHA256         string          `json:"sha256,omitempty"`
+	Revision       string          `json:"revision,omitempty"`
+	Offset         int             `json:"offset,omitempty"`
+	Limit          int             `json:"limit,omitempty"`
+	TotalLines     int             `json:"total_lines"`
+	NextOffset     int             `json:"next_offset,omitempty"`
+	Truncated      bool            `json:"truncated"`
+	GeneratedIndex bool            `json:"generated_index"`
+	Markdown       string          `json:"markdown,omitempty"`
+}

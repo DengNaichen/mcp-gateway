@@ -1,11 +1,18 @@
 package api
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/reference"
+	"gatewaylab/internal/scope"
 )
 
 func (g *server) registerReferences(mux *http.ServeMux) {
@@ -57,4 +64,72 @@ func (g *server) registerReferences(mux *http.ServeMux) {
 		}
 		respond(w, http.StatusOK, wireImportReferenceResult(out))
 	})
+	mux.HandleFunc("POST /api/references/read", func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		var in apitypes.ReadReferenceRequest
+		raw, err := decodeRaw(w, r, &in)
+		ctx := r.Context()
+		req := domainReadReferenceRequest(in)
+		agent := r.URL.Query().Get("agent")
+		if err != nil {
+			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(agent, err), err)
+			fail(w, err)
+			return
+		}
+		scopedCtx, err := g.resolveRESTScope(ctx, r, "read_reference", raw, mapPtr(in.SimScope, domainSimScope))
+		if err != nil {
+			g.gw.RecordReferenceRejection(ctx, started, req, rejectedScopeEvent(agent, err), err)
+			fail(w, err)
+			return
+		}
+		out, err := g.gw.ReadReference(scopedCtx, req)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, http.StatusOK, wireReadReferenceResult(out))
+	})
+}
+
+// rejectedScopeEvent describes a rejection before a scope could be resolved.
+func rejectedScopeEvent(agent string, err error) scope.EventScope {
+	event := scope.EventScope{Agent: agent, Status: "invalid"}
+	var scopeErr *scope.Error
+	if errors.As(err, &scopeErr) {
+		switch scopeErr.Code {
+		case "scope_required":
+			event.Status = "missing"
+		case "ambiguous_workspace":
+			event.Status = "ambiguous"
+		}
+	}
+	return event
+}
+
+func referenceMarkdown(out gateway.ReadReferenceResult) string {
+	if out.Mode == "list" {
+		if len(out.Packs) == 0 {
+			return "No reference packs available.\n"
+		}
+		var text strings.Builder
+		for _, pack := range out.Packs {
+			fmt.Fprintf(&text, "- **%s** — %s (%d documents)\n", pack.ID, reference.MarkdownLabel(pack.Name), pack.DocCount)
+		}
+		return text.String()
+	}
+	path := out.Path
+	if out.GeneratedIndex {
+		path = "generated-index"
+	}
+	link := url.URL{Path: path}
+	first, last := 0, 0
+	if out.Markdown != "" {
+		first = out.Offset
+		last = first + strings.Count(out.Markdown, "\n")
+		if strings.HasSuffix(out.Markdown, "\n") {
+			last--
+		}
+	}
+	return fmt.Sprintf("<!-- ref: %s/%s@%.12s · lines %d-%d/%d · next_offset=%d -->\n\n%s",
+		out.Pack, link.EscapedPath(), out.SHA256, first, last, out.TotalLines, out.NextOffset, out.Markdown)
 }

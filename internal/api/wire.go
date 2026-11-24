@@ -355,3 +355,16 @@ func wireReferencePack(p reference.Pack) apitypes.ReferencePack { return apitype
 func wireImportReferenceResult(out gateway.ImportReferenceResult) apitypes.ImportReferenceResult {
 	return apitypes.ImportReferenceResult{Pack: wireReferencePack(out.Pack), Unchanged: out.Unchanged}
 }
+
+func domainReadReferenceRequest(in apitypes.ReadReferenceRequest) gateway.ReadReferenceRequest {
+	return gateway.ReadReferenceRequest{Pack: in.Pack, Path: in.Path, Offset: in.Offset, Limit: in.Limit}
+}
+
+func wireReadReferenceResult(out gateway.ReadReferenceResult) apitypes.ReadReferenceResult {
+	return apitypes.ReadReferenceResult{
+		Mode: out.Mode, Packs: mapSlice(out.Packs, wireReferencePack), Pack: out.Pack, Path: out.Path,
+		Title: out.Title, SHA256: out.SHA256, Revision: out.Revision, Offset: out.Offset, Limit: out.Limit,
+		TotalLines: out.TotalLines, NextOffset: out.NextOffset, Truncated: out.Truncated,
+		GeneratedIndex: out.GeneratedIndex, Markdown: out.Markdown,
+	}
+}

@@ -138,5 +138,38 @@ func (g *server) mcpServer() *mcp.Server {
 		}
 		return mcputil.Result(out)
 	})
+	s.AddTool(&mcp.Tool{Name: "read_reference", Description: "Read authorized Markdown reference material. Omit pack to list available packs, then open a pack entry or follow a relative Markdown path. Continue with next_offset when present.", InputSchema: metaToolSchema(map[string]any{
+		"pack":   map[string]any{"type": "string", "description": "Pack ID; omit to list visible packs"},
+		"path":   map[string]any{"type": "string", "description": "Pack-relative Markdown path; omit to open the entry"},
+		"offset": map[string]any{"type": "integer", "description": "First line to read, starting at 1"},
+		"limit":  map[string]any{"type": "integer", "description": "Requested page length in lines"},
+	})}, g.callReadReference)
 	return s
+}
+
+func (g *server) callReadReference(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	started := time.Now()
+	scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "read_reference")
+	agent := mcpHeader(req, "X-Gateway-Agent")
+	var in gateway.ReadReferenceRequest
+	decodeErr := json.Unmarshal(cleanArgs, &in)
+	if scopeErr != nil {
+		g.gw.RecordReferenceRejection(ctx, started, in, rejectedScopeEvent(agent, scopeErr), scopeErr)
+		return g.toolError(scopeErr)
+	}
+	if decodeErr != nil {
+		err := invalid("read_reference 参数无效")
+		g.gw.RecordReferenceRejection(scopedCtx, started, in, scope.EventForContext(scopedCtx), err)
+		return g.toolError(err)
+	}
+	out, err := g.gw.ReadReference(scopedCtx, in)
+	if err != nil {
+		return g.toolError(err)
+	}
+	text := referenceMarkdown(out)
+	out.Markdown = ""
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: text}},
+		StructuredContent: wireReadReferenceResult(out),
+	}, nil
 }
