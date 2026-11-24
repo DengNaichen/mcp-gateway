@@ -26,7 +26,8 @@ type ReferenceDocInput struct {
 }
 
 type ImportReferenceRequest struct {
-	Files []ReferenceDocInput `json:"files"`
+	Files    []ReferenceDocInput       `json:"files"`
+	Metadata *SaveReferencePackRequest `json:"metadata,omitempty"`
 }
 
 type ImportReferenceResult struct {

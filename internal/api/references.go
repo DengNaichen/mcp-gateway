@@ -30,9 +30,7 @@ func (g *server) registerReferences(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		pack, err := g.gw.SaveReferencePack(reference.Pack{
-			ID: in.ID, Name: in.Name, Description: in.Description, Enabled: in.Enabled, Repos: in.Repos,
-		})
+		pack, err := g.gw.SaveReferencePack(domainReferencePack(in))
 		if err != nil {
 			fail(w, err)
 			return
@@ -57,7 +55,18 @@ func (g *server) registerReferences(mux *http.ServeMux) {
 			fail(w, invalid("Reference snapshot requires a files array encoded as UTF-8"))
 			return
 		}
-		out, err := g.gw.ImportReferencePack(r.PathValue("id"), mapSlice(in.Files, func(doc apitypes.ReferenceDocInput) reference.DocInput { return reference.DocInput(doc) }))
+		id := r.PathValue("id")
+		files := mapSlice(in.Files, func(doc apitypes.ReferenceDocInput) reference.DocInput { return reference.DocInput(doc) })
+		var out gateway.ImportReferenceResult
+		if in.Metadata != nil {
+			if in.Metadata.ID != id {
+				fail(w, invalid("Reference metadata ID must match the pack path"))
+				return
+			}
+			out, err = g.gw.ImportReferencePackWithMetadata(domainReferencePack(*in.Metadata), files)
+		} else {
+			out, err = g.gw.ImportReferencePack(id, files)
+		}
 		if err != nil {
 			fail(w, err)
 			return
@@ -108,14 +117,7 @@ func rejectedScopeEvent(agent string, err error) scope.EventScope {
 
 func referenceMarkdown(out gateway.ReadReferenceResult) string {
 	if out.Mode == "list" {
-		if len(out.Packs) == 0 {
-			return "No reference packs available.\n"
-		}
-		var text strings.Builder
-		for _, pack := range out.Packs {
-			fmt.Fprintf(&text, "- **%s** — %s (%d documents)\n", pack.ID, reference.MarkdownLabel(pack.Name), pack.DocCount)
-		}
-		return text.String()
+		return out.Markdown
 	}
 	path := out.Path
 	if out.GeneratedIndex {

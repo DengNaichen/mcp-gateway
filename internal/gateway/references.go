@@ -31,30 +31,44 @@ func (g *Gateway) ReferencePacks() ([]reference.Pack, error) {
 	return store.ReferencePacks[reference.Pack](g.db).List()
 }
 
-func (g *Gateway) SaveReferencePack(pack reference.Pack) (reference.Pack, error) {
+func (g *Gateway) validateReferencePack(pack *reference.Pack) error {
 	pack.Name = strings.TrimSpace(pack.Name)
 	if !registry.ValidID(pack.ID) || !utf8.ValidString(pack.Name) || pack.Name == "" || utf8.RuneCountInString(pack.Name) > 128 {
-		return reference.Pack{}, invalid("A reference pack requires a valid ID and a name of 1–128 characters")
+		return invalid("A reference pack requires a valid ID and a name of 1–128 characters")
 	}
 	if len(pack.Repos) == 0 || (slices.Contains(pack.Repos, "*") && len(pack.Repos) != 1) {
-		return reference.Pack{}, invalid("Reference repos must contain a single wildcard or bound repository IDs")
+		return invalid("Reference repos must contain a single wildcard or bound repository IDs")
 	}
 	for _, id := range pack.Repos {
 		if id != "*" && !g.scope.HasRepository(id) {
-			return reference.Pack{}, invalid("Reference repos must contain bound repository IDs")
+			return invalid("Reference repos must contain bound repository IDs")
 		}
 	}
 	pack.Repos = slices.Clone(pack.Repos)
+	return nil
+}
+
+func checkReferencePackCapacity(tx store.DBTX) error {
+	count, err := store.ReferenceDocs(tx).CountPacks()
+	if err != nil {
+		return err
+	}
+	if count >= maxReferencePacks {
+		return invalid("Reference pack limit reached")
+	}
+	return nil
+}
+
+func (g *Gateway) SaveReferencePack(pack reference.Pack) (reference.Pack, error) {
+	if err := g.validateReferencePack(&pack); err != nil {
+		return reference.Pack{}, err
+	}
 	err := store.RunTx(g.db, func(tx store.DBTX) error {
 		packs := store.ReferencePacks[reference.Pack](tx)
 		current, err := packs.Get(pack.ID)
 		if errors.Is(err, store.ErrNotFound) {
-			count, countErr := store.ReferenceDocs(tx).CountPacks()
-			if countErr != nil {
-				return countErr
-			}
-			if count >= maxReferencePacks {
-				return invalid("Reference pack limit reached")
+			if err := checkReferencePackCapacity(tx); err != nil {
+				return err
 			}
 		} else if err != nil {
 			return err
@@ -74,6 +88,19 @@ func (g *Gateway) DeleteReferencePack(id string) error {
 }
 
 func (g *Gateway) ImportReferencePack(id string, files []reference.DocInput) (ImportReferenceResult, error) {
+	return g.importReferencePack(id, files, nil)
+}
+
+// ImportReferencePackWithMetadata saves a pack and its snapshot together so
+// the previous revision is never served under new permissions.
+func (g *Gateway) ImportReferencePackWithMetadata(pack reference.Pack, files []reference.DocInput) (ImportReferenceResult, error) {
+	if err := g.validateReferencePack(&pack); err != nil {
+		return ImportReferenceResult{}, err
+	}
+	return g.importReferencePack(pack.ID, files, &pack)
+}
+
+func (g *Gateway) importReferencePack(id string, files []reference.DocInput, metadata *reference.Pack) (ImportReferenceResult, error) {
 	if !registry.ValidID(id) {
 		return ImportReferenceResult{}, invalid("Invalid reference pack ID")
 	}
@@ -93,24 +120,43 @@ func (g *Gateway) ImportReferencePack(id string, files []reference.DocInput) (Im
 	err = store.RunTx(g.db, func(tx store.DBTX) error {
 		packs := store.ReferencePacks[reference.Pack](tx)
 		pack, err := packs.Get(id)
-		if errors.Is(err, store.ErrNotFound) {
-			return referenceNotFound()
-		}
-		if err != nil {
+		newPack := errors.Is(err, store.ErrNotFound)
+		if newPack {
+			if metadata == nil {
+				return referenceNotFound()
+			}
+			if err := checkReferencePackCapacity(tx); err != nil {
+				return err
+			}
+		} else if err != nil {
 			return err
 		}
-		if revision == pack.Revision {
-			result = ImportReferenceResult{Pack: pack, Unchanged: true}
+		metadataChanged := metadata != nil && (pack.Name != metadata.Name ||
+			pack.Description != metadata.Description || pack.Enabled != metadata.Enabled ||
+			!slices.Equal(pack.Repos, metadata.Repos))
+		result.Unchanged = revision == pack.Revision
+		if result.Unchanged && !metadataChanged {
+			result.Pack = pack
 			return nil
 		}
-		if err := store.ReferenceDocs(tx).Replace(id, rows); err != nil {
-			return fmt.Errorf("replace reference snapshot: %w", err)
+		now := time.Now().UTC().Format(time.RFC3339Nano)
+		if metadataChanged {
+			pack.Name, pack.Description, pack.Enabled, pack.Repos = metadata.Name, metadata.Description, metadata.Enabled, metadata.Repos
 		}
-		pack.Revision, pack.DocCount = revision, len(docs)
-		pack.ImportedAt = time.Now().UTC().Format(time.RFC3339Nano)
-		pack.UpdatedAt = pack.ImportedAt
+		if !result.Unchanged {
+			pack.Revision, pack.DocCount, pack.ImportedAt = revision, len(docs), now
+		}
+		pack.ID, pack.UpdatedAt = id, now
+		if err := packs.Put(id, pack); err != nil {
+			return err
+		}
+		if !result.Unchanged {
+			if err := store.ReferenceDocs(tx).Replace(id, rows); err != nil {
+				return fmt.Errorf("replace reference snapshot: %w", err)
+			}
+		}
 		result.Pack = pack
-		return packs.Put(id, pack)
+		return nil
 	})
 	return result, err
 }
@@ -176,6 +222,7 @@ func (g *Gateway) ReadReference(ctx context.Context, req ReadReferenceRequest) (
 				}
 			}
 			slices.SortFunc(out.Packs, func(a, b reference.Pack) int { return strings.Compare(a.ID, b.ID) })
+			out.Markdown = reference.RenderPackList(out.Packs)
 			return nil
 		}
 		pack, err := packs.Get(req.Pack)

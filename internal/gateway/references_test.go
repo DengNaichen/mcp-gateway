@@ -44,11 +44,11 @@ func TestReferencePermissionMatrix(t *testing.T) {
 				if shared {
 					g.access = &access.Policy{}
 				}
-				for _, refs := range [][]string{nil, {"*"}, {"p"}} {
+				for _, refs := range [][]string{nil, {"*"}, {"p"}, {"q"}} {
 					for _, admin := range []bool{false, true} {
 						ctx := access.WithPrincipal(t.Context(), access.Principal{ID: "caller", Admin: admin, References: refs})
 						if mode.resolved {
-							ctx = scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: mode.mode, Event: scope.EventScope{RepoID: mode.repo}})
+							ctx = scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: mode.mode, Event: scope.EventScope{RepoID: mode.repo, Status: mode.name}})
 						}
 						for _, repo := range []string{"*", "R", "S"} {
 							for _, enabled := range []bool{false, true} {
@@ -58,7 +58,7 @@ func TestReferencePermissionMatrix(t *testing.T) {
 									if err := store.ReferencePacks[reference.Pack](g.db).Put(pack.ID, pack); err != nil {
 										t.Fatal(err)
 									}
-									want := enabled && (!shared || len(refs) != 0) && (mode.mode == scope.ModeBypass || repo == "*" || repo == mode.repo)
+									want := enabled && (!shared || slices.Contains(refs, "*") || slices.Contains(refs, "p")) && (mode.mode == scope.ModeBypass || repo == "*" || repo == mode.repo)
 									// Read and list must enforce the same predicate for each cell.
 									out, err := g.ReadReference(ctx, ReadReferenceRequest{Pack: pack.ID})
 									list, listErr := g.ReadReference(ctx, ReadReferenceRequest{})

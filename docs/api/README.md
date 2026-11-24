@@ -45,3 +45,25 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 `gatewayctl exec` 默认用本地 `scope.key` 签署请求，缺少密钥时会报告具体错误。`-scope off` 显式发送未签名请求，仍受网关的作用域策略约束。收到审批挑战时，命令输出 JSON 和重试提示，退出码为 75。
 
 管理员通过 `GET /api/skills`、`PUT /api/skills` 和 `DELETE /api/skills/{id}` 管理 Skill 准入。`allowed_repos` 使用网关仓库 ID，`allowed_services` 使用服务 ID，每个列表也可用单独的 `"*"`。REST、MCP 和 CLI 调用可以提交 `skill_id`。网关检查已声明的 Skill，并在审计中标记 `skill_trust: "declared"`。签名证明的是请求完整性和仓库作用域。省略 `skill_id` 时沿用普通调用策略。CLI 审计支持按 `protocol=cli`、`repo_id`、`service_id`、`action` 和 `skill_id` 查询。
+
+## Reference Registry
+
+管理员用 `GET /api/references` 列表、`PUT /api/references` 保存 Pack 元数据、`DELETE /api/references/{id}` 级联删除 Pack。用 `POST /api/references/{id}/import` 推送 `{"files":[{"path":"index.md","content":"# Index"}]}` 快照。请求体上限为 20 MiB，单篇上限为 1 MiB，每包最多 2,000 篇且正文总计最多 16 MiB。命中密钥时返回路径、行号和规则。密钥扫描覆盖导入当时的凭据，导入之后配置的新凭据不触发已存快照重扫。相同 revision 的导入返回 `unchanged: true`。导入请求可附带与 PUT 请求同形的 `metadata`，在同一个事务中创建或更新 Pack 与快照。CLI 在首次导入或传入元数据选项时使用这一行为。
+
+`POST /api/references/read` 与 MCP `read_reference` 使用相同的可见性规则。省略 `pack` 可列出可见 Pack，省略 `path` 会打开 `index.md`、`README.md` 或生成的索引。分页从第 1 行开始，默认 400 行，单页正文最多 2,000 行和 64 KiB。有 `next_offset` 时用它继续读取。每页提供 `sha256`，可与前一页比较以确认其间的文档没有被替换。超出字节预算的单行会在 UTF-8 字符边界截断，下一页从后续一行开始。
+
+共享模式下，主体的 `references` 白名单接受 Pack ID 或 `"*"`。未配置与空列表均拒绝全部 Pack，包括管理员。工具的 `tools` 白名单为空时仍沿用工具现有准入规则。示例给 `ci-reader` 授权 `project-docs`，并让管理主体仅管理 Pack。Pack 的 `repos` 必填，接受单独的 `"*"` 或已绑定的网关仓库 ID。仓库授权依附于 ID，重新绑定同一个 ID 会保留关联。[`examples/access.json`](../../examples/access.json)
+
+REST 读取支持 `X-Gateway-Scope` 和管理员显式 `sim_scope`。启用仓库隔离且缺少作用域时返回 `403 scope_required`。缺失、停用和未授权资源统一返回 `404 reference_not_found`。单独调用参考资料读取时使用 Reference Registry 的白名单和作用域，`policy_rules` 作用于工具调用。
+
+`GET /api/events/query?protocol=reference` 可查询读操作的允许和拒绝审计。详情记录 Pack、路径、哈希、revision、分页与作用域，无 Markdown 正文。拒绝规则仅向管理员展示。
+
+```sh
+gatewayctl ref import project-docs ./docs -repos '<repository-id>'
+gatewayctl ref list
+gatewayctl ref read project-docs
+gatewayctl ref read project-docs topic/guide.md -offset 401 -limit 100 -raw
+gatewayctl ref delete project-docs
+```
+
+在共享模式下使用 `GATEWAY_TOKEN` 认证。配置了本机管理令牌的实例也支持 `GATEWAY_ADMIN_TOKEN`。读命令默认从当前工作目录签发仓库作用域。

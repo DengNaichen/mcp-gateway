@@ -350,6 +350,10 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 
 func wirePrincipal(p access.Principal) apitypes.Principal { return apitypes.Principal(p) }
 
+func domainReferencePack(in apitypes.SaveReferencePackRequest) reference.Pack {
+	return reference.Pack{ID: in.ID, Name: in.Name, Description: in.Description, Enabled: in.Enabled, Repos: in.Repos}
+}
+
 func wireReferencePack(p reference.Pack) apitypes.ReferencePack { return apitypes.ReferencePack(p) }
 
 func wireImportReferenceResult(out gateway.ImportReferenceResult) apitypes.ImportReferenceResult {

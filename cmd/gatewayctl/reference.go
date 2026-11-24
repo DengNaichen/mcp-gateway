@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -25,8 +26,12 @@ func runReferenceCommand(args []string, opts gatewayCommandOptions, stdout io.Wr
 		return fmt.Errorf("usage: gatewayctl ref list | read [pack] [path] | import <pack_id> <dir> | delete <pack_id>")
 	}
 	ctx := context.Background()
+	var adminToken string
+	if args[0] == "import" || args[0] == "delete" {
+		adminToken = os.Getenv("GATEWAY_ADMIN_TOKEN")
+	}
 	client := apiclient.New(opts.Endpoint, apiclient.WithTimeout(190*time.Second),
-		apiclient.WithToken(os.Getenv("GATEWAY_TOKEN")), apiclient.WithAdminToken(os.Getenv("GATEWAY_ADMIN_TOKEN")))
+		apiclient.WithToken(os.Getenv("GATEWAY_TOKEN")), apiclient.WithAdminToken(adminToken))
 	switch args[0] {
 	case "list", "read":
 		return readReference(ctx, client, opts, args, stdout)
@@ -119,12 +124,11 @@ func importReference(ctx context.Context, client *apiclient.Client, args []strin
 	if err != nil {
 		return err
 	}
+	in := apitypes.ImportReferenceRequest{Files: files}
 	if index < 0 || flags.NFlag() > 0 {
-		if _, err := client.SaveReferencePack(ctx, definition); err != nil {
-			return err
-		}
+		in.Metadata = &definition
 	}
-	out, err := client.ImportReferencePack(ctx, id, apitypes.ImportReferenceRequest{Files: files})
+	out, err := client.ImportReferencePack(ctx, id, in)
 	if err != nil {
 		return err
 	}
@@ -132,6 +136,10 @@ func importReference(ctx context.Context, client *apiclient.Client, args []strin
 }
 
 func scanReferenceDirectory(dir string) ([]apitypes.ReferenceDocInput, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("reference import requires a directory path")
+	}
+	dir = filepath.Clean(dir)
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, err
@@ -166,6 +174,9 @@ func scanReferenceDirectory(dir string) ([]apitypes.ReferenceDocInput, error) {
 		info, err := root.Lstat(rel)
 		if err != nil {
 			return err
+		}
+		if entry.IsDir() && !info.IsDir() {
+			return fs.SkipDir
 		}
 		ext := strings.ToLower(path.Ext(rel))
 		if !info.Mode().IsRegular() || (ext != ".md" && ext != ".markdown") {
@@ -234,9 +245,6 @@ func readReference(ctx context.Context, client *apiclient.Client, opts gatewayCo
 	}
 	if len(positional) == 2 {
 		req.Path = positional[1]
-	}
-	if *raw && req.Pack == "" {
-		return fmt.Errorf("-raw requires a reference pack")
 	}
 	result, err := client.ReadReference(ctx, req, func(body []byte) (string, error) {
 		return signGatewayScope(opts.ScopeMode, opts.Agent, "read_reference", body, "")

@@ -8,7 +8,7 @@ import (
 )
 
 func TestNormalizePath(t *testing.T) {
-	for _, p := range []string{"", "/a.md", "a//b.md", "./a.md", "topic/../a.md", ".hidden/a.md", "topic/.a.md", "a\\b.md", "a\n.md", "a\xff.md", strings.Repeat("p/", 16) + "a.md", strings.Repeat("x", 510) + ".md", "a.sh", "a.md/"} {
+	for _, p := range []string{"", "/a.md", "C:/docs/a.md", "a//b.md", "./a.md", "topic/../a.md", ".hidden/a.md", "topic/.a.md", "a\\b.md", "a\n.md", "a\xff.md", strings.Repeat("p/", 16) + "a.md", strings.Repeat("x", 510) + ".md", "a.sh", "a.md/"} {
 		if _, err := NormalizePath(p); err == nil {
 			t.Errorf("accepted invalid path %q", p)
 		}
@@ -23,7 +23,7 @@ func TestNormalizePath(t *testing.T) {
 func TestValidateSnapshot(t *testing.T) {
 	files := []DocInput{
 		{"topic/fallback.md", "paragraph"},
-		{"index.md", "---\ntitle: 'Team''s reference'\n---\n# Ignored"},
+		{"index.md", "---\ntitle: 'Team''s reference' # comment\n---\n# Ignored"},
 		{"README.md", "# Read me\n"},
 	}
 	docs, revision, err := ValidateSnapshot(files, nil)
@@ -82,7 +82,7 @@ func TestEntryAndIndex(t *testing.T) {
 		t.Fatal("unexpected entry file")
 	}
 	index := RenderIndex(Pack{Name: "Examples"}, metas)
-	if !strings.HasPrefix(index, "# Examples\n\n- [About]") || !strings.Contains(index, "[Details](./topic/a%20b.md)") || metas[0].RelPath != "topic/a b.md" {
+	if !strings.HasPrefix(index, "# Examples\n\n- [About]") || !strings.Contains(index, "[Details](topic/a%20b.md)") || metas[0].RelPath != "topic/a b.md" {
 		t.Fatalf("generated index = %q, metadata = %v", index, metas)
 	}
 }

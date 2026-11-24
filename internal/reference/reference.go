@@ -48,7 +48,7 @@ type DocMeta struct {
 // NormalizePath validates a slash-separated Markdown path. Callers normalize
 // Unicode to NFC at the boundary before passing it here.
 func NormalizePath(raw string) (string, error) {
-	if len(raw) > 512 || !utf8.ValidString(raw) || strings.ContainsRune(raw, '\\') || strings.ContainsFunc(raw, unicode.IsControl) {
+	if isDriveAbsolute(raw) || len(raw) > 512 || !utf8.ValidString(raw) || strings.ContainsRune(raw, '\\') || strings.ContainsFunc(raw, unicode.IsControl) {
 		return "", fmt.Errorf("invalid Markdown path")
 	}
 	segments := strings.Split(raw, "/")
@@ -61,6 +61,14 @@ func NormalizePath(raw string) (string, error) {
 	default:
 		return "", fmt.Errorf("path must end in .md or .markdown")
 	}
+}
+
+func isDriveAbsolute(raw string) bool {
+	if len(raw) < 3 || raw[1:3] != ":/" {
+		return false
+	}
+	letter := raw[0] | ' '
+	return letter >= 'a' && letter <= 'z'
 }
 
 var secretPatterns = []struct {
@@ -166,13 +174,18 @@ func title(rel, content string) string {
 	return strings.TrimSuffix(base, path.Ext(base))
 }
 
+var quotedTitle = regexp.MustCompile(`^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(?:[ \t]+#.*)?$`)
+
 // scalarTitle reads the common single-line YAML title forms.
 func scalarTitle(value string) string {
-	if unquoted, err := strconv.Unquote(value); err == nil && strings.HasPrefix(value, `"`) {
-		return strings.TrimSpace(unquoted)
-	}
-	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
-		return strings.TrimSpace(strings.ReplaceAll(value[1:len(value)-1], "''", "'"))
+	if match := quotedTitle.FindStringSubmatch(value); match != nil {
+		quoted := match[1]
+		if quoted[0] == '\'' {
+			return strings.TrimSpace(strings.ReplaceAll(quoted[1:len(quoted)-1], "''", "'"))
+		}
+		if unquoted, err := strconv.Unquote(quoted); err == nil {
+			return strings.TrimSpace(unquoted)
+		}
 	}
 	value, _, _ = strings.Cut(value, " #")
 	if strings.HasPrefix(value, "#") {
@@ -192,19 +205,30 @@ func EntryPath(metas []DocMeta) (string, bool) {
 
 func RenderIndex(pack Pack, metas []DocMeta) string {
 	var out strings.Builder
-	fmt.Fprintf(&out, "# %s\n\n", MarkdownLabel(pack.Name))
+	fmt.Fprintf(&out, "# %s\n\n", markdownLabel(pack.Name))
 	ordered := slices.Clone(metas)
 	slices.SortFunc(ordered, func(a, b DocMeta) int { return strings.Compare(a.RelPath, b.RelPath) })
 	for _, doc := range ordered {
-		// The ./ keeps a first segment containing a colon relative.
-		link := url.URL{Path: "./" + doc.RelPath}
-		rel := strings.NewReplacer("(", "%28", ")", "%29").Replace(link.EscapedPath())
-		fmt.Fprintf(&out, "- [%s](%s) — %s\n", MarkdownLabel(doc.Title), rel, MarkdownLabel(doc.RelPath))
+		// Escape colons to keep the link relative without a leading dot segment.
+		link := url.URL{Path: doc.RelPath}
+		rel := strings.NewReplacer("(", "%28", ")", "%29", ":", "%3A").Replace(link.EscapedPath())
+		fmt.Fprintf(&out, "- [%s](%s) — %s\n", markdownLabel(doc.Title), rel, markdownLabel(doc.RelPath))
 	}
 	return out.String()
 }
 
-func MarkdownLabel(text string) string {
+func RenderPackList(packs []Pack) string {
+	if len(packs) == 0 {
+		return "No reference packs available.\n"
+	}
+	var text strings.Builder
+	for _, pack := range packs {
+		fmt.Fprintf(&text, "- **%s** — %s (%d documents)\n", pack.ID, markdownLabel(pack.Name), pack.DocCount)
+	}
+	return text.String()
+}
+
+func markdownLabel(text string) string {
 	return strings.NewReplacer("\\", "\\\\", "[", "\\[", "]", "\\]", "<", "&lt;", ">", "&gt;", "\r", " ", "\n", " ").Replace(text)
 }
 

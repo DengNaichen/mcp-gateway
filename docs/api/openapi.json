@@ -1206,6 +1206,16 @@
               "array",
               "null"
             ]
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaveReferencePackRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4306,7 +4316,7 @@
             }
           },
           {
-            "description": "Service protocol",
+            "description": "Filter by protocol, including reference for Reference Registry reads",
             "in": "query",
             "name": "protocol",
             "schema": {
@@ -5342,7 +5352,7 @@
             "description": "Error"
           }
         },
-        "summary": "Policy rules and repository baseline enforcement",
+        "summary": "Policy rules for tool calls and repository baseline enforcement",
         "tags": [
           "policies"
         ]
@@ -5709,7 +5719,7 @@
             "description": "Error"
           }
         },
-        "summary": "Replace a reference pack with a validated Markdown snapshot (20 MiB request limit)",
+        "summary": "Atomically replace a reference snapshot and optional pack metadata (20 MiB request limit)",
         "tags": [
           "references"
         ]
