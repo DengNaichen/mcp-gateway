@@ -1,0 +1,111 @@
+package reference
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+func TestNormalizePath(t *testing.T) {
+	for _, p := range []string{"", "/a.md", "a//b.md", "./a.md", "topic/../a.md", ".hidden/a.md", "topic/.a.md", "a\\b.md", "a\n.md", "a\xff.md", strings.Repeat("p/", 16) + "a.md", strings.Repeat("x", 510) + ".md", "a.sh", "a.md/"} {
+		if _, err := NormalizePath(p); err == nil {
+			t.Errorf("accepted invalid path %q", p)
+		}
+	}
+	for _, p := range []string{"index.md", "topic/café.MARKDOWN", "目录/文 档.Md"} {
+		if got, err := NormalizePath(p); err != nil || got != p {
+			t.Errorf("NormalizePath(%q) = %q, %v", p, got, err)
+		}
+	}
+}
+
+func TestValidateSnapshot(t *testing.T) {
+	files := []DocInput{
+		{"topic/fallback.md", "paragraph"},
+		{"index.md", "---\ntitle: 'Team''s reference'\n---\n# Ignored"},
+		{"README.md", "# Read me\n"},
+	}
+	docs, revision, err := ValidateSnapshot(files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	titles := []string{docs[0].Title, docs[1].Title, docs[2].Title}
+	if !slices.Equal(titles, []string{"Read me", "Team's reference", "fallback"}) || len(revision) != 64 {
+		t.Fatalf("titles = %v, revision = %q", titles, revision)
+	}
+	slices.Reverse(files)
+	_, other, err := ValidateSnapshot(files, nil)
+	if err != nil || other != revision {
+		t.Fatalf("revision changed with input order: %q %v", other, err)
+	}
+	files[0].Content += "changed"
+	_, other, err = ValidateSnapshot(files, nil)
+	if err != nil || other == revision {
+		t.Fatalf("revision did not change with the content: %q %v", other, err)
+	}
+
+	known := "fixture-secret-value"
+	token := "ghp_" + strings.Repeat("Z", 36)
+	for _, tc := range []struct {
+		name  string
+		files []DocInput
+		want  string
+	}{
+		{"known", []DocInput{{"nested/doc.md", "line one\n" + known}}, "nested/doc.md:2: secret detected (known_secret)"},
+		{"pattern", []DocInput{{"nested/doc.md", "line one\n" + token}}, "nested/doc.md:2: secret detected (github_token)"},
+		{"path", []DocInput{{token + ".md", "clean"}}, "[redacted path]:1: secret detected (github_token)"},
+		{"invalid UTF-8", []DocInput{{"doc.md", "\xff"}}, "valid UTF-8"},
+		{"duplicate", []DocInput{{"doc.md", "a"}, {"doc.md", "b"}}, "duplicate path"},
+		{"oversize", []DocInput{{"doc.md", strings.Repeat("a", MaxDocBytes+1)}}, "1 MiB"},
+		{"too many", make([]DocInput, MaxDocs+1), "2000 documents"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, rev, err := ValidateSnapshot(tc.files, []string{known})
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), known) ||
+				strings.Contains(err.Error(), token) || got != nil || rev != "" {
+				t.Fatalf("snapshot validation = %v, %q, %v", got, rev, err)
+			}
+		})
+	}
+}
+
+func TestEntryAndIndex(t *testing.T) {
+	metas := []DocMeta{{RelPath: "topic/a b.md", Title: "Details"}, {RelPath: "README.md", Title: "About"}, {RelPath: "index.md", Title: "Index"}}
+	if p, _ := EntryPath(metas); p != "index.md" {
+		t.Fatal(p)
+	}
+	if p, _ := EntryPath(metas[:2]); p != "README.md" {
+		t.Fatal(p)
+	}
+	if _, found := EntryPath(metas[:1]); found {
+		t.Fatal("unexpected entry file")
+	}
+	index := RenderIndex(Pack{Name: "Examples"}, metas)
+	if !strings.HasPrefix(index, "# Examples\n\n- [About]") || !strings.Contains(index, "[Details](./topic/a%20b.md)") || metas[0].RelPath != "topic/a b.md" {
+		t.Fatalf("generated index = %q, metadata = %v", index, metas)
+	}
+}
+
+func TestPage(t *testing.T) {
+	for _, tc := range []struct {
+		name, content, want        string
+		offset, limit, total, next int
+		truncated                  bool
+	}{
+		{"default", strings.Repeat("x\n", 401), strings.Repeat("x\n", 400), 0, 0, 401, 401, true},
+		{"line cap", strings.Repeat("x\n", 2001), strings.Repeat("x\n", 2000), 1, 5000, 2001, 2001, true},
+		{"byte cap", strings.Repeat("x", MaxPageBytes-1) + "\na\n", strings.Repeat("x", MaxPageBytes-1) + "\n", 1, 4, 2, 2, true},
+		{"long line", strings.Repeat("雪", MaxPageBytes/3+2) + "\nnext", strings.Repeat("雪", MaxPageBytes/3), 1, 4, 2, 2, true},
+		{"tail", "first\n\nlast", "\nlast", 2, 5, 3, 0, false},
+		{"past end", "first\n", "", 2, 5, 1, 0, false},
+		{"empty", "", "", 0, 0, 0, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, total, next, truncated := Page(tc.content, tc.offset, tc.limit)
+			if got != tc.want || total != tc.total || next != tc.next || truncated != tc.truncated || !utf8.ValidString(got) {
+				t.Fatalf("page = (%d bytes, %d total, %d next, %t truncated)", len(got), total, next, truncated)
+			}
+		})
+	}
+}

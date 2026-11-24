@@ -17,6 +17,7 @@ import (
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
+	"gatewaylab/internal/reference"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
@@ -348,3 +349,9 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 }
 
 func wirePrincipal(p access.Principal) apitypes.Principal { return apitypes.Principal(p) }
+
+func wireReferencePack(p reference.Pack) apitypes.ReferencePack { return apitypes.ReferencePack(p) }
+
+func wireImportReferenceResult(out gateway.ImportReferenceResult) apitypes.ImportReferenceResult {
+	return apitypes.ImportReferenceResult{Pack: wireReferencePack(out.Pack), Unchanged: out.Unchanged}
+}

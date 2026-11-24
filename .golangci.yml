@@ -179,6 +179,24 @@ linters:
               desc: "policy must stay pure"
             - pkg: sync
               desc: "policy must stay pure"
+        reference-pure:
+          files: ["**/internal/reference/**"]
+          list-mode: strict
+          allow:
+            - $gostd
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "reference accepts domain inputs and imports no other internal package"
+            - pkg: database/sql
+              desc: "reference must stay pure"
+            - pkg: net/http
+              desc: "reference must stay pure"
+            - pkg: os$
+              desc: "reference must stay pure"
+            - pkg: log/slog
+              desc: "reference must stay pure"
+            - pkg: sync
+              desc: "reference must stay pure"
         routing-pure:
           files: ["**/internal/routing/**"]
           list-mode: lax

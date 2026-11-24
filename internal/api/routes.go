@@ -38,6 +38,11 @@ var apiRoutes = []route{
 	{Method: "PUT", Path: "/api/skills", Summary: "Save a caller-declared skill allowlist", Request: apitypes.Skill{}, Responses: ok(apitypes.Skill{})},
 	{Method: "DELETE", Path: "/api/skills/{id}", Summary: "Delete a caller-declared skill allowlist", Responses: ok(apitypes.Deleted{})},
 
+	{Method: "GET", Path: "/api/references", Summary: "List reference pack definitions", Responses: ok([]apitypes.ReferencePack{})},
+	{Method: "PUT", Path: "/api/references", Summary: "Save reference pack metadata", Request: apitypes.SaveReferencePackRequest{}, Responses: ok(apitypes.ReferencePack{})},
+	{Method: "DELETE", Path: "/api/references/{id}", Summary: "Delete a reference pack and its snapshot", Responses: ok(apitypes.Deleted{})},
+	{Method: "POST", Path: "/api/references/{id}/import", Summary: "Replace a reference pack with a validated Markdown snapshot (20 MiB request limit)", Request: apitypes.ImportReferenceRequest{}, Responses: ok(apitypes.ImportReferenceResult{})},
+
 	{Method: "GET", Path: "/api/auth/me", Summary: "The caller's identity", Authenticated: true, Responses: ok(apitypes.AuthMe{})},
 	{Method: "POST", Path: "/api/auth/login", Summary: "Exchange an access token for a session cookie (shared mode)", Public: true, Request: apitypes.LoginRequest{}, Responses: ok(apitypes.LoginResult{})},
 	{Method: "POST", Path: "/api/auth/logout", Summary: "End the session", Authenticated: true, Responses: ok(apitypes.SignedOut{})},

@@ -41,7 +41,7 @@ func runWithArgs(rawArgs []string, stdout io.Writer) error {
 		return err
 	}
 	if fs.NArg() < 1 {
-		return fmt.Errorf("usage: gatewayctl [flags] list | search <intent> | schema <tool_id> | call <tool_id> | exec <gh arguments> | plugin <action>")
+		return fmt.Errorf("usage: gatewayctl [flags] list | search <intent> | schema <tool_id> | call <tool_id> | exec <gh arguments> | plugin <action> | ref <action>")
 	}
 	cmdArgs := fs.Args()
 	if cmdArgs[0] == "plugin" {
@@ -76,6 +76,8 @@ func runGatewayCommand(cmdArgs []string, opts gatewayCommandOptions, stdout io.W
 	method, path, scopeOp, toolID := http.MethodGet, "/api/catalog?actor="+url.QueryEscape(opts.Actor)+"&include_demo="+fmt.Sprint(opts.IncludeDemo), "catalog", ""
 	var payload any
 	switch cmdArgs[0] {
+	case "ref":
+		return runReferenceCommand(cmdArgs[1:], opts, stdout)
 	case "exec":
 		return runExec(cmdArgs[1:], opts, stdout)
 	case "list":
