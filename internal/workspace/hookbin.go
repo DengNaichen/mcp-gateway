@@ -43,7 +43,7 @@ var metaToolShapes = map[string]MetaToolShape{
 	"invoke_tool": {
 		RequiredStrings: []string{"tool_id"},
 		RequiredObjects: []string{"arguments"},
-		AllowedFields:   []string{"tool_id", "arguments", "fields", "actor"},
+		AllowedFields:   []string{"tool_id", "arguments", "fields", "actor", "skill_id", "approval_id"},
 	},
 }
 
@@ -103,12 +103,12 @@ func SlugRegex(slug string) string {
 // matching both direct MCP registrations (mcp__<slug>__<tool>) and Claude Code
 // plugin-namespaced registrations (mcp__plugin_<plugin>_<slug>__<tool>).
 func NativePreToolMatcher(slug string) string {
-	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // CursorPreToolMatcher returns the preToolUse regex for Cursor.
 func CursorPreToolMatcher() string {
-	return "^MCP:(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^MCP:(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 const AntigravityLazyToolName = "call_mcp_tool"
@@ -122,13 +122,13 @@ func AntigravityPreToolMatcher(slug string) string {
 // or plugin-namespaced eager registration.
 func AntigravityEagerToolMatcher(slug string) string {
 	sr := SlugRegex(slug)
-	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // PluginToolMatcher returns the regex string matching Gateway meta-tools in
 // OpenCode and Pi (including direct and plugin-namespaced forms).
 func PluginToolMatcher(slug string) string {
-	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // PluginToolRegexLiteral returns the JS/TS regex literal matching Gateway
