@@ -261,15 +261,15 @@ func (g *Service) saveModelProfile(p ModelProfile, key string, clearKey, activat
 	defer g.mu.Unlock()
 
 	now := time.Now().Format(time.RFC3339)
-	idx := -1
-	if p.ID != "" {
-		idx = slices.IndexFunc(g.profiles, func(item ModelProfile) bool { return item.ID == p.ID })
-	}
-	if idx < 0 {
-		idx = slices.IndexFunc(g.profiles, func(item ModelProfile) bool {
-			return item.BaseURL == p.BaseURL && item.Model == p.Model
-		})
-	}
+	// An ID names the profile to save: the one that has it, or a new one. Only
+	// a save without an ID looks for the profile with the same connection, so
+	// an ID can never redirect a save, and its key, to another profile.
+	idx := slices.IndexFunc(g.profiles, func(item ModelProfile) bool {
+		if p.ID != "" {
+			return item.ID == p.ID
+		}
+		return item.BaseURL == p.BaseURL && item.Model == p.Model
+	})
 
 	// The saved profile drives the active settings when it becomes active
 	// or already is.

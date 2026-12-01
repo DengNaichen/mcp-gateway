@@ -393,3 +393,61 @@ func TestModelProfileSaveFlags(t *testing.T) {
 		decodeM1Response[apitypes.Error](t, put(body), 400)
 	}
 }
+
+// An ID names the profile a save is for. A new ID with the connection of
+// another profile creates a profile; it never updates that other profile or
+// stores the supplied key under it.
+func TestSavingAModelProfileByIDNeverUpdatesAnother(t *testing.T) {
+	f := newActorFixture(t, false)
+	profiles := func() apitypes.ModelProfileList {
+		t.Helper()
+		return decodeM1Response[apitypes.ModelProfileList](t, f.call(t, "GET", "/api/model-profiles", "", ""), 200)
+	}
+	settings := func() apitypes.SettingsStatus {
+		t.Helper()
+		return decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200)
+	}
+	profile := func(list apitypes.ModelProfileList, id string) apitypes.ModelProfile {
+		t.Helper()
+		i := slices.IndexFunc(list.Items, func(p apitypes.ModelProfile) bool { return p.ID == id })
+		if i < 0 {
+			t.Fatalf("profile %s is not saved: %+v", id, list.Items)
+		}
+		return list.Items[i]
+	}
+	save := func(req apitypes.SaveModelProfileRequest) apitypes.ModelProfile {
+		t.Helper()
+		req.SkipPing, req.KeepActive = true, true
+		return decodeM1Response[apitypes.ModelProfile](t, f.call(t, "PUT", "/api/model-profiles", "", string(mustJSON(t, req))), 200)
+	}
+	start, startSettings := profiles(), settings()
+	active := profile(start, start.ActiveID)
+
+	twin := active
+	twin.ID, twin.MaxTools = "twin", active.MaxTools+1
+	saved := save(apitypes.SaveModelProfileRequest{ModelProfile: twin, KeyUpdate: apitypes.KeyUpdate{APIKey: "twin-key"}})
+	if saved.ID != "twin" || saved.Active || !saved.KeyConfigured || saved.MaxTools != twin.MaxTools {
+		t.Fatalf("saved profile: %+v", saved)
+	}
+	got := profiles()
+	if got.ActiveID != start.ActiveID || len(got.Items) != len(start.Items)+1 || profile(got, start.ActiveID) != active || settings() != startSettings {
+		t.Fatalf("saving profile twin changed the active profile:\n got  %+v settings=%+v\n want %+v settings=%+v", got, settings(), active, startSettings)
+	}
+	// Clearing the key of the new profile leaves the active one's key alone.
+	if cleared := save(apitypes.SaveModelProfileRequest{ModelProfile: twin, KeyUpdate: apitypes.KeyUpdate{ClearKey: true}}); cleared.ID != "twin" || cleared.KeyConfigured {
+		t.Fatalf("cleared profile: %+v", cleared)
+	}
+	if got := profiles(); profile(got, start.ActiveID) != active || settings() != startSettings {
+		t.Fatalf("clearing the key of profile twin changed the active profile: %+v", got)
+	}
+
+	// Without an ID a save still updates the profile that has the connection.
+	unnamed := active
+	unnamed.ID, unnamed.MaxTools = "", active.MaxTools+2
+	if updated := save(apitypes.SaveModelProfileRequest{ModelProfile: unnamed}); updated.ID != start.ActiveID || !updated.Active || updated.MaxTools != unnamed.MaxTools {
+		t.Fatalf("save without an ID: %+v", updated)
+	}
+	if got := profiles(); len(got.Items) != len(start.Items)+1 || settings().MaxTools != unnamed.MaxTools {
+		t.Fatalf("save without an ID created a profile: %+v", got)
+	}
+}
