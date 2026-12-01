@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"gatewaylab/cmd/gatewayctl/internal/redact"
+
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )
@@ -167,13 +169,13 @@ func displayServer(s apitypes.Server) apitypes.Server {
 	for _, m := range []map[string]string{s.Env, s.Headers} {
 		for k := range m {
 			if !refOnly.MatchString(m[k]) {
-				m[k] = "[redacted]"
+				m[k] = redact.Placeholder
 			}
 		}
 	}
-	s.Endpoint = displayURL(s.Endpoint)
-	if checkServerArgs(s.Args) != nil {
-		s.Args = []string{"[redacted]"}
+	s.Endpoint = redact.URL(s.Endpoint)
+	if s.Args != nil {
+		s.Args = redact.Args(s.Args)
 	}
 	return s
 }
@@ -214,7 +216,7 @@ func (c *command) saveServer(a *action) (any, error) {
 	if a.Name() == "server add" && s.Name == "" {
 		s.Name = s.ID
 	}
-	if err := checkPublicURL(s.Endpoint); err != nil {
+	if err := redact.CheckURL(s.Endpoint); err != nil {
 		return nil, err
 	}
 	if err := checkRefs(s.Env); err != nil {
@@ -223,7 +225,7 @@ func (c *command) saveServer(a *action) (any, error) {
 	if err := checkRefs(s.Headers); err != nil {
 		return nil, err
 	}
-	if err := checkServerArgs(s.Args); err != nil {
+	if err := redact.CheckArgs(s.Args); err != nil {
 		return nil, err
 	}
 	saved, err := c.client.SaveServer(c.ctx, s)
@@ -263,12 +265,12 @@ func (c *command) patchServer(a *action) (any, error) {
 		}
 	}
 	if patch.Endpoint != nil {
-		if err := checkPublicURL(*patch.Endpoint); err != nil {
+		if err := redact.CheckURL(*patch.Endpoint); err != nil {
 			return nil, err
 		}
 	}
 	if patch.Args != nil {
-		if err := checkServerArgs(*patch.Args); err != nil {
+		if err := redact.CheckArgs(*patch.Args); err != nil {
 			return nil, err
 		}
 	}
@@ -287,7 +289,7 @@ func (c *command) importSpec(a *action) (any, error) {
 	if s.ID == "" || *spec == "" {
 		return nil, errors.New("--server-id and --spec are required")
 	}
-	if err := checkPublicURL(s.Endpoint); err != nil {
+	if err := redact.CheckURL(s.Endpoint); err != nil {
 		return nil, err
 	}
 	existing, err := c.client.GetServer(c.ctx, s.ID)
@@ -310,7 +312,7 @@ func (c *command) importSpec(a *action) (any, error) {
 	var raw []byte
 	var specURL string
 	if strings.HasPrefix(*spec, "http://") || strings.HasPrefix(*spec, "https://") {
-		if err := checkPublicURL(*spec); err != nil {
+		if err := redact.CheckURL(*spec); err != nil {
 			return nil, err
 		}
 		specURL = *spec
@@ -335,7 +337,7 @@ func (c *command) importSpec(a *action) (any, error) {
 		}
 		result.Endpoint = saved.Endpoint
 	}
-	result.Endpoint = displayURL(result.Endpoint)
+	result.Endpoint = redact.URL(result.Endpoint)
 	return result, nil
 }
 func (c *command) credential(a *action) (any, error) {
