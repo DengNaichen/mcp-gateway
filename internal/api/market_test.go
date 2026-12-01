@@ -1,18 +1,19 @@
 package api
 
 import (
-	"context"
+	"bytes"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
+	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/contracttest"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/market"
 )
 
 func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
+	t.Setenv("GATEWAY_AUTH_FILE", "")
 	authSrv, _ := contracttest.OAuthMCP()
 	defer authSrv.Close()
 
@@ -35,15 +36,15 @@ func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
 		return nil
 	}
 
-	g, svcs, err := gateway.NewWithOptions(t.TempDir(), "http://127.0.0.1:0", gateway.Options{OpenBrowser: openBrowserURL})
+	instance, err := Open(t.TempDir(), "http://localhost", Options{OpenBrowser: openBrowserURL})
 	if err != nil {
 		t.Fatalf("new gateway: %v", err)
 	}
-	defer g.Close()
+	defer instance.Close()
 
-	res, err := svcs.Market.InstallMarketServer(context.Background(), market.InstallMarketRequest{
+	body := mustJSON(t, apitypes.InstallMarketRequest{
 		ID: "custom-saas",
-		Server: &market.MarketServer{
+		Server: &apitypes.MarketServer{
 			ID:        "custom-saas",
 			ServerID:  "custom-saas",
 			Title:     "Custom SaaS",
@@ -54,9 +55,10 @@ func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
 			SignIn:    true,
 		},
 	})
-	if err != nil {
-		t.Fatalf("install oauth server: %v", err)
-	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://localhost/api/market/install", bytes.NewReader(body))
+	out := httptest.NewRecorder()
+	instance.Handler().ServeHTTP(out, req)
+	res := decodeM1Response[apitypes.InstallMarketResult](t, out, http.StatusOK)
 	if res.SyncError != "" || res.ToolCount != 1 || !res.Server.OAuth {
 		t.Fatalf("expected 1 imported tool after OAuth flow, got count=%d oauth=%v syncErr=%q", res.ToolCount, res.Server.OAuth, res.SyncError)
 	}
