@@ -180,17 +180,41 @@ func (m *Model) toolsDetail(w, h int) []string {
 	if !ok {
 		return nil
 	}
-	return scrolled(m.toolInspector(tool, w), w, h, &m.tl.scroll)
+	return scrolled(m.toolInspector(tool, w), w, h, m.tl.scroll)
 }
 
-// scrolled shows a window of content through a viewport, clamping the
-// stored offset.
-func scrolled(content []string, w, h int, offset *int) []string {
+// scrolled shows a window of content through a viewport. The offset is
+// clamped for this frame only; navigation and resizes clamp the stored one
+// (clampScrolls), so rendering never changes state.
+func scrolled(content []string, w, h, offset int) []string {
 	vp := viewport.New(w, h)
 	vp.SetContent(strings.Join(content, "\n"))
-	vp.SetYOffset(*offset)
-	*offset = vp.YOffset
+	vp.SetYOffset(offset)
 	return strings.Split(vp.View(), "\n")
+}
+
+// clampScroll bounds an inspector offset so the last line can reach the
+// bottom of a pane of height h and no further.
+func clampScroll(offset, lines, h int) int {
+	return min(max(offset, 0), max(lines-h, 0))
+}
+
+// clampScrolls bounds the stored inspector offsets of Tools and Audit to
+// their content at the current terminal size.
+func (m *Model) clampScrolls() {
+	if m.tooSmall() {
+		return
+	}
+	bodyH := m.bodyHeight()
+	if tool, ok := m.selectedTool(); ok {
+		w, h := m.detailSize(bodyH)
+		m.tl.scroll = clampScroll(m.tl.scroll, len(m.toolInspector(tool, w)), h)
+	} else {
+		m.tl.scroll = 0
+	}
+	rest := max(bodyH-len(m.auditTop(m.width, bodyH)), 3)
+	w, h := m.detailSize(rest)
+	m.au.scroll = clampScroll(m.au.scroll, len(m.eventDetailLines(w)), h)
 }
 
 func (m *Model) toolsKey(msg tea.KeyMsg) tea.Cmd {
@@ -198,7 +222,8 @@ func (m *Model) toolsKey(msg tea.KeyMsg) tea.Cmd {
 	ids := toolIDs(tools)
 	if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
 		if m.focus[viewTools] == 1 {
-			m.tl.scroll = max(m.tl.scroll+d, 0)
+			m.tl.scroll += d
+			m.clampScrolls()
 		} else {
 			m.tl.sel = moveSel(ids, m.tl.sel, d)
 			m.tl.scroll = 0
@@ -212,10 +237,8 @@ func (m *Model) toolsKey(msg tea.KeyMsg) tea.Cmd {
 		m.tl.bucket = (m.tl.bucket + 1) % 3
 	case "enter", "l", "right":
 		m.focus[viewTools] = 1
-		m.pushed = m.width < 80
 	case "h", "left":
 		m.focus[viewTools] = 0
-		m.pushed = false
 	case " ":
 		if tool, ok := m.selectedTool(); ok {
 			return m.toggleTool(tool)

@@ -3,11 +3,13 @@ package tui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"gatewaylab/cmd/gatewayctl/internal/redact"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/uitext"
 )
@@ -17,6 +19,28 @@ type svcState struct {
 	toolSel   string // tool ID in the detail pane
 	moved     string // server whose last fix is waiting for fresh readiness
 	movedFrom bucket
+	// synced records the outcome of this console's last tool sync per MCP
+	// service. A sync re-reads the saved definition without recording a
+	// connection check, so its result stands in for an older check.
+	synced map[string]apitypes.ConnectionCheck
+}
+
+// setupWithSyncs is the setup status with every sync newer than the
+// gateway's own check standing in for that check.
+func (m *Model) setupWithSyncs() apitypes.SetupStatus {
+	setup := m.data.setup
+	if len(m.sv.synced) == 0 {
+		return setup
+	}
+	checks := make(map[string]apitypes.ConnectionCheck, len(setup.SourceChecks)+len(m.sv.synced))
+	maps.Copy(checks, setup.SourceChecks)
+	for id, sync := range m.sv.synced {
+		if old, ok := checks[id]; !ok || old.CheckedAt.Before(sync.CheckedAt) {
+			checks[id] = sync
+		}
+	}
+	setup.SourceChecks = checks
+	return setup
 }
 
 // noteMoved reports a repaired service that reached Ready; the selection
@@ -142,8 +166,8 @@ func (m *Model) servicesDetail(w, h int) []string {
 	lines := []string{
 		spread(t.Strong.Render(sanitizeLine(s.Name)), t.Faint.Render(sanitizeLine(kind)), w),
 	}
-	if loc := cmp(s.Endpoint, strings.TrimSpace(s.Command+" "+strings.Join(s.Args, " "))); loc != "" {
-		lines = append(lines, t.Faint.Render(clip(sanitizeLine(loc), w)))
+	if loc := serverLocation(s); loc != "" {
+		lines = append(lines, t.Faint.Render(clip(loc, w)))
 	}
 	if r.Ready.AlertTitle != "" {
 		lines = append(lines, "")
@@ -157,7 +181,7 @@ func (m *Model) servicesDetail(w, h int) []string {
 			lines = append(lines, "  "+t.Body.Render(l))
 		}
 		if a := r.Ready.Action; a != actionNone {
-			label := map[rowAction]string{actionCreds: "Fill credentials", actionOAuth: "Sign in (headless OAuth)", actionTest: "Test connection", actionTools: "Open tools below"}[a]
+			label := map[rowAction]string{actionCreds: "Fill credentials", actionOAuth: "Sign in (headless OAuth)", actionTest: testLabel(s), actionTools: "Open tools below"}[a]
 			lines = append(lines, "  "+t.Key.Render("["+a.key()+"]")+" "+t.Muted.Render(label))
 		}
 	}
@@ -203,6 +227,16 @@ func (m *Model) servicesDetail(w, h int) []string {
 		lines = append(lines, t.Faint.Render("  No tools imported yet — t tests and imports"))
 	}
 	return lines
+}
+
+// serverLocation is the endpoint, or the command line, as displayed: without
+// URL userinfo, query or fragment, and without arguments that pass a
+// credential (the same rules as gatewayctl server output).
+func serverLocation(s apitypes.Server) string {
+	if s.Endpoint != "" {
+		return safeEndpoint(s.Endpoint)
+	}
+	return sanitizeLine(strings.TrimSpace(s.Command + " " + strings.Join(redact.Args(s.Args), " ")))
 }
 
 // skillsFor lists skills whose service allowlist names serverID.
@@ -270,10 +304,8 @@ func (m *Model) servicesKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.String() {
 	case "enter", "l", "right":
 		m.focus[viewServices] = 1
-		m.pushed = m.width < 80
 	case "h", "left":
 		m.focus[viewServices] = 0
-		m.pushed = false
 	case " ":
 		if m.focus[viewServices] == 1 {
 			if tool, ok := m.selectedServiceTool(r); ok {
@@ -393,16 +425,31 @@ func (m *Model) confirmReadOnly(tool apitypes.Tool) tea.Cmd {
 	})
 }
 
-// testServer reads the current definition and runs the gateway's
-// connection check, which also imports MCP tools. moveNote names the
-// operation in the footer.
+// testLabel names what t does for s.
+func testLabel(s apitypes.Server) string {
+	if s.Kind == "mcp" {
+		return "Test connection (sync tools)"
+	}
+	return "Test connection (re-saves the definition)"
+}
+
+// testServer verifies a service. moveNote names the operation in the
+// footer.
 func (m *Model) testServer(id, moveNote string) tea.Cmd {
 	return m.testServerFrom(id, moveNote, m.bucketOf(id))
 }
 
 // testServerFrom is testServer for a repair that started while the service
 // was in bucket before.
+//
+// An MCP service is synced by ID: the gateway connects with the definition
+// it holds and re-reads tools/list, so a concurrent edit or disable is never
+// overwritten. Other kinds have only the setup check, which saves the
+// definition it is sent before testing it; the footer says so.
 func (m *Model) testServerFrom(id, moveNote string, before bucket) tea.Cmd {
+	if s, ok := m.serverByID(id); ok && s.Kind == "mcp" {
+		return m.syncServer(id, moveNote, before)
+	}
 	return m.mutate("test:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		s, err := api.GetServer(ctx, id)
 		if err != nil {
@@ -412,16 +459,38 @@ func (m *Model) testServerFrom(id, moveNote string, before bucket) tea.Cmd {
 	}, func(m *Model, v any, err error) tea.Cmd {
 		if err != nil {
 			m.flash(moveNote+"Check failed: "+errText(err)+" · t retries", true)
-			return tea.Batch(m.fetchSlot(slotRegistry))
+			return m.fetchSlot(slotRegistry)
 		}
 		chk := v.(apitypes.ConnectionCheck)
-		text := moveNote + "Connection " + sanitizeLine(cmp(chk.Status, "ok"))
+		text := moveNote + "Re-saved and tested · connection " + sanitizeLine(cmp(chk.Status, "ok"))
 		if chk.ToolCount > 0 {
 			text += fmt.Sprintf(" · %d tools", chk.ToolCount)
 		}
 		m.flash(text, chk.Status == "error")
 		m.sv.moved, m.sv.movedFrom = id, before
-		return tea.Batch(m.fetchSlot(slotRegistry))
+		return m.fetchSlot(slotRegistry)
+	})
+}
+
+func (m *Model) syncServer(id, moveNote string, before bucket) tea.Cmd {
+	return m.mutate("test:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
+		return api.SyncServer(ctx, id)
+	}, func(m *Model, v any, err error) tea.Cmd {
+		if m.sv.synced == nil {
+			m.sv.synced = map[string]apitypes.ConnectionCheck{}
+		}
+		if err != nil {
+			if !isTransportError(err) {
+				m.sv.synced[id] = apitypes.ConnectionCheck{Status: "error", Message: "Tool sync failed", Detail: errText(err), CheckedAt: m.now()}
+			}
+			m.flash(moveNote+"Sync failed: "+errText(err)+" · t retries", true)
+			return m.fetchSlot(slotRegistry)
+		}
+		n := v.(int)
+		m.sv.synced[id] = apitypes.ConnectionCheck{Status: "ok", Message: "Tools synced", ToolCount: n, CheckedAt: m.now()}
+		m.flash(moveNote+fmt.Sprintf("Connection ok · %d tools synced", n), false)
+		m.sv.moved, m.sv.movedFrom = id, before
+		return m.fetchSlot(slotRegistry)
 	})
 }
 

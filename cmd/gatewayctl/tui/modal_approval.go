@@ -22,7 +22,10 @@ type approvalModal struct {
 	note        textinput.Model
 	submitting  bool
 	reconciling bool
-	err         string
+	// uncertain: a decision may have been recorded but the authoritative
+	// record could not be read back. Nothing is enabled until it is.
+	uncertain bool
+	err       string
 }
 
 type approvalReconciledMsg struct {
@@ -61,7 +64,17 @@ func (a *approvalModal) verb() string {
 
 func (a *approvalModal) actionable(m *Model) bool {
 	_, expired := ttlLabel(a.approval.PendingExpiresAt, m.now())
-	return a.approval.Status == "pending" && !expired && !a.submitting && !a.reconciling
+	return a.approval.Status == "pending" && !expired && !a.submitting && !a.reconciling && !a.uncertain
+}
+
+// readBack reads the authoritative approval record.
+func (a *approvalModal) readBack(m *Model) tea.Cmd {
+	a.reconciling = true
+	id, mid, api, ctx := a.approval.ID, a.mid, m.api, m.ctx
+	return func() tea.Msg {
+		got, err := api.GetApproval(ctx, id)
+		return approvalReconciledMsg{mid: mid, approval: got, err: err}
+	}
 }
 
 func (a *approvalModal) Update(m *Model, msg tea.Msg) tea.Cmd {
@@ -69,9 +82,12 @@ func (a *approvalModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 	case approvalReconciledMsg:
 		a.reconciling = false
 		if msg.err != nil {
-			a.err = "Could not read the approval back: " + errText(msg.err)
+			// The earlier decision may have been recorded: stay disabled.
+			a.uncertain = true
+			a.err = "Could not read the approval back: " + errText(msg.err) + " — ctrl+r reads it again"
 			return nil
 		}
+		a.uncertain = false
 		a.approval = msg.approval
 		m.upsertApproval(msg.approval)
 		return nil
@@ -80,6 +96,12 @@ func (a *approvalModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 		case tea.KeyEsc:
 			m.closeModal()
 			return tea.Batch(m.fetchSlot(slotApprovals), m.fetchSlot(slotEvents))
+		case tea.KeyCtrlR:
+			if a.uncertain && !a.reconciling {
+				a.err = ""
+				return a.readBack(m)
+			}
+			return nil
 		case tea.KeyEnter:
 			return a.submit(m)
 		case tea.KeyTab, tea.KeyShiftTab:
@@ -102,10 +124,9 @@ func (a *approvalModal) submit(m *Model) tea.Cmd {
 	if !a.actionable(m) {
 		return nil
 	}
-	a.submitting, a.err = true, ""
 	id, approve, mid := a.approval.ID, a.approve, a.mid
 	req := apitypes.ApprovalDecisionRequest{Note: strings.TrimSpace(a.note.Value())}
-	return m.mutate("approval:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
+	cmd := m.mutate("approval:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		if approve {
 			return api.Approve(ctx, id, req)
 		}
@@ -136,13 +157,12 @@ func (a *approvalModal) submit(m *Model) tea.Cmd {
 		default:
 			cur.err = "No confirmation (" + errText(err) + ") — reading the current state before retrying"
 		}
-		cur.reconciling = true
-		api, ctx := m.api, m.ctx
-		return tea.Batch(refresh, func() tea.Msg {
-			got, gerr := api.GetApproval(ctx, id)
-			return approvalReconciledMsg{mid: mid, approval: got, err: gerr}
-		})
+		return tea.Batch(refresh, cur.readBack(m))
 	})
+	if cmd != nil {
+		a.submitting, a.err = true, ""
+	}
+	return cmd
 }
 
 // upsertApproval replaces an approval in the snapshot by ID.
@@ -217,5 +237,8 @@ func (a *approvalModal) View(m *Model, w, _ int) []string {
 		verb = t.Faint.Render(verb + " (disabled)")
 	}
 	footer := m.keyHints("enter", verb, "tab", "approve/deny", "esc", "cancel")
+	if a.uncertain {
+		footer = m.keyHints("ctrl+r", "read the approval again", "esc", "close")
+	}
 	return m.modalBox(a.verb()+" "+target, body, footer, w)
 }

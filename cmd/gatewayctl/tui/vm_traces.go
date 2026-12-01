@@ -195,7 +195,8 @@ func traceVerb(kind string) string {
 	case "agent", "agent_tool":
 		return "Connect"
 	}
-	return kind
+	// An unknown kind is upstream text like any other.
+	return sanitizeLine(kind)
 }
 
 func fmtMS(ms int64) string {

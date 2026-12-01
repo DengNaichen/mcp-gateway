@@ -55,6 +55,9 @@ type fakeGateway struct {
 	override    map[string]http.HandlerFunc
 	srv         *httptest.Server
 	checkResult func(id string) apitypes.ConnectionCheck
+	// late is returned by the first follow page: events committed after
+	// the follow cursor was captured, whatever their timestamps.
+	late []apitypes.Event
 }
 
 var fixedNow = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
@@ -264,6 +267,14 @@ func (g *fakeGateway) routes() http.Handler {
 		g.checks[s.ID] = chk
 		writeJSON(w, 200, chk)
 	})
+	h("POST /api/servers/{id}/sync", func(w http.ResponseWriter, r *http.Request) {
+		chk := g.checkResult(r.PathValue("id"))
+		if chk.Status == "error" {
+			writeErr(w, 502, chk.Message, "upstream_error")
+			return
+		}
+		writeJSON(w, 200, apitypes.SyncServerResult{Imported: chk.ToolCount})
+	})
 	h("GET /api/servers/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, g.creds[r.PathValue("id")])
 	})
@@ -346,8 +357,16 @@ func (g *fakeGateway) routes() http.Handler {
 	h("POST /api/approvals/{id}/approve", decide("approved"))
 	h("POST /api/approvals/{id}/deny", decide("denied"))
 	h("GET /api/events/query", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("after") != "" {
-			writeJSON(w, 200, apitypes.EventPage{Items: []apitypes.Event{}, NextCursor: r.URL.Query().Get("after")})
+		switch after := r.URL.Query().Get("after"); after {
+		case "":
+		case followHead:
+			writeJSON(w, 200, apitypes.EventPage{Items: []apitypes.Event{}, NextCursor: "c-head"})
+			return
+		case "c-head":
+			writeJSON(w, 200, apitypes.EventPage{Items: append([]apitypes.Event{}, g.late...), NextCursor: "c-1"})
+			return
+		default:
+			writeJSON(w, 200, apitypes.EventPage{Items: []apitypes.Event{}, NextCursor: after})
 			return
 		}
 		writeJSON(w, 200, apitypes.EventPage{Items: g.events})
@@ -410,6 +429,18 @@ func (g *fakeGateway) routes() http.Handler {
 		g.profiles.ActiveID = id
 		writeJSON(w, 200, g.profiles.Items[slices.IndexFunc(g.profiles.Items, func(p apitypes.ModelProfile) bool { return p.ID == id })])
 	})
+	h("PUT /api/model-profiles", func(w http.ResponseWriter, r *http.Request) {
+		var req apitypes.SaveModelProfileRequest
+		decode(r, &req)
+		for i := range g.profiles.Items {
+			if g.profiles.Items[i].ID == req.ID {
+				g.profiles.Items[i].BaseURL, g.profiles.Items[i].Model = req.BaseURL, req.Model
+				writeJSON(w, 200, g.profiles.Items[i])
+				return
+			}
+		}
+		writeJSON(w, 200, req.ModelProfile)
+	})
 	h("POST /api/model/ping", func(w http.ResponseWriter, r *http.Request) {
 		var req apitypes.PingModelRequest
 		decode(r, &req)
@@ -452,6 +483,8 @@ type harnessOpts struct {
 	w, h int
 	mono bool
 	dark bool
+	// token is the management token the client sends.
+	token string
 }
 
 func newHarness(t *testing.T, g *fakeGateway, o harnessOpts) *harness {
@@ -463,8 +496,8 @@ func newHarness(t *testing.T, g *fakeGateway, o harnessOpts) *harness {
 	r := lipgloss.NewRenderer(io.Discard)
 	r.SetColorProfile(termenv.TrueColor)
 	theme := NewTheme(r, o.dark || !o.mono, o.mono)
-	client := apiclient.New(g.srv.URL)
-	m := New(context.Background(), NewAPI(client), theme, Options{
+	client := apiclient.New(g.srv.URL, apiclient.WithToken(o.token))
+	m := New(context.Background(), NewAPI(client, o.token), theme, Options{
 		DisplayURL: g.srv.URL,
 		Getenv:     func(k string) string { return hs.env[k] },
 		Now:        func() time.Time { return hs.clock },

@@ -5,6 +5,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -65,7 +66,6 @@ type Model struct {
 	focus         [viewCount]int
 	zoom          bool
 	help          bool
-	pushed        bool // narrow layout: detail pushed over the list
 	chord         bool
 
 	filtering  bool
@@ -75,9 +75,15 @@ type Model struct {
 
 	modal    modal
 	modalSeq int
+	// modalClosed asks Update to refresh the visible view once: background
+	// reads pause while a dialog is open.
+	modalClosed bool
 
-	data  snapshot
-	conn  connState
+	data snapshot
+	conn connState
+	// epoch counts gateway instances and data identities seen. Reads and
+	// writes carry it, and a completion from an older epoch is dropped
+	// before any callback runs.
 	epoch int
 
 	seq       map[slot]uint64
@@ -139,7 +145,7 @@ func (m *Model) allTurns() ([]traceTurn, int) {
 
 // services evaluates readiness for every non-demo service.
 func (m *Model) services() [bucketCount][]serviceRow {
-	return triage(m.data.servers, m.data.tools, m.data.setup, m.data.creds, m.invokes())
+	return triage(m.data.servers, m.data.tools, m.setupWithSyncs(), m.data.creds, m.invokes())
 }
 
 // snapshot is the last good data per resource. It survives a disconnect so
@@ -188,8 +194,8 @@ func New(ctx context.Context, api GatewayAPI, theme *Theme, opts Options) *Model
 	}
 	m.data.creds = map[string]apitypes.ServerCredentials{}
 	m.data.loaded = map[slot]bool{}
-	m.tr.collapsed = map[string]bool{}
-	m.tr.compress = true
+	m.tr = newTracesState()
+	m.md = newModelsState()
 	return m
 }
 
@@ -208,56 +214,88 @@ func tickCmd() tea.Cmd {
 }
 
 // Update routes messages: results by slot and sequence, keys through the
-// modal → filter → browse layers.
+// modal → filter → browse layers. Closing a dialog refreshes the visible
+// view once.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	cmd := m.update(msg)
+	if m.modalClosed {
+		m.modalClosed = false
+		if m.modal == nil {
+			cmd = tea.Batch(cmd, m.refreshAfterModal())
+		}
+	}
+	return m, cmd
+}
+
+func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		if m.width >= 80 {
-			m.pushed = false
-		}
-		return m, nil
+		m.clampScrolls()
+		return nil
 	case tickMsg:
 		cmds := []tea.Cmd{m.tick(), m.pollDue()}
 		if m.modal != nil {
 			cmds = append(cmds, m.modal.Update(m, msg))
 		}
 		cmds = append(cmds, m.au.reconcileExpired(m))
-		return m, tea.Batch(cmds...)
+		return tea.Batch(cmds...)
 	case resultMsg:
 		m.pinSelections()
-		return m, m.applyResult(msg)
+		return m.applyResult(msg)
 	case mutationMsg:
+		if msg.epoch != m.epoch {
+			// Issued against a gateway instance or data set that is gone:
+			// its target may now name something else.
+			return nil
+		}
 		m.pinSelections()
 		delete(m.busy, msg.key)
 		if isTransportError(msg.err) {
 			m.markDown()
 		}
 		if msg.done == nil {
-			return m, nil
+			return nil
 		}
-		return m, msg.done(m, msg.val, msg.err)
+		return msg.done(m, msg.val, msg.err)
 	case modalMsg:
 		if m.modal != nil && msg.modalID() == m.modal.id() {
-			return m, m.modal.Update(m, msg)
+			return m.modal.Update(m, msg)
 		}
-		return m, nil
+		return nil
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
 		if len(m.busy) == 0 && m.modal == nil {
-			return m, nil
+			return nil
 		}
-		return m, cmd
+		return cmd
 	case tea.KeyMsg:
-		return m, m.handleKey(msg)
+		return m.handleKey(msg)
 	}
-	return m, nil
+	return nil
+}
+
+// tooSmall reports that only the size hint is on screen.
+func (m *Model) tooSmall() bool { return m.width < 60 || m.height < 16 }
+
+// pushed reports the narrow layout showing the detail pane over the list.
+// It follows focus, so input always goes to the pane on screen.
+func (m *Model) pushed() bool {
+	return layoutFor(m.width) == layoutNarrow && m.focus[m.view] == 1
 }
 
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if key.Matches(msg, m.keys.ForceQuit) {
 		return tea.Quit
+	}
+	if m.tooSmall() {
+		// Nothing but the size hint is visible: no key may act on a view or
+		// a dialog the operator cannot see.
+		if key.Matches(msg, m.keys.Quit) {
+			return tea.Quit
+		}
+		return nil
 	}
 	if m.modal != nil {
 		return m.modal.Update(m, msg)
@@ -316,25 +354,19 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.filter.Focus()
 	case key.Matches(msg, m.keys.NextPane, m.keys.PrevPane):
 		m.focus[m.view] = 1 - min(m.focus[m.view], 1)
-		if m.width < 80 {
-			m.pushed = m.focus[m.view] == 1
-		}
 		return nil
 	}
 	return m.viewKey(msg)
 }
 
-// back peels one layer: help, zoom, a cross-view jump, a pushed detail,
-// detail focus. It never quits.
+// back peels one layer: help, zoom, a cross-view jump, detail focus (a
+// pushed detail in the narrow layout). It never quits.
 func (m *Model) back() {
 	switch {
 	case m.zoom:
 		m.zoom = false
 	case m.jump != nil && m.jump.target == m.view:
 		m.restoreJump()
-	case m.pushed:
-		m.pushed = false
-		m.focus[m.view] = 0
 	case m.focus[m.view] != 0:
 		m.focus[m.view] = 0
 	case m.view == viewTraces || m.view == viewAudit || m.view == viewScopes:
@@ -365,7 +397,7 @@ func (m *Model) switchView(v viewID) tea.Cmd {
 	if v == m.view {
 		return nil
 	}
-	m.view, m.pushed, m.zoom = v, false, false
+	m.view, m.zoom = v, false
 	return m.enterView()
 }
 
@@ -430,23 +462,27 @@ func (m *Model) fetch(s slot, fn func(ctx context.Context, api GatewayAPI) (any,
 }
 
 type mutationMsg struct {
-	key  string
-	val  any
-	err  error
-	done func(m *Model, val any, err error) tea.Cmd
+	key   string
+	epoch int
+	val   any
+	err   error
+	done  func(m *Model, val any, err error) tea.Cmd
 }
 
 // mutate runs one write. key deduplicates: while a write to the same target
-// is in flight, a repeated keypress does nothing.
+// is in flight, a repeated keypress does nothing. A nil result means the
+// write was refused (duplicate or disconnected): callers lock a form or wipe
+// a draft only after mutate accepted the write. done runs only if the
+// gateway instance and data identity are still those the write targeted.
 func (m *Model) mutate(k string, fn func(ctx context.Context, api GatewayAPI) (any, error), done func(m *Model, val any, err error) tea.Cmd) tea.Cmd {
 	if m.busy[k] || !m.guardWrite() {
 		return nil
 	}
 	m.busy[k] = true
-	ctx, api := m.ctx, m.api
+	ctx, api, epoch := m.ctx, m.api, m.epoch
 	return tea.Batch(func() tea.Msg {
 		v, err := fn(ctx, api)
-		return mutationMsg{key: k, val: v, err: err, done: done}
+		return mutationMsg{key: k, epoch: epoch, val: v, err: err, done: done}
 	}, m.spinner.Tick)
 }
 
@@ -466,9 +502,19 @@ type modalBase struct{ mid int }
 
 func (b modalBase) id() int { return b.mid }
 
+// openModal shows a dialog. Background reads already in flight are
+// dropped, so no list shifts under it; closing it refreshes the view.
 func (m *Model) openModal(build func(id int) modal) tea.Cmd {
 	if m.modal != nil {
 		m.modal.close()
+	}
+	for s, cancel := range m.cancels {
+		// Liveness keeps running; a single event read by ID is not a list.
+		if s != slotHealth && s != slotEvent && m.inflight[s] {
+			cancel()
+			m.seq[s]++
+			m.inflight[s] = false
+		}
 	}
 	m.modalSeq++
 	m.modal = build(m.modalSeq)
@@ -480,6 +526,7 @@ func (m *Model) closeModal() {
 	if m.modal != nil {
 		m.modal.close()
 		m.modal = nil
+		m.modalClosed = true
 	}
 }
 
@@ -499,7 +546,7 @@ func (m *Model) View() string {
 	if banner := m.bannerLine(w); banner != "" {
 		lines = append(lines, banner)
 	}
-	bodyH := h - len(lines) - 1
+	bodyH := m.bodyHeight()
 	body := block(m.renderBody(w, bodyH), w, bodyH)
 	if m.help {
 		body = overlay(body, m.helpBox(w, bodyH), w, m.reset())
@@ -520,6 +567,15 @@ func (m *Model) View() string {
 		}
 	}
 	return strings.Join(lines[:min(len(lines), h)], "\n")
+}
+
+// bodyHeight is the height between the top bar (and banner) and the footer.
+func (m *Model) bodyHeight() int {
+	h := m.height - 3
+	if m.bannerLine(m.width) != "" {
+		h--
+	}
+	return h
 }
 
 func (m *Model) reset() string {
@@ -687,17 +743,35 @@ func (m *Model) masterDetail(w, h int, master func(w, h int) []string, detail fu
 		return detail(w, h)
 	}
 	if layoutFor(w) == layoutNarrow {
-		if m.pushed {
+		if m.pushed() {
 			return append([]string{m.theme.Faint.Render("← esc back")}, detail(w, h-1)...)
 		}
 		return master(w, h)
 	}
-	lw, rw := splitWidths(w)
+	lw, rw := paneWidths(w)
+	return m.hsplit(master(lw, h), detail(rw, h), lw, rw, h)
+}
+
+// paneWidths splits a medium or wide body into list and detail widths.
+func paneWidths(w int) (lw, rw int) {
 	if layoutFor(w) == layoutMedium {
 		lw = min(max(34, w*2/5), 44)
-		rw = w - lw - 3
+		return lw, w - lw - 3
 	}
-	return m.hsplit(master(lw, h), detail(rw, h), lw, rw, h)
+	return splitWidths(w)
+}
+
+// detailSize is the size masterDetail gives the detail pane of a body of
+// height h at the current terminal width.
+func (m *Model) detailSize(h int) (int, int) {
+	switch {
+	case m.zoom:
+		return m.width, h
+	case layoutFor(m.width) == layoutNarrow:
+		return m.width, h - 1
+	}
+	_, rw := paneWidths(m.width)
+	return rw, h
 }
 
 // ---- selection by resource ID ----
@@ -780,11 +854,17 @@ func matchesFilter(filter string, fields ...string) bool {
 // Run starts the console on the given terminal streams and blocks until the
 // operator quits or ctx is cancelled. The terminal is restored on every exit
 // path, including a panic in Update or View.
+//
+// ctx is the only shutdown signal: the caller owns SIGINT/SIGTERM handling
+// and cancels ctx, so Bubble Tea installs no signal handler of its own.
+// Every exit path, Ctrl+C and cancellation included, wipes the open
+// dialog's secret draft.
 func Run(ctx context.Context, api GatewayAPI, in io.Reader, out io.Writer, theme *Theme, opts Options) (err error) {
 	m := New(ctx, api, theme, opts)
-	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithAltScreen())
+	defer m.closeModal()
+	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithInput(in), tea.WithOutput(out), tea.WithAltScreen())
 	_, err = p.Run()
-	if err == tea.ErrProgramKilled && ctx.Err() != nil {
+	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil && !errors.Is(err, tea.ErrProgramPanic) {
 		return nil
 	}
 	return err

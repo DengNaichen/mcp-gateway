@@ -18,17 +18,21 @@ const themeQueryTimeout = 80 * time.Millisecond
 
 // detectDarkBackground asks the terminal for its background color (OSC 11)
 // followed by a primary device attributes request (DA1) that every terminal
-// answers, so a terminal that ignores OSC 11 ends the wait early.
+// answers, so a terminal that ignores OSC 11 ends the wait early. The whole
+// exchange, the query write included, is bounded by themeQueryTimeout: the
+// terminal is opened non-blocking, so a stalled terminal cannot hold the
+// write. The caller handles SIGINT/SIGTERM before this runs, so the termios
+// restore below always happens.
 func detectDarkBackground(*os.File) bool {
 	if t := os.Getenv("TERM"); strings.HasPrefix(t, "screen") || strings.HasPrefix(t, "tmux") || t == "dumb" {
 		return true
 	}
-	tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	deadline := time.Now().Add(themeQueryTimeout)
+	fd, err := unix.Open("/dev/tty", unix.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return true
 	}
-	defer func() { _ = tty.Close() }()
-	fd := int(tty.Fd()) //nolint:gosec // a file descriptor always fits in int
+	defer func() { _ = unix.Close(fd) }()
 	old, err := unix.IoctlGetTermios(fd, ioctlGetTermios)
 	if err != nil {
 		return true
@@ -40,17 +44,42 @@ func detectDarkBackground(*os.File) bool {
 		return true
 	}
 	defer func() { _ = unix.IoctlSetTermios(fd, ioctlSetTermios, old) }()
-	if _, err := tty.WriteString("\x1b]11;?\x07\x1b[c"); err != nil {
+	if !writeAll(fd, []byte("\x1b]11;?\x07\x1b[c"), deadline) {
 		return true
 	}
-	if dark, ok := parseBackgroundReply(readReply(fd, themeQueryTimeout)); ok {
+	if dark, ok := parseBackgroundReply(readReply(fd, deadline)); ok {
 		return dark
 	}
 	return true
 }
 
-func readReply(fd int, timeout time.Duration) string {
-	deadline := time.Now().Add(timeout)
+// writeAll writes b to the non-blocking fd, waiting for room no later than
+// deadline.
+func writeAll(fd int, b []byte, deadline time.Time) bool {
+	for len(b) > 0 {
+		n, err := unix.Write(fd, b)
+		if n > 0 {
+			b = b[n:]
+		}
+		switch {
+		case err == nil || err == unix.EINTR:
+			continue
+		case err != unix.EAGAIN:
+			return false
+		}
+		left := time.Until(deadline)
+		if left <= 0 {
+			return false
+		}
+		fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLOUT}} //nolint:gosec // fd from unix.Open
+		if _, err := unix.Poll(fds, int(left/time.Millisecond)+1); err != nil && err != unix.EINTR {
+			return false
+		}
+	}
+	return true
+}
+
+func readReply(fd int, deadline time.Time) string {
 	var buf []byte
 	tmp := make([]byte, 256)
 	for !replyComplete(buf) {
@@ -69,6 +98,9 @@ func readReply(fd int, timeout time.Duration) string {
 		r, err := unix.Read(fd, tmp)
 		if r > 0 {
 			buf = append(buf, tmp[:r]...)
+		}
+		if err == unix.EAGAIN || err == unix.EINTR {
+			continue
 		}
 		if err != nil || r <= 0 {
 			break

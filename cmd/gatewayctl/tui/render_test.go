@@ -112,12 +112,12 @@ func TestNarrowLayoutPushesDetailAndPops(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 70, h: 20})
 	hs.keys("2", "home", "enter")
-	if !hs.m.pushed || !strings.Contains(stripANSI(hs.view()), "esc back") {
+	if !hs.m.pushed() || !strings.Contains(stripANSI(hs.view()), "esc back") {
 		t.Fatal("enter pushes the detail on narrow terminals")
 	}
 	checkFrame(t, "narrow-detail", hs.view(), 70, 20, false)
 	hs.keys("esc")
-	if hs.m.pushed || hs.m.sv.sel != "github" {
+	if hs.m.pushed() || hs.m.sv.sel != "github" {
 		t.Fatal("esc pops back to the same row")
 	}
 }

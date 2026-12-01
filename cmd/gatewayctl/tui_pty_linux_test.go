@@ -145,3 +145,51 @@ func TestTUICtrlCRestoresTerminal(t *testing.T) {
 		t.Fatalf("ctrl+c left the terminal in the alternate screen or with a hidden cursor: %q", out[max(0, len(out)-200):])
 	}
 }
+
+// exitedCleanly reports a child that returned from main rather than being
+// killed by a signal it did not handle.
+func exitedCleanly(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		t.Fatalf("gatewayctl was killed by %v instead of shutting down", ws.Signal())
+	}
+}
+
+// TestTUISIGTERMRestoresTerminal: SIGTERM after the first frame cancels the
+// console through its one signal owner and the terminal is restored; Bubble
+// Tea's own handler must not race the exiting event loop.
+func TestTUISIGTERMRestoresTerminal(t *testing.T) {
+	for i := 0; i < 3; i++ {
+		run, _ := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-no-color")
+		run.waitFor(t, "Request pulse", 3*time.Second)
+		if err := run.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		waitExit(t, run.cmd, 3*time.Second)
+		exitedCleanly(t, run.cmd)
+		out := run.output()
+		if bytes.LastIndex(out, []byte("\x1b[?1049l")) < bytes.LastIndex(out, []byte("\x1b[?1049h")) || bytes.LastIndex(out, []byte("\x1b[?25h")) < bytes.LastIndex(out, []byte("\x1b[?25l")) {
+			t.Fatalf("SIGTERM left the alternate screen or a hidden cursor: %q", out[max(0, len(out)-200):])
+		}
+	}
+}
+
+// TestTUISIGINTDuringThemeProbeRestoresTermios: the auto-theme probe turns
+// off echo and canonical input; a SIGINT while it waits for the terminal
+// must not exit with them still off.
+func TestTUISIGINTDuringThemeProbeRestoresTermios(t *testing.T) {
+	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-theme", "auto")
+	run.waitFor(t, "\x1b]11;?", 3*time.Second)
+	if err := run.cmd.Process.Signal(syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	waitExit(t, run.cmd, 3*time.Second)
+	exitedCleanly(t, run.cmd)
+	tio, err := unix.IoctlGetTermios(int(master.Fd()), unix.TCGETS) //nolint:gosec // fd fits in int
+	if err != nil {
+		t.Skipf("read termios: %v", err)
+	}
+	if tio.Lflag&(unix.ECHO|unix.ICANON) != unix.ECHO|unix.ICANON {
+		t.Fatalf("termios left with lflag %#x: echo or canonical input still off", tio.Lflag)
+	}
+}

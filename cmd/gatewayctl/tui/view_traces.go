@@ -41,7 +41,7 @@ func (m *Model) restoreJump() {
 		m.filters[viewTraces], m.tr.sel, m.tr.row, m.tr.collapsed = j.trFilter, j.trSel, j.trRow, j.trCollapsed
 	}
 	m.focus[j.target] = 0
-	m.view, m.pushed = j.from, false
+	m.view = j.from
 }
 
 func (m *Model) viewBack() {
@@ -105,7 +105,7 @@ func (m *Model) viewTraces(w, h int) []string {
 	switch {
 	case m.zoom && m.focus[viewTraces] == 0:
 		return m.turnList(w, h, turns, ungrouped)
-	case m.zoom, layoutFor(w) == layoutNarrow && m.pushed:
+	case m.zoom, m.pushed():
 		return m.turnDetail(w, h)
 	case layoutFor(w) == layoutNarrow:
 		return m.turnList(w, h, turns, ungrouped)
@@ -388,7 +388,6 @@ func (m *Model) tracesKey(msg tea.KeyMsg) tea.Cmd {
 	if !inRows {
 		if msg.String() == "enter" || msg.String() == "l" || msg.String() == "right" {
 			m.focus[viewTraces] = 1
-			m.pushed = m.width < 80
 		}
 		return nil
 	}
@@ -414,7 +413,6 @@ func (m *Model) tracesKey(msg tea.KeyMsg) tea.Cmd {
 			m.tr.collapsed[r.span.ID] = true
 		default:
 			m.focus[viewTraces] = 0
-			m.pushed = false
 		}
 	case "e":
 		if r.gap {
@@ -446,7 +444,7 @@ func (m *Model) openTurn(ev apitypes.Event, spanID string) tea.Cmd {
 	m.tr.sel = req.Trace.Group
 	m.tr.row = cmp(spanID, req.Trace.Root.ID)
 	delete(m.tr.collapsed, req.Trace.Root.ID)
-	m.view, m.focus[viewTraces], m.pushed = viewTraces, 1, m.width < 80
+	m.view, m.focus[viewTraces] = viewTraces, 1
 	return m.enterView()
 }
 
@@ -456,4 +454,8 @@ func cloneMap(in map[string]bool) map[string]bool {
 		out[k] = v
 	}
 	return out
+}
+
+func newTracesState() tracesState {
+	return tracesState{collapsed: map[string]bool{}, compress: true}
 }

@@ -327,7 +327,7 @@ func evaluateReadiness(s apitypes.Server, tools []apitypes.Tool, check apitypes.
 			r.Summary = fmt.Sprintf("Missing %s · %s failed", joined, fail.ToolID)
 		}
 		if creds != nil && creds.OAuthUpgrade != nil {
-			r.AlertDetail += " Or switch to " + creds.OAuthUpgrade.Title + " (" + creds.OAuthUpgrade.Endpoint + ") with OAuth."
+			r.AlertDetail += " Or switch to " + creds.OAuthUpgrade.Title + " (" + safeEndpoint(creds.OAuthUpgrade.Endpoint) + ") with OAuth."
 		}
 		r.CheckLabel = "Not checked"
 		if hasCheck {

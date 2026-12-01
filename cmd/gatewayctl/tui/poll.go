@@ -133,6 +133,21 @@ func (m *Model) refreshAll() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// refreshAfterModal reloads the view's resources once a dialog closes:
+// reads paused (and in-flight ones were dropped) while it was open.
+func (m *Model) refreshAfterModal() tea.Cmd {
+	if m.conn.down {
+		return nil
+	}
+	var cmds []tea.Cmd
+	for _, s := range viewSlots(m.view) {
+		if !m.inflight[s] {
+			cmds = append(cmds, m.fetchSlot(s))
+		}
+	}
+	return tea.Batch(cmds...)
+}
+
 // refreshVisible is r: retry now while disconnected, else reload the view.
 func (m *Model) refreshVisible() tea.Cmd {
 	if m.conn.down {
@@ -171,7 +186,13 @@ type registryVal struct {
 type eventsVal struct {
 	page        apitypes.EventPage
 	incremental bool
+	// head is the gateway's follow cursor captured before the history read.
+	head string
 }
+
+// followHead is a timestamp after the whole log: the gateway answers with
+// an empty page whose NextCursor is its current commit position.
+const followHead = "9999-12-31T23:59:59Z"
 
 type scopesVal struct {
 	scopes   apitypes.ScopeOverview
@@ -213,8 +234,19 @@ func (m *Model) fetchSlot(s slot) tea.Cmd {
 		cursor := m.data.cursor
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) {
 			if cursor == "" {
+				// Capture the commit position before reading history, so an
+				// event committed while history loads is still followed;
+				// starting after the newest displayed timestamp could skip
+				// it, and the local clock is not the gateway's.
+				head, err := api.QueryEvents(ctx, apitypes.EventFilter{After: followHead, Limit: 1})
+				if err != nil {
+					return nil, err
+				}
+				if head.NextCursor == "" {
+					return nil, errors.New("gateway did not return a follow cursor")
+				}
 				page, err := api.QueryEvents(ctx, apitypes.EventFilter{Limit: 300})
-				return eventsVal{page: page}, err
+				return eventsVal{page: page, head: head.NextCursor}, err
 			}
 			page, err := api.QueryEvents(ctx, apitypes.EventFilter{After: cursor, Limit: 200})
 			return eventsVal{page: page, incremental: true}, err
@@ -367,12 +399,10 @@ func (m *Model) applyEvents(v eventsVal) tea.Cmd {
 	page := v.page
 	if !v.incremental {
 		m.setEvents(page.Items)
-		switch {
-		case len(page.Items) > 0:
-			m.data.cursor = apiclient.EventCursor(page.Items[0])
-		default:
-			m.data.cursor = m.now().UTC().Format(time.RFC3339Nano)
-		}
+		// Events committed between the head capture and the history read
+		// come back once more in the first follow page; the merge below
+		// drops them by ID.
+		m.data.cursor = v.head
 		return nil
 	}
 	if page.NextCursor != "" {
@@ -416,9 +446,11 @@ func (m *Model) applyHealth(h apitypes.Health) tea.Cmd {
 	m.conn.ok, m.conn.down, m.conn.failures = true, false, 0
 	m.data.health = h
 	m.conn.instanceID, m.conn.dataIdentity = h.InstanceID, h.DataIdentity
+	restarted := prev != "" && h.InstanceID != prev
+	newData := prevData != "" && h.DataIdentity != prevData
 	var cmds []tea.Cmd
-	if prev != "" && h.InstanceID != prev {
-		m.onRestart(prevData != "" && h.DataIdentity != prevData)
+	if restarted || newData {
+		m.onRestart(restarted, newData)
 		cmds = append(cmds, m.refreshAll())
 	} else if wasDown {
 		m.flash("Reconnected", false)
@@ -427,30 +459,36 @@ func (m *Model) applyHealth(h apitypes.Health) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// onRestart handles a new gateway instance behind the same URL: responses
-// still in flight are dropped, OAuth sessions and decisions bound to the old
-// instance are discarded, cached readiness is invalidated. Nothing replays.
-func (m *Model) onRestart(newData bool) {
+// onRestart handles a new gateway instance or data set behind the same URL:
+// responses and writes still in flight are dropped, every open dialog (they
+// all name a target by ID: a service's credentials, an OAuth session, an
+// approval, a policy rule, a tool, a profile) is closed and its draft wiped,
+// and cached readiness is invalidated. Nothing replays.
+func (m *Model) onRestart(restarted, newData bool) {
 	m.epoch++
 	for s, cancel := range m.cancels {
 		cancel()
 		m.seq[s]++
 		m.inflight[s] = false
 	}
-	if m.modal != nil {
-		switch m.modal.(type) {
-		case *oauthModal, *approvalModal:
-			m.closeModal()
-		}
-	}
+	// Writes of the old epoch never complete here; their keys must not
+	// block the same write against the new instance.
+	m.busy = map[string]bool{}
+	m.closeModal()
 	m.data.creds = map[string]apitypes.ServerCredentials{}
 	m.data.setup = apitypes.SetupStatus{}
 	m.data.cursor = ""
 	if newData {
 		m.data = snapshot{creds: map[string]apitypes.ServerCredentials{}, loaded: map[slot]bool{}, health: m.data.health, persistent: m.data.persistent, eventsGen: m.data.eventsGen + 1}
-		m.sv, m.tl, m.sc, m.au, m.md = svcState{}, toolsState{}, scopesState{}, auditState{}, modelsState{}
-		m.tr = tracesState{collapsed: map[string]bool{}, compress: true}
+		m.sv, m.tl, m.sc, m.au = svcState{}, toolsState{}, scopesState{}, auditState{}
+		m.md = newModelsState()
+		m.tr = newTracesState()
 		m.jump = nil
+	}
+	if !restarted {
+		m.warning = "Gateway data changed: open dialogs and pending decisions from before were discarded"
+		m.flash("Gateway data changed", true)
+		return
 	}
 	m.warning = "Gateway restarted (new instance): OAuth sessions and pending decisions from before were discarded"
 	if m.data.persistent != nil && !*m.data.persistent {
