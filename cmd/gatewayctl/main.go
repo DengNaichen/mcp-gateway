@@ -73,7 +73,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		return runPluginCommand(argsLeft[1:], *endpoint, stdout)
 	}
 	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
-	token := defaultToken()
+	token := defaultToken(group)
 	if *tokenSource != "" {
 		var err error
 		source := *tokenSource
@@ -99,7 +99,12 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	return privateError(runErr, token)
 }
 
-func defaultToken() string {
+func defaultToken(group string) string {
+	switch group {
+	case "status", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance":
+	default:
+		return os.Getenv("GATEWAY_TOKEN")
+	}
 	dev := ""
 	if buildinfo.Current().Channel == "dev" {
 		dev = os.Getenv("GATEWAY_DEV_ADMIN_TOKEN")

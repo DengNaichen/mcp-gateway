@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,36 +16,42 @@ import (
 func TestGatewayAuthPrecedence(t *testing.T) {
 	var want string
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("Authorization"); got != "Bearer "+want {
-			t.Error("wrong bearer token source")
+		if r.Header.Get("Authorization") != want || r.Header.Get("X-Gateway-Admin-Token") != "" {
+			t.Errorf("unexpected token source for %s", r.URL.Path)
 		}
-		fmt.Fprint(w, `{"servers":[],"tools":[]}`)
+		fmt.Fprint(w, `{}`)
 	}))
 	defer host.Close()
 	t.Setenv("GATEWAY_URL", host.URL)
-	t.Setenv("GATEWAY_DEV_ADMIN_TOKEN", "")
 	t.Setenv("GATEWAY_TOKEN", "")
-	check := func(flags ...string) {
+	t.Setenv("GATEWAY_ADMIN_TOKEN", "generic")
+	t.Setenv("GATEWAY_DEV_ADMIN_TOKEN", "dev")
+	check := func(args string) {
 		t.Helper()
-		var out bytes.Buffer
-		if err := runWithArgs(append(flags, "list"), &out); err != nil {
+		if err := runWithArgs(append([]string{"-scope", "off"}, strings.Fields(args)...), io.Discard); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want = "generic"
-	t.Setenv("GATEWAY_ADMIN_TOKEN", want)
-	check()
-	t.Setenv("GATEWAY_DEV_ADMIN_TOKEN", "dev")
-	if buildinfo.Current().Channel == "dev" {
-		want = "dev"
+	agents := []string{"list", "search tools", "schema t", "call t", "exec -- repo view"}
+	for _, cmd := range agents {
+		check(cmd)
 	}
-	check()
-	want = "shared"
-	t.Setenv("GATEWAY_TOKEN", want)
-	check()
-	want = "explicit"
-	t.Setenv("EXPLICIT_BEARER", want)
-	check("-token", "EXPLICIT_BEARER")
+	want = "Bearer generic"
+	if buildinfo.Current().Channel == "dev" {
+		want = "Bearer dev"
+	}
+	check("auth status")
+	t.Setenv("GATEWAY_DEV_ADMIN_TOKEN", "")
+	want = "Bearer generic"
+	check("auth status")
+	t.Setenv("GATEWAY_TOKEN", "shared")
+	t.Setenv("EXPLICIT_BEARER", "explicit")
+	for _, cmd := range append(agents, "auth status") {
+		want = "Bearer shared"
+		check(cmd)
+		want = "Bearer explicit"
+		check("-token EXPLICIT_BEARER " + cmd)
+	}
 }
 func TestCallApprovalExit(t *testing.T) {
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -80,7 +80,7 @@ func (c *command) configureModel(a *action) (any, error) {
 		a.StringVar(&id, "profile", "", "Saved profile ID")
 	} else {
 		a.StringVar(&id, "id", "", "Profile ID")
-		a.StringVar(&name, "name", "", "Profile ID alias")
+		a.StringVar(&name, "name", "", "Profile ID (same as --id)")
 		a.IntVar(&maxTools, "max-tools", 4, "Maximum tools to return")
 		a.IntVar(&timeout, "timeout", 45, "Request timeout in seconds")
 		a.BoolVar(&stdin, "api-key-stdin", false, "Read the API key from stdin")

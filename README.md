@@ -225,7 +225,21 @@ http://127.0.0.1:8789/mcp
   call observability.search_error_logs > result.json
 ```
 
-Flags 放在子命令之前。`-url` 可指定网关地址，本机无认证模式的 `-actor observer` 可切换模拟身份；共享模式用 `GATEWAY_TOKEN`，客户端 actor 不改变真实身份。CLI 的 stdout 只有 JSON，方便重定向文件或用 jq 处理。
+全局参数放在子命令之前。网关地址依次取 `-url`、`GATEWAY_URL`、当前渠道的 loopback 地址。插件安装也使用这个地址生成客户端配置。Agent 命令默认使用 `GATEWAY_TOKEN`，本机无认证模式可用 `-actor observer` 切换模拟身份。需要审批时，`call` 和 `exec` 在 stdout 的 JSON 中返回 `approval_id`，退出码为 75。
+
+管理命令可查看实例状态（`status`、`auth status`），配置服务、工具、模型、作用域和策略，处理审批，或用 `events follow` 和 `traces show` 查看调用记录。运行 `gatewayctl --help` 查看命令组。管理命令在终端默认显示表格，重定向时输出 JSON，`-o json` 可强制使用 JSON。管理令牌的选择顺序见[安全模型](docs/security-model.md)。
+
+在远程主机上登录服务 OAuth 时，两步可以在不同进程中执行：
+
+```sh
+gatewayctl server oauth start my-service
+# 在浏览器打开 authorization_url，保留同一条结果里的 session_id。
+gatewayctl server oauth complete my-service --session "$session_id" --stdin
+```
+
+在 stdin 中粘贴完整回调 URL，或提交含 `code`、`state` 和可选 `iss` 的单行 JSON。也可用 `--from-env VAR` 从环境变量读取相同内容。再次执行 `start` 会替换该服务的旧会话。交互命令 `server oauth login my-service` 可直接粘贴回调 URL；如果通过 SSH 转发 loopback，请在浏览器完成回调后按回车。授权成功后默认同步工具，`--no-sync` 可跳过同步。
+
+`server import-openapi` 输出导入的工具数和实际使用的 `endpoint`。远程文档的相对服务地址以文档 URL 为基准，省略 `servers` 时采用文档所在站点的根路径。本地文档需提供绝对服务地址或 `--base-url`。
 
 `gatewayctl plugin` 与桌面端「连接客户端」共享 [`internal/clientplugin`](internal/clientplugin) 引擎（模板内嵌自 [`plugins/`](plugins)），支持为 **Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity** 6 个客户端管理官方插件与用户级 MCP 配置：
 

@@ -327,6 +327,9 @@ func (u *Service) CompleteOAuth(ctx context.Context, serverID, sessionID string,
 	select {
 	case <-a.round.delivered: // A forwarded callback or a concurrent request won.
 	default:
+		if input == (OAuthCompleteInput{}) {
+			return fault.NewDetailed(fault.Invalid, "oauth_callback_pending", "尚未收到 OAuth 回调", 0, nil)
+		}
 		out, err := input.outcome(a.redirect, a.round.state)
 		if err != nil {
 			return err

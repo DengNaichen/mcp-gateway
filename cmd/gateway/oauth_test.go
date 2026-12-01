@@ -81,6 +81,11 @@ func TestHeadlessOAuthClient(t *testing.T) {
 	t.Run("pasted callback and credential status", func(t *testing.T) {
 		result, req := start(t, "remote")
 		verifyStatus(t, false)
+		_, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID})
+		var pending *apiclient.APIError
+		if !errors.As(err, &pending) || pending.Code != "oauth_callback_pending" {
+			t.Fatalf("callback before delivery: %v", err)
+		}
 		callback := result.RedirectURL + "?" + url.Values{"code": {req.Code}, "state": {req.State}, "iss": {req.Iss}}.Encode()
 		out, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: "  " + callback + "\n"})
 		if err != nil || !out.Authorized || out.ServerID != "remote" {
