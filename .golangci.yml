@@ -251,6 +251,18 @@ linters:
         # The desktop UI talks to the backend only through the /api HTTP
         # contract. It may import the wire types, typed apiclient, and the few
         # local-only packages listed; every other internal package is backend code.
+        gatewayctl-http-contract:
+          files: ["**/cmd/gatewayctl/**"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - gatewaylab/internal/apiclient$
+            - gatewaylab/internal/apitypes$
+            - gatewaylab/internal/buildinfo$
+            - gatewaylab/internal/clientconfig$
+            - gatewaylab/internal/clientplugin$
+            - gatewaylab/internal/i18n$
+            - gatewaylab/internal/workspace$
         desktop-http-contract:
           files:
             - "**/cmd/gateway-desktop/**"

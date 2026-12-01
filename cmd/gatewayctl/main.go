@@ -1,19 +1,23 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
-	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
-	"time"
+	"syscall"
+
+	"gatewaylab/internal/apiclient"
+	"gatewaylab/internal/apitypes"
 
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
@@ -26,9 +30,19 @@ func run() error {
 }
 
 func runWithArgs(rawArgs []string, stdout io.Writer) error {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	err := execute(ctx, rawArgs, os.Stdin, stdout, os.Stderr)
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
+
+func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("gatewayctl", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	endpoint := fs.String("url", "http://"+buildinfo.DefaultAddr(), "Gateway URL")
+	endpoint := fs.String("url", cmp.Or(os.Getenv("GATEWAY_URL"), "http://"+buildinfo.DefaultAddr()), "Gateway URL")
 	actor := fs.String("actor", "developer", "Simulated policy identity")
 	args := fs.String("args", "{}", "Tool arguments as JSON")
 	fields := fs.String("fields", "", "Comma-separated response projection paths")
@@ -37,120 +51,119 @@ func runWithArgs(rawArgs []string, stdout io.Writer) error {
 	includeDemo := fs.Bool("demo", false, "Include built-in demo tools in discovery")
 	scopeMode := fs.String("scope", "auto", "Sign a scope automatically (auto) or turn signing off (off)")
 	agent := fs.String("agent", "gatewayctl", "Agent identity for scope signing")
+	tokenSource := fs.String("token", "", "Bearer token source: environment variable name or - for stdin")
+	var output string
+	fs.StringVar(&output, "o", "auto", "Output format: auto, table, json")
+	fs.StringVar(&output, "output", "auto", "Output format: auto, table, json")
 	if err := fs.Parse(rawArgs); err != nil {
-		return err
+		if errors.Is(err, flag.ErrHelp) {
+			return printHelp(stdout, fs, "")
+		}
+		return errors.New("invalid global flag (see gatewayctl --help)")
 	}
-	if fs.NArg() < 1 {
-		return fmt.Errorf("usage: gatewayctl [flags] list | search <intent> | schema <tool_id> | call <tool_id> | exec <gh arguments> | plugin <action>")
+	if fs.NArg() == 0 {
+		return errors.New("usage: gatewayctl [flags] <command> (see --help)")
 	}
-	cmdArgs := fs.Args()
-	if cmdArgs[0] == "plugin" {
-		return runPluginCommand(cmdArgs[1:], *endpoint, stdout)
+	argsLeft := fs.Args()
+	group := argsLeft[0]
+	if len(argsLeft) == 2 && (argsLeft[1] == "--help" || argsLeft[1] == "-h") {
+		return printHelp(stdout, nil, group)
 	}
-	return runGatewayCommand(cmdArgs, gatewayCommandOptions{
-		Endpoint:    *endpoint,
-		Actor:       *actor,
-		RawJSONArgs: *args,
-		Fields:      *fields,
-		ContextText: *contextText,
-		Summary:     *summary,
-		IncludeDemo: *includeDemo,
-		ScopeMode:   *scopeMode,
-		Agent:       *agent,
-	}, stdout)
+	if output != "auto" && output != "table" && output != "json" {
+		return errors.New("-o must be auto, table or json")
+	}
+	if group == "plugin" {
+		return runPluginCommand(argsLeft[1:], *endpoint, stdout)
+	}
+	c := &command{ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
+	token := defaultToken()
+	if *tokenSource != "" {
+		var err error
+		source := *tokenSource
+		if source == "-" {
+			source = ""
+		}
+		token, err = c.secret(source, false)
+		if err != nil {
+			return err
+		}
+	}
+	c.client = apiclient.New(*endpoint, apiclient.WithToken(token))
+	switch group {
+	case "exec", "list", "search", "schema", "call":
+		return c.agentCommand(argsLeft, gatewayCommandOptions{Actor: *actor, RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
+	default:
+		return c.manage(argsLeft)
+	}
+}
+
+func defaultToken() string {
+	dev := ""
+	if buildinfo.Current().Channel == "dev" {
+		dev = os.Getenv("GATEWAY_DEV_ADMIN_TOKEN")
+	}
+	return cmp.Or(os.Getenv("GATEWAY_TOKEN"), dev, os.Getenv("GATEWAY_ADMIN_TOKEN"))
 }
 
 type gatewayCommandOptions struct {
-	Endpoint    string
-	Actor       string
-	RawJSONArgs string
-	Fields      string
-	ContextText string
-	Summary     bool
-	IncludeDemo bool
-	ScopeMode   string
-	Agent       string
+	Actor, RawJSONArgs, Fields, ContextText, ScopeMode, Agent string
+	Summary, IncludeDemo                                      bool
 }
 
-func runGatewayCommand(cmdArgs []string, opts gatewayCommandOptions, stdout io.Writer) error {
-	method, path, scopeOp, toolID := http.MethodGet, "/api/catalog?actor="+url.QueryEscape(opts.Actor)+"&include_demo="+fmt.Sprint(opts.IncludeDemo), "catalog", ""
-	var payload any
-	switch cmdArgs[0] {
+func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
+	signer := func(op, id string) apiclient.CallOption {
+		return apiclient.WithScopeSigner(func(body []byte) (string, error) { return signGatewayScope(o.ScopeMode, o.Agent, op, body, id) })
+	}
+	var value any
+	var err error
+	switch args[0] {
 	case "exec":
-		return runExec(cmdArgs[1:], opts, stdout)
+		return c.runExec(args[1:], o)
 	case "list":
+		value, err = c.client.CatalogWithOptions(c.ctx, o.Actor, o.IncludeDemo, signer("catalog", ""), apiclient.WithAgent(o.Agent))
 	case "search":
-		if len(cmdArgs) < 2 {
-			return fmt.Errorf("search requires an intent")
+		if len(args) < 2 {
+			return errors.New("search requires an intent")
 		}
-		method, path, scopeOp = http.MethodPost, "/api/discover", "discover_tools"
-		payload = map[string]any{"intent": strings.Join(cmdArgs[1:], " "), "actor": opts.Actor, "context": opts.ContextText, "include_demo": opts.IncludeDemo, "summary_only": opts.Summary}
+		in := apitypes.DiscoverRequest{Intent: strings.Join(args[1:], " "), Actor: o.Actor, Context: o.ContextText, IncludeDemo: o.IncludeDemo}
+		opts := []apiclient.CallOption{signer("discover_tools", ""), apiclient.WithAgent(o.Agent)}
+		if o.Summary {
+			value, err = c.client.DiscoverSummaryWithOptions(c.ctx, in, opts...)
+		} else {
+			value, err = c.client.DiscoverWithOptions(c.ctx, in, opts...)
+		}
 	case "schema":
-		if len(cmdArgs) != 2 {
-			return fmt.Errorf("schema requires one tool id")
+		if len(args) != 2 {
+			return errors.New("schema requires one tool id")
 		}
-		toolID = cmdArgs[1]
-		path, scopeOp = "/api/tools/"+url.PathEscape(toolID)+"/schema?actor="+url.QueryEscape(opts.Actor), "get_tool_schema"
+		value, err = c.client.ToolSchemaWithOptions(c.ctx, args[1], o.Actor, signer("get_tool_schema", args[1]), apiclient.WithAgent(o.Agent))
 	case "call":
-		if len(cmdArgs) != 2 {
-			return fmt.Errorf("call requires one tool id")
+		if len(args) != 2 {
+			return errors.New("call requires one tool id")
 		}
-		var parsed map[string]any
-		if err := json.Unmarshal([]byte(opts.RawJSONArgs), &parsed); err != nil {
-			return fmt.Errorf("parse arguments: %w", err)
+		in := apitypes.InvokeRequest{Actor: o.Actor, ToolID: args[1]}
+		if err := json.Unmarshal([]byte(o.RawJSONArgs), &in.Arguments); err != nil {
+			return errors.New("invalid JSON tool arguments")
 		}
-		var projection []string
-		if opts.Fields != "" {
-			projection = strings.Split(opts.Fields, ",")
+		if o.Fields != "" {
+			in.Fields = strings.Split(o.Fields, ",")
 		}
-		method, path, scopeOp = http.MethodPost, "/api/invoke", "invoke_tool"
-		payload = map[string]any{"tool_id": cmdArgs[1], "arguments": parsed, "actor": opts.Actor, "fields": projection}
-	default:
-		return fmt.Errorf("unknown command %q", cmdArgs[0])
-	}
-	var (
-		rawBody []byte
-		body    io.Reader
-	)
-	if payload != nil {
-		b, err := json.Marshal(payload)
+		result, err := c.client.InvokeWithOptions(c.ctx, in, signer("invoke_tool", ""), apiclient.WithAgent(o.Agent))
 		if err != nil {
-			return fmt.Errorf("encode request: %w", err)
+			return err
 		}
-		rawBody = b
-		body = bytes.NewReader(b)
+		if challenge, pending := apiclient.PendingApproval(result); pending {
+			if err := writePrettyValueJSON(c.out, challenge); err != nil {
+				return err
+			}
+			return errApprovalRequired
+		}
+		value = result
 	}
-	scopeToken, err := signGatewayScope(opts.ScopeMode, opts.Agent, scopeOp, rawBody, toolID)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(method, strings.TrimRight(opts.Endpoint, "/")+path, body)
-	if err != nil {
-		return fmt.Errorf("create request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if token := os.Getenv("GATEWAY_TOKEN"); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if scopeToken != "" {
-		req.Header.Set("X-Gateway-Scope", scopeToken)
-	}
-	resp, err := (&http.Client{Timeout: 190 * time.Second}).Do(req)
-	if err != nil {
-		return fmt.Errorf("connect gateway: %w", err)
-	}
-	b, readErr := io.ReadAll(resp.Body)
-	closeErr := resp.Body.Close()
-	if readErr != nil {
-		return fmt.Errorf("read response: %w", readErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("close response: %w", closeErr)
-	}
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("http %d: %s", resp.StatusCode, b)
-	}
-	return writePrettyRawJSON(stdout, b)
+	return c.agentOutput(value)
 }
 
 func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (string, error) {

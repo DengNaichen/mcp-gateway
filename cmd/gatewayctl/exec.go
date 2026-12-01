@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,7 +16,7 @@ const approvalExitCode = 75
 
 var errApprovalRequired = errors.New("approval required")
 
-func runExec(args []string, opts gatewayCommandOptions, stdout io.Writer) error {
+func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
 	fs := flag.NewFlagSet("gatewayctl exec", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	service := fs.String("service", "gh", "Controlled GitHub CLI source ID")
@@ -65,20 +64,19 @@ func runExec(args []string, opts gatewayCommandOptions, stdout io.Writer) error 
 		return errors.New("exec -scope must be auto or off")
 	}
 
-	client := apiclient.New(opts.Endpoint, apiclient.WithToken(os.Getenv("GATEWAY_TOKEN")))
 	in := apitypes.CLIExecRequest{ServiceID: *service, SkillID: *skill, ApprovalID: *approval, Actor: opts.Actor, Argv: fs.Args()}
-	out, err := client.CLIExec(context.Background(), in, signScope)
+	out, err := c.client.CLIExec(c.ctx, in, signScope)
 	if err != nil {
 		return err
 	}
-	if out.Approval == nil || out.Status != "approval_required" && out.Status != "approval_pending" {
-		return writePrettyValueJSON(stdout, out)
+	if _, pending := apiclient.PendingApproval(out); !pending {
+		return c.agentOutput(out)
 	}
 
 	// The scope and command arguments stay with the caller. The challenge
 	// prints a retry instruction without echoing a potentially private body.
 	retry := fmt.Sprintf("Rerun the same command with -approval=%s immediately after exec, replacing any existing -approval.", out.Approval.ApprovalID)
-	err = writePrettyValueJSON(stdout, struct {
+	err = writePrettyValueJSON(c.out, struct {
 		apitypes.InvokeResult
 		ApprovalID   string `json:"approval_id"`
 		RetryCommand string `json:"retry_command"`
