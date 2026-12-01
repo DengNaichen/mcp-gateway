@@ -2,8 +2,11 @@ package apiclient
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"gatewaylab/internal/apitypes"
 )
@@ -63,20 +66,46 @@ func WithSimScope(repoKey string) CallOption {
 // invocation sends one invocation-route request. A request that carries a
 // scope token is never redirected, so the token cannot reach another host.
 func (c *Client) invocation(ctx context.Context, method, path string, q url.Values, body, out any, o callOptions) error {
+	client, path := c.invocationTarget(path, q, body != nil, o)
+	return client.doJSONWithScope(ctx, method, path, body, out, o.signScope)
+}
+
+// invocationTarget applies o to an invocation route: the client to send with
+// and the path with its query.
+func (c *Client) invocationTarget(path string, q url.Values, hasBody bool, o callOptions) (*Client, string) {
 	if o.agent != "" {
 		q.Set("agent", o.agent)
 	}
-	if o.simScope != nil && body == nil {
+	if o.simScope != nil && !hasBody {
 		q.Set("sim_scope", o.simScope.RepoKey)
 	}
 	if enc := q.Encode(); enc != "" {
 		path += "?" + enc
 	}
-	client := c
 	if o.signScope != nil {
-		client = c.direct()
+		return c.direct(), path
 	}
-	return client.doJSONWithScope(ctx, method, path, body, out, o.signScope)
+	return c, path
+}
+
+// ErrMalformedApproval reports an invocation the gateway accepted (202)
+// without a usable approval challenge. The tool did not run and there is no
+// approval to wait for, so the response is neither a result nor a challenge.
+var ErrMalformedApproval = errors.New("gateway accepted the invocation without an approval challenge")
+
+// invokeResult posts an invocation. 202 Accepted means the gateway ran
+// nothing, so it is returned only with the approval that PendingApproval
+// reports: a caller can never take an empty 202 for a completed call.
+func (c *Client) invokeResult(ctx context.Context, path string, body any, signScope func([]byte) (string, error)) (apitypes.InvokeResult, error) {
+	var out apitypes.InvokeResult
+	status, err := c.exchange(ctx, http.MethodPost, path, body, &out, signScope)
+	if err != nil {
+		return out, err
+	}
+	if status == http.StatusAccepted && (out.Approval == nil || strings.TrimSpace(out.Approval.ApprovalID) == "") {
+		return apitypes.InvokeResult{}, fmt.Errorf("%w (HTTP %d)", ErrMalformedApproval, status)
+	}
+	return out, nil
 }
 
 func catalogQuery(actor string, includeDemo bool) url.Values {
@@ -144,15 +173,15 @@ func (c *Client) DiscoverSummaryWithOptions(ctx context.Context, req apitypes.Di
 //
 // When policy requires approval the gateway answers 202 Accepted and runs
 // nothing. That is not an error: the result carries the approval challenge,
-// which PendingApproval reports.
+// which PendingApproval reports. A 202 without a challenge is
+// ErrMalformedApproval.
 func (c *Client) InvokeWithOptions(ctx context.Context, req apitypes.InvokeRequest, opts ...CallOption) (apitypes.InvokeResult, error) {
 	o := newCallOptions(opts)
 	if o.simScope != nil {
 		req.SimScope = o.simScope
 	}
-	var out apitypes.InvokeResult
-	err := c.invocation(ctx, http.MethodPost, "/invoke", url.Values{}, req, &out, o)
-	return out, err
+	client, path := c.invocationTarget("/invoke", url.Values{}, true, o)
+	return client.invokeResult(ctx, path, req, o.signScope)
 }
 
 // PendingApproval reports an invocation the gateway accepted (202) without

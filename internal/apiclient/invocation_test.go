@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"gatewaylab/internal/apitypes"
@@ -36,7 +37,13 @@ func invocationServer(t *testing.T) (*Client, *[]recordedCall) {
 				return
 			}
 			_, _ = w.Write([]byte(`{"id":"d1","status":"selected","tools":[{"id":"svc.read","input_schema":{"type":"object"},"reason":"match"}]}`))
-		case "/api/invoke":
+		case "/api/invoke", "/api/cli/exec":
+			// The request names the 202 body it wants back: "accepted:" + body.
+			if _, accepted, ok := strings.Cut(r.Header.Get("X-Test-Reply"), "accepted:"); ok {
+				w.WriteHeader(http.StatusAccepted)
+				_, _ = w.Write([]byte(accepted))
+				return
+			}
 			if bytes.Contains(body, []byte(`"tool_id":"svc.write"`)) {
 				w.WriteHeader(http.StatusAccepted)
 				_, _ = w.Write([]byte(`{"status":"approval_required","tool_id":"svc.write","approval":{"approval_id":"apv_1","expires_in":1800,"message":"wait","summary":"svc.write {}"}}`))
@@ -130,6 +137,80 @@ func TestInvokeSurfacesTheApprovalChallenge(t *testing.T) {
 		challenge, pending := PendingApproval(out)
 		if !pending || challenge.ApprovalID != "apv_1" || challenge.ExpiresIn != 1800 || out.Status != "approval_required" || out.Data != nil {
 			t.Fatalf("%s: %+v pending=%v result=%+v", name, challenge, pending, out)
+		}
+	}
+}
+
+// replyWith makes the invocation server answer 202 with body.
+type replyWith string
+
+func (body replyWith) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("X-Test-Reply", "accepted:"+string(body))
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+// A 202 says the tool did not run. Every invocation method returns it only
+// with an approval to wait for, in either of its two states; a 202 that names
+// none is an error, never a completed call.
+func TestInvokeRejectsAnAcceptedResponseWithoutAChallenge(t *testing.T) {
+	base, _ := invocationServer(t)
+	ctx := context.Background()
+	methods := map[string]func(*Client) (apitypes.InvokeResult, error){
+		"Invoke": func(c *Client) (apitypes.InvokeResult, error) {
+			return c.Invoke(ctx, apitypes.InvokeRequest{ToolID: "svc.read"})
+		},
+		"InvokeScoped": func(c *Client) (apitypes.InvokeResult, error) {
+			return c.InvokeScoped(ctx, apitypes.InvokeRequest{ToolID: "svc.read"}, &apitypes.SimScope{RepoKey: "repo-a"})
+		},
+		"InvokeWithOptions": func(c *Client) (apitypes.InvokeResult, error) {
+			return c.InvokeWithOptions(ctx, apitypes.InvokeRequest{ToolID: "svc.read"}, WithAgent("gatewayctl"))
+		},
+		"InvokeWithOptions signed": func(c *Client) (apitypes.InvokeResult, error) {
+			return c.InvokeWithOptions(ctx, apitypes.InvokeRequest{ToolID: "svc.read"}, WithScopeToken("presigned"))
+		},
+		"CLIExec": func(c *Client) (apitypes.InvokeResult, error) {
+			return c.CLIExec(ctx, apitypes.CLIExecRequest{ServiceID: "gh", Argv: []string{"pr", "list"}}, nil)
+		},
+	}
+	client := func(body string) *Client {
+		return New(base.baseURL, WithHTTPClient(&http.Client{Transport: replyWith(body)}))
+	}
+	for name, invoke := range methods {
+		for _, status := range []string{"approval_required", "approval_pending"} {
+			out, err := invoke(client(`{"status":"` + status + `","tool_id":"svc.read","approval":{"approval_id":"apv_2","expires_in":60}}`))
+			challenge, pending := PendingApproval(out)
+			if err != nil || !pending || challenge.ApprovalID != "apv_2" || out.Status != status {
+				t.Errorf("%s %s: %+v pending=%v err=%v", name, status, out, pending, err)
+			}
+		}
+		for _, body := range []string{
+			``,
+			`  `,
+			`null`,
+			`{}`,
+			`{"status":"approval_required","tool_id":"svc.read"}`,
+			`{"status":"approval_required","approval":null}`,
+			`{"status":"approval_required","approval":{}}`,
+			`{"status":"approval_pending","approval":{"approval_id":"","expires_in":60}}`,
+			`{"status":"approval_pending","approval":{"approval_id":"  ","expires_in":60}}`,
+			`{"id":"i1","tool_id":"svc.read","protocol":"http","data":{"ok":true}}`,
+		} {
+			out, err := invoke(client(body))
+			if !errors.Is(err, ErrMalformedApproval) {
+				t.Errorf("%s: 202 %q returned %+v, err=%v", name, body, out, err)
+			}
+			if _, pending := PendingApproval(out); pending || out.Data != nil || out.ID != "" {
+				t.Errorf("%s: 202 %q left a usable result: %+v", name, body, out)
+			}
+		}
+		// A body that is not JSON stays a decoding error.
+		if out, err := invoke(client(`approval pending`)); err == nil || errors.Is(err, ErrMalformedApproval) {
+			t.Errorf("%s: 202 with a non-JSON body returned %+v, err=%v", name, out, err)
+		}
+		// 200 is unaffected.
+		if out, err := invoke(base); err != nil || out.ID != "i1" {
+			t.Errorf("%s: completed invocation: %+v err=%v", name, out, err)
 		}
 	}
 }
