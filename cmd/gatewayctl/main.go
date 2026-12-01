@@ -12,6 +12,8 @@ import (
 	"io"
 	"os"
 
+	"gatewaylab/cmd/gatewayctl/internal/redact"
+
 	"path/filepath"
 	"strings"
 
@@ -66,7 +68,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		return errors.New("-o must be auto, table or json")
 	}
 	*endpoint = cmp.Or(*endpoint, os.Getenv("GATEWAY_URL"), "http://"+buildinfo.DefaultAddr())
-	if err := checkPublicURL(*endpoint); err != nil {
+	if err := redact.CheckURL(*endpoint); err != nil {
 		return err
 	}
 	if group == "plugin" {

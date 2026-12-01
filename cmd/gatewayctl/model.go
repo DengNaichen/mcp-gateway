@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"errors"
 
+	"gatewaylab/cmd/gatewayctl/internal/redact"
+
 	"gatewaylab/internal/apitypes"
 )
 
@@ -19,7 +21,7 @@ func (c *command) model(a *action) (any, error) {
 		}
 		if a.Name() == "model list" {
 			for i := range profiles.Items {
-				profiles.Items[i].BaseURL = displayURL(profiles.Items[i].BaseURL)
+				profiles.Items[i].BaseURL = redact.URL(profiles.Items[i].BaseURL)
 			}
 			if c.tableMode() {
 				rows := make([]result, 0, len(profiles.Items))
@@ -35,7 +37,7 @@ func (c *command) model(a *action) (any, error) {
 			return profiles, nil
 		}
 		settings, err := c.client.GetSettings(c.ctx)
-		settings.BaseURL = displayURL(settings.BaseURL)
+		settings.BaseURL = redact.URL(settings.BaseURL)
 		return struct {
 			apitypes.SettingsStatus
 			ActiveID string `json:"active_id"`
@@ -46,7 +48,7 @@ func (c *command) model(a *action) (any, error) {
 		}
 		if a.Name() == "model use" {
 			p, err := c.client.ActivateModelProfile(c.ctx, a.Arg(0))
-			p.BaseURL = displayURL(p.BaseURL)
+			p.BaseURL = redact.URL(p.BaseURL)
 			return p, err
 		}
 		return apitypes.Deleted{Deleted: true}, c.client.DeleteModelProfile(c.ctx, a.Arg(0))
@@ -93,7 +95,7 @@ func (c *command) configureModel(a *action) (any, error) {
 	if id != "" && name != "" && name != id {
 		return nil, errors.New("profiles have one identifier: use either --name or --id")
 	}
-	if err := checkPublicURL(*base); err != nil {
+	if err := redact.CheckURL(*base); err != nil {
 		return nil, err
 	}
 	id = cmp.Or(id, name)
@@ -124,7 +126,7 @@ func (c *command) configureModel(a *action) (any, error) {
 		s.BaseURL = cmp.Or(*base, s.BaseURL)
 		s.Model = cmp.Or(*model, s.Model)
 	}
-	if err := checkPublicURL(s.BaseURL); err != nil {
+	if err := redact.CheckURL(s.BaseURL); err != nil {
 		return nil, err
 	}
 	var key string
@@ -144,6 +146,6 @@ func (c *command) configureModel(a *action) (any, error) {
 	}
 	req := apitypes.SaveModelProfileRequest{ModelProfile: apitypes.ModelProfile{ID: id, Model: s.Model, BaseURL: s.BaseURL, MaxTools: s.MaxTools, TimeoutSeconds: s.TimeoutSeconds}, KeyUpdate: apitypes.KeyUpdate{APIKey: key}, SkipPing: skip, KeepActive: keep}
 	p, err := c.client.SaveModelProfileRequest(c.ctx, req)
-	p.BaseURL = displayURL(p.BaseURL)
+	p.BaseURL = redact.URL(p.BaseURL)
 	return p, privateError(err, key)
 }

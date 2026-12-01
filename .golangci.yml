@@ -269,6 +269,7 @@ linters:
             - gatewaylab/internal/clientplugin$
             - gatewaylab/internal/uitext$
             - gatewaylab/internal/workspace$
+            - gatewaylab/cmd/gatewayctl/internal/redact$
             - gatewaylab/cmd/gatewayctl/tui
             - github.com/charmbracelet/bubbles/
             - github.com/charmbracelet/bubbletea$
