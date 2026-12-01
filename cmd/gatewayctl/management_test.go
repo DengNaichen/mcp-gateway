@@ -136,7 +136,7 @@ func TestUnauthorizedStatus(t *testing.T) {
 	}
 }
 func TestManagementHelp(t *testing.T) {
-	for _, group := range []string{"", "auth", "server", "tool", "model", "plugin"} {
+	for _, group := range []string{"", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance", "plugin"} {
 		args := []string{"--help"}
 		if group != "" {
 			args = append([]string{group}, args...)
