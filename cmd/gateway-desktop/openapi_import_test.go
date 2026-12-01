@@ -72,11 +72,11 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	server := func(id string) apitypes.Server {
 		return apitypes.Server{ID: id, Name: id, Kind: "http", Transport: "http", Endpoint: "https://status.example.com", Enabled: true}
 	}
-	if n, err := client.ImportOpenAPI(ctx, server("pasted"), []byte(desktopOpenAPIFixture), "", []string{"get_status"}); err != nil || n != 1 {
-		t.Fatalf("inline import: n=%d err=%v", n, err)
+	if n, err := client.ImportOpenAPI(ctx, server("pasted"), []byte(desktopOpenAPIFixture), "", []string{"get_status"}); err != nil || n.Imported != 1 {
+		t.Fatalf("inline import: result=%+v err=%v", n, err)
 	}
-	if n, err := client.ImportOpenAPI(ctx, server("fetched"), nil, specHost.URL+"/openapi.yaml", nil); err != nil || n != 2 {
-		t.Fatalf("url import: n=%d err=%v", n, err)
+	if n, err := client.ImportOpenAPI(ctx, server("fetched"), nil, specHost.URL+"/openapi.yaml", nil); err != nil || n.Imported != 2 {
+		t.Fatalf("url import: result=%+v err=%v", n, err)
 	}
 	if _, err := client.ImportOpenAPI(ctx, server("empty"), nil, "", nil); err == nil {
 		t.Fatal("import without a document succeeded")

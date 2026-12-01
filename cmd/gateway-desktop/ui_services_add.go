@@ -598,7 +598,7 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-		count, err := u.Client.ImportOpenAPI(ctx, req.server, req.specBytes, req.specURL, req.opIDs)
+		result, err := u.Client.ImportOpenAPI(ctx, req.server, req.specBytes, req.specURL, req.opIDs)
 		if err != nil {
 			return u.handleAddServiceError(st, err)
 		}
@@ -606,7 +606,7 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 			u.updateUI(func() { st.add.busy = false })
 			return err
 		}
-		u.finishAddService(st, req.server.ID, fmt.Sprintf(i18n.T("services.toast.openapi_imported"), count, req.server.Name))
+		u.finishAddService(st, req.server.ID, fmt.Sprintf(i18n.T("services.toast.openapi_imported"), result.Imported, req.server.Name))
 		return nil
 	})
 }

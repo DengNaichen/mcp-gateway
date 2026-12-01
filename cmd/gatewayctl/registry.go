@@ -294,7 +294,7 @@ func (c *command) importSpec(a *action) (any, error) {
 	}
 	existing, err := c.client.GetServer(c.ctx, s.ID)
 	if err == nil {
-		if existing.Kind != "http" {
+		if existing.Kind != "" && existing.Kind != "http" {
 			return nil, errors.New("OpenAPI import requires an HTTP server")
 		}
 		existing.Name = cmp.Or(s.Name, existing.Name)
@@ -323,8 +323,22 @@ func (c *command) importSpec(a *action) (any, error) {
 			return nil, err
 		}
 	}
-	n, err := c.client.ImportOpenAPI(c.ctx, s, raw, specURL, nil)
-	return apitypes.ImportOpenAPIResult{Imported: n}, err
+	result, err := c.client.ImportOpenAPI(c.ctx, s, raw, specURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	// Older gateways return only the count. Read back a derived endpoint
+	// when the request itself did not specify one.
+	result.Endpoint = cmp.Or(result.Endpoint, s.Endpoint)
+	if result.Endpoint == "" {
+		saved, err := c.client.GetServer(c.ctx, s.ID)
+		if err != nil {
+			return nil, fmt.Errorf("imported %d tools, but could not read the saved endpoint: %w", result.Imported, err)
+		}
+		result.Endpoint = saved.Endpoint
+	}
+	result.Endpoint = displayURL(result.Endpoint)
+	return result, nil
 }
 func (c *command) credential(a *action) (any, error) {
 	var env string

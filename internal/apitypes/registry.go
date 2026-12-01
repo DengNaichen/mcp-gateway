@@ -190,7 +190,8 @@ type ImportOpenAPIRequest struct {
 
 // ImportOpenAPIResult is returned by POST /api/servers/openapi.
 type ImportOpenAPIResult struct {
-	Imported int `json:"imported"`
+	Endpoint string `json:"endpoint"`
+	Imported int    `json:"imported"`
 }
 
 // SaveCredentialsRequest updates secrets for existing environment references.

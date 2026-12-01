@@ -142,3 +142,41 @@ func TestMaintenanceAdapterHonorsRuntimeSecrets(t *testing.T) {
 		t.Fatalf("callAdapter should have passed runtime secret CheckEnvironment and failed on adapter path, got: %v", err)
 	}
 }
+
+func TestImportOpenAPIResolvesEmptyEndpoint(t *testing.T) {
+	g, _, err := New(t.TempDir(), "http://127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = g.Close() }()
+	for _, tc := range []struct{ id, servers, endpoint string }{
+		{"absolute", "servers: [{url: https://api.example.org/v2}]", "https://api.example.org/v2"},
+		{"relative", "servers: [{url: ../api}]", "/docs/api"},
+		{"missing", "", "/"},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/docs/v1/spec.yaml" {
+					http.NotFound(w, r)
+					return
+				}
+				_, _ = w.Write([]byte("openapi: 3.1.0\n" + tc.servers + "\npaths: {/ping: {get: {operationId: ping, responses: {'200': {description: ok}}}}}"))
+			}))
+			defer host.Close()
+			want := tc.endpoint
+			if strings.HasPrefix(want, "/") {
+				want = host.URL + want
+			}
+			res, err := g.ImportOpenAPI(t.Context(), registry.Server{ID: tc.id, Name: tc.id}, nil, host.URL+"/docs/v1/spec.yaml", nil)
+			if err != nil || res.Endpoint != want || res.Imported != 1 {
+				t.Fatalf("import = %+v, %v, want endpoint %s and one tool", res, err, want)
+			}
+			for _, server := range g.registry.Snapshot().Servers {
+				if server.ID == tc.id && server.Kind == "http" && server.Endpoint == want {
+					return
+				}
+			}
+			t.Fatalf("missing persisted HTTP server with endpoint %s", want)
+		})
+	}
+}

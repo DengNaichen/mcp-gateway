@@ -1194,11 +1194,15 @@
       "ImportOpenAPIResult": {
         "additionalProperties": false,
         "properties": {
+          "endpoint": {
+            "type": "string"
+          },
           "imported": {
             "type": "integer"
           }
         },
         "required": [
+          "endpoint",
           "imported"
         ],
         "type": "object"

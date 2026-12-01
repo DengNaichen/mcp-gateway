@@ -57,7 +57,7 @@ func TestImportOpenAPIOverHTTP(t *testing.T) {
 	t.Run("inline spec", func(t *testing.T) {
 		got := importSpec(apitypes.ImportOpenAPIRequest{Server: server("inline"), Spec: openAPIFixture})
 		var result apitypes.ImportOpenAPIResult
-		if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &result) != nil || result.Imported != 2 {
+		if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &result) != nil || result.Imported != 2 || result.Endpoint != server("inline").Endpoint {
 			t.Fatalf("import: %d %s", got.Code, got.Body)
 		}
 		if kind, tools := registered("inline"); kind != "http" || len(tools) != 2 {

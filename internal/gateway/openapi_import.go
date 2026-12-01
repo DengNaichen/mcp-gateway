@@ -16,49 +16,54 @@ import (
 // maxOpenAPIDocument bounds both pasted and downloaded specs.
 const maxOpenAPIDocument = 4 << 20
 
+type ImportOpenAPIResult struct {
+	Imported int
+	Endpoint string
+}
+
 // ImportOpenAPI registers an HTTP server and the tools generated from its
 // OpenAPI 3.0/3.1 document. The document is spec when given, otherwise it is
 // downloaded from specURL. operationIDs optionally limits the operations.
-func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spec []byte, specURL string, operationIDs []string) (int, error) {
+func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spec []byte, specURL string, operationIDs []string) (ImportOpenAPIResult, error) {
 	switch server.Kind {
 	case "", "http":
 		server.Kind = "http"
 	case "mcp", "cli":
-		return 0, invalid("OpenAPI import is only available for HTTP services")
+		return ImportOpenAPIResult{}, invalid("OpenAPI import is only available for HTTP services")
 	default:
-		return 0, invalid("Unknown service protocol")
+		return ImportOpenAPIResult{}, invalid("Unknown service protocol")
 	}
 	spec = bytes.TrimSpace(spec)
 	if len(spec) == 0 && strings.TrimSpace(specURL) != "" {
 		fetched, err := upstream.FetchDocument(ctx, strings.TrimSpace(specURL), maxOpenAPIDocument)
 		if err != nil {
-			return 0, err
+			return ImportOpenAPIResult{}, err
 		}
 		spec = fetched
 	}
 	if len(spec) == 0 {
-		return 0, invalid("请提供 OpenAPI JSON/YAML 内容或文档 URL")
+		return ImportOpenAPIResult{}, invalid("请提供 OpenAPI JSON/YAML 内容或文档 URL")
 	}
 	if len(spec) > maxOpenAPIDocument {
-		return 0, invalid("OpenAPI 文档超过 4 MB 上限")
+		return ImportOpenAPIResult{}, invalid("OpenAPI 文档超过 4 MB 上限")
 	}
 	if server.Endpoint == "" {
 		endpoint, err := openapi.DocumentEndpoint(spec, specURL)
 		if err != nil {
-			return 0, invalid(err.Error())
+			return ImportOpenAPIResult{}, invalid(err.Error())
 		}
 		server.Endpoint = endpoint
 	}
 	if err := validateHTTPServer(server); err != nil {
-		return 0, err
+		return ImportOpenAPIResult{}, err
 	}
 	tools, err := openapi.ImportOpenAPI(server.ID, spec, operationIDs)
 	if err != nil {
-		return 0, err
+		return ImportOpenAPIResult{}, err
 	}
 	for _, tool := range tools {
 		if err := validateImportedTool(server.ID, tool); err != nil {
-			return 0, fmt.Errorf("保存工具 %s 失败: %w", tool.ID, err)
+			return ImportOpenAPIResult{}, fmt.Errorf("保存工具 %s 失败: %w", tool.ID, err)
 		}
 	}
 	// Shares the lock of every other server writer: a partial update reads the
@@ -86,9 +91,9 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 		}
 		return updated, nil
 	}); err != nil {
-		return 0, err
+		return ImportOpenAPIResult{}, err
 	}
-	return len(tools), nil
+	return ImportOpenAPIResult{Imported: len(tools), Endpoint: server.Endpoint}, nil
 }
 
 func validateHTTPServer(s registry.Server) error {
