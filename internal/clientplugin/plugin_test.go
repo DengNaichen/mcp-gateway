@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -719,9 +720,13 @@ func mustJSON(s string) string {
 func TestEmbeddedAssetsHaveNoDeadFilesAndTemplatesRender(t *testing.T) {
 	expectedAssets := []string{
 		"antigravity/README.md",
+		"antigravity/hooks.json",
 		"antigravity/rules/AGENTS.md",
 		"mcp-gateway/README.md",
 		"mcp-gateway/assets/icon.png",
+		"mcp-gateway/hooks/hooks-claude.json",
+		"mcp-gateway/hooks/hooks-codex.json",
+		"mcp-gateway/hooks/hooks-cursor.json",
 		"mcp-gateway/rules/mcp-gateway.mdc",
 		"mcp-gateway/scripts/run-gateway-hook",
 		"mcp-gateway/skills/mcp-gateway/SKILL.md",
@@ -774,6 +779,51 @@ func TestEmbeddedAssetsHaveNoDeadFilesAndTemplatesRender(t *testing.T) {
 
 	if _, err := renderTemplateAsset("opencode/index.js", templateReplacement{old: "NONEXISTENT_PLACEHOLDER", new: "x"}); err == nil {
 		t.Fatal("expected missing placeholder to return error")
+	}
+}
+
+func TestLifecycleHookManifests(t *testing.T) {
+	m := &Manager{slug: buildinfo.Current().Slug}
+	for _, tc := range []struct {
+		host, root, pluginRoot, preTool string
+		events                          []string
+		grouped                         bool
+	}{
+		{ClientClaude, "hooks", "${CLAUDE_PLUGIN_ROOT}", "PreToolUse", []string{"SessionStart", "UserPromptSubmit"}, true},
+		{ClientCodex, "hooks", "${PLUGIN_ROOT}", "PreToolUse", []string{"SessionStart", "UserPromptSubmit"}, true},
+		{ClientCursor, "hooks", "${CURSOR_PLUGIN_ROOT}", "preToolUse", []string{"sessionStart"}, false},
+		{ClientAntigravity, m.slug, ".", "PreToolUse", []string{"SessionStart", "PreInvocation"}, false},
+	} {
+		t.Run(tc.host, func(t *testing.T) {
+			raw, err := m.renderHookConfig(tc.host)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]json.RawMessage
+			var hooks map[string][]map[string]any
+			if err := json.Unmarshal(raw, &doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(doc[tc.root], &hooks); err != nil {
+				t.Fatal(err)
+			}
+			if len(hooks) != 1+len(tc.events) || len(hooks[tc.preTool]) != 1 {
+				t.Fatalf("registered events: %s", raw)
+			}
+			for _, event := range tc.events {
+				command := `sh "` + tc.pluginRoot + `/scripts/run-gateway-hook" ` + tc.host + " --event " + event
+				handler := map[string]any{"command": command, "timeout": float64(5)}
+				if tc.host != ClientCursor {
+					handler["type"] = "command"
+				}
+				if tc.grouped {
+					handler = map[string]any{"hooks": []any{handler}}
+				}
+				if !reflect.DeepEqual(hooks[event], []map[string]any{handler}) {
+					t.Fatalf("%s: got %v, want %v", event, hooks[event], handler)
+				}
+			}
+		})
 	}
 }
 

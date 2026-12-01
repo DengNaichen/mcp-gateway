@@ -95,12 +95,31 @@ func (m *Manager) renderSkillMarkdown() ([]byte, error) {
 	)
 }
 
-func (m *Manager) renderHookWrapper(hookBin, dataDir string) ([]byte, error) {
+// The checked-in hooks are also the install templates. Only the server name
+// and its tool matcher differ between Stable and Dev.
+func (m *Manager) renderHookConfig(host string) ([]byte, error) {
+	file := "mcp-gateway/hooks/hooks-" + host + ".json"
+	matcher := workspace.NativePreToolMatcher
+	if host == ClientCursor {
+		return mustReadAsset(file), nil
+	}
+	var replacements []templateReplacement
+	if host == ClientAntigravity {
+		file = "antigravity/hooks.json"
+		matcher = workspace.AntigravityPreToolMatcher
+		replacements = append(replacements, templateReplacement{old: `"mcp-gateway":`, new: `"` + m.slug + `":`})
+	}
+	replacements = append(replacements, templateReplacement{old: matcher("mcp-gateway"), new: matcher(m.slug)})
+	return renderTemplateAsset(file, replacements...)
+}
+
+func (m *Manager) renderHookWrapper(hookBin, dataDir, baseURL string) ([]byte, error) {
 	return renderTemplateAsset(
 		"mcp-gateway/scripts/run-gateway-hook",
 		templateReplacement{old: `default_bin=""`, new: `default_bin=` + workspace.ShellQuote(hookBin)},
 		templateReplacement{old: `default_slug="mcp-gateway"`, new: `default_slug=` + workspace.ShellQuote(m.slug)},
 		templateReplacement{old: `default_data_dir=""`, new: `default_data_dir=` + workspace.ShellQuote(dataDir)},
+		templateReplacement{old: `default_url=""`, new: `default_url=` + workspace.ShellQuote(baseURL)},
 	)
 }
 
@@ -112,7 +131,7 @@ func (m *Manager) renderClaudeMarketplace(endpoint, hookBin, dataDir string) (re
 	prefix := "plugins/" + m.slug + "/"
 	desc := fmt.Sprintf("Connects Claude Code to %s with semantic tool discovery, scoped invocation, and automatic workspace provenance signing.", m.appName)
 
-	hookScript, err := m.renderHookWrapper(hookBin, dataDir)
+	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -164,28 +183,16 @@ func (m *Manager) renderClaudeMarketplace(endpoint, hookBin, dataDir string) (re
 		},
 	}
 
-	hooksDoc := map[string]any{
-		"hooks": map[string]any{
-			"PreToolUse": []any{
-				map[string]any{
-					"matcher": workspace.NativePreToolMatcher(m.slug),
-					"hooks": []any{
-						map[string]any{
-							"type":    "command",
-							"command": `sh "${CLAUDE_PLUGIN_ROOT}/scripts/run-gateway-hook" claude`,
-							"timeout": 5,
-						},
-					},
-				},
-			},
-		},
+	hooksDoc, err := m.renderHookConfig(ClientClaude)
+	if err != nil {
+		return renderedBundle{}, err
 	}
 
 	files := []renderedFile{
 		{RelPath: ".claude-plugin/marketplace.json", Data: encodePrettyJSON(marketplace), Perm: 0o644},
 		{RelPath: prefix + ".claude-plugin/plugin.json", Data: encodePrettyJSON(manifest), Perm: 0o644},
 		{RelPath: prefix + ".mcp.json", Data: encodePrettyJSON(mcpDoc), Perm: 0o644},
-		{RelPath: prefix + "hooks/hooks.json", Data: encodePrettyJSON(hooksDoc), Perm: 0o644},
+		{RelPath: prefix + "hooks/hooks.json", Data: hooksDoc, Perm: 0o644},
 		{RelPath: prefix + "scripts/run-gateway-hook", Data: hookScript, Perm: 0o755},
 		{RelPath: prefix + "skills/" + m.slug + "/SKILL.md", Data: skillMD, Perm: 0o644},
 		{RelPath: prefix + "README.md", Data: mustReadAsset("mcp-gateway/README.md"), Perm: 0o644},
@@ -206,7 +213,7 @@ func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installatio
 	prefix := "plugins/" + m.slug + "/"
 	desc := fmt.Sprintf("Connects Codex to %s with semantic tool discovery, scoped invocation, and automatic workspace provenance signing.", m.appName)
 
-	hookScript, err := m.renderHookWrapper(hookBin, dataDir)
+	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -275,28 +282,16 @@ func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installatio
 		},
 	}
 
-	hooksDoc := map[string]any{
-		"hooks": map[string]any{
-			"PreToolUse": []any{
-				map[string]any{
-					"matcher": workspace.NativePreToolMatcher(m.slug),
-					"hooks": []any{
-						map[string]any{
-							"type":    "command",
-							"command": `sh "${PLUGIN_ROOT}/scripts/run-gateway-hook" codex`,
-							"timeout": 5,
-						},
-					},
-				},
-			},
-		},
+	hooksDoc, err := m.renderHookConfig(ClientCodex)
+	if err != nil {
+		return renderedBundle{}, err
 	}
 
 	files := []renderedFile{
 		{RelPath: ".agents/plugins/marketplace.json", Data: encodePrettyJSON(marketplace), Perm: 0o644},
 		{RelPath: prefix + ".codex-plugin/plugin.json", Data: encodePrettyJSON(manifest), Perm: 0o644},
 		{RelPath: prefix + ".mcp.json", Data: encodePrettyJSON(mcpDoc), Perm: 0o644},
-		{RelPath: prefix + "hooks/hooks.json", Data: encodePrettyJSON(hooksDoc), Perm: 0o644},
+		{RelPath: prefix + "hooks/hooks.json", Data: hooksDoc, Perm: 0o644},
 		{RelPath: prefix + "scripts/run-gateway-hook", Data: hookScript, Perm: 0o755},
 		{RelPath: prefix + "skills/" + m.slug + "/SKILL.md", Data: skillMD, Perm: 0o644},
 		{RelPath: prefix + "assets/icon.png", Data: mustReadAsset("mcp-gateway/assets/icon.png"), Perm: 0o644},
@@ -315,7 +310,7 @@ func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (rendere
 		return renderReleasedBundle(m.activeRelease, releaseRender{ClientCursor, endpoint, hookBin, dataDir, ""}), nil
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientCursor)
-	hookScript, err := m.renderHookWrapper(hookBin, dataDir)
+	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -349,23 +344,15 @@ func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (rendere
 		},
 	}
 
-	hooksDoc := map[string]any{
-		"version": 1,
-		"hooks": map[string]any{
-			"preToolUse": []any{
-				map[string]any{
-					"matcher": workspace.CursorPreToolMatcher(),
-					"command": `sh "${CURSOR_PLUGIN_ROOT}/scripts/run-gateway-hook" cursor`,
-					"timeout": 5,
-				},
-			},
-		},
+	hooksDoc, err := m.renderHookConfig(ClientCursor)
+	if err != nil {
+		return renderedBundle{}, err
 	}
 
 	files := []renderedFile{
 		{RelPath: ".cursor-plugin/plugin.json", Data: encodePrettyJSON(manifest), Perm: 0o644},
 		{RelPath: "mcp.json", Data: encodePrettyJSON(mcpDoc), Perm: 0o644},
-		{RelPath: "hooks/hooks.json", Data: encodePrettyJSON(hooksDoc), Perm: 0o644},
+		{RelPath: "hooks/hooks.json", Data: hooksDoc, Perm: 0o644},
 		{RelPath: "rules/" + m.slug + ".mdc", Data: mustReadAsset("mcp-gateway/rules/mcp-gateway.mdc"), Perm: 0o644},
 		{RelPath: "skills/" + m.slug + "/SKILL.md", Data: skillMD, Perm: 0o644},
 		{RelPath: "scripts/run-gateway-hook", Data: hookScript, Perm: 0o755},
@@ -489,7 +476,7 @@ func (m *Manager) renderAntigravityPlugin(endpoint, hookBin, dataDir string) (re
 		return renderReleasedBundle(m.activeRelease, releaseRender{ClientAntigravity, endpoint, hookBin, dataDir, ""}), nil
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientAntigravity)
-	hookScript, err := m.renderHookWrapper(hookBin, dataDir)
+	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -519,27 +506,15 @@ func (m *Manager) renderAntigravityPlugin(endpoint, hookBin, dataDir string) (re
 		},
 	}
 
-	hooksDoc := map[string]any{
-		m.slug: map[string]any{
-			"PreToolUse": []any{
-				map[string]any{
-					"matcher": workspace.AntigravityPreToolMatcher(m.slug),
-					"hooks": []any{
-						map[string]any{
-							"type":    "command",
-							"command": `sh "./scripts/run-gateway-hook" antigravity`,
-							"timeout": 5,
-						},
-					},
-				},
-			},
-		},
+	hooksDoc, err := m.renderHookConfig(ClientAntigravity)
+	if err != nil {
+		return renderedBundle{}, err
 	}
 
 	files := []renderedFile{
 		{RelPath: ".antigravity-plugin/plugin.json", Data: encodePrettyJSON(manifest), Perm: 0o644},
 		{RelPath: "mcp_config.json", Data: encodePrettyJSON(mcpDoc), Perm: 0o644},
-		{RelPath: "hooks.json", Data: encodePrettyJSON(hooksDoc), Perm: 0o644},
+		{RelPath: "hooks.json", Data: hooksDoc, Perm: 0o644},
 		{RelPath: "rules/AGENTS.md", Data: mustReadAsset("antigravity/rules/AGENTS.md"), Perm: 0o644},
 		{RelPath: "skills/" + m.slug + "/SKILL.md", Data: skillMD, Perm: 0o644},
 		{RelPath: "scripts/run-gateway-hook", Data: hookScript, Perm: 0o755},

@@ -15,11 +15,22 @@ shift
 default_bin=""
 default_slug="mcp-gateway"
 default_data_dir=""
+default_url=""
+
+event=""
+previous=""
+for arg do
+	case "$arg" in
+		--event=*) event=${arg#--event=} ;;
+		*) if [ "$previous" = "--event" ]; then event=$arg; fi ;;
+	esac
+	previous=$arg
+done
 
 emit_noop() {
-	case "$host" in
-		antigravity) printf '{"decision":"allow"}\n' ;;
-		cursor) printf '{}\n' ;;
+	case "$host/$event" in
+		antigravity/SessionStart|antigravity/PreInvocation|cursor/*) printf '{}\n' ;;
+		antigravity/*) printf '{"decision":"allow"}\n' ;;
 	esac
 	exit 0
 }
@@ -54,6 +65,9 @@ if [ -z "$hook_bin" ] || [ ! -x "$hook_bin" ]; then
 fi
 
 if [ -n "$default_data_dir" ]; then
-	exec "$hook_bin" "$host" --data "$default_data_dir" "$@"
+	set -- --data "$default_data_dir" "$@"
+fi
+if [ -n "$default_url" ]; then
+	set -- --url "$default_url" "$@"
 fi
 exec "$hook_bin" "$host" "$@"
