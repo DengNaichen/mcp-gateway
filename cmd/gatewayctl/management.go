@@ -135,6 +135,12 @@ func (c *command) manage(args []string) error {
 		value, err = c.scope(a)
 	case "policy", "skill", "approval":
 		value, err = c.governance(a)
+	case "events":
+		value, err = c.events(a)
+	case "traces":
+		value, err = c.traces(a)
+	case "maintenance":
+		value, err = c.maintenance(a)
 	case "model":
 		value, err = c.model(a)
 	default:

@@ -28,6 +28,7 @@ type command struct {
 }
 
 var commands = map[string]string{
+	"events": "list | show | follow", "traces": "list | show", "maintenance": "status | run | show | artifact | cancel | publish | rollback",
 	"scope": "show | enforce | repo add/rm | grant | revoke | rule rm | snippet", "policy": "list | add | rm | eval", "skill": "list | save | rm", "approval": "list | show | approve | deny",
 	"status": "Runtime health, authorization, readiness and approvals", "auth": "status",
 	"server": "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth login/clear",
