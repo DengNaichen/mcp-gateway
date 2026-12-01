@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/url"
 	"regexp"
@@ -51,13 +52,42 @@ func displayURL(raw string) string {
 	return raw
 }
 
-var envReference = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}`)
-
 func checkRefs(refs map[string]string) error {
 	for _, v := range refs {
-		if !envReference.MatchString(v) {
+		if !refOnly.MatchString(v) {
 			return errors.New("use ${VAR} references in server headers and environment, then set the value with server cred set")
 		}
 	}
 	return nil
+}
+
+// Error messages may embed fragments of a query string or a JSON string.
+// Decode the escapes in place even when the surrounding text is plain prose.
+var percentEscape = regexp.MustCompile(`%[[:xdigit:]]{2}`)
+var jsonEscapes = regexp.MustCompile(`(?:\\(?:["\\/bfnrt]|u[[:xdigit:]]{4}))+`)
+
+func privateError(err error, secrets ...string) error {
+	if err == nil || errors.Is(err, errApprovalRequired) {
+		return err
+	}
+	message := err.Error()
+	decodePercent := func(text string) string {
+		return percentEscape.ReplaceAllStringFunc(text, func(s string) string {
+			decoded, _ := url.PathUnescape(s)
+			return decoded
+		})
+	}
+	jsonText := jsonEscapes.ReplaceAllStringFunc(message, func(s string) string {
+		var decoded string
+		_ = json.Unmarshal([]byte(`"`+s+`"`), &decoded)
+		return decoded
+	})
+	for _, text := range []string{message, jsonText, decodePercent(message), decodePercent(strings.ReplaceAll(message, "+", " "))} {
+		for _, secret := range secrets {
+			if secret != "" && strings.Contains(text, secret) {
+				return errors.New("gateway request failed (error contained private input)")
+			}
+		}
+	}
+	return err
 }

@@ -72,7 +72,7 @@ func TestRegistryManagement(t *testing.T) {
 		input, want string
 		steps       []exchange
 	}{
-		{[]string{"status"}, "", "held in memory", []exchange{get("/health", `{"version":"1"}`), get("/auth/me", `{"admin":true}`), get("/settings", `{"model":"router"}`), get("/servers", `{"items":[{"id":"s","enabled":true}]}`), get("/setup/status", `{"source_checks":{"s":{"status":"success"}}}`), get("/approvals?limit=500&status=pending", "[]")}},
+		{[]string{"status"}, "", `"unchecked": 1`, []exchange{get("/health", `{"version":"1"}`), get("/auth/me", `{"admin":true}`), get("/settings", `{"model":"router"}`), get("/servers", `{"items":[{"id":"s","enabled":true}]}`), get("/setup/status", `{"source_checks":{"s":{}}}`), get("/approvals?limit=500&status=pending", "[]")}},
 		{[]string{"auth", "status"}, "", `"local_admin_required": true`, []exchange{get("/auth/me", `{"local_admin_required":true}`)}},
 		{[]string{"-o", "table", "server", "list"}, "", "READY", []exchange{get("/servers", `{"items":[{"id":"ready","enabled":true}]}`), get("/setup/status", `{"source_checks":{"ready":{"status":"success"}}}`)}},
 		{[]string{"server", "disable", "s"}, "", "false", []exchange{send("PATCH", "/servers/s", `{"enabled":false}`, `{"id":"s","headers":{"Authorization":"secret-input"}}`)}},
@@ -102,9 +102,9 @@ func TestOAuth(t *testing.T) {
 	}{
 		{nil, "http://localhost/?code=one\n", `{"session_id":"sess","callback_url":"http://localhost/?code=one"}`, true},
 		{[]string{"--no-sync"}, "\n", `{"session_id":"sess"}`, false},
-		{[]string{"--code", "one", "--state", "two", "--no-sync"}, "", `{"session_id":"sess","code":"one","state":"two"}`, false},
+		{[]string{"--no-sync"}, `{"code":"one","state":"two"}`, `{"session_id":"sess","code":"one","state":"two"}`, false},
 	} {
-		steps := []exchange{send("POST", "/servers/s/oauth/start", "", "{\"session_id\":\"sess\",\"authorization_url\":\"https://id/login\",\"redirect_url\":\"http://localhost\"}"), send("POST", "/servers/s/oauth/complete", tc.body, `{"authorized":true,"server_id":"s"}`)}
+		steps := []exchange{send("POST", "/servers/s/oauth/start", "", "{\"session_id\":\"sess\",\"authorization_url\":\"https://id/login?token=provider\",\"redirect_url\":\"http://localhost\"}"), send("POST", "/servers/s/oauth/complete", tc.body, `{"authorized":true,"server_id":"s"}`)}
 		if tc.sync {
 			steps = append(steps, send("POST", "/servers/s/sync", "{}", `{"imported":2}`))
 		}
@@ -218,6 +218,8 @@ func TestConfigurationRejectsLiteralCredentials(t *testing.T) {
 		{"server add --id s --args --token,secret-input", ""},
 		{"server save -f -", `{"headers":{"Authorization":"Bearer secret-input"}}`},
 		{"server patch s -f -", `{"env":{"KEY":"secret-input"}}`},
+		{"server patch s -f -", `{"env":{"KEY":"${KEY} secret-input"}}`},
+		{"server save -f -", `{"headers":{"Authorization":"Bearer secret-input ${UNUSED}"}}`},
 	} {
 		out, prompt, err := runHTTP(t, t.Context(), strings.Fields(tc.cmd), tc.input)
 		if err == nil || strings.Contains(out+prompt+err.Error(), "secret-input") {

@@ -19,6 +19,8 @@ import (
 	"text/tabwriter"
 	"unicode"
 
+	"github.com/mattn/go-isatty"
+
 	"gatewaylab/internal/apiclient"
 )
 
@@ -41,7 +43,7 @@ var commands = map[string]string{
 	"plugin":      "status | check | install | update | remove | verify-prompt",
 	"status":      "Show runtime health, authorization, readiness and approvals",
 	"auth":        "status",
-	"server":      "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth login/clear",
+	"server":      "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth start/complete/login/clear",
 	"tool":        "list | enable | disable | set | rm",
 	"model":       "status | list | ping | add | set | use | rm",
 	"scope":       "show | enforce | repo add/rm | grant | revoke | rule rm | snippet",
@@ -113,17 +115,10 @@ func (c *command) secret(env string, forceStdin bool) (string, error) {
 // interactive reader, save the terminal mode before changing echo and restore
 // it on both normal completion and interrupt.
 func (c *command) privateLine(prompt string) (string, error) {
-	file, ok := c.stdin.(*os.File)
-	if !ok {
+	if !terminal(c.stdin) {
 		return c.input.ReadString('\n')
 	}
-	stat, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if stat.Mode()&os.ModeCharDevice == 0 {
-		return c.input.ReadString('\n')
-	}
+	file := c.stdin.(*os.File)
 	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	stty := func(arg string) ([]byte, error) {
@@ -153,16 +148,7 @@ func (c *command) privateLine(prompt string) (string, error) {
 
 func terminal(w any) bool {
 	f, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := f.Stat()
-	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
-		return false
-	}
-	cmd := exec.Command("stty", "-g")
-	cmd.Stdin = f
-	return cmd.Run() == nil
+	return ok && isatty.IsTerminal(f.Fd())
 }
 func (c *command) agentOutput(v any) error {
 	if c.format == "table" {

@@ -18,6 +18,13 @@
 
 本地模式用于防范误操作、提示注入和通过网关请求实施的越权。请求路径执行管理校验、仓库策略和响应脱敏。共享同一 OS 用户的进程可能有权读取同一用户的文件和凭据、调用已经登录的外部 CLI，或利用该用户的权限接触网关进程。本地护栏的作用域是网关路径。仍持有目标服务凭据的本地 CLI 需要配合登出，才能把调用收敛到网关。
 
+## gatewayctl 的连接和身份
+
+`-url` 优先于 `GATEWAY_URL`，两者均未设置时连接当前渠道的本机网关。所有联网命令均可显式指定 `-token VAR` 从环境变量读取令牌，或用 `-token -` 从 stdin 读取一行。令牌来源按命令选择：
+
+- Agent 命令 `list`、`search`、`schema`、`call`、`exec` 仅使用显式指定的令牌或 `GATEWAY_TOKEN`。两者均未提供时，请求不携带 bearer 令牌。
+- 管理命令（含状态查询、服务及凭据配置、作用域、审批和审计）依次使用显式令牌、`GATEWAY_TOKEN`、Dev 渠道的 `GATEWAY_DEV_ADMIN_TOKEN`、`GATEWAY_ADMIN_TOKEN`。管理员环境变量仅应注入管理进程，避免 Agent 直接调用管理命令取得审批者身份。
+
 ## 仓库隔离和凭据处理
 
 - `ScopeEnforce=true` 时，REST 调用路由都要求调用方提供作用域凭据。普通调用方提供有效的 `X-Gateway-Scope`。管理员也可显式申请模拟视角。POST 请求携带 `sim_scope` 对象，GET 请求用 `sim_scope` 查询参数传仓库键。空仓库键表示全貌视角，审计记录标记为 `bypass`。指定仓库的模拟记录标记为 `simulated`。`gatewayctl exec` 默认签署完整请求体。未携带签名或管理员模拟作用域的调用会收到 `403 scope_required`。

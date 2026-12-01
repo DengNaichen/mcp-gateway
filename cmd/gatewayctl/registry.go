@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
-	"time"
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -31,7 +29,7 @@ func readiness(s apitypes.Server, checks map[string]apitypes.ConnectionCheck) st
 	if check.Status == "success" {
 		return "ready"
 	}
-	return check.Status
+	return cmp.Or(check.Status, "unchecked")
 }
 
 func (c *command) status() (any, error) {
@@ -154,7 +152,7 @@ func (c *command) registry(a *action) (any, error) {
 		return c.importSpec(a)
 	case "server cred set", "server cred unset":
 		return c.credential(a)
-	case "server oauth login":
+	case "server oauth start", "server oauth complete", "server oauth login":
 		return c.oauth(a)
 	case "tool list", "tool set":
 		return c.tool(a)
@@ -368,78 +366,6 @@ func (c *command) credential(a *action) (any, error) {
 	return apitypes.Saved{Saved: true}, privateError(err, value)
 }
 
-// A provider or proxy may include submitted input in its error message.
-func privateError(err error, secrets ...string) error {
-	if err == nil || errors.Is(err, errApprovalRequired) {
-		return err
-	}
-	message := err.Error()
-	for _, s := range secrets {
-		if s != "" {
-			message = strings.ReplaceAll(message, s, "[redacted]")
-		}
-	}
-	if message == err.Error() {
-		return err
-	}
-	return errors.New(message)
-}
-func (c *command) oauth(a *action) (any, error) {
-	var req apitypes.OAuthCompleteRequest
-	a.StringVar(&req.CallbackURL, "callback-url", "", "Loopback callback URL")
-	a.StringVar(&req.Code, "code", "", "Authorization code (with --state)")
-	a.StringVar(&req.State, "state", "", "OAuth state (with --code)")
-	noSync := a.Bool("no-sync", false, "Skip tool sync after authorization")
-	if err := a.parse("<id>"); err != nil {
-		return nil, err
-	}
-	if (req.Code == "") != (req.State == "") || req.CallbackURL != "" && req.Code != "" {
-		return nil, errors.New("choose --callback-url or both --code and --state")
-	}
-	if err := checkPublicURL(req.CallbackURL); err != nil {
-		return nil, err
-	}
-	id := a.Arg(0)
-	start, err := c.client.StartServerOAuth(c.ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkPublicURL(start.AuthorizationURL); err != nil {
-		return nil, err
-	}
-	if err := checkPublicURL(start.RedirectURL); err != nil {
-		return nil, err
-	}
-	if _, err := fmt.Fprintf(c.errOut, "Authorization URL: %s\nRedirect URL: %s\nExpires: %s\n", start.AuthorizationURL, start.RedirectURL, start.ExpiresAt.Format(time.RFC3339)); err != nil {
-		return nil, err
-	}
-	if req.CallbackURL == "" && req.Code == "" {
-		if _, err := fmt.Fprintln(c.errOut, "Paste the redirect URL, or press Enter to collect an SSH-forwarded loopback callback:"); err != nil {
-			return nil, err
-		}
-		line, err := c.privateLine("")
-		if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
-			return nil, errors.New("callback input ended before a response")
-		}
-		req.CallbackURL = strings.TrimSpace(line)
-	}
-	req.SessionID = start.SessionID
-	auth, err := c.client.CompleteServerOAuth(c.ctx, id, req)
-	if err != nil {
-		return nil, privateError(err, req.CallbackURL, req.Code, req.State)
-	}
-	if !auth.Authorized {
-		return nil, errors.New("gateway did not confirm authorization")
-	}
-	if *noSync {
-		return auth, nil
-	}
-	n, err := c.client.SyncServer(c.ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("authorized, but tool sync failed: %w", err)
-	}
-	return result{"authorized": true, "server_id": id, "imported": n}, nil
-}
 func (c *command) tool(a *action) (any, error) {
 	if a.Name() == "tool list" {
 		server := a.String("server", "", "Filter by server")
