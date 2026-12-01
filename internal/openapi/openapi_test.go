@@ -295,3 +295,17 @@ func FuzzImportOpenAPI(f *testing.F) {
 		}
 	})
 }
+
+func TestDocumentEndpoint(t *testing.T) {
+	for _, tc := range []struct{ spec, source, want string }{
+		{"servers:\n  - url: 'https://api.example/{version}'\n    variables:\n      version:\n        default: v1", "", "https://api.example/v1"},
+		{`{"servers":[{"url":"../v2"}]}`, "https://example.test/spec/openapi.json", "https://example.test/v2"},
+		{"openapi: 3.1.0", "https://example.test/spec/openapi.yml", "https://example.test/"},
+		{"openapi: 3.1.0", "", ""},
+	} {
+		got, err := DocumentEndpoint([]byte(tc.spec), tc.source)
+		if got != tc.want || (err != nil) != (tc.want == "") {
+			t.Fatalf("endpoint %q, err %v", got, err)
+		}
+	}
+}

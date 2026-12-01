@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +14,43 @@ import (
 
 	"gatewaylab/internal/registry"
 )
+
+// DocumentEndpoint resolves the first OpenAPI server against the spec URL.
+// A pasted or local document needs an absolute server or an explicit base URL.
+func DocumentEndpoint(data []byte, source string) (string, error) {
+	var doc struct {
+		Servers []struct {
+			URL       string
+			Variables map[string]struct{ Default string }
+		}
+	}
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return "", invalid("cannot read OpenAPI servers; supply --base-url")
+	}
+	endpoint := "/"
+	if len(doc.Servers) > 0 {
+		first := doc.Servers[0]
+		endpoint = first.URL
+		for key, v := range first.Variables {
+			endpoint = strings.ReplaceAll(endpoint, "{"+key+"}", v.Default)
+		}
+	}
+	if endpoint == "" || strings.ContainsAny(endpoint, "{}") {
+		return "", invalid("unresolved OpenAPI server URL; supply --base-url")
+	}
+	ref, err := url.Parse(endpoint)
+	if err != nil {
+		return "", invalid("invalid OpenAPI server URL; supply --base-url")
+	}
+	if !ref.IsAbs() {
+		base, err := url.Parse(source)
+		if err != nil || !base.IsAbs() {
+			return "", invalid("relative OpenAPI server URL requires an explicit base URL")
+		}
+		ref = base.ResolveReference(ref)
+	}
+	return ref.String(), nil
+}
 
 // ImportOpenAPI supports JSON and YAML OpenAPI 3.0/3.1. External references and
 // unsupported wire formats are errors, never silently guessed or dropped.

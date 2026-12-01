@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -201,6 +202,9 @@ func (c *command) saveServer(a *action) (any, error) {
 			s.Args = csv(*args)
 		}
 	}
+	if a.Name() == "server add" && s.Name == "" {
+		s.Name = s.ID
+	}
 	saved, err := c.client.SaveServer(c.ctx, s)
 	return displayServer(saved), err
 }
@@ -245,8 +249,23 @@ func (c *command) importSpec(a *action) (any, error) {
 	if s.ID == "" || *spec == "" {
 		return nil, errors.New("--server-id and --spec are required")
 	}
-	s.Kind = "http"
-	s.Enabled = true
+	existing, err := c.client.GetServer(c.ctx, s.ID)
+	if err == nil {
+		if existing.Kind != "http" {
+			return nil, errors.New("OpenAPI import requires an HTTP server")
+		}
+		existing.Name = cmp.Or(s.Name, existing.Name)
+		existing.Endpoint = cmp.Or(s.Endpoint, existing.Endpoint)
+		s = existing
+	} else {
+		var apiErr *apiclient.APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != 404 {
+			return nil, err
+		}
+		s.Name = cmp.Or(s.Name, s.ID)
+		s.Kind = "http"
+		s.Enabled = true
+	}
 	var raw []byte
 	var specURL string
 	if strings.HasPrefix(*spec, "http://") || strings.HasPrefix(*spec, "https://") {
