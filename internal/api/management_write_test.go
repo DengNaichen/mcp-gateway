@@ -133,6 +133,15 @@ func TestPatchServerKeepsOmittedFieldsAndSavedCredentials(t *testing.T) {
 		`{"enabled":"yes"}`:           "",
 		`[]`:                          "",
 		``:                            "",
+		// The body is an object and its members are the exact field names:
+		// a null body is not "no change", and ENABLED is not enabled.
+		`null`:                                "JSON 对象",
+		`"enabled"`:                           "",
+		`{"ENABLED":false}`:                   `"ENABLED"`,
+		`{"Enabled":false}`:                   `"Enabled"`,
+		`{"enabled":true,"Name":"Shadow"}`:    `"Name"`,
+		`{"redact_Emails":false}`:             `"redact_Emails"`,
+		`{"enabled":false} {"enabled":false}`: "",
 	} {
 		e := decodeM1Response[apitypes.Error](t, f.call(t, "PATCH", "/api/servers/api", "", body), 400)
 		if !strings.Contains(e.Error, wantMessage) {
@@ -217,6 +226,9 @@ func TestPatchToolChangesOneToolAtomically(t *testing.T) {
 		`{"description":""}`:     "",
 		`{"read_only":"always"}`: "",
 		``:                       "",
+		`null`:                   "JSON 对象",
+		`{"ENABLED":false}`:      `"ENABLED"`,
+		`{"Read_Only":true}`:     `"Read_Only"`,
 	} {
 		e := decodeM1Response[apitypes.Error](t, patch("svc.deploy", body), 400)
 		if !strings.Contains(e.Error, wantMessage) {
