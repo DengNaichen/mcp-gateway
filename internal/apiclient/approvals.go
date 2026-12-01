@@ -26,6 +26,13 @@ func (c *Client) Approvals(ctx context.Context, status string, limit int) ([]api
 	return out, err
 }
 
+// GetApproval calls GET /api/approvals/{id}.
+func (c *Client) GetApproval(ctx context.Context, id string) (apitypes.Approval, error) {
+	var out apitypes.Approval
+	err := c.doJSON(ctx, http.MethodGet, "/approvals/"+url.PathEscape(id), nil, &out)
+	return out, err
+}
+
 func (c *Client) Approve(ctx context.Context, id string, req apitypes.ApprovalDecisionRequest) (apitypes.Approval, error) {
 	return c.decideApproval(ctx, id, "approve", req)
 }

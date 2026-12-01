@@ -8,6 +8,21 @@ type Settings struct {
 	TimeoutSeconds int    `json:"timeout_seconds"`
 }
 
+// SettingsStatus is returned by GET /api/settings: the active settings plus the
+// key and credential-store state Bootstrap reports next to them.
+type SettingsStatus struct {
+	Settings
+	KeyConfigured         bool `json:"key_configured"`
+	CredentialsPersistent bool `json:"credentials_persistent"`
+}
+
+// ModelProfileList is returned by GET /api/model-profiles. ActiveID names the
+// profile whose Active flag is set.
+type ModelProfileList struct {
+	Items    []ModelProfile `json:"items"`
+	ActiveID string         `json:"active_id"`
+}
+
 // ModelProfile is a saved routing model configuration. API keys are write-only.
 type ModelProfile struct {
 	ID             string `json:"id"`

@@ -269,6 +269,9 @@ func TestApprovalAdminBoundaries(t *testing.T) {
 		if boot.PendingApprovals != 2 || len(boot.Approvals) != 2 {
 			t.Fatalf("bearer admin bootstrap hides approvals: pending=%d %+v", boot.PendingApprovals, boot.Approvals)
 		}
+		if got := decodeM1Response[apitypes.Approval](t, f.call(t, "GET", "/api/approvals/"+approved, adminTestToken, ""), 200); got.ID != approved || got.Status != "pending" {
+			t.Fatalf("bearer admin inspected %+v", got)
+		}
 		a := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+approved+"/approve", adminTestToken, `{"note":"ok"}`), 200)
 		if a.Status != "approved" || a.DecidedBy != "local_admin" || a.DecisionNote != "ok" {
 			t.Fatalf("wrong approval: %+v", a)

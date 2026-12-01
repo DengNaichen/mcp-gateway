@@ -387,6 +387,13 @@ func TestResponsesMatchSchema(t *testing.T) {
 	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/auth/me", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog", "/api/catalog/services"} {
 		check("GET", path, path, nil)
 	}
+	for _, path := range []string{"/api/servers", "/api/tools", "/api/tools?server_id=ci&enabled=false", "/api/settings", "/api/model-profiles"} {
+		check("GET", path, strings.SplitN(path, "?", 2)[0], nil)
+	}
+	check("GET", "/api/servers/ci", "/api/servers/{id}", nil)
+	check("GET", "/api/servers/missing", "/api/servers/{id}", nil)
+	check("GET", "/api/servers/ci/tools", "/api/servers/{id}/tools", nil)
+	check("GET", "/api/approvals/missing", "/api/approvals/{id}", nil)
 	check("GET", "/api/tools/ci.logs/schema", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/tools/ci.logs/schema?sim_scope=", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/catalog?sim_scope=", "/api/catalog", nil)

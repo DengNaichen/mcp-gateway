@@ -15,6 +15,7 @@ import (
 
 type registryStore interface {
 	Snapshot() registry.Registry
+	Servers() []registry.Server
 	SaveTool(registry.Tool) error
 }
 
