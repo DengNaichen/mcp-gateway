@@ -433,7 +433,11 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 		t.Fatalf("discover in unconfigured repo returned error instead of 0-tool no_match: %v", err)
 	}
 	evilText := evilRes.Content[0].(*mcp.TextContent).Text
-	if !strings.Contains(evilText, `"eligible":0`) {
+	var evilOut mcpDiscoverResult
+	if err := json.Unmarshal([]byte(evilText), &evilOut); err != nil {
+		t.Fatalf("decode discover output: %v (%s)", err, evilText)
+	}
+	if evilOut.Status != "no_match" || len(evilOut.Tools) != 0 {
 		t.Fatalf("evil clone with spoofed RemoteHint got tools! %s", evilText)
 	}
 	// Verify repoEvilClone was recorded in scope_observations!

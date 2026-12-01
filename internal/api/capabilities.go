@@ -10,8 +10,7 @@ import (
 	"gatewaylab/internal/scope"
 )
 
-// discoveryPresentation is the discovery body shared by POST /api/discover and
-// the discover_tools MCP tool.
+// discoveryPresentation formats POST /api/discover responses.
 func discoveryPresentation(result gateway.DiscoverResult, summary bool) any {
 	if summary {
 		return wireDiscoverSummary(result)
