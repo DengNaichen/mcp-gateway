@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Clean up a branch whose PR was squash-merged: verify the PR record, sync
+# Clean up a branch whose PR was merged (rebase or squash): verify the PR record, sync
 # main, drop worktree runtime state, remove the worktree and delete the local
 # and remote branch. Run from the primary checkout. See
 # .agents/skills/git-workflow/SKILL.md.
