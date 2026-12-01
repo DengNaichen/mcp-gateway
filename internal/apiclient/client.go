@@ -180,13 +180,21 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, out 
 }
 
 func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body any, out any, signScope func([]byte) (string, error)) error {
+	_, err := c.exchange(ctx, method, path, body, out, signScope)
+	return err
+}
+
+// exchange sends one JSON request and decodes a 2xx response into out. It also
+// returns the HTTP status, for the routes where two successes mean different
+// things.
+func (c *Client) exchange(ctx context.Context, method, path string, body any, out any, signScope func([]byte) (string, error)) (int, error) {
 	var bodyReader io.Reader
 	var raw []byte
 	if body != nil {
 		var err error
 		raw, err = json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("encode request: %w", err)
+			return 0, fmt.Errorf("encode request: %w", err)
 		}
 		bodyReader = bytes.NewReader(raw)
 	}
@@ -195,12 +203,12 @@ func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body 
 		var err error
 		scopeToken, err = signScope(raw)
 		if err != nil {
-			return err
+			return 0, err
 		}
 	}
 	req, err := c.newRequest(ctx, method, path, bodyReader)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -211,29 +219,29 @@ func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body 
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
 	if err != nil {
-		return fmt.Errorf("read response: %w", err)
+		return resp.StatusCode, fmt.Errorf("read response: %w", err)
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized && path != "/auth/login" {
-		return fmt.Errorf("%w: %w", ErrUnauthorized, parseAPIError(resp, respBytes))
+		return resp.StatusCode, fmt.Errorf("%w: %w", ErrUnauthorized, parseAPIError(resp, respBytes))
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || (signScope != nil && method == http.MethodGet && resp.StatusCode != http.StatusOK) {
-		return parseAPIError(resp, respBytes)
+		return resp.StatusCode, parseAPIError(resp, respBytes)
 	}
 
 	if out != nil && len(bytes.TrimSpace(respBytes)) > 0 {
 		if err := json.Unmarshal(respBytes, out); err != nil {
-			return fmt.Errorf("decode response: %w", err)
+			return resp.StatusCode, fmt.Errorf("decode response: %w", err)
 		}
 	}
-	return nil
+	return resp.StatusCode, nil
 }
 
 // Health calls GET /api/health: liveness, build identity and instance ID. It
@@ -423,9 +431,7 @@ func (c *Client) Invoke(ctx context.Context, req apitypes.InvokeRequest) (apityp
 
 func (c *Client) InvokeScoped(ctx context.Context, req apitypes.InvokeRequest, sim *apitypes.SimScope) (apitypes.InvokeResult, error) {
 	req.SimScope = sim
-	var out apitypes.InvokeResult
-	err := c.doJSON(ctx, http.MethodPost, "/invoke", req, &out)
-	return out, err
+	return c.invokeResult(ctx, "/invoke", req, nil)
 }
 
 func (c *Client) GetScopes(ctx context.Context) (apitypes.ScopeOverview, error) {
