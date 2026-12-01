@@ -63,6 +63,14 @@ func TestMCPMetaToolSchemasAnnotationsAndHookAlignment(t *testing.T) {
 		if err := json.Unmarshal(mustJSON(t, tool.InputSchema), &schema); err != nil {
 			t.Fatalf("decode %s input schema: %v", tool.Name, err)
 		}
+		if tool.Name == "discover_tools" {
+			intent, _ := schema.Properties["intent"]["description"].(string)
+			services, _ := schema.Properties["services"]["description"].(string)
+			if !strings.Contains(intent, "English") || !strings.Contains(intent, "Chinese") ||
+				!strings.Contains(services, "available services list") {
+				t.Errorf("incomplete discovery guidance in tools/list: intent=%q services=%q", intent, services)
+			}
+		}
 		var gotKeys []string
 		sampleInput := map[string]any{}
 		for name, prop := range schema.Properties {
