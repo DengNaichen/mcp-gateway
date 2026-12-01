@@ -18,6 +18,9 @@ func (c *command) model(a *action) (any, error) {
 			return nil, err
 		}
 		if a.Name() == "model list" {
+			for i := range profiles.Items {
+				profiles.Items[i].BaseURL = displayURL(profiles.Items[i].BaseURL)
+			}
 			if c.tableMode() {
 				rows := make([]result, 0, len(profiles.Items))
 				for _, p := range profiles.Items {
@@ -32,6 +35,7 @@ func (c *command) model(a *action) (any, error) {
 			return profiles, nil
 		}
 		settings, err := c.client.GetSettings(c.ctx)
+		settings.BaseURL = displayURL(settings.BaseURL)
 		return struct {
 			apitypes.SettingsStatus
 			ActiveID string `json:"active_id"`
@@ -41,7 +45,9 @@ func (c *command) model(a *action) (any, error) {
 			return nil, err
 		}
 		if a.Name() == "model use" {
-			return c.client.ActivateModelProfile(c.ctx, a.Arg(0))
+			p, err := c.client.ActivateModelProfile(c.ctx, a.Arg(0))
+			p.BaseURL = displayURL(p.BaseURL)
+			return p, err
 		}
 		return apitypes.Deleted{Deleted: true}, c.client.DeleteModelProfile(c.ctx, a.Arg(0))
 	case "model add", "model set", "model ping":
@@ -87,6 +93,9 @@ func (c *command) configureModel(a *action) (any, error) {
 	if id != "" && name != "" && name != id {
 		return nil, errors.New("profiles have one identifier: use either --name or --id")
 	}
+	if err := checkPublicURL(*base); err != nil {
+		return nil, err
+	}
 	id = cmp.Or(id, name)
 	s := apitypes.Settings{BaseURL: *base, Model: *model, MaxTools: maxTools, TimeoutSeconds: timeout}
 	switch {
@@ -115,6 +124,9 @@ func (c *command) configureModel(a *action) (any, error) {
 		s.BaseURL = cmp.Or(*base, s.BaseURL)
 		s.Model = cmp.Or(*model, s.Model)
 	}
+	if err := checkPublicURL(s.BaseURL); err != nil {
+		return nil, err
+	}
 	var key string
 	if a.provided("api-key-env") || stdin {
 		if a.provided("api-key-env") && *env == "" {
@@ -132,5 +144,6 @@ func (c *command) configureModel(a *action) (any, error) {
 	}
 	req := apitypes.SaveModelProfileRequest{ModelProfile: apitypes.ModelProfile{ID: id, Model: s.Model, BaseURL: s.BaseURL, MaxTools: s.MaxTools, TimeoutSeconds: s.TimeoutSeconds}, KeyUpdate: apitypes.KeyUpdate{APIKey: key}, SkipPing: skip, KeepActive: keep}
 	p, err := c.client.SaveModelProfileRequest(c.ctx, req)
+	p.BaseURL = displayURL(p.BaseURL)
 	return p, privateError(err, key)
 }

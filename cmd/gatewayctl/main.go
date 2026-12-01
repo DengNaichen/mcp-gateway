@@ -11,10 +11,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
+
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -29,19 +28,13 @@ func run() error {
 }
 
 func runWithArgs(rawArgs []string, stdout io.Writer) error {
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-	err := execute(ctx, rawArgs, os.Stdin, stdout, os.Stderr)
-	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
-		return nil
-	}
-	return err
+	return execute(context.Background(), rawArgs, os.Stdin, stdout, os.Stderr)
 }
 
 func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("gatewayctl", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	endpoint := fs.String("url", cmp.Or(os.Getenv("GATEWAY_URL"), "http://"+buildinfo.DefaultAddr()), "Gateway URL")
+	endpoint := fs.String("url", "", "Gateway URL (default GATEWAY_URL or the channel loopback address)")
 	actor := fs.String("actor", "developer", "Simulated policy identity")
 	args := fs.String("args", "{}", "Tool arguments as JSON")
 	fields := fs.String("fields", "", "Comma-separated response projection paths")
@@ -51,6 +44,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	scopeMode := fs.String("scope", "auto", "Sign a scope automatically (auto) or turn signing off (off)")
 	agent := fs.String("agent", "gatewayctl", "Agent identity for scope signing")
 	tokenSource := fs.String("token", "", "Bearer token source: environment variable name or - for stdin")
+	fs.StringVar(tokenSource, "from-env", "", "Environment variable containing the bearer token")
 	var output string
 	fs.StringVar(&output, "o", "auto", "Output format: auto, table, json")
 	fs.StringVar(&output, "output", "auto", "Output format: auto, table, json")
@@ -71,10 +65,14 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	if output != "auto" && output != "table" && output != "json" {
 		return errors.New("-o must be auto, table or json")
 	}
+	*endpoint = cmp.Or(*endpoint, os.Getenv("GATEWAY_URL"), "http://"+buildinfo.DefaultAddr())
+	if err := checkPublicURL(*endpoint); err != nil {
+		return err
+	}
 	if group == "plugin" {
 		return runPluginCommand(argsLeft[1:], *endpoint, stdout)
 	}
-	c := &command{ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
+	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
 	token := defaultToken()
 	if *tokenSource != "" {
 		var err error
@@ -94,6 +92,9 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{Actor: *actor, RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
 	default:
 		runErr = c.manage(argsLeft)
+	}
+	if errors.Is(runErr, flag.ErrHelp) {
+		return nil
 	}
 	return privateError(runErr, token)
 }

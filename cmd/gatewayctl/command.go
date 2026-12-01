@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,15 +11,19 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"text/tabwriter"
+	"unicode"
 
 	"gatewaylab/internal/apiclient"
 )
 
 type command struct {
+	ttyOutput        bool
 	ctx              context.Context
 	client           *apiclient.Client
 	endpoint, format string
@@ -28,13 +33,24 @@ type command struct {
 }
 
 var commands = map[string]string{
-	"events": "list | show | follow", "traces": "list | show", "maintenance": "status | run | show | artifact | cancel | publish | rollback",
-	"scope": "show | enforce | repo add/rm | grant | revoke | rule rm | snippet", "policy": "list | add | rm | eval", "skill": "list | save | rm", "approval": "list | show | approve | deny",
-	"status": "Runtime health, authorization, readiness and approvals", "auth": "status",
-	"server": "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth login/clear",
-	"tool":   "list | enable | disable | set | rm", "model": "status | list | ping | add | set | use | rm",
-	"list": "list", "search": "search <intent>", "schema": "schema <tool_id>", "call": "call <tool_id>", "exec": "exec [flags] [--] <gh arguments>",
-	"plugin": "status | check | install | update | remove | verify-prompt",
+	"list":        "List authorized services and tools",
+	"search":      "Discover tools for an intent",
+	"schema":      "Show a tool schema",
+	"call":        "Invoke a tool: call <tool_id> [--approval <id>]",
+	"exec":        "Run a controlled GitHub CLI command: exec [flags] [--] <gh arguments>",
+	"plugin":      "status | check | install | update | remove | verify-prompt",
+	"status":      "Show runtime health, authorization, readiness and approvals",
+	"auth":        "status",
+	"server":      "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth login/clear",
+	"tool":        "list | enable | disable | set | rm",
+	"model":       "status | list | ping | add | set | use | rm",
+	"scope":       "show | enforce | repo add/rm | grant | revoke | rule rm | snippet",
+	"policy":      "list | add | rm | eval",
+	"skill":       "list | save | rm",
+	"approval":    "list | show | approve | deny",
+	"events":      "list | show | follow",
+	"traces":      "list | show",
+	"maintenance": "status | run | show | artifact | cancel | publish | rollback",
 }
 
 func printHelp(w io.Writer, globals *flag.FlagSet, group string) error {
@@ -81,37 +97,58 @@ func (c *command) secret(env string, forceStdin bool) (string, error) {
 		}
 		s = os.Getenv(env)
 	default:
-		file, ok := c.stdin.(*os.File)
-		if ok && terminal(file) {
-			// Use the terminal's own line discipline. Restore echo even if the
-			// process receives SIGINT or SIGTERM while waiting for a password.
-			stty := func(args ...string) error { cmd := exec.Command("stty", args...); cmd.Stdin = file; return cmd.Run() } // #nosec G204 -- fixed terminal modes
-			if err := stty("-echo"); err != nil {
-				return "", errors.New("cannot mask terminal input")
-			}
-			defer func() { _ = stty("echo"); _, _ = fmt.Fprintln(c.errOut) }()
-			if _, err := fmt.Fprint(c.errOut, "Secret: "); err != nil {
-				return "", err
-			}
-			line := exec.CommandContext(c.ctx, "head", "-n", "1")
-			line.Stdin = file
-			raw, err := line.Output()
-			if err != nil {
-				return "", errors.New("secret input interrupted")
-			}
-			s = string(raw)
-		} else {
-			raw, err := c.input.ReadString('\n')
-			if err != nil && !errors.Is(err, io.EOF) {
-				return "", errors.New("cannot read secret input")
-			}
-			s = raw
+		line, err := c.privateLine("Secret: ")
+		if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
+			return "", errors.New("cannot read secret input")
 		}
+		s = line
 	}
 	if s = strings.TrimSpace(s); s == "" {
 		return "", errors.New("empty secret input")
 	}
 	return s, nil
+}
+
+// privateLine preserves a pipe's buffered input between commands. For an
+// interactive reader, save the terminal mode before changing echo and restore
+// it on both normal completion and interrupt.
+func (c *command) privateLine(prompt string) (string, error) {
+	file, ok := c.stdin.(*os.File)
+	if !ok {
+		return c.input.ReadString('\n')
+	}
+	stat, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	if stat.Mode()&os.ModeCharDevice == 0 {
+		return c.input.ReadString('\n')
+	}
+	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	stty := func(arg string) ([]byte, error) {
+		cmd := exec.Command("stty", arg)
+		cmd.Stdin = file
+		return cmd.Output()
+	} // #nosec G204 -- terminal mode from stty -g
+	saved, err := stty("-g")
+	if err != nil {
+		return "", errors.New("cannot inspect terminal input")
+	}
+	if _, err := stty("-echo"); err != nil {
+		return "", errors.New("cannot mask terminal input")
+	}
+	defer func() { _, _ = stty(strings.TrimSpace(string(saved))); _, _ = fmt.Fprintln(c.errOut) }()
+	if _, err := fmt.Fprint(c.errOut, prompt); err != nil {
+		return "", err
+	}
+	line := exec.CommandContext(ctx, "head", "-n", "1")
+	line.Stdin = file
+	raw, err := line.Output()
+	if err == nil && len(raw) == 0 {
+		return "", io.EOF
+	}
+	return string(raw), err
 }
 
 func terminal(w any) bool {
@@ -135,7 +172,7 @@ func (c *command) agentOutput(v any) error {
 }
 
 func (c *command) tableMode() bool {
-	return c.format == "table" || c.format == "auto" && terminal(c.out)
+	return c.format == "table" || c.ttyOutput
 }
 func (c *command) render(v any) error {
 	if !c.tableMode() {
@@ -146,7 +183,7 @@ func (c *command) render(v any) error {
 		return err
 	}
 	var value any
-	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.UseNumber()
 	if err := dec.Decode(&value); err != nil {
 		return err
@@ -171,7 +208,12 @@ func cell(v any) string {
 	case nil:
 		return "-"
 	case string:
-		return strings.Join(strings.Fields(x), " ")
+		return strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, strings.Join(strings.Fields(x), " "))
 	default:
 		b, _ := json.Marshal(v)
 		return string(b)
@@ -181,8 +223,18 @@ func tableValue(w io.Writer, v any) error {
 	switch x := v.(type) {
 	case map[string]any:
 		for _, k := range keys(x) {
-			if _, err := fmt.Fprintf(w, "%s\t%s\n", k, cell(x[k])); err != nil {
-				return err
+			switch field := x[k].(type) {
+			case map[string]any, []any:
+				if _, err := fmt.Fprintln(w, "\n"+strings.ToUpper(k)); err != nil {
+					return err
+				}
+				if err := tableValue(w, field); err != nil {
+					return err
+				}
+			default:
+				if _, err := fmt.Fprintf(w, "%s\t%s\n", k, cell(field)); err != nil {
+					return err
+				}
 			}
 		}
 	case []any:

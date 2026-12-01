@@ -72,7 +72,12 @@ func (c *command) status() (any, error) {
 	if err == nil {
 		out["pending_approvals"] = len(approvals)
 		if len(approvals) == 500 {
-			out["pending_approvals_at_least"] = true
+			// The list endpoint caps the page at 500. Bootstrap carries the full count.
+			overview, e := c.client.Bootstrap(c.ctx)
+			if e != nil {
+				return nil, e
+			}
+			out["pending_approvals"] = overview.PendingApprovals
 		}
 	} else if !forbidden(err) {
 		return nil, err
@@ -163,8 +168,14 @@ func displayServer(s apitypes.Server) apitypes.Server {
 	// credentials endpoint separately supplies safe reference names.
 	for _, m := range []map[string]string{s.Env, s.Headers} {
 		for k := range m {
-			m[k] = "[redacted]"
+			if !refOnly.MatchString(m[k]) {
+				m[k] = "[redacted]"
+			}
 		}
+	}
+	s.Endpoint = displayURL(s.Endpoint)
+	if checkServerArgs(s.Args) != nil {
+		s.Args = []string{"[redacted]"}
 	}
 	return s
 }
@@ -205,6 +216,18 @@ func (c *command) saveServer(a *action) (any, error) {
 	if a.Name() == "server add" && s.Name == "" {
 		s.Name = s.ID
 	}
+	if err := checkPublicURL(s.Endpoint); err != nil {
+		return nil, err
+	}
+	if err := checkRefs(s.Env); err != nil {
+		return nil, err
+	}
+	if err := checkRefs(s.Headers); err != nil {
+		return nil, err
+	}
+	if err := checkServerArgs(s.Args); err != nil {
+		return nil, err
+	}
 	saved, err := c.client.SaveServer(c.ctx, s)
 	return displayServer(saved), err
 }
@@ -234,6 +257,23 @@ func (c *command) patchServer(a *action) (any, error) {
 	if a.NFlag() == 0 {
 		return nil, errors.New("supply at least one patch field")
 	}
+	for _, refs := range []*map[string]string{patch.Env, patch.Headers} {
+		if refs != nil {
+			if err := checkRefs(*refs); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if patch.Endpoint != nil {
+		if err := checkPublicURL(*patch.Endpoint); err != nil {
+			return nil, err
+		}
+	}
+	if patch.Args != nil {
+		if err := checkServerArgs(*patch.Args); err != nil {
+			return nil, err
+		}
+	}
 	s, err := c.client.PatchServer(c.ctx, a.Arg(0), patch)
 	return displayServer(s), err
 }
@@ -248,6 +288,9 @@ func (c *command) importSpec(a *action) (any, error) {
 	}
 	if s.ID == "" || *spec == "" {
 		return nil, errors.New("--server-id and --spec are required")
+	}
+	if err := checkPublicURL(s.Endpoint); err != nil {
+		return nil, err
 	}
 	existing, err := c.client.GetServer(c.ctx, s.ID)
 	if err == nil {
@@ -269,6 +312,9 @@ func (c *command) importSpec(a *action) (any, error) {
 	var raw []byte
 	var specURL string
 	if strings.HasPrefix(*spec, "http://") || strings.HasPrefix(*spec, "https://") {
+		if err := checkPublicURL(*spec); err != nil {
+			return nil, err
+		}
 		specURL = *spec
 	} else {
 		var err error
@@ -290,6 +336,9 @@ func (c *command) credential(a *action) (any, error) {
 	if err := a.parse("<id> <VAR>"); err != nil {
 		return nil, err
 	}
+	if a.provided("from-env") && env == "" {
+		return nil, errors.New("--from-env requires an environment variable name")
+	}
 	if !envName.MatchString(a.Arg(1)) {
 		return nil, errors.New("invalid credential reference name")
 	}
@@ -307,8 +356,8 @@ func (c *command) credential(a *action) (any, error) {
 
 // A provider or proxy may include submitted input in its error message.
 func privateError(err error, secrets ...string) error {
-	if err == nil {
-		return nil
+	if err == nil || errors.Is(err, errApprovalRequired) {
+		return err
 	}
 	message := err.Error()
 	for _, s := range secrets {
@@ -333,9 +382,18 @@ func (c *command) oauth(a *action) (any, error) {
 	if (req.Code == "") != (req.State == "") || req.CallbackURL != "" && req.Code != "" {
 		return nil, errors.New("choose --callback-url or both --code and --state")
 	}
+	if err := checkPublicURL(req.CallbackURL); err != nil {
+		return nil, err
+	}
 	id := a.Arg(0)
 	start, err := c.client.StartServerOAuth(c.ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkPublicURL(start.AuthorizationURL); err != nil {
+		return nil, err
+	}
+	if err := checkPublicURL(start.RedirectURL); err != nil {
 		return nil, err
 	}
 	if _, err := fmt.Fprintf(c.errOut, "Authorization URL: %s\nRedirect URL: %s\nExpires: %s\n", start.AuthorizationURL, start.RedirectURL, start.ExpiresAt.Format(time.RFC3339)); err != nil {
@@ -345,7 +403,7 @@ func (c *command) oauth(a *action) (any, error) {
 		if _, err := fmt.Fprintln(c.errOut, "Paste the redirect URL, or press Enter to collect an SSH-forwarded loopback callback:"); err != nil {
 			return nil, err
 		}
-		line, err := c.input.ReadString('\n')
+		line, err := c.privateLine("")
 		if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
 			return nil, errors.New("callback input ended before a response")
 		}

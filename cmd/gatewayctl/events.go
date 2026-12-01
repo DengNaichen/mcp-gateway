@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	"gatewaylab/internal/apitypes"
@@ -66,13 +70,23 @@ func eventRow(e apitypes.Event) result {
 }
 
 func (c *command) followEvents(history apitypes.EventFilter, interval time.Duration) error {
+	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := c.pollEvents(ctx, history, interval)
+	if ctx.Err() != nil && c.ctx.Err() == nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
+
+func (c *command) pollEvents(ctx context.Context, history apitypes.EventFilter, interval time.Duration) error {
 	// Capture the commit position before reading history. A timestamp after
 	// the log asks for an empty tail page with the current opaque cursor.
 	// Starting after the newest displayed timestamp can lose a late commit.
 	tail := history
 	tail.Before = ""
 	tail.After = "9999-12-31T23:59:59Z"
-	head, err := c.client.QueryEvents(c.ctx, tail)
+	head, err := c.client.QueryEvents(ctx, tail)
 	if err != nil {
 		return err
 	}
@@ -80,7 +94,7 @@ func (c *command) followEvents(history apitypes.EventFilter, interval time.Durat
 		return errors.New("gateway did not return a follow cursor")
 	}
 	tail.After = head.NextCursor
-	page, err := c.client.QueryEvents(c.ctx, history)
+	page, err := c.client.QueryEvents(ctx, history)
 	if err != nil {
 		return err
 	}
@@ -93,7 +107,7 @@ func (c *command) followEvents(history apitypes.EventFilter, interval time.Durat
 		overlap[e.ID] = true
 	}
 	for {
-		batch, err := c.client.QueryEvents(c.ctx, tail)
+		batch, err := c.client.QueryEvents(ctx, tail)
 		if err != nil {
 			return err
 		}
@@ -113,8 +127,8 @@ func (c *command) followEvents(history apitypes.EventFilter, interval time.Durat
 		}
 		clear(overlap)
 		select {
-		case <-c.ctx.Done():
-			return c.ctx.Err()
+		case <-ctx.Done():
+			return ctx.Err()
 		case <-time.After(interval):
 		}
 	}
