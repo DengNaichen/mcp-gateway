@@ -16,8 +16,9 @@ func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.
 	})
 }
 
-// RecordRejectedTool adds an activity event for a request rejected at the
-// transport boundary before it can reach the corresponding gateway operation.
+// RecordRejectedTool adds the activity event for a meta-tool call rejected at
+// the transport boundary, before the gateway operation that would record it.
+// Invocations keep only the stable audit code, as Invoke does.
 func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, started time.Time, evScope scope.EventScope, err error) {
 	kind := "discover"
 	switch name {
@@ -29,6 +30,9 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	actor := access.RequestActor(ctx, "")
 	_, request := g.startToolTrace(ctx, name, started, actor)
 	detail := map[string]any{"error": g.ErrorDetail(err), "scope": evScope, "trace": request.Finish("error", time.Now())}
+	if kind == "invoke" {
+		detail["error"] = invokeAuditError(err)
+	}
 	if kind != "discover" && title != name {
 		detail["tool_id"] = title
 	}

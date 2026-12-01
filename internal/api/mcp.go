@@ -9,7 +9,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/mcputil"
@@ -77,8 +76,7 @@ func (g *server) mcpServer() *mcp.Server {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "discover_tools")
 		if scopeErr != nil {
-			g.gw.RecordAgentTool("discover_tools", access.RequestActor(ctx, mcpHeader(req, "X-Gateway-Actor")), started, scopeErr)
-			return g.toolError(scopeErr)
+			return g.rejectMCPTool(ctx, "discover_tools", started, scopeErr)
 		}
 		var in gateway.DiscoverRequest
 		if err := json.Unmarshal(cleanArgs, &in); err != nil {
@@ -88,7 +86,6 @@ func (g *server) mcpServer() *mcp.Server {
 			in.Actor = hdrActor
 		}
 		out, err := g.gw.Discover(scopedCtx, in)
-		g.gw.RecordAgentTool("discover_tools", access.RequestActor(scopedCtx, in.Actor), started, err)
 		if err != nil {
 			return g.toolError(err)
 		}
@@ -98,7 +95,7 @@ func (g *server) mcpServer() *mcp.Server {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "get_tool_schema")
 		if scopeErr != nil {
-			return g.toolError(scopeErr)
+			return g.rejectMCPTool(ctx, "get_tool_schema", started, scopeErr)
 		}
 		var in struct {
 			ToolID string `json:"tool_id"`
@@ -127,8 +124,7 @@ func (g *server) mcpServer() *mcp.Server {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "invoke_tool")
 		if scopeErr != nil {
-			g.gw.RecordAgentTool("invoke_tool", access.RequestActor(ctx, mcpHeader(req, "X-Gateway-Actor")), started, scopeErr)
-			return g.toolError(scopeErr)
+			return g.rejectMCPTool(ctx, "invoke_tool", started, scopeErr)
 		}
 		var in gateway.InvokeRequest
 		if err := json.Unmarshal(cleanArgs, &in); err != nil {
@@ -138,7 +134,6 @@ func (g *server) mcpServer() *mcp.Server {
 			in.Actor = hdrActor
 		}
 		out, err := g.gw.Invoke(scopedCtx, in)
-		g.gw.RecordAgentTool("invoke_tool", access.RequestActor(scopedCtx, in.Actor), started, err)
 		if err != nil {
 			return g.toolError(err)
 		}

@@ -146,7 +146,6 @@ type rejectedMCPScope struct {
 }
 
 func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScope) {
-	actor := access.RequestActor(ctx, "")
 	status := "invalid"
 	var app *scope.Error
 	if errors.As(rej.err, &app) {
@@ -170,7 +169,6 @@ func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScop
 		title = rej.toolName
 	}
 	g.gw.RecordRejectedTool(ctx, rej.toolName, title, rej.start, scope.EventScope{Agent: rej.agent, Status: status}, rej.err)
-	g.gw.RecordAgentTool(rej.toolName, actor, rej.start, rej.err)
 }
 
 func extractMCPTraceContext(ctx context.Context, headers http.Header, rawMeta json.RawMessage) context.Context {

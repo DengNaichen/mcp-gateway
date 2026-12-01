@@ -127,6 +127,11 @@ func TestMCPToolTraces(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&events); err != nil {
 		t.Fatal(err)
 	}
+	for _, event := range events {
+		if event.Kind == "agent" && workspace.IsMetaTool(event.Title) {
+			t.Fatalf("meta-tool call also recorded a transport-level agent event: %+v", event)
+		}
+	}
 	groups := map[string]map[string]int{}
 	var discovery, invocation tooltrace.Snapshot
 	for _, event := range events {
