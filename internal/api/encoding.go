@@ -52,10 +52,10 @@ func decodeOAuth[T any](w http.ResponseWriter, r *http.Request, out *T, optional
 		if optional && errors.Is(err, io.EOF) {
 			return nil
 		}
-		return invalid("Invalid OAuth request body")
+		return invalid("OAuth 请求正文无效")
 	}
 	if err := dec.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
-		return invalid("Expected a single OAuth request object")
+		return invalid("OAuth 请求必须只有一个 JSON 对象")
 	}
 	return nil
 }

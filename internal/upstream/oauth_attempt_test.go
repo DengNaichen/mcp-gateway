@@ -1,9 +1,11 @@
 package upstream
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -32,7 +34,7 @@ func assertListenerClosed(t *testing.T, redirect string) {
 }
 
 func TestHeadlessOAuthPersistence(t *testing.T) {
-	peer := contracttest.OAuthMCP()
+	peer, _ := contracttest.OAuthMCP()
 	defer peer.Close()
 	var saved sync.Map
 	cfg := Config{
@@ -70,8 +72,11 @@ func TestHeadlessOAuthPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if svc.HasOAuthSession(server) || New(cfg).HasOAuthSession(server) {
-		t.Fatal("fresh login retained a stale token")
+	if !svc.HasOAuthSession(server) || !New(cfg).HasOAuthSession(server) {
+		t.Fatal("starting login discarded the saved credential")
+	}
+	if _, err := svc.CallMCP(t.Context(), server, Tool{Name: "search_pages"}, nil); err != nil {
+		t.Fatalf("desktop connect during pending login: %v", err)
 	}
 	if err := svc.Close(); err != nil {
 		t.Fatal(err)
@@ -80,7 +85,7 @@ func TestHeadlessOAuthPersistence(t *testing.T) {
 }
 
 func TestHeadlessOAuthExpiry(t *testing.T) {
-	peer := contracttest.OAuthMCP()
+	peer, _ := contracttest.OAuthMCP()
 	defer peer.Close()
 	svc := New(Config{OAuthSessionTTL: time.Second})
 	defer svc.Close()
@@ -89,20 +94,28 @@ func TestHeadlessOAuthExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := svc.findAttempt(s.ID, start.SessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-a.done:
-	case <-time.After(4 * time.Second):
-		t.Fatal("expired attempt still running")
-	}
-	assertListenerClosed(t, start.RedirectURL)
+	time.Sleep(time.Until(start.ExpiresAt))
 	err = svc.CompleteOAuth(t.Context(), s.ID, start.SessionID, OAuthCompleteInput{})
 	var f *fault.Error
-	if !errors.As(err, &f) || (f.Kind != fault.Invalid && f.Kind != fault.NotFound) {
-		t.Fatal("expired session accepted")
+	if !errors.As(err, &f) || f.Kind != fault.NotFound {
+		t.Fatalf("expired session: %v", err)
+	}
+	// Expiry stops the listener asynchronously.
+	redirect, err := url.Parse(start.RedirectURL)
+	if err != nil {
+		t.Fatal("invalid redirect URL")
+	}
+	deadline := time.Now().Add(time.Second)
+	for {
+		conn, err := net.DialTimeout("tcp", redirect.Host, time.Second)
+		if err != nil {
+			break
+		}
+		_ = conn.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("expired listener still accepts connections")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -114,7 +127,7 @@ func TestOAuthCallbackInput(t *testing.T) {
 		{CallbackURL: redirect + "?code=private&state=s", State: "s"},
 		{CallbackURL: "https://example.invalid/callback?code=private&state=s"},
 	} {
-		_, err := in.outcome(redirect)
+		_, err := in.outcome(redirect, "s")
 		if err == nil || strings.Contains(err.Error(), "private") {
 			t.Fatal("invalid input was accepted or disclosed")
 		}
@@ -145,7 +158,7 @@ func TestHeadlessOAuthStartCancelledBeforeURL(t *testing.T) {
 }
 
 func TestHeadlessOAuthConcurrentCompletion(t *testing.T) {
-	provider := contracttest.OAuthMCP()
+	provider, _ := contracttest.OAuthMCP()
 	defer provider.Close()
 	exchanging := make(chan struct{})
 	release := make(chan struct{})
@@ -224,5 +237,81 @@ func TestHeadlessOAuthRequiresChallenge(t *testing.T) {
 		if !empty {
 			t.Fatal("failed start retained a session")
 		}
+	}
+}
+
+func TestHeadlessOAuthFailureDiagnostics(t *testing.T) {
+	provider, token := contracttest.OAuthMCP()
+	defer provider.Close()
+	for _, tc := range []struct {
+		name, failPath, diagnostic string
+		kind                       fault.Kind
+	}{
+		{"discovery unavailable", "/mcp", "Service Unavailable", fault.Upstream},
+		{"registration failed", "/register", "client registration", fault.Upstream},
+		{"exchange failed", "/token", "HTTP 503", fault.Upstream},
+		{"store unavailable", "store", "credential store write", fault.Internal},
+		{"issuer mismatch", "issuer", "issuer mismatch", fault.Invalid},
+		{"handshake failed after persistence", "handshake", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			defer slog.SetDefault(previous)
+			var handshakeFailed atomic.Bool
+			peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.failPath == "handshake" && r.URL.Path == "/mcp" && r.Header.Get("Authorization") != "" {
+					handshakeFailed.Store(true)
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				if r.URL.Path == tc.failPath {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					_, _ = io.WriteString(w, token+" /callback?code=auth-code-xyz")
+					return
+				}
+				provider.Config.Handler.ServeHTTP(w, r)
+			}))
+			defer peer.Close()
+			svc := New(Config{SaveOAuth: func(_, _ string) error {
+				if tc.failPath == "store" {
+					return errors.New(token)
+				}
+				return nil
+			}})
+			defer svc.Close()
+			server := Server{ID: "remote", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"}
+			start, err := svc.StartOAuth(t.Context(), server)
+			if err == nil {
+				auth, parseErr := url.Parse(start.AuthorizationURL)
+				if parseErr != nil {
+					t.Fatal("invalid authorization URL")
+				}
+				in := OAuthCompleteInput{Code: "auth-code-xyz", State: auth.Query().Get("state")}
+				if tc.failPath == "issuer" {
+					in.Iss = "https://private-issuer.invalid/" + token
+				}
+				err = svc.CompleteOAuth(t.Context(), server.ID, start.SessionID, in)
+			}
+			if tc.failPath == "handshake" {
+				if err != nil || !svc.HasOAuthSession(server) || !handshakeFailed.Load() {
+					t.Fatalf("post-exchange handshake: %v", err)
+				}
+				return
+			}
+			var f *fault.Error
+			if !errors.As(err, &f) || f.Kind != tc.kind {
+				t.Fatalf("unexpected fault: %v", err)
+			}
+			if !strings.Contains(logs.String(), tc.diagnostic) {
+				t.Fatalf("missing diagnostic %q", tc.diagnostic)
+			}
+			for _, secret := range []string{token, "auth-code-xyz", "/callback?", "private-issuer", start.AuthorizationURL, start.RedirectURL} {
+				if secret != "" && strings.Contains(logs.String()+err.Error(), secret) {
+					t.Fatal("OAuth credential or URL in diagnostics")
+				}
+			}
+		})
 	}
 }

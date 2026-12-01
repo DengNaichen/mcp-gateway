@@ -13,7 +13,7 @@ import (
 )
 
 func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
-	authSrv := contracttest.OAuthMCP()
+	authSrv, _ := contracttest.OAuthMCP()
 	defer authSrv.Close()
 
 	// Simulate user completing browser login on the redirect callback.

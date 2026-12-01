@@ -13,7 +13,7 @@ import (
 
 // OAuthMCP serves an OAuth-protected search_pages tool. Its token endpoint
 // accepts the fixture code "auth-code-xyz" with a PKCE verifier.
-func OAuthMCP() *httptest.Server {
+func OAuthMCP() (*httptest.Server, string) {
 	mcpSrv := mcp.NewServer(&mcp.Implementation{Name: "saas-oauth-mcp", Version: "1.0.0"}, nil)
 	mcp.AddTool(mcpSrv, &mcp.Tool{
 		Name:        "search_pages",
@@ -75,5 +75,5 @@ func OAuthMCP() *httptest.Server {
 		default:
 			http.NotFound(w, r)
 		}
-	}))
+	})), accessToken
 }

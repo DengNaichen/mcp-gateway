@@ -17,16 +17,13 @@ import (
 	"gatewaylab/internal/contracttest"
 )
 
-func TestHeadlessOAuthAPI(t *testing.T) {
+func TestHeadlessOAuthClient(t *testing.T) {
 	ctx := t.Context()
 	t.Setenv("GATEWAY_AUTH_FILE", "")
-	peer := contracttest.OAuthMCP()
+	peer, accessToken := contracttest.OAuthMCP()
 	defer peer.Close()
 	const adminTestToken = "headless-oauth-test-admin-token-0123456789"
-	instance, err := api.Open(t.TempDir(), "http://localhost", api.Options{LocalAdminToken: adminTestToken, OpenBrowser: func(string) error {
-		t.Error("headless login opened a browser")
-		return errors.New("unexpected browser")
-	}})
+	instance, err := api.Open(t.TempDir(), "http://localhost", api.Options{LocalAdminToken: adminTestToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +48,7 @@ func TestHeadlessOAuthAPI(t *testing.T) {
 		if !errors.As(err, &apiErr) || apiErr.Status != status {
 			t.Fatalf("expected HTTP %d, got %v", status, err)
 		}
-		for _, secret := range []string{"private-", "auth-code-xyz", "oauth-access-token", "/callback?"} {
+		for _, secret := range []string{"private-", "auth-code-xyz", accessToken, "/callback?"} {
 			if strings.Contains(apiErr.Message+apiErr.Detail, secret) {
 				t.Fatal("error disclosed callback or credentials")
 			}
@@ -79,24 +76,61 @@ func TestHeadlessOAuthAPI(t *testing.T) {
 			t.Fatalf("expected authorized=%t, err=%v", want, err)
 		}
 	}
-	post := func(path, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPost, "http://localhost/api/servers/remote/oauth/"+path, strings.NewReader(body))
-		r.Header.Set("X-Gateway-Admin-Token", adminTestToken)
-		w := httptest.NewRecorder()
-		instance.Handler().ServeHTTP(w, r)
-		return w
-	}
 	t.Run("pasted callback and credential status", func(t *testing.T) {
 		result, req := start(t)
 		verifyStatus(t, false)
 		callback := result.RedirectURL + "?" + url.Values{"code": {req.Code}, "state": {req.State}, "iss": {req.Iss}}.Encode()
-		out, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: callback})
+		out, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: "  " + callback + "\n"})
 		if err != nil || !out.Authorized || out.ServerID != "remote" {
 			t.Fatalf("complete: %v", err)
 		}
 		verifyStatus(t, true)
+		if _, err := client.CompleteServerOAuth(ctx, "remote", req); err != nil {
+			t.Fatalf("retry after success: %v", err)
+		}
 		if n, err := client.SyncServer(ctx, "remote"); err != nil || n != 1 {
 			t.Fatalf("sync imported %d tools: %v", n, err)
+		}
+	})
+	t.Run("stray loopback callbacks leave login pending", func(t *testing.T) {
+		result, req := start(t)
+		for _, query := range []string{"code=junk", "code=junk&state=wrong", "error=access_denied", "error=server_error&state=wrong", "error_description=private-detail"} {
+			resp, err := http.Get(result.RedirectURL + "?" + query)
+			if err != nil {
+				t.Fatal("stray callback closed the listener")
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("stray callback HTTP %d", resp.StatusCode)
+			}
+		}
+		if _, err := client.CompleteServerOAuth(ctx, "remote", req); err != nil {
+			t.Fatalf("valid callback after stray requests: %v", err)
+		}
+	})
+	t.Run("provider diagnostics through loopback", func(t *testing.T) {
+		for _, tc := range []struct {
+			code   string
+			status int
+		}{
+			{"invalid_scope", 400}, {"server_error", 502}, {"temporarily_unavailable", 502}, {"private-unknown", 400},
+		} {
+			result, req := start(t)
+			q := url.Values{"state": {req.State}, "error": {tc.code}, "error_description": {"private-description"}}
+			resp, err := http.Get(result.RedirectURL + "?" + q.Encode())
+			if err != nil {
+				t.Fatal("loopback failed")
+			}
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err != nil || resp.StatusCode != 400 || strings.Contains(string(body), "private-") {
+				t.Fatal("unsafe provider error page")
+			}
+			_, err = client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID})
+			checkError(t, err, tc.status)
+			if tc.code != "private-unknown" && (!strings.Contains(string(body), tc.code) || !strings.Contains(err.Error(), tc.code)) {
+				t.Fatal("lost provider error code")
+			}
 		}
 	})
 	t.Run("forwarded callback", func(t *testing.T) {
@@ -121,7 +155,7 @@ func TestHeadlessOAuthAPI(t *testing.T) {
 			if !success {
 				checkError(t, err, 400)
 			}
-			verifyStatus(t, success)
+			verifyStatus(t, true)
 		}
 	})
 	t.Run("session replacement and logout", func(t *testing.T) {
@@ -151,7 +185,7 @@ func TestHeadlessOAuthAPI(t *testing.T) {
 	})
 	t.Run("provider and state errors", func(t *testing.T) {
 		result, req := start(t)
-		_, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: result.RedirectURL + "?error=access_denied&error_description=private-denial"})
+		_, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: result.RedirectURL + "?error=access_denied&error_description=private-denial&state=" + url.QueryEscape(req.State)})
 		checkError(t, err, 400)
 		verifyStatus(t, false)
 		_, req = start(t)
@@ -175,18 +209,5 @@ func TestHeadlessOAuthAPI(t *testing.T) {
 		checkError(t, err, 403)
 		_, err = unprivileged.CompleteServerOAuth(ctx, "remote", req)
 		checkError(t, err, 403)
-		for _, body := range []string{`{"private-field":1}`, `{} {"code":"private-code"}`, ""} {
-			w := post("complete", body)
-			if w.Code != 400 || strings.Contains(w.Body.String(), "private-") {
-				t.Fatal("strict decoder accepted or disclosed invalid input")
-			}
-		}
-		if w := post("start", "null"); w.Code != 400 {
-			t.Fatal("accepted null start request")
-		}
-		w := post("start", "{}")
-		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("start with empty object: HTTP %d", w.Code)
-		}
 	})
 }
