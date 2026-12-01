@@ -20,6 +20,7 @@ import (
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
+	"gatewaylab/internal/upstream"
 )
 
 // mapSlice preserves nil so JSON keeps emitting null where the domain did.
@@ -359,3 +360,7 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 }
 
 func wirePrincipal(p access.Principal) apitypes.Principal { return apitypes.Principal(p) }
+
+func wireOAuthStart(result upstream.OAuthStartResult) apitypes.OAuthStartResponse {
+	return apitypes.OAuthStartResponse(result)
+}

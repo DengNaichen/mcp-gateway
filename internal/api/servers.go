@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/upstream"
 )
 
 func (g *server) registerServers(mux *http.ServeMux) {
@@ -57,6 +58,33 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			return
 		}
 		respond(w, 200, apitypes.Saved{Saved: true})
+	})
+	mux.HandleFunc("POST /api/servers/{id}/oauth/start", func(w http.ResponseWriter, r *http.Request) {
+		var in apitypes.OAuthStartRequest
+		if err := decodeOAuth(w, r, &in, true); err != nil {
+			fail(w, err)
+			return
+		}
+		result, err := g.gw.StartServerOAuth(r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		respond(w, 200, wireOAuthStart(result))
+	})
+	mux.HandleFunc("POST /api/servers/{id}/oauth/complete", func(w http.ResponseWriter, r *http.Request) {
+		var in apitypes.OAuthCompleteRequest
+		if err := decodeOAuth(w, r, &in, false); err != nil {
+			fail(w, err)
+			return
+		}
+		id := r.PathValue("id")
+		if err := g.gw.CompleteServerOAuth(r.Context(), id, in.SessionID, upstream.OAuthCompleteInput{CallbackURL: in.CallbackURL, Code: in.Code, State: in.State, Iss: in.Iss}); err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, apitypes.OAuthCompleteResponse{Authorized: true, ServerID: id})
 	})
 	mux.HandleFunc("DELETE /api/servers/{id}/oauth", func(w http.ResponseWriter, r *http.Request) {
 		if err := g.gw.ClearServerOAuth(r.PathValue("id")); err != nil {

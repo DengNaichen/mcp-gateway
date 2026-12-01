@@ -596,3 +596,15 @@ func (c *Client) SaveServerCredentials(ctx context.Context, id string, values ma
 func (c *Client) ClearServerOAuth(ctx context.Context, id string) error {
 	return c.doJSON(ctx, http.MethodDelete, "/servers/"+url.PathEscape(id)+"/oauth", nil, nil)
 }
+
+func (c *Client) StartServerOAuth(ctx context.Context, serverID string) (apitypes.OAuthStartResponse, error) {
+	var out apitypes.OAuthStartResponse
+	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/oauth/start", nil, &out)
+	return out, err
+}
+
+func (c *Client) CompleteServerOAuth(ctx context.Context, serverID string, req apitypes.OAuthCompleteRequest) (apitypes.OAuthCompleteResponse, error) {
+	var out apitypes.OAuthCompleteResponse
+	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/oauth/complete", req, &out)
+	return out, err
+}

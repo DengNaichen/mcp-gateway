@@ -1857,6 +1857,85 @@
         ],
         "type": "object"
       },
+      "OAuthCompleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "callback_url": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "iss": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "OAuthCompleteResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "authorized": {
+            "type": "boolean"
+          },
+          "server_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorized",
+          "server_id"
+        ],
+        "type": "object"
+      },
+      "OAuthStartRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "OAuthStartResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization_url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url",
+          "expires_at",
+          "expires_in",
+          "redirect_url",
+          "server_id",
+          "session_id"
+        ],
+        "type": "object"
+      },
       "OAuthStatus": {
         "additionalProperties": false,
         "properties": {
@@ -5930,6 +6009,110 @@
           }
         },
         "summary": "Clear a service's cached and saved OAuth session",
+        "tags": [
+          "servers"
+        ]
+      }
+    },
+    "/api/servers/{id}/oauth/complete": {
+      "post": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "post_servers_by_id_oauth_complete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthCompleteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Complete OAuth login with a pasted callback URL or code and state",
+        "tags": [
+          "servers"
+        ]
+      }
+    },
+    "/api/servers/{id}/oauth/start": {
+      "post": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "post_servers_by_id_oauth_start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStartRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStartResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start OAuth login and return a browser authorization URL",
         "tags": [
           "servers"
         ]
