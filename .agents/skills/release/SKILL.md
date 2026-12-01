@@ -16,8 +16,9 @@ description: "管理 mcp-gateway 的版本升级、tag 打标、GitHub Actions �
   2. 当前 `HEAD` 必须严格指向 `refs/tags/v<version>`。
   3. GitHub 上 `v<version>` 必须不存在或仍为 `draft`；**已正式发布的版本禁止覆盖上传，必须升版**。无法查询 GitHub 状态时失败中止。
 - **凭据与敏感产物**：`.env.release`、`*.p12`、`*.cer`、`*.pem`、`*.key`、`mygo-update.key`、`*.dmg`、`build/` 均已忽略，严禁提交到仓库。
-- **默认升版策略**：除非用户明确要求升级大版本（`minor` / `major`），发版一律默认按 `patch` 末位 +1（例如 `0.3.2` -> `0.3.3`），无需额外猜测；仅在推送 `main` 或打 `v<version>` tag 前按目标版本号执行即可。
-- **执行确认**：推送 `main`、推送 `v<version>` tag 或本地 `--upload` 会影响远端发布状态，运行前须确认目标版本号与发布意图。
+- **默认升版策略**：除非用户明确要求升级大版本（`minor` / `major`），发版一律默认按 `patch` 末位 +1（例如 `0.3.2` -> `0.3.3`），无需额外猜测。
+- **纯升版 PR 免二次手动合并**：用户明确要求发版后，若仓库规则要求经 PR 合入 `main`（`main-pull-request` / `main-ci`），该发版授权涵盖纯版本号 bump PR 的创建、等待 CI 变绿后自动 `gh pr merge --squash` 合并、用 `finish-branch` 同步 `main` 并立即运行 `bump-version.sh <version>` 推送 `v<version>` tag，无需停下来让用户手动点合并（普通业务 PR 仍遵循 `git-workflow` 的开 PR 与合并两次授权）。
+- **执行确认**：推送 `v<version>` tag 或本地 `--upload` 会影响远端发布状态；仅在目标版本号不明确或用户尚未授权发版时确认。
 
 ## 发版前检查
 
