@@ -39,22 +39,30 @@ func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fs := flag.NewFlagSet("gateway-hook "+sub, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		dataDir := fs.String("data", "", "Gateway data directory")
+		event := fs.String("event", "", "Fallback host event name")
+		baseURL := fs.String("url", "", "Gateway base URL")
 		installation := fs.String("installation", "", "Plugin installation identity")
 		if err := fs.Parse(rest); err != nil {
-			_ = emitHostNoop(sub, stdout)
+			_ = emitEventNoop(sub, *event, stdout)
 			return 0
 		}
 		// Host hooks fail open on internal/missing-key errors so the host never hangs;
 		// when Gateway enforce==true, missing _gw_ctx is deterministically rejected with 403 scope_required.
 		if err := handleHostHook(context.Background(), hostHookOptions{
 			Platform:        sub,
+			Event:           *event,
+			URL:             *baseURL,
 			ExplicitDataDir: *dataDir,
 			InstallationID:  *installation,
 			Stdin:           stdin,
 			Stdout:          stdout,
 		}); err != nil {
-			_ = emitHostNoop(sub, stdout)
+			_ = emitEventNoop(sub, *event, stdout)
 		}
+		return 0
+
+	case "context":
+		runContext(rest, stdout)
 		return 0
 
 	case "sign":
@@ -133,7 +141,8 @@ func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage:")
-	_, _ = fmt.Fprintln(w, "  gateway-hook <claude|codex|cursor|antigravity> [--data <dir>]")
+	_, _ = fmt.Fprintln(w, "  gateway-hook <claude|codex|cursor|antigravity> [--data <dir>] [--url <url>] [--event <name>] [--installation <id>]")
+	_, _ = fmt.Fprintln(w, "  gateway-hook context --agent <agent> --cwd <dir> [--sid <id>] [--event snapshot|session_start|prompt] [--url <url>] [--data <dir>]")
 	_, _ = fmt.Fprintln(w, "  gateway-hook sign --agent <opencode|pi> --cwd <dir> --op <tool> [--sid <id>] [--data <dir>]")
 	_, _ = fmt.Fprintln(w, "  gateway-hook snippet <claude|codex|cursor|opencode|pi|antigravity> [--endpoint <url>] [--bin <path>] [--data <dir>]")
 }
@@ -196,6 +205,8 @@ func extractHostToolCall(platform string, event map[string]any) (string, map[str
 }
 
 type hostHookOptions struct {
+	Event           string
+	URL             string
 	Platform        string
 	ExplicitDataDir string
 	InstallationID  string
@@ -208,21 +219,22 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 	stdout := opts.Stdout
 	event, _, err := readBoundedJSONObject(opts.Stdin)
 	if err != nil {
-		return emitHostNoop(platform, stdout)
+		return emitEventNoop(platform, opts.Event, stdout)
 	}
 
 	eventName := firstString(event, "hook_event_name", "hookEventName")
+	if eventName == "" {
+		eventName = opts.Event
+	}
+	if mode := lifecycleMode(platform, eventName); mode != "" {
+		return handleLifecycle(ctx, opts, event, eventName, mode)
+	}
 	toolName, inputObj, hasInput := extractHostToolCall(platform, event)
 	if !hasInput {
 		return emitHostNoop(platform, stdout)
 	}
 
-	var (
-		op        string
-		cwd       string
-		ambiguous bool
-		sid       string
-	)
+	var op string
 
 	switch platform {
 	case "claude", "codex":
@@ -234,11 +246,6 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 			return emitHostNoop(platform, stdout)
 		}
 		op = matchedOp
-		cwd = strings.TrimSpace(firstString(event, "cwd"))
-		if cwd == "" || !filepath.IsAbs(cwd) {
-			return emitHostNoop(platform, stdout)
-		}
-		sid = sanitizeSID(firstString(event, "session_id", "sessionId"))
 
 	case "cursor":
 		if eventName != "" && eventName != "preToolUse" {
@@ -252,8 +259,6 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 			return emitHostNoop(platform, stdout)
 		}
 		op = matchedOp
-		cwd, ambiguous = resolveWorkspaceWithRoots(ctx, event, "workspace_roots")
-		sid = sanitizeSID(firstString(event, "conversation_id", "session_id"))
 
 	case "antigravity":
 		if eventName != "" && eventName != "PreToolUse" && eventName != "pre_tool_execution" {
@@ -265,10 +270,13 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 		}
 		op = matchedOp
 		inputObj = metaArgs
-		cwd, ambiguous = resolveWorkspaceWithRoots(ctx, event, "workspacePaths", "workspace_paths", "workspace_roots")
-		sid = sanitizeSID(firstString(event, "conversationId", "conversation_id", "sessionId", "session_id"))
 
 	default:
+		return emitHostNoop(platform, stdout)
+	}
+
+	cwd, ambiguous, sid := hostWorkspace(ctx, platform, event)
+	if (platform == "claude" || platform == "codex") && !filepath.IsAbs(cwd) {
 		return emitHostNoop(platform, stdout)
 	}
 
@@ -285,7 +293,7 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 		Cwd:            cwd,
 		Ambiguous:      ambiguous,
 		Op:             op,
-		SID:            sid,
+		SID:            sanitizeSID(sid),
 		Turn:           turn,
 		CallID:         callID,
 		InstallationID: opts.InstallationID,
@@ -500,6 +508,21 @@ func normalizeMetaToolOp(raw string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func hostWorkspace(ctx context.Context, platform string, event map[string]any) (cwd string, ambiguous bool, sid string) {
+	switch platform {
+	case "cursor":
+		cwd, ambiguous = resolveWorkspaceWithRoots(ctx, event, "workspace_roots")
+		sid = firstString(event, "conversation_id", "session_id")
+	case "antigravity":
+		cwd, ambiguous = resolveWorkspaceWithRoots(ctx, event, "workspacePaths", "workspace_paths", "workspace_roots")
+		sid = firstString(event, "conversationId", "conversation_id", "sessionId", "session_id")
+	default:
+		cwd = strings.TrimSpace(firstString(event, "cwd"))
+		sid = firstString(event, "session_id", "sessionId")
+	}
+	return cwd, ambiguous, sid
 }
 
 func resolveWorkspaceWithRoots(ctx context.Context, event map[string]any, rootKeys ...string) (cwd string, ambiguous bool) {

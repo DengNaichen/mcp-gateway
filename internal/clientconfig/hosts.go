@@ -201,6 +201,17 @@ func ClientEndpoint(endpoint, clientID string) string {
 	return u.String()
 }
 
+// GatewayBaseURL returns the HTTP API base for a gateway or MCP endpoint.
+func GatewayBaseURL(endpoint string) string {
+	u, err := url.Parse(strings.TrimSpace(endpoint))
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return ""
+	}
+	u.Path = strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/mcp")
+	u.RawQuery, u.Fragment, u.ForceQuery = "", "", false
+	return u.String()
+}
+
 // ResolveClientDataDir resolves the Gateway data directory for local client
 // integrations (gatewayctl / clientplugin) in precedence order:
 //  1. explicit (--data)
