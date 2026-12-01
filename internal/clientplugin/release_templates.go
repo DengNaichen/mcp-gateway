@@ -10,7 +10,8 @@ import (
 )
 
 const (
-	templateEndpoint     = "https://mcp-gateway-plugin-template.invalid/mcp"
+	templateBaseURL      = "https://mcp-gateway-plugin-template.invalid"
+	templateEndpoint     = templateBaseURL + "/mcp"
 	templateHook         = "__MCP_GATEWAY_PLUGIN_HOOK__"
 	templateData         = "__MCP_GATEWAY_PLUGIN_DATA__"
 	templateInstallation = "__MCP_GATEWAY_PLUGIN_INSTALLATION__"
@@ -66,6 +67,7 @@ func renderReleasedBundle(release *releaseManifest, opts releaseRender) rendered
 		jsonQuote([]string{"--data", templateData}), jsonQuote(extraArgs),
 	)
 	shell := strings.NewReplacer(
+		workspace.ShellQuote(templateBaseURL), workspace.ShellQuote(clientconfig.GatewayBaseURL(agentURL)),
 		templateHook, workspace.ShellQuote(opts.hook),
 		templateData, workspace.ShellQuote(opts.data),
 		" --installation "+templateInstallation, installationArg(opts.installation),

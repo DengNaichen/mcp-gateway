@@ -10,8 +10,8 @@ Use MCP Gateway as a three-step discovery-then-execution gateway rather than gue
 ## Standard Workflow
 
 1. **Discover tools for the current sub-task**:
-   Call `discover_tools` with a concise natural-language `intent` describing what you need right now.
-   - Pass `services: ["<service-id>"]` when you already know the target service (for example `["github"]` or `["gitlab"]`).
+   Check the injected repository services list first when available. Call `discover_tools` with concise English keywords in `intent`, or Chinese keywords for tools described in Chinese.
+   - Pass `services: ["<service-id>"]` when a listed service matches the task or you already know the target service (for example `["github"]` or `["gitlab"]`).
    - Pass `context` with known identifiers or previous attempts when narrowing results.
    - Pass `summary_only: true` first if you only want lightweight summaries and tool IDs.
    - Re-run `discover_tools` whenever your task shifts to a different capability.

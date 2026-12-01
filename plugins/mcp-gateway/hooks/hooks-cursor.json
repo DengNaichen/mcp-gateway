@@ -7,6 +7,12 @@
         "command": "sh \"${CURSOR_PLUGIN_ROOT}/scripts/run-gateway-hook\" cursor",
         "timeout": 5
       }
+    ],
+    "sessionStart": [
+      {
+        "command": "sh \"${CURSOR_PLUGIN_ROOT}/scripts/run-gateway-hook\" cursor --event sessionStart",
+        "timeout": 5
+      }
     ]
   }
 }

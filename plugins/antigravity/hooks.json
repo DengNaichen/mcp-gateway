@@ -11,6 +11,20 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh \"./scripts/run-gateway-hook\" antigravity --event SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "sh \"./scripts/run-gateway-hook\" antigravity --event PreInvocation",
+        "timeout": 5
+      }
     ]
   }
 }

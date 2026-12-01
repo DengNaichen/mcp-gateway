@@ -19,7 +19,8 @@ function resolveHookBinary(): string {
 }
 
 export default function (pi: any) {
-  const mcpURL = (process.env.GATEWAY_MCP_URL ?? "").trim() || DEFAULT_MCP_URL;
+  const channelURL = DEFAULT_SLUG.endsWith("-dev") ? process.env.GATEWAY_DEV_MCP_URL : "";
+  const mcpURL = channelURL?.trim() || process.env.GATEWAY_MCP_URL?.trim() || DEFAULT_MCP_URL;
 
   if (typeof pi.registerMcpServer === "function") {
     try {
@@ -32,6 +33,56 @@ export default function (pi: any) {
       // Ignore if an extension or explicit configuration already owns this server.
     }
   }
+
+  let lastSession = "";
+  let lastEtag = "";
+  pi.on("before_agent_start", (event: any, ctx: any) => {
+    const cwd = String(ctx?.cwd ?? process.cwd());
+    const sid = String(ctx?.sessionManager?.getSessionId?.() ?? ctx?.sessionId ?? "");
+    const section = `${DEFAULT_SLUG}_services`;
+    const promptOptions = event?.systemPromptOptions;
+    let ok = false;
+    let text = "";
+    let etag = "";
+    try {
+      const endpoint = new URL(mcpURL);
+      const baseURL = endpoint.origin + endpoint.pathname.replace(/\/mcp\/?$/, "").replace(/\/$/, "");
+      const args = [
+        "context", "--agent", "pi", "--cwd", cwd, "--url", baseURL,
+        "--event", "snapshot", ...(sid ? ["--sid", sid] : []), ...(DEFAULT_EXTRA_ARGS ?? []),
+      ];
+      const res = spawnSync(resolveHookBinary(), args, {
+        encoding: "utf8", timeout: 1500, maxBuffer: 1024 * 1024, killSignal: "SIGKILL",
+      });
+      if (res.status === 0 && res.stdout) {
+        const snapshot = JSON.parse(res.stdout);
+        if (snapshot.ok === true && typeof snapshot.text === "string" && typeof snapshot.etag === "string") {
+          ok = true;
+          text = snapshot.text;
+          etag = snapshot.etag;
+        }
+      }
+    } catch {
+      // A missing binary or unavailable gateway leaves the previous state untouched.
+    }
+    if (!ok) {
+      return;
+    }
+    if (promptOptions && typeof promptOptions === "object") {
+      if (!promptOptions.sections || typeof promptOptions.sections !== "object") {
+        promptOptions.sections = {};
+      }
+      if (text) promptOptions.sections[section] = text;
+      else delete promptOptions.sections[section];
+      return;
+    }
+    const changed = sid !== lastSession || etag !== lastEtag;
+    lastSession = sid;
+    lastEtag = etag;
+    if (text && changed) {
+      return { message: { customType: `${DEFAULT_SLUG}-services`, content: text, display: false } };
+    }
+  });
 
   pi.on("tool_call", async (event: any, ctx: any) => {
     const toolName = String(event?.toolName ?? event?.name ?? "");
@@ -50,7 +101,7 @@ export default function (pi: any) {
       "--op",
       match[1],
       ...(sid ? ["--sid", sid] : []),
-      ...DEFAULT_EXTRA_ARGS,
+      ...(DEFAULT_EXTRA_ARGS ?? []),
     ];
     const res = spawnSync(resolveHookBinary(), args, {
       input: JSON.stringify(event.input),

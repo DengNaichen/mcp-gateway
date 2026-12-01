@@ -30,7 +30,8 @@ func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T
 	}
 	release := &releaseManifest{Version: m.version, Templates: files}
 
-	const endpoint = "http://127.0.0.1:8844/mcp?x=1"
+	baseURL := map[string]string{"stable": "http://127.0.0.1:8788", "dev": "http://127.0.0.1:8789"}[info.Channel]
+	endpoint := "http://" + buildinfo.DefaultAddr() + "/mcp?x=1"
 	const hook = "/local/path to 'hook'/gateway-hook"
 	const installation = "installation-1"
 	for _, data := range []string{"", "/path with a 'quote'/data"} {
@@ -48,6 +49,11 @@ func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T
 				t.Fatal(err)
 			}
 			got := renderReleasedBundle(release, releaseRender{id, endpoint, hook, data, installation})
+			for _, f := range got.RootFiles {
+				if filepath.Base(f.RelPath) == "run-gateway-hook" && !strings.Contains(string(f.Data), "\ndefault_url="+baseURL+"\n") {
+					t.Errorf("%s released wrapper lacks channel base URL %q", id, baseURL)
+				}
+			}
 			if got.Digest != want.Digest {
 				for i, f := range got.RootFiles {
 					if !bytes.Equal(f.Data, want.RootFiles[i].Data) {
