@@ -80,6 +80,19 @@ func (g *server) registerServers(mux *http.ServeMux) {
 		}
 		respond(w, 200, wireServer(saved))
 	})
+	mux.HandleFunc("PATCH /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in apitypes.PatchServerRequest
+		if err := decodeStrict(w, r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		saved, err := g.gw.PatchServer(r.PathValue("id"), gateway.ServerPatch(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, wireServer(saved))
+	})
 	mux.HandleFunc("GET /api/servers/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		statuses, err := g.gw.ServerCredentials(id)
@@ -193,6 +206,26 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			return
 		}
 		respond(w, 200, in)
+	})
+	mux.HandleFunc("PATCH /api/tools/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in apitypes.PatchToolRequest
+		if err := decodeStrict(w, r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		saved, err := g.gw.PatchTool(r.PathValue("id"), gateway.ToolPatch(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, wireTool(saved))
+	})
+	mux.HandleFunc("DELETE /api/tools/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := g.gw.DeleteTool(r.PathValue("id")); err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, apitypes.Deleted{Deleted: true})
 	})
 }
 

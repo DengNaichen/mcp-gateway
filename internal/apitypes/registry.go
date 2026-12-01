@@ -41,6 +41,41 @@ type Tool struct {
 	OutputSchema map[string]any `json:"output_schema,omitempty"`
 }
 
+// PatchServerRequest is sent to PATCH /api/servers/{id}. A field that is
+// omitted or null keeps its current value; a field that is present replaces
+// it, so an empty map or list clears it. Unknown fields are rejected.
+//
+// Saved credentials are pruned only when Headers or Env is present and no
+// longer references them. Omitting both keeps every saved credential.
+type PatchServerRequest struct {
+	Name          *string            `json:"name,omitempty"`
+	Description   *string            `json:"description,omitempty"`
+	Kind          *string            `json:"kind,omitempty"`
+	Endpoint      *string            `json:"endpoint,omitempty"`
+	Headers       *map[string]string `json:"headers,omitempty"`
+	Enabled       *bool              `json:"enabled,omitempty"`
+	Transport     *string            `json:"transport,omitempty"`
+	OAuth         *bool              `json:"oauth,omitempty"`
+	Command       *string            `json:"command,omitempty"`
+	CommandSHA256 *string            `json:"command_sha256,omitempty"`
+	Args          *[]string          `json:"args,omitempty"`
+	Env           *map[string]string `json:"env,omitempty"`
+	WorkDir       *string            `json:"work_dir,omitempty"`
+	RedactFields  *[]string          `json:"redact_fields,omitempty"`
+	RedactEmails  *bool              `json:"redact_emails,omitempty"`
+}
+
+// PatchToolRequest is sent to PATCH /api/tools/{id}. A field that is omitted
+// or null keeps its current value. Unknown fields are rejected. On a tool of a
+// controlled CLI source only Enabled may change.
+type PatchToolRequest struct {
+	Description *string   `json:"description,omitempty"`
+	Tags        *[]string `json:"tags,omitempty"`
+	Enabled     *bool     `json:"enabled,omitempty"`
+	ReadOnly    *bool     `json:"read_only,omitempty"`
+	Actors      *[]string `json:"actors,omitempty"`
+}
+
 // ToolSchema is the authorized tool returned by GET /api/tools/{id}/schema.
 type ToolSchema struct {
 	Tool

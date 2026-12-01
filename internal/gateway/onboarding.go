@@ -246,6 +246,67 @@ func (g *Gateway) EnableTools(id string, ids []string) error {
 	})
 }
 
+// ToolPatch replaces the fields that are set and keeps the rest.
+type ToolPatch struct {
+	Description *string
+	Tags        *[]string
+	Enabled     *bool
+	ReadOnly    *bool
+	Actors      *[]string
+}
+
+func controlledCLITool(r registry.Registry, t registry.Tool) bool {
+	return slices.ContainsFunc(r.Servers, func(s registry.Server) bool { return s.ID == t.ServerID && s.Kind == "cli" })
+}
+
+// PatchTool updates one tool inside the registry writer lock, so it neither
+// reads a stale definition nor overwrites a sibling tool.
+func (g *Gateway) PatchTool(id string, p ToolPatch) (registry.Tool, error) {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
+	var out registry.Tool
+	err := g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+		i := slices.IndexFunc(current.Tools, func(t registry.Tool) bool { return t.ID == id })
+		if i < 0 {
+			return registry.Registry{}, ToolNotFound()
+		}
+		t := current.Tools[i]
+		if controlledCLITool(current, t) && (p.Description != nil || p.Tags != nil || p.ReadOnly != nil || p.Actors != nil) {
+			return registry.Registry{}, cliToolProtected("Only enablement can be edited on controlled CLI tools")
+		}
+		patch(&t.Description, p.Description)
+		patch(&t.Tags, p.Tags)
+		patch(&t.Enabled, p.Enabled)
+		patch(&t.ReadOnly, p.ReadOnly)
+		patch(&t.Actors, p.Actors)
+		if t.Description == "" || len(t.Actors) == 0 {
+			return registry.Registry{}, invalid("工具需要描述及至少一个模拟身份")
+		}
+		current.Tools[i] = t
+		out = t
+		return current, nil
+	})
+	return out, err
+}
+
+// DeleteTool removes one tool. Tools of a controlled CLI source are generated
+// with the source and leave only when the source is deleted.
+func (g *Gateway) DeleteTool(id string) error {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
+	return g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+		i := slices.IndexFunc(current.Tools, func(t registry.Tool) bool { return t.ID == id })
+		if i < 0 {
+			return registry.Registry{}, ToolNotFound()
+		}
+		if controlledCLITool(current, current.Tools[i]) {
+			return registry.Registry{}, cliToolProtected("Controlled CLI tools cannot be removed individually")
+		}
+		current.Tools = slices.Delete(current.Tools, i, i+1)
+		return current, nil
+	})
+}
+
 func (g *Gateway) TestModel(ctx context.Context, intent string) (DiscoverResult, error) {
 	tools := g.realTools()
 	if len(tools) == 0 {

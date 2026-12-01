@@ -51,6 +51,12 @@ type SaveSettingsRequest struct {
 type SaveModelProfileRequest struct {
 	ModelProfile
 	KeyUpdate
+	// SkipPing saves without the live connectivity check. Field validation
+	// still applies.
+	SkipPing bool `json:"skip_ping,omitempty"`
+	// KeepActive saves without making this profile the active one. Editing
+	// the profile that is already active still updates the active settings.
+	KeepActive bool `json:"keep_active,omitempty"`
 }
 
 // PingModelRequest is sent to POST /api/model/ping.

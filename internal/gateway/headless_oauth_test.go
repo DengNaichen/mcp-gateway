@@ -80,7 +80,7 @@ func TestOAuthDiscoveryReleasesConfigurationLock(t *testing.T) {
 }
 
 func TestOAuthCancellationDuringLogin(t *testing.T) {
-	for _, action := range []string{"logout", "delete", "change endpoint", "close", "logout after token save"} {
+	for _, action := range []string{"logout", "delete", "change endpoint", "patch endpoint", "close", "logout after token save"} {
 		t.Run(action, func(t *testing.T) {
 			provider, _ := contracttest.OAuthMCP()
 			defer provider.Close()
@@ -140,6 +140,9 @@ func TestOAuthCancellationDuringLogin(t *testing.T) {
 				edited := server
 				edited.Endpoint = provider.URL + "/mcp"
 				err = g.SaveServer(edited)
+			case "patch endpoint":
+				endpoint := provider.URL + "/mcp"
+				_, err = g.PatchServer(server.ID, ServerPatch{Endpoint: &endpoint})
 			case "close":
 				err = g.Close()
 			}

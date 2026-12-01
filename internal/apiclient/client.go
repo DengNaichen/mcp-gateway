@@ -283,9 +283,15 @@ func (c *Client) PingModel(ctx context.Context, settings apitypes.Settings, prof
 }
 
 func (c *Client) SaveModelProfile(ctx context.Context, profile apitypes.ModelProfile, apiKey string, clearKey bool) (apitypes.ModelProfile, error) {
-	payload := apitypes.SaveModelProfileRequest{ModelProfile: profile, KeyUpdate: apitypes.KeyUpdate{APIKey: apiKey, ClearKey: clearKey}}
+	return c.SaveModelProfileRequest(ctx, apitypes.SaveModelProfileRequest{ModelProfile: profile, KeyUpdate: apitypes.KeyUpdate{APIKey: apiKey, ClearKey: clearKey}})
+}
+
+// SaveModelProfileRequest calls PUT /api/model-profiles with the full request,
+// including SkipPing (save without the connectivity check) and KeepActive
+// (save without switching the active profile).
+func (c *Client) SaveModelProfileRequest(ctx context.Context, req apitypes.SaveModelProfileRequest) (apitypes.ModelProfile, error) {
 	var out apitypes.ModelProfile
-	err := c.doJSON(ctx, http.MethodPut, "/model-profiles", payload, &out)
+	err := c.doJSON(ctx, http.MethodPut, "/model-profiles", req, &out)
 	return out, err
 }
 
