@@ -4,7 +4,7 @@ Official coding-agent integration for **MCP Gateway** supporting **Codex CLI**, 
 
 ## What It Provides
 
-- **MCP Registration**: Connects the client to your local or shared MCP Gateway endpoint (`discover_tools`, `get_tool_schema`, `invoke_tool`).
+- **MCP Registration**: Connects the client to your local or shared MCP Gateway endpoint (`discover_tools`, `get_tool_schema`, `invoke_tool`, `read_reference`).
 - **Workspace Scope Signing**: Automatically signs `_gw_ctx` workspace provenance tokens before Gateway meta-tool execution so repo-level access isolation works without manual copy-paste.
 - **Gateway Skill & Rules**: Guides agents through `discover_tools` → `get_tool_schema` → `invoke_tool` and field projection (`fields`).
 

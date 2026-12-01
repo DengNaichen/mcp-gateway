@@ -6,7 +6,7 @@
 
 ## 1. 系统定位与三面拓扑（Overview & Runtime Planes）
 
-MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向 Agent 固定暴露三个 MCP 元工具——`discover_tools`、`get_tool_schema` 与 `invoke_tool`，在网关侧通过 Decisions 模型从已授权工具目录中按需筛选小集合工具，避免将全量上游 Schema 注入主模型上下文。
+MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。Agent 通过 `discover_tools`、`get_tool_schema` 与 `invoke_tool` 发现并执行工具，网关用 Decisions 模型从已授权工具目录中按需筛选小集合。Agent 也可以通过 `read_reference` 查找和分页读取已授权的 Markdown 参考资料。
 
 系统按职责划分为三个正交运行面：
 
@@ -24,15 +24,17 @@ flowchart LR
         CLI --> APIClient
     end
 
-    subgraph DP["Data Plane (/mcp + /api/discover,/invoke)"]
+    subgraph DP["Data Plane (/mcp + /api/discover,/invoke,/references/read)"]
         Agent["Coding Agent (6 Hosts)"]
         Hook["gateway-hook (HMAC-SHA256 _gw_ctx)"]
         ScopeAuth["Scope 验签/JTI防重放 ∩ Access RBAC"]
         Router["routing (3-step Decisions/Choice)"]
+        Reference["read_reference (Pack visibility + Markdown paging)"]
         Upstream["upstream (MCP / Mapped HTTP / OAuth)"]
         Agent -->|"PreToolUse / Sign"| Hook
         Hook -->|"Streamable HTTP /mcp"| ScopeAuth
         ScopeAuth --> Router
+        ScopeAuth --> Reference
         Router --> Upstream
     end
 
@@ -47,10 +49,11 @@ flowchart LR
     API["internal/api (HTTP / MCP / Webhook)"]
     GW["internal/gateway (Facade & publicationConfigMu)"]
     Reg["registry.Service (atomic.Pointer Snapshot)"]
-    DB[("SQLite WAL (14 tables)")]
+    DB[("SQLite WAL (19 tables)")]
 
     APIClient -->|"/api/*"| API
     API --> GW
+    Reference --> DB
     GW --> ScopeAuth
     GW --> Reg
     Publish -->|"UpdateWithCommit"| Reg
@@ -66,9 +69,9 @@ flowchart LR
 
 | 层级 | 包 | 职责与硬性约束 |
 | --- | --- | --- |
-| **Layer 0**（基础叶节点与线缆契约） | [`buildinfo`](../internal/buildinfo), [`registry`](../internal/registry), [`apitypes`](../internal/apitypes), [`fault`](../internal/fault), [`secrets`](../internal/secrets), [`retry`](../internal/retry), [`procutil`](../internal/procutil), [`input`](../internal/input), [`jsonutil`](../internal/jsonutil), [`mcputil`](../internal/mcputil) | 零内部依赖（不导入任何其他 `internal/*`）。定义领域核心模型（`Server`/`Tool`/`Registry`）、线缆 DTO（`apitypes`）、跨层错误分类（`fault`）、编译期渠道身份（`buildinfo`）、进程隔离与环境变量原语（`procutil`）及有界 JSON/输入辅助。 |
+| **Layer 0**（基础叶节点与线缆契约） | [`buildinfo`](../internal/buildinfo), [`registry`](../internal/registry), [`apitypes`](../internal/apitypes), [`fault`](../internal/fault), [`secrets`](../internal/secrets), [`retry`](../internal/retry), [`procutil`](../internal/procutil), [`input`](../internal/input), [`jsonutil`](../internal/jsonutil), [`mcputil`](../internal/mcputil), [`policy`](../internal/policy), [`reference`](../internal/reference) | 零内部依赖（不导入任何其他 `internal/*`）。定义领域核心模型（`Server`/`Tool`/`Registry`）、线缆 DTO（`apitypes`）、跨层错误分类（`fault`）、编译期渠道身份（`buildinfo`）、进程隔离与环境变量原语（`procutil`）及有界 JSON/输入辅助。`policy` 评估工具准入、拒绝与审批，`reference` 处理 Pack 可见性、快照校验、索引与分页。两者只依赖标准库，禁止 I/O 与共享状态依赖。 |
 | **Layer 1**（持久化、密码学与纯引擎） | [`store`](../internal/store), [`routing`](../internal/routing), [`openapi`](../internal/openapi), [`workspace`](../internal/workspace), `apiclient`, [`demo`](../internal/demo), [`contracttest`](../internal/contracttest) | `store` 是 SQLite DDL/SQL 与迁移的唯一拥有者；`routing` 为纯零 I/O 策略引擎（禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`）；`openapi` 负责 OpenAPI 3.0/3.1 解析与 HTTP 参数/响应绑定；`workspace` 负责工作区识别、Git `common_dir` 锚点及 HMAC scope token；`apiclient` 封装基于 `apitypes` 的 `/api` 类型化客户端。 |
-| **Layer 2**（后端领域服务） | [`access`](../internal/access), [`activity`](../internal/activity), [`model`](../internal/model), [`upstream`](../internal/upstream), [`scope`](../internal/scope), [`market`](../internal/market), [`maintenance`](../internal/maintenance), [`maintenance/sandbox`](../internal/maintenance/sandbox) | 彼此解耦的领域服务，互不直接耦合也绝不导入 `gateway` 或 `api`。`activity` 维护最近 100 条事件缓冲与近 12 小时（48 × 15 分钟分桶）运行脉冲 `Pulse` 统计；`model` 统一实现 OpenAI/Gemini `/decisions` 与 SystemOne `/systemone` 分片及 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与响应脱敏；`scope` 实现仓库级作用域策略评估与 JTI 防重放；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC 隔离，禁止依赖 `upstream` 或 `store`。 |
+| **Layer 2**（后端领域服务） | [`access`](../internal/access), [`activity`](../internal/activity), [`model`](../internal/model), [`upstream`](../internal/upstream), [`scope`](../internal/scope), [`market`](../internal/market), [`maintenance`](../internal/maintenance), [`maintenance/sandbox`](../internal/maintenance/sandbox), [`cliexec`](../internal/cliexec) | 彼此解耦的领域服务，互不直接耦合也绝不导入 `gateway` 或 `api`。`activity` 维护最近 100 条事件缓冲与近 12 小时（48 × 15 分钟分桶）运行脉冲 `Pulse` 统计；`model` 统一实现 OpenAI/Gemini `/decisions` 与 SystemOne `/systemone` 分片及 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与响应脱敏；`scope` 实现仓库级作用域策略评估与 JTI 防重放；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC 隔离，禁止依赖 `upstream` 或 `store`。`cliexec` 负责受控 GitHub CLI 命令、二进制校验与结果投影，接收注入的凭据。 |
 | **Layer 3**（组合根与传输层） | [`gateway`](../internal/gateway), [`api`](../internal/api) | `gateway` 作为应用外观与跨域协调根，注入各领域所需的接口适配器（如 `routing.Client`、`maintenance` 回调、`upstream` 密钥查询），持有 `publicationConfigMu` 且禁止导入 `net/http`。`api` 是唯一的 HTTP/MCP/Webhook 传输适配层：`api.server` 显式持有 `gw *gateway.Gateway` 字段，承载 `apiRoutes` 路由表、OpenAPI 3.1 生成器、wire 转换及 `fault`/域错误到 HTTP 状态与 `Retry-After` 的映射。 |
 | **Layer 4**（宿主入口与本机客户端工具） | [`cmd/gateway`](../cmd/gateway), [`cmd/gateway-desktop`](../cmd/gateway-desktop), [`cmd/gatewayctl`](../cmd/gatewayctl), [`cmd/gateway-hook`](../cmd/gateway-hook), [`cmd/routingeval`](../cmd/routingeval), [`cmd/sshlogs`](../cmd/sshlogs), [`clientconfig`](../internal/clientconfig), [`clientplugin`](../internal/clientplugin), [`plugins/`](../plugins) | `cmd/gateway-desktop`（除 `server.go` 通过 `api.Open`/`api.Instance` 托管后端外）与 `cmd/routingeval` 仅通过 `apiclient`/`apitypes` 走 HTTP。`clientconfig`、`clientplugin` 与内嵌 `plugins/` 仅操作本机用户目录配置与 6 个客户端官方插件，严格禁止任何后端包或 `/api` 导入。 |
 
@@ -78,9 +81,9 @@ flowchart TD
     L4_Local["Layer 4 (Local-only): cmd/gateway-hook, clientconfig, clientplugin, plugins/"]
     L3_API["Layer 3: internal/api (server{gw}, routes, openapi_doc, /mcp)"]
     L3_GW["Layer 3: internal/gateway (Facade, publicationConfigMu, Adapters)"]
-    L2["Layer 2: access, activity, model, upstream, scope, market, maintenance (+ sandbox)"]
+    L2["Layer 2: access, activity, model, upstream, scope, market, maintenance (+ sandbox), cliexec"]
     L1["Layer 1: store, routing (pure), openapi, workspace, apiclient, demo, contracttest"]
-    L0["Layer 0: buildinfo, registry, apitypes, fault, secrets, retry, procutil, input, jsonutil, mcputil"]
+    L0["Layer 0: buildinfo, registry, apitypes, fault, secrets, retry, procutil, input, jsonutil, mcputil, policy, reference"]
 
     L4_Host -->|"HTTP (apiclient / apitypes)"| L3_API
     L4_Host -->|"Host via api.Open"| L3_API
@@ -98,11 +101,11 @@ flowchart TD
 
 | 护栏工具 / 测试 | 强制检查内容 |
 | --- | --- |
-| [`scripts/check-foundation.py`](../scripts/check-foundation.py) | 基于 `go list -json` 校验包级传递依赖白名单；强制 `routing` 零 I/O 纯度；确保 SQL 语句仅存在于 `internal/store`；禁止领域层返回 HTTP 状态码；确保 Decisions/Choice 协议仅在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边与桌面端 HTTP 边界。 |
+| [`scripts/check-foundation.py`](../scripts/check-foundation.py) | 基于 `go list -json` 校验包级传递依赖白名单；强制 `routing`、`policy`、`reference` 零 I/O 纯度；确保 SQL 语句仅存在于 `internal/store`；禁止领域层返回 HTTP 状态码；确保 Decisions/Choice 协议仅在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边与桌面端 HTTP 边界。 |
 | [`scripts/check-api-boundaries.go`](../scripts/check-api-boundaries.go) | 通过 Go AST 解析全量 `internal/**/*.go`，禁止 `internal/gateway` 导入 `net/http`，禁止 `internal/api` 与 `internal/contracttest` 之外出现 HTTP handler 原语（`upstream/oauth.go` 本机临时回调例外），确保 `httptest` 仅用于 `contracttest`。 |
-| [`.golangci.yml`](../.golangci.yml) (`depguard`) | 在 lint 阶段静态拦截直接导入违规（叶节点零内部依赖、`routing` 纯度、`sandbox` 隔离、`clientconfig`/`clientplugin` 本机隔离、桌面端除 `server.go` 外仅允许导入 `apitypes`/`apiclient`/`buildinfo`/`clientconfig`/`clientplugin`）。 |
+| [`.golangci.yml`](../.golangci.yml) (`depguard`) | 在 lint 阶段静态拦截直接导入违规（叶节点零内部依赖、`routing`、`policy`、`reference` 纯度、`sandbox` 隔离、`clientconfig`/`clientplugin` 本机隔离、桌面端除 `server.go` 外仅允许导入 `apitypes`/`apiclient`/`buildinfo`/`clientconfig`/`clientplugin`）。 |
 | [`internal/api/contract_test.go`](../internal/api/contract_test.go) | 守护单一真相源 `apiRoutes`：校验 `TestOpenAPIDocumentIsCurrent`（[`docs/api/openapi.json`](api/openapi.json) 同步）、`TestRouteTableMatchesMux`（路由与 mux 一致）、`TestHandlersUseDocumentedTypes`（AST 检查解码/响应类型）与 `TestResponsesMatchSchema`（实测响应符合 OpenAPI schema）。 |
-| [`internal/api/wire_test.go`](../internal/api/wire_test.go) | 反射对比 `registry`、`gateway`、`model`、`scope`、`market`、`maintenance`、`access`、`activity` 等领域结构体与 [`internal/apitypes`](../internal/apitypes) 线缆孪生类型的 JSON 编码形态，防止契约静默漂移。 |
+| [`internal/api/wire_test.go`](../internal/api/wire_test.go) | 反射对比 `registry`、`gateway`、`model`、`scope`、`market`、`maintenance`、`access`、`activity`、`reference` 等领域结构体与 [`internal/apitypes`](../internal/apitypes) 线缆孪生类型的 JSON 编码形态，防止契约静默漂移。 |
 
 ---
 
@@ -132,11 +135,18 @@ $$\text{Authorized}(t) = \text{Access.IdentityAllowsTool}(ctx, t, actor) \;\cap\
 - **凭据存储隔离**：macOS 桌面端通过 `secrets.Store` 将模型 Key 与服务 Header/Env 凭据保存到系统 Keychain，按渠道与规范化数据目录区分实例，按模型档案与服务区分条目。SQLite 仅保存配置/引用；钥匙串写入失败会使保存操作失败，配置提交失败会回滚凭据。无界面/非 macOS 默认仍为内存和环境变量，macOS 可通过 `GATEWAY_CREDENTIAL_STORE=keychain` 显式启用。远程 MCP OAuth 客户端注册信息与访问/刷新令牌使用同一凭据存储，按服务和端点隔离；重启恢复并保存刷新后的令牌。临时刷新失败保留会话，明确撤销时清除并提示重新授权。
 - **出站展开与入站脱敏**：仅在构造上游 HTTP 请求或启动 stdio 子进程（`procutil.ProcessEnvironment` 最小环境 + 显式 `env`）时按 `os.Getenv -> 当前服务保存凭据` 解析 `${ENV_VAR}`。上游工具返回后，`Invoke` 必须先执行 `upstream.RedactResponseWithLookup`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 密钥、自定义 `redact_fields` 路径与可选 `redact_emails`），**脱敏严格早于 `fields` 响应裁剪投影**。所有错误文本经 `Gateway.ErrorDetail` 替换模型密钥、OAuth token 与服务凭据为 `[redacted]` 并截断至 4000 字符后，方才写入 `activity` 或返回调用方。
 
+### 3.4 Reference Registry
+
+- 管理员通过 `gatewayctl ref import` 推送完整 Markdown 快照。CLI 跳过隐藏路径、符号链接与非 Markdown 文件。网关验证 NFC 路径和体积，拦截已知凭据与高置信度密钥模式，并在单个 SQLite 事务中替换文档与 Pack revision。
+- 读取要求 Pack 启用，并在共享模式匹配 Principal 的 `references` 白名单。空白名单拒绝所有 Pack，`admin` 也受此约束。仓库维度匹配 Pack 的 `repos`。未签名的兼容请求只可读 `repos: ["*"]` 的 Pack，强制模式下缺少签名返回 `403 scope_required`。管理员可以显式提供 `sim_scope`，空仓库键只绕过仓库过滤。
+- 文档读取路径在作用域解析完成后只访问 SQLite。它不读取导入目录或其他本地文件，不运行 Git，不对正文做读时脱敏。省略路径时使用 `index.md`、`README.md` 或由文档元数据生成的索引。导入与读取可在不同机器发起。
+- `policy_rules` 和工具的 Skill 准入只作用于工具调用。Reference Registry 的所有允许和拒绝均记录为 `protocol=reference`，详情包含路径、版本、分页与作用域证据。
+
 ---
 
 ## 4. 存储模型与双渠道隔离（SQLite Schema & Dev/Stable Channels）
 
-### 4.1 SQLite 数据模型（14 张表）
+### 4.1 SQLite 数据模型（v12，19 张表）
 
 所有持久化均由 [`internal/store`](../internal/store) 统一管理，数据库文件位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、外键约束与 `busy_timeout(5000)`，单连接写入串行化）：
 
@@ -156,6 +166,11 @@ $$\text{Authorized}(t) = \text{Access.IdentityAllowsTool}(ctx, t, actor) \;\cap\
 | | `repositories` | 已绑定仓库实体，含 `git_common_dirs`、`root_paths` 与观测 `remote_hint`。 |
 | | `scope_rules` | 仓库级作用域授权矩阵规则（`repo_key`）及 `ro`/`rw`、`tool_ids` 授予清单。 |
 | | `scope_observations` | 来自已验签 Hook 证据的未绑定工作区观测记录（按 `last_seen` 保留最近条目）。 |
+| **工具策略与审批** | `policy_rules` | 工具调用的拒绝与审批规则。 |
+| | `approvals` | 待审与已处理的工具审批、请求参数证明与消费状态。 |
+| | `skills` | 调用者声明的 Skill 及仓库、服务准入白名单。 |
+| **Reference Registry** | `reference_packs` | Pack 元数据、仓库白名单、导入时间和当前 revision。 |
+| | `reference_docs` | 以 Pack ID 与相对路径为主键保存 Markdown 正文、标题和 SHA-256。删除 Pack 时级联删除。 |
 
 ### 4.2 编译期 Dev / Stable 双渠道隔离
 

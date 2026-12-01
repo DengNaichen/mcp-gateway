@@ -75,6 +75,9 @@ func (g *server) registerScopes(mux *http.ServeMux) {
 }
 
 func (g *server) resolveRESTScope(ctx context.Context, r *http.Request, op string, rawBody []byte, sim *scope.SimScope) (context.Context, error) {
-	next, err := g.scope.ResolveRESTScope(ctx, scope.RESTRequest{Token: r.Header.Get("X-Gateway-Scope"), Agent: r.URL.Query().Get("agent"), ToolID: r.PathValue("id")}, op, rawBody, sim)
-	return next, err
+	return g.scope.ResolveRESTScope(ctx, restScopeRequest(r), op, rawBody, sim)
+}
+
+func restScopeRequest(r *http.Request) scope.RESTRequest {
+	return scope.RESTRequest{Token: r.Header.Get("X-Gateway-Scope"), Agent: r.URL.Query().Get("agent"), ToolID: r.PathValue("id")}
 }

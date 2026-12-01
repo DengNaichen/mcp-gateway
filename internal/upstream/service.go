@@ -49,7 +49,7 @@ func (u *Service) serverLookup(s Server) func(string) string {
 }
 
 // TokenSecrets snapshots token sources under their owner lock, then resolves
-// them without holding it. Callers use these values only for error redaction.
+// them without holding it. The values support redaction and import validation.
 func (u *Service) TokenSecrets() []string {
 	u.oauthMu.RLock()
 	sources := make([]oauth2.TokenSource, 0, len(u.oauthTokens))

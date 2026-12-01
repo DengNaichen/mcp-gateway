@@ -250,7 +250,7 @@ func TestLegacyMigrationRetainsRegistryAndScopeData(t *testing.T) {
 		t.Fatalf("migration reordered data: %+v %v", got, err)
 	}
 	var version int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 11 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 12 {
 		t.Fatalf("version=%d, %v", version, err)
 	}
 	rules, err := ScopeRules[map[string]any](db.DB).List()
@@ -400,5 +400,38 @@ PRAGMA user_version=8;
 		legacy.RepoID != "" || legacy.ServiceID != "" || legacy.Protocol != "" || legacy.Action != "" ||
 		legacy.Decision != "" || legacy.RuleID != "" || legacy.ApprovalID != "" || legacy.SkillID != "" {
 		t.Fatalf("legacy row changed: %+v", legacy)
+	}
+}
+
+func TestReferenceSnapshotReplaceAndCascade(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	packs := ReferencePacks[string](s.DB)
+	docs := ReferenceDocs(s.DB)
+	if err := packs.Put("p", "definition"); err != nil {
+		t.Fatal(err)
+	}
+	original := ReferenceDocRow{RelPath: "old.md", Title: "Old", SHA256: "old-sha", Content: "old body"}
+	if err := docs.Replace("p", []ReferenceDocRow{original}); err != nil {
+		t.Fatal(err)
+	}
+	replacement := ReferenceDocRow{RelPath: "new.md", Content: "new body"}
+	if err := docs.Replace("p", []ReferenceDocRow{replacement, replacement}); err == nil {
+		t.Fatal("duplicate replacement unexpectedly succeeded")
+	}
+	if got, err := docs.Get("p", original.RelPath); err != nil || got != original {
+		t.Fatalf("failed replacement changed snapshot: %+v %v", got, err)
+	}
+	if got, err := docs.ListMeta("p"); err != nil || len(got) != 1 || got[0] != (ReferenceDocMetaRow{RelPath: "old.md", Title: "Old", SHA256: "old-sha"}) {
+		t.Fatalf("metadata = %+v %v", got, err)
+	}
+	if err := packs.Delete("p"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := docs.Get("p", original.RelPath); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pack deletion did not cascade: %v", err)
 	}
 }

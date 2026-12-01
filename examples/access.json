@@ -4,6 +4,7 @@
       "id": "gateway-admin",
       "groups": ["developer", "observer"],
       "servers": ["*"],
+      "references": [],
       "allow_write": true,
       "admin": true,
       "token_env": "GATEWAY_ADMIN_TOKEN"
@@ -13,6 +14,7 @@
       "groups": ["developer"],
       "servers": ["gitlab"],
       "tools": ["gitlab.pipelines", "gitlab.jobs", "gitlab.job_trace"],
+      "references": ["project-docs"],
       "allow_write": false,
       "admin": false,
       "token_env": "GATEWAY_READER_TOKEN"

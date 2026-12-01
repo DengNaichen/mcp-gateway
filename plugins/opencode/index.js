@@ -7,7 +7,7 @@ const DEFAULT_SLUG = "mcp-gateway";
 const DEFAULT_MCP_URL = "http://127.0.0.1:8788/mcp?agent=opencode";
 const DEFAULT_HOOK_BIN = "";
 const DEFAULT_EXTRA_ARGS = [];
-const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$/;
+const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool|read_reference)$/;
 
 function resolveHookBinary() {
   const fromEnv = (process.env.GATEWAY_HOOK_BIN ?? "").trim();

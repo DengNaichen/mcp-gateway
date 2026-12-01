@@ -17,6 +17,7 @@ import (
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
+	"gatewaylab/internal/reference"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
@@ -348,3 +349,28 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 }
 
 func wirePrincipal(p access.Principal) apitypes.Principal { return apitypes.Principal(p) }
+
+func domainReferencePack(in apitypes.SaveReferencePackRequest) reference.Pack {
+	return reference.Pack{ID: in.ID, Name: in.Name, Description: in.Description, Enabled: in.Enabled, Repos: in.Repos}
+}
+
+func wireReferencePack(p reference.Pack) apitypes.ReferencePack { return apitypes.ReferencePack(p) }
+
+func wireImportReferenceResult(out gateway.ImportReferenceResult) apitypes.ImportReferenceResult {
+	return apitypes.ImportReferenceResult{Pack: wireReferencePack(out.Pack), Unchanged: out.Unchanged}
+}
+
+func domainReadReferenceRequest(in apitypes.ReadReferenceRequest) gateway.ReadReferenceRequest {
+	return gateway.ReadReferenceRequest{Pack: in.Pack, Path: in.Path, Offset: in.Offset, Limit: in.Limit}
+}
+
+func wireReadReferenceResult(out gateway.ReadReferenceResult) apitypes.ReadReferenceResult {
+	return apitypes.ReadReferenceResult{
+		Mode: out.Mode, Packs: mapSlice(out.Packs, func(pack reference.PackSummary) apitypes.ReferencePackSummary {
+			return apitypes.ReferencePackSummary(pack)
+		}), Pack: out.Pack, Path: out.Path,
+		Title: out.Title, SHA256: out.SHA256, Revision: out.Revision, Offset: out.Offset, Limit: out.Limit,
+		TotalLines: out.TotalLines, NextOffset: out.NextOffset, Truncated: out.Truncated,
+		GeneratedIndex: out.GeneratedIndex, Markdown: out.Markdown,
+	}
+}

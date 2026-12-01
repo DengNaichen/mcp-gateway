@@ -1195,6 +1195,50 @@
         ],
         "type": "object"
       },
+      "ImportReferenceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceDocInput"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaveReferencePackRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "type": "object"
+      },
+      "ImportReferenceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "pack": {
+            "$ref": "#/components/schemas/ReferencePack"
+          },
+          "unchanged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pack",
+          "unchanged"
+        ],
+        "type": "object"
+      },
       "InstallMarketRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2158,6 +2202,15 @@
           "id": {
             "type": "string"
           },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "servers": {
             "items": {
               "type": "string"
@@ -2243,6 +2296,183 @@
           "error",
           "start",
           "total"
+        ],
+        "type": "object"
+      },
+      "ReadReferenceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sim_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ReadReferenceResult": {
+        "additionalProperties": false,
+        "properties": {
+          "generated_index": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/ReferencePackSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total_lines": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "generated_index",
+          "mode",
+          "total_lines",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "ReferenceDocInput": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "path"
+        ],
+        "type": "object"
+      },
+      "ReferencePack": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "doc_count": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "imported_at": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "repos": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_count",
+          "enabled",
+          "id",
+          "name",
+          "repos"
+        ],
+        "type": "object"
+      },
+      "ReferencePackSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "doc_count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_count",
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -2502,6 +2732,39 @@
           "max_tools",
           "model",
           "timeout_seconds"
+        ],
+        "type": "object"
+      },
+      "SaveReferencePackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "repos": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "id",
+          "name",
+          "repos"
         ],
         "type": "object"
       },
@@ -4079,7 +4342,7 @@
             }
           },
           {
-            "description": "Service protocol",
+            "description": "Filter by protocol, including reference for Reference Registry reads",
             "in": "query",
             "name": "protocol",
             "schema": {
@@ -5115,7 +5378,7 @@
             "description": "Error"
           }
         },
-        "summary": "Policy rules and repository baseline enforcement",
+        "summary": "Policy rules for tool calls and repository baseline enforcement",
         "tags": [
           "policies"
         ]
@@ -5244,6 +5507,247 @@
         "summary": "Delete a policy rule",
         "tags": [
           "policies"
+        ]
+      }
+    },
+    "/api/references": {
+      "get": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "get_references",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReferencePack"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List reference pack definitions",
+        "tags": [
+          "references"
+        ]
+      },
+      "put": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "put_references",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveReferencePackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferencePack"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Save reference pack metadata",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/references/read": {
+      "post": {
+        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "operationId": "post_references_read",
+        "parameters": [
+          {
+            "description": "Agent key identifying the calling client",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Signed repository scope token issued by the scope hook",
+            "in": "header",
+            "name": "X-Gateway-Scope",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadReferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadReferenceResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "summary": "List visible reference packs or read a Markdown page",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/references/{id}": {
+      "delete": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "delete_references_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a reference pack and its snapshot",
+        "tags": [
+          "references"
+        ]
+      }
+    },
+    "/api/references/{id}/import": {
+      "post": {
+        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "operationId": "post_references_by_id_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportReferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReferenceResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Atomically replace a reference snapshot and optional pack metadata (20 MiB request limit)",
+        "tags": [
+          "references"
         ]
       }
     },

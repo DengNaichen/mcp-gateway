@@ -225,5 +225,27 @@ PRAGMA user_version=11;
 			return fmt.Errorf("migrate v11: %w", err)
 		}
 	}
+	if version < 12 {
+		if err := RunTx(db, func(tx DBTX) error {
+			_, err := tx.Exec(`
+CREATE TABLE IF NOT EXISTS reference_packs (
+	id TEXT PRIMARY KEY,
+	definition TEXT NOT NULL CHECK(json_valid(definition))
+);
+CREATE TABLE IF NOT EXISTS reference_docs (
+	pack_id TEXT NOT NULL REFERENCES reference_packs(id) ON DELETE CASCADE,
+	rel_path TEXT NOT NULL,
+	title TEXT NOT NULL,
+	sha256 TEXT NOT NULL,
+	content TEXT NOT NULL,
+	PRIMARY KEY(pack_id, rel_path)
+);
+PRAGMA user_version=12;
+`)
+			return err
+		}); err != nil {
+			return fmt.Errorf("migrate v12: %w", err)
+		}
+	}
 	return nil
 }

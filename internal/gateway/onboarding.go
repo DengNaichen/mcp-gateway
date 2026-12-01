@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -367,18 +366,7 @@ func (g *Gateway) SetupModel(ctx context.Context, settings model.Settings, apiKe
 // Keep error details useful for local developers without echoing live credentials.
 func (g *Gateway) ErrorDetail(err error) string {
 	message := err.Error()
-	_, key := g.model.RuntimeConfig()
-	secrets := append([]string{key}, g.upstream.TokenSecrets()...)
-	for _, s := range g.registry.Servers() {
-		for _, v := range s.Headers {
-			expanded := os.Expand(v, g.serverLookup(s))
-			secrets = append(secrets, expanded, strings.TrimPrefix(expanded, "Bearer "))
-		}
-		for _, v := range s.Env {
-			secrets = append(secrets, os.Expand(v, g.serverLookup(s)))
-		}
-	}
-	for _, secret := range secrets {
+	for _, secret := range g.knownSecrets() {
 		if secret != "" {
 			message = strings.ReplaceAll(message, secret, "[redacted]")
 		}

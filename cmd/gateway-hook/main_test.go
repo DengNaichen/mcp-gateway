@@ -476,3 +476,63 @@ func TestCodexHookSignsInstallationIdentity(t *testing.T) {
 		t.Fatal("installation not signed")
 	}
 }
+
+func TestCursorReferenceShapeGate(t *testing.T) {
+	dataDir := t.TempDir()
+	key, err := workspace.EnsureScopeKey(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(t.TempDir(), "repo")
+	initTestRepo(t, repo)
+	ctxField := workspace.CurrentContextField()
+	for _, tc := range []struct {
+		name   string
+		tool   string
+		input  any
+		signed bool
+	}{
+		{"list", "MCP:read_reference", map[string]any{}, true},
+		{"page", "MCP:read_reference", map[string]any{"pack": "docs", "path": "topic/guide.md", "offset": 2, "limit": 5}, true},
+		{"foreign fields", "MCP:read_reference", map[string]any{"url": "https://example.com/reference"}, false},
+		{"foreign pack type", "MCP:read_reference", map[string]any{"pack": []string{"docs"}}, false},
+		{"foreign offset type", "MCP:read_reference", map[string]any{"offset": "2"}, false},
+		{"fractional offset", "MCP:read_reference", map[string]any{"offset": 2.5}, false},
+		{"unknown tool", "MCP:another_read_reference", map[string]any{}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			event, err := json.Marshal(map[string]any{
+				"hook_event_name": "preToolUse", "tool_name": tc.tool,
+				"workspace_roots": []string{repo}, "tool_input": tc.input,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out, stderr bytes.Buffer
+			if rc := runCLI([]string{"cursor", "--data", dataDir}, bytes.NewReader(event), &out, &stderr); rc != 0 {
+				t.Fatalf("hook exit %d: %s", rc, stderr.String())
+			}
+			if !tc.signed {
+				if out.String() != "{}\n" {
+					t.Fatalf("foreign input changed: %s", out.String())
+				}
+				return
+			}
+			var result struct {
+				Input json.RawMessage `json:"updated_input"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			hash, token, found, err := workspace.CanonicalArgsHashJSON(result.Input, ctxField)
+			if err != nil || !found {
+				t.Fatalf("no signed context: %s (%v)", out.String(), err)
+			}
+			if _, err := workspace.VerifyToken(key, token, workspace.VerifyParams{
+				URLAgent: "cursor", AllowedOps: []string{"read_reference"}, ArgsHash: hash,
+			}, time.Now()); err != nil {
+				t.Fatalf("invalid read_reference signature: %v", err)
+			}
+		})
+	}
+}

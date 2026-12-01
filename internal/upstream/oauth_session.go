@@ -41,6 +41,18 @@ func (u *Service) HasOAuthSession(s Server) bool {
 	return u.loadOAuth != nil && u.loadOAuth(key) != ""
 }
 
+// StoredOAuthSecrets reads saved credentials without restoring or refreshing a session.
+func (u *Service) StoredOAuthSecrets(s Server) []string {
+	if u.loadOAuth == nil {
+		return nil
+	}
+	var session oauthSession
+	if err := json.Unmarshal([]byte(u.loadOAuth(oauthSessionKey(s))), &session); err != nil {
+		return nil
+	}
+	return session.secrets()
+}
+
 func (u *Service) clearOAuth(key string) error {
 	if u.saveOAuth != nil {
 		if err := u.saveOAuth(key, ""); err != nil {
@@ -147,7 +159,11 @@ func (s *oauthSessionSource) secrets() []string {
 	defer s.mu.Unlock()
 	var session oauthSession
 	_ = json.Unmarshal([]byte(s.saved), &session)
-	return []string{session.Token.AccessToken, session.Token.RefreshToken, session.Config.ClientSecret}
+	return session.secrets()
+}
+
+func (s oauthSession) secrets() []string {
+	return []string{s.Token.AccessToken, s.Token.RefreshToken, s.Config.ClientSecret}
 }
 
 // ForgetOAuth removes cached sources after deleting a service's credentials.

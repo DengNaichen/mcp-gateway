@@ -29,7 +29,9 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 			}
 			filter.Limit = limit
 		}
-		if p, ok := access.PrincipalFrom(r.Context()); ok && !p.Admin {
+		p, authenticated := access.PrincipalFrom(r.Context())
+		nonAdmin := authenticated && !p.Admin
+		if nonAdmin {
 			filter.Actor = p.ID
 		}
 		page, err := g.activity.Query(filter)
@@ -43,7 +45,14 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, http.StatusOK, apitypes.EventPage{
-			Items: mapSlice(page.Items, wireEvent), NextCursor: page.NextCursor, HasMore: page.HasMore,
+			Items: mapSlice(page.Items, func(event activity.Event) apitypes.Event {
+				// A denied read's reason is administrative evidence. Keep
+				// the caller's own audit view as opaque as the read response.
+				if nonAdmin && event.Protocol == "reference" && event.Decision == "deny" {
+					event.RuleID = ""
+				}
+				return wireEvent(event)
+			}), NextCursor: page.NextCursor, HasMore: page.HasMore,
 		})
 	})
 }

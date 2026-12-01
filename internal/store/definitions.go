@@ -19,10 +19,11 @@ type Definitions[T any] struct {
 	table string
 }
 
-func ModelProfiles[T any](db DBTX) Definitions[T] { return Definitions[T]{db, "model_profiles"} }
-func PolicyRules[T any](db DBTX) Definitions[T]   { return Definitions[T]{db, "policy_rules"} }
-func Skills[T any](db DBTX) Definitions[T]        { return Definitions[T]{db, "skills"} }
-func Repositories[T any](db DBTX) Definitions[T]  { return Definitions[T]{db, "repositories"} }
+func ModelProfiles[T any](db DBTX) Definitions[T]  { return Definitions[T]{db, "model_profiles"} }
+func PolicyRules[T any](db DBTX) Definitions[T]    { return Definitions[T]{db, "policy_rules"} }
+func ReferencePacks[T any](db DBTX) Definitions[T] { return Definitions[T]{db, "reference_packs"} }
+func Skills[T any](db DBTX) Definitions[T]         { return Definitions[T]{db, "skills"} }
+func Repositories[T any](db DBTX) Definitions[T]   { return Definitions[T]{db, "repositories"} }
 func MaintenanceSources[T any](db DBTX) Definitions[T] {
 	return Definitions[T]{db, "maintenance_sources"}
 }
@@ -234,6 +235,8 @@ func definitionLabels(table string) readLabels {
 		return readLabels{query: "query model profiles", scan: "read model profile", decode: "decode model profile"}
 	case "policy_rules":
 		return readLabels{query: "query policy rules", scan: "read policy rule", decode: "decode policy rule", iterate: "iterate policy rules"}
+	case "reference_packs":
+		return readLabels{query: "query reference packs", decode: "decode reference pack"}
 	case "skills":
 		return readLabels{query: "query skills", decode: "decode skill"}
 	case "repositories":

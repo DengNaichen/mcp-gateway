@@ -87,6 +87,9 @@ func HasInternalBypass(ctx context.Context) bool {
 }
 
 func scopeProblem(kind error, code, message string) error {
+	if code == "scope_required" {
+		message += "。若刚升级 Gateway，请运行 gatewayctl plugin check 检查客户端插件。"
+	}
 	if code != "" && !strings.Contains(message, code) {
 		message = code + ": " + message
 	}
@@ -154,6 +157,8 @@ type RESTRequest struct {
 	Token  string
 	Agent  string
 	ToolID string
+	// NoAdminBypass requires an explicit simulation for unsigned admin bypass.
+	NoAdminBypass bool
 }
 
 func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string, rawBody []byte, sim *SimScope) (context.Context, error) {
@@ -236,7 +241,7 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 	if !workspace.IsKnownAgent(agent) {
 		agent = ""
 	}
-	if !isAdmin {
+	if !isAdmin || r.NoAdminBypass {
 		return WithRequestScope(ctx, ResolvedRequestScope{
 			Mode:  ModeCompatUnscoped,
 			Event: EventScope{Status: "unscoped", Agent: agent},
@@ -255,8 +260,8 @@ func restAllowedOps(op string) []string {
 	switch op {
 	case "discover_tools", "discover":
 		return []string{"discover_tools", "discover"}
-	case "cli_exec":
-		return []string{"cli_exec"}
+	case "cli_exec", "read_reference":
+		return []string{op}
 	case "invoke_tool", "invoke":
 		return []string{"invoke_tool", "invoke"}
 	case "get_tool_schema", "schema":

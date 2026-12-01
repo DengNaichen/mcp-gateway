@@ -6,17 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gatewaylab/internal/buildinfo"
 )
 
-var MetaToolNames = []string{"discover_tools", "get_tool_schema", "invoke_tool"}
+var MetaToolNames = []string{"discover_tools", "get_tool_schema", "invoke_tool", "read_reference"}
 
 func IsMetaTool(name string) bool {
 	return slices.Contains(MetaToolNames, name)
@@ -26,12 +28,19 @@ func IsMetaTool(name string) bool {
 // a Gateway meta-tool so prefix-less hooks (e.g. Cursor MCP:<tool>) only sign
 // payloads matching Gateway's contract.
 type MetaToolShape struct {
-	RequiredStrings []string
-	RequiredObjects []string
-	AllowedFields   []string
+	RequiredStrings  []string
+	RequiredObjects  []string
+	OptionalStrings  []string
+	OptionalIntegers []string
+	AllowedFields    []string
 }
 
 var metaToolShapes = map[string]MetaToolShape{
+	"read_reference": {
+		OptionalStrings:  []string{"pack", "path"},
+		OptionalIntegers: []string{"offset", "limit"},
+		AllowedFields:    []string{"pack", "path", "offset", "limit"},
+	},
 	"discover_tools": {
 		RequiredStrings: []string{"intent"},
 		AllowedFields:   []string{"intent", "context", "actor", "services", "summary_only", "include_demo"},
@@ -43,7 +52,7 @@ var metaToolShapes = map[string]MetaToolShape{
 	"invoke_tool": {
 		RequiredStrings: []string{"tool_id"},
 		RequiredObjects: []string{"arguments"},
-		AllowedFields:   []string{"tool_id", "arguments", "fields", "actor"},
+		AllowedFields:   []string{"tool_id", "arguments", "fields", "actor", "skill_id", "approval_id"},
 	},
 }
 
@@ -68,6 +77,18 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 			return false
 		}
 	}
+	for _, field := range shape.OptionalStrings {
+		if val, exists := input[field]; exists {
+			if _, ok := val.(string); !ok {
+				return false
+			}
+		}
+	}
+	for _, field := range shape.OptionalIntegers {
+		if val, exists := input[field]; exists && !isMetaToolInteger(val) {
+			return false
+		}
+	}
 	for key := range input {
 		if IsReservedContextField(key) {
 			continue
@@ -77,6 +98,20 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 		}
 	}
 	return true
+}
+
+func isMetaToolInteger(value any) bool {
+	switch v := value.(type) {
+	case float64:
+		return v >= -0x1p63 && v < 0x1p63 && math.Trunc(v) == v
+	case json.Number:
+		_, err := strconv.ParseInt(string(v), 10, 64)
+		return err == nil
+	case int:
+		return true
+	default:
+		return false
+	}
 }
 
 // SlugRegex returns a regular-expression fragment matching both hyphen and
@@ -103,12 +138,12 @@ func SlugRegex(slug string) string {
 // matching both direct MCP registrations (mcp__<slug>__<tool>) and Claude Code
 // plugin-namespaced registrations (mcp__plugin_<plugin>_<slug>__<tool>).
 func NativePreToolMatcher(slug string) string {
-	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // CursorPreToolMatcher returns the preToolUse regex for Cursor.
 func CursorPreToolMatcher() string {
-	return "^MCP:(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^MCP:(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 const AntigravityLazyToolName = "call_mcp_tool"
@@ -122,13 +157,13 @@ func AntigravityPreToolMatcher(slug string) string {
 // or plugin-namespaced eager registration.
 func AntigravityEagerToolMatcher(slug string) string {
 	sr := SlugRegex(slug)
-	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // PluginToolMatcher returns the regex string matching Gateway meta-tools in
 // OpenCode and Pi (including direct and plugin-namespaced forms).
 func PluginToolMatcher(slug string) string {
-	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(" + strings.Join(MetaToolNames, "|") + ")$"
 }
 
 // PluginToolRegexLiteral returns the JS/TS regex literal matching Gateway

@@ -14,6 +14,7 @@ import (
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
+	"gatewaylab/internal/reference"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
@@ -89,6 +90,12 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		domain, wire any
 		wireOnly     []string
 	}{
+		{reference.Pack{}, apitypes.ReferencePack{}, nil},
+		{reference.PackSummary{}, apitypes.ReferencePackSummary{}, nil},
+		{reference.DocInput{}, apitypes.ReferenceDocInput{}, nil},
+		{gateway.ImportReferenceResult{}, apitypes.ImportReferenceResult{}, nil},
+		{gateway.ReadReferenceRequest{}, apitypes.ReadReferenceRequest{}, []string{"sim_scope?"}},
+		{gateway.ReadReferenceResult{}, apitypes.ReadReferenceResult{}, nil},
 		{registry.Server{}, apitypes.Server{}, nil},
 		{registry.Tool{}, apitypes.Tool{}, nil},
 		{gateway.ToolSchema{}, apitypes.ToolSchema{}, nil},

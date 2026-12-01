@@ -63,7 +63,9 @@ func (g *server) toolError(err error) (*mcp.CallToolResult, error) {
 }
 
 func (g *server) mcpServer() *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "gateway-lab", Version: buildinfo.Current().Version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "gateway-lab", Version: buildinfo.Current().Version}, &mcp.ServerOptions{
+		Instructions: "Use read_reference when task-relevant guidance or reference material may be available. List visible packs by omitting pack, then open an entry and follow relevant paths or next_offset as needed.",
+	})
 	s.AddTool(&mcp.Tool{Name: "discover_tools", Description: "Describe your current task to discover a small set of authorized tools. Returns real tool IDs, schemas and usage reasons. Use invoke_tool to execute them. Rediscover as the task changes.", InputSchema: metaToolSchema(map[string]any{
 		"summary_only": map[string]any{"type": "boolean", "description": "Return capability summaries; use get_tool_schema for the selected tool"},
 		"intent":       map[string]any{"type": "string", "description": "The capability needed now, in natural language"}, "context": map[string]any{"type": "string", "description": "Relevant known facts and previous attempts"}, "actor": map[string]any{"type": "string", "enum": []string{"developer", "observer"}, "description": "Simulated identity only"},
@@ -138,5 +140,38 @@ func (g *server) mcpServer() *mcp.Server {
 		}
 		return mcputil.Result(out)
 	})
+	s.AddTool(&mcp.Tool{Name: "read_reference", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Description: "Read authorized Markdown reference material. Omit pack to list available packs, then open a pack entry or follow a relative Markdown path. Continue with next_offset when present.", InputSchema: metaToolSchema(map[string]any{
+		"pack":   map[string]any{"type": "string", "description": "Pack ID; omit to list visible packs"},
+		"path":   map[string]any{"type": "string", "description": "Pack-relative Markdown path; omit to open the entry"},
+		"offset": map[string]any{"type": "integer", "description": "First line to read, starting at 1"},
+		"limit":  map[string]any{"type": "integer", "description": "Requested page length in lines"},
+	})}, g.callReadReference)
 	return s
+}
+
+func (g *server) callReadReference(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	started := time.Now()
+	scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "read_reference")
+	agent := mcpHeader(req, "X-Gateway-Agent")
+	var in gateway.ReadReferenceRequest
+	decodeErr := json.Unmarshal(cleanArgs, &in)
+	if scopeErr != nil {
+		g.gw.RecordReferenceRejection(ctx, started, in, rejectedScopeEvent(agent, scopeErr), scopeErr)
+		return g.toolError(scopeErr)
+	}
+	if decodeErr != nil {
+		err := invalid("read_reference 参数无效")
+		g.gw.RecordReferenceRejection(scopedCtx, started, in, scope.EventForContext(scopedCtx), err)
+		return g.toolError(err)
+	}
+	out, err := g.gw.ReadReference(scopedCtx, in)
+	if err != nil {
+		return g.toolError(err)
+	}
+	text := referenceMarkdown(out)
+	out.Markdown = ""
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: text}},
+		StructuredContent: wireReadReferenceResult(out),
+	}, nil
 }

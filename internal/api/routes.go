@@ -15,7 +15,7 @@ var apiRoutes = []route{
 		{"actor", "string", "Actor ID. Shared non-admin callers are restricted to their own ID"},
 		{"repo_id", "string", "Repository ID"},
 		{"service_id", "string", "Service ID"},
-		{"protocol", "string", "Service protocol"},
+		{"protocol", "string", "Filter by protocol, including reference for Reference Registry reads"},
 		{"action", "string", "Exact tool action"},
 		{"skill_id", "string", "Declared skill ID"},
 		{"decision", "string", "Policy effect"},
@@ -29,7 +29,7 @@ var apiRoutes = []route{
 	{Method: "POST", Path: "/api/approvals/{id}/approve", Summary: "Approve a pending request for one execution", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
 	{Method: "POST", Path: "/api/approvals/{id}/deny", Summary: "Deny a pending request", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
 
-	{Method: "GET", Path: "/api/policies", Summary: "Policy rules and repository baseline enforcement", Responses: ok(apitypes.PolicyOverview{})},
+	{Method: "GET", Path: "/api/policies", Summary: "Policy rules for tool calls and repository baseline enforcement", Responses: ok(apitypes.PolicyOverview{})},
 	{Method: "PUT", Path: "/api/policies/rules", Summary: "Create or update a deny or approval rule", Request: apitypes.PolicyRule{}, Responses: ok(apitypes.PolicyRule{})},
 	{Method: "DELETE", Path: "/api/policies/rules/{id}", Summary: "Delete a policy rule", Responses: ok(apitypes.Deleted{})},
 	{Method: "POST", Path: "/api/policies/evaluate", Summary: "Simulate a policy decision without executing a tool or recording activity", Request: apitypes.PolicyEvaluateRequest{}, Responses: ok(apitypes.PolicyEvaluateResult{})},
@@ -37,6 +37,12 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/skills", Summary: "List caller-declared skill admission rules", Responses: ok([]apitypes.Skill{})},
 	{Method: "PUT", Path: "/api/skills", Summary: "Save a caller-declared skill allowlist", Request: apitypes.Skill{}, Responses: ok(apitypes.Skill{})},
 	{Method: "DELETE", Path: "/api/skills/{id}", Summary: "Delete a caller-declared skill allowlist", Responses: ok(apitypes.Deleted{})},
+
+	{Method: "GET", Path: "/api/references", Summary: "List reference pack definitions", Responses: ok([]apitypes.ReferencePack{})},
+	{Method: "PUT", Path: "/api/references", Summary: "Save reference pack metadata", Request: apitypes.SaveReferencePackRequest{}, Responses: ok(apitypes.ReferencePack{})},
+	{Method: "DELETE", Path: "/api/references/{id}", Summary: "Delete a reference pack and its snapshot", Responses: ok(apitypes.Deleted{})},
+	{Method: "POST", Path: "/api/references/{id}/import", Summary: "Atomically replace a reference snapshot and optional pack metadata (20 MiB request limit)", Request: apitypes.ImportReferenceRequest{}, Responses: ok(apitypes.ImportReferenceResult{})},
+	{Method: "POST", Path: "/api/references/read", Summary: "List visible reference packs or read a Markdown page", Invocation: true, Request: apitypes.ReadReferenceRequest{}, Responses: ok(apitypes.ReadReferenceResult{})},
 
 	{Method: "GET", Path: "/api/auth/me", Summary: "The caller's identity", Authenticated: true, Responses: ok(apitypes.AuthMe{})},
 	{Method: "POST", Path: "/api/auth/login", Summary: "Exchange an access token for a session cookie (shared mode)", Public: true, Request: apitypes.LoginRequest{}, Responses: ok(apitypes.LoginResult{})},
