@@ -284,27 +284,39 @@ func TestSkillAdminAndMCPAdmission(t *testing.T) {
 	decodeM1Response[apitypes.Skill](t, f.call(t, "PUT", "/api/skills", adminTestToken, skill), 200)
 	host := httptest.NewServer(f.handler)
 	defer host.Close()
-	transport := &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{"Authorization": "Bearer " + observerTestToken}, base: http.DefaultTransport}}}
-	client := mcp.NewClient(&mcp.Implementation{Name: "skill-test", Version: "1"}, nil)
-	session, err := client.Connect(t.Context(), transport, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeSession(session)
 	for _, tc := range []struct {
 		id      string
 		wantErr bool
 	}{
 		{"doc", false}, {"unregistered", true}, {"bad/id", true}, {"", false},
 	} {
-		args := map[string]any{"tool_id": "svc.observe", "arguments": map[string]any{}}
+		headers := map[string]string{"Authorization": "Bearer " + observerTestToken}
 		if tc.id != "" {
-			args["skill_id"] = tc.id
+			headers["X-Gateway-Skill"] = tc.id
 		}
-		out, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: args})
+		transport := &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: headers, base: http.DefaultTransport}}}
+		client := mcp.NewClient(&mcp.Implementation{Name: "skill-test", Version: "1"}, nil)
+		session, err := client.Connect(t.Context(), transport, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "svc.observe", "arguments": map[string]any{}}})
+		closeSession(session)
 		if err != nil || tc.wantErr != out.IsError {
 			t.Fatalf("skill=%q MCP invocation: %+v %v", tc.id, out, err)
 		}
+	}
+	// Passing skill_id in MCP tool arguments is rejected; caller skill belongs on transport headers or REST /api/invoke.
+	transport := &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{"Authorization": "Bearer " + observerTestToken}, base: http.DefaultTransport}}}
+	client := mcp.NewClient(&mcp.Implementation{Name: "skill-arg-reject", Version: "1"}, nil)
+	session, err := client.Connect(t.Context(), transport, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeSession(session)
+	out, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "svc.observe", "arguments": map[string]any{}, "skill_id": "doc"}})
+	if err == nil && !out.IsError {
+		t.Fatalf("expected MCP invoke_tool to reject removed skill_id arg: %+v", out)
 	}
 }
 

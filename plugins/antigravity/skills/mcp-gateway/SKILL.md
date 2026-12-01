@@ -19,11 +19,10 @@ Use MCP Gateway as a three-step discovery-then-execution gateway rather than gue
 2. **Inspect schema when needed**:
    If you used `summary_only: true` or need the full JSON Schema, call `get_tool_schema` with the exact `tool_id` returned by `discover_tools`.
 
-3. **Invoke with exact schema and optional projection**:
+3. **Invoke with exact schema**:
    Call `invoke_tool` with:
    - `tool_id`: exact ID from `discover_tools`
    - `arguments`: JSON object strictly matching the tool's `input_schema`
-   - `fields`: optional dot-path array (such as `["logs.timestamp", "logs.message"]`) to keep large responses compact
 
 ## Scope, Safety, and Error Handling
 

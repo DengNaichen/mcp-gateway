@@ -450,14 +450,20 @@ func TestMatchesMetaToolInputShape(t *testing.T) {
 	if MatchesMetaToolInputShape("discover_tools", map[string]any{"query": "search"}) {
 		t.Fatal("expected unknown field 'query' to be rejected")
 	}
-	if !MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues", "actor": "developer"}) {
+	if !MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues"}) {
 		t.Fatal("expected valid get_tool_schema shape to match")
+	}
+	if MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues", "actor": "developer"}) {
+		t.Fatal("expected removed field 'actor' to be rejected")
 	}
 	if MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": ""}) {
 		t.Fatal("expected empty tool_id to be rejected")
 	}
-	if !MatchesMetaToolInputShape("invoke_tool", map[string]any{"tool_id": "github.list_issues", "arguments": map[string]any{"limit": 5}, "_gw_ctx_mcp_gateway_dev": "tok"}) {
+	if !MatchesMetaToolInputShape("invoke_tool", map[string]any{"tool_id": "github.list_issues", "arguments": map[string]any{"limit": 5}, "approval_id": "apv_1", "_gw_ctx_mcp_gateway_dev": "tok"}) {
 		t.Fatal("expected valid invoke_tool shape to match")
+	}
+	if MatchesMetaToolInputShape("invoke_tool", map[string]any{"tool_id": "github.list_issues", "arguments": map[string]any{}, "fields": []string{"id"}}) {
+		t.Fatal("expected removed field 'fields' to be rejected")
 	}
 	if MatchesMetaToolInputShape("invoke_tool", map[string]any{"tool_id": "github.list_issues", "arguments": "not-an-object"}) {
 		t.Fatal("expected non-object arguments to be rejected")

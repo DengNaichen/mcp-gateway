@@ -34,16 +34,16 @@ type MetaToolShape struct {
 var metaToolShapes = map[string]MetaToolShape{
 	"discover_tools": {
 		RequiredStrings: []string{"intent"},
-		AllowedFields:   []string{"intent", "context", "actor", "services", "summary_only", "include_demo"},
+		AllowedFields:   []string{"intent", "context", "services", "summary_only"},
 	},
 	"get_tool_schema": {
 		RequiredStrings: []string{"tool_id"},
-		AllowedFields:   []string{"tool_id", "actor"},
+		AllowedFields:   []string{"tool_id"},
 	},
 	"invoke_tool": {
 		RequiredStrings: []string{"tool_id"},
 		RequiredObjects: []string{"arguments"},
-		AllowedFields:   []string{"tool_id", "arguments", "fields", "actor"},
+		AllowedFields:   []string{"tool_id", "arguments", "approval_id"},
 	},
 }
 

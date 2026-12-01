@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,9 +12,40 @@ import (
 
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/input"
 	"gatewaylab/internal/mcputil"
 	"gatewaylab/internal/scope"
 )
+
+type mcpDiscoverInput struct {
+	Intent      string   `json:"intent"`
+	Context     string   `json:"context"`
+	Services    []string `json:"services"`
+	SummaryOnly bool     `json:"summary_only"`
+}
+
+type mcpGetToolSchemaInput struct {
+	ToolID string `json:"tool_id"`
+}
+
+type mcpInvokeInput struct {
+	ToolID     string         `json:"tool_id"`
+	Arguments  map[string]any `json:"arguments"`
+	ApprovalID string         `json:"approval_id"`
+}
+
+func decodeMCPArgs(cleanArgs []byte, dst any) error {
+	trimmed := bytes.TrimSpace(cleanArgs)
+	if len(trimmed) == 0 {
+		trimmed = []byte("{}")
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	return input.EnsureJSONEnd(dec, func(msg string) error { return fmt.Errorf("%s", msg) })
+}
 
 func metaToolSchema(properties map[string]any, required ...string) map[string]any {
 	if required == nil {
@@ -67,73 +99,87 @@ func (g *server) rejectMCPTool(ctx context.Context, name string, started time.Ti
 }
 
 func (g *server) mcpServer() *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "gateway-lab", Version: buildinfo.Current().Version}, nil)
-	s.AddTool(&mcp.Tool{Name: "discover_tools", Description: "Describe your current task to discover a small set of authorized tools. Returns real tool IDs and input schemas. Use invoke_tool to execute them. Rediscover as the task changes.", InputSchema: metaToolSchema(map[string]any{
-		"summary_only": map[string]any{"type": "boolean", "description": "Return capability summaries; use get_tool_schema for the selected tool"},
-		"intent":       map[string]any{"type": "string", "description": "The capability needed now, in natural language"}, "context": map[string]any{"type": "string", "description": "Relevant known facts and previous attempts"}, "actor": map[string]any{"type": "string", "enum": []string{"developer", "observer"}, "description": "Simulated identity only"},
-		"services": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Service IDs to search within when the task names a service (for example [\"github\"]); omit to search every service"},
-	}, "intent")}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
+	s.AddTool(&mcp.Tool{
+		Name:        "discover_tools",
+		Description: "Find authorized tools for your current task. Returns matching tool IDs and input schemas ready for invoke_tool. Set summary_only=true to inspect lightweight summaries first.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+		InputSchema: metaToolSchema(map[string]any{
+			"intent":       map[string]any{"type": "string", "description": "The capability needed right now, in natural language."},
+			"context":      map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
+			"services":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional service IDs to narrow the search. Omit to search all authorized services."},
+			"summary_only": map[string]any{"type": "boolean", "description": "If true, omit input_schema and return short summaries; fetch schemas via get_tool_schema."},
+		}, "intent"),
+	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "discover_tools")
 		if scopeErr != nil {
 			return g.rejectMCPTool(ctx, "discover_tools", started, scopeErr)
 		}
-		var in gateway.DiscoverRequest
-		if err := json.Unmarshal(cleanArgs, &in); err != nil {
+		var in mcpDiscoverInput
+		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
 			return g.rejectMCPTool(scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
 		}
-		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
-			in.Actor = hdrActor
-		}
-		out, err := g.gw.Discover(scopedCtx, in)
+		out, err := g.gw.Discover(scopedCtx, gateway.DiscoverRequest{
+			Intent:      in.Intent,
+			Context:     in.Context,
+			Services:    in.Services,
+			Actor:       mcpHeader(req, "X-Gateway-Actor"),
+			SummaryOnly: in.SummaryOnly,
+		})
 		if err != nil {
 			return g.toolError(err)
 		}
 		return mcputil.Result(mcpDiscoverPresentation(out, in.SummaryOnly))
 	})
-	s.AddTool(&mcp.Tool{Name: "get_tool_schema", Description: "Read the current schema of an enabled authorized tool after summary discovery.", InputSchema: metaToolSchema(map[string]any{"tool_id": map[string]any{"type": "string"}, "actor": map[string]any{"type": "string"}}, "tool_id")}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s.AddTool(&mcp.Tool{
+		Name:        "get_tool_schema",
+		Description: "Fetch the full input_schema of an authorized tool returned by discover_tools.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+		InputSchema: metaToolSchema(map[string]any{
+			"tool_id": map[string]any{"type": "string", "description": "Registered tool ID returned by discover_tools."},
+		}, "tool_id"),
+	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "get_tool_schema")
 		if scopeErr != nil {
 			return g.rejectMCPTool(ctx, "get_tool_schema", started, scopeErr)
 		}
-		var in struct {
-			ToolID string `json:"tool_id"`
-			Actor  string `json:"actor"`
+		var in mcpGetToolSchemaInput
+		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
+			return g.rejectMCPTool(scopedCtx, "get_tool_schema", started, invalid(fmt.Sprintf("get_tool_schema 参数无效: %v", err)))
 		}
-		if err := json.Unmarshal(cleanArgs, &in); err != nil {
-			return g.rejectMCPTool(scopedCtx, "get_tool_schema", started, invalid("schema 请求参数无效"))
-		}
-		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
-			in.Actor = hdrActor
-		}
-		tool, err := g.gw.ToolSchema(scopedCtx, in.ToolID, in.Actor)
+		tool, err := g.gw.ToolSchema(scopedCtx, in.ToolID, mcpHeader(req, "X-Gateway-Actor"))
 		if err != nil {
 			return g.toolError(err)
 		}
 		return mcputil.Result(mcpToolSchemaPresentation(tool))
 	})
-	s.AddTool(&mcp.Tool{Name: "invoke_tool", Description: "Execute a registered tool ID returned by discover_tools using arguments matching its input_schema. Authorization, enablement and schema are checked again. Optional fields projects nested response paths.", InputSchema: metaToolSchema(map[string]any{
-		"tool_id":     map[string]any{"type": "string"},
-		"arguments":   map[string]any{"type": "object"},
-		"skill_id":    map[string]any{"type": "string", "description": "Optional caller declaration checked against the skill allowlist"},
-		"approval_id": map[string]any{"type": "string", "description": "Approval ID returned by a previous invocation with the same arguments"},
-		"fields":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-		"actor":       map[string]any{"type": "string", "enum": []string{"developer", "observer"}},
-	}, "tool_id", "arguments")}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s.AddTool(&mcp.Tool{
+		Name:        "invoke_tool",
+		Description: "Execute an authorized tool returned by discover_tools with arguments matching its input_schema.",
+		InputSchema: metaToolSchema(map[string]any{
+			"tool_id":     map[string]any{"type": "string", "description": "Registered tool ID returned by discover_tools."},
+			"arguments":   map[string]any{"type": "object", "description": "Arguments conforming to the tool's input_schema."},
+			"approval_id": map[string]any{"type": "string", "description": "Approval ID returned by a previous approval_required response; retry with the exact same arguments."},
+		}, "tool_id", "arguments"),
+	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "invoke_tool")
 		if scopeErr != nil {
 			return g.rejectMCPTool(ctx, "invoke_tool", started, scopeErr)
 		}
-		var in gateway.InvokeRequest
-		if err := json.Unmarshal(cleanArgs, &in); err != nil {
+		var in mcpInvokeInput
+		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
 			return g.rejectMCPTool(scopedCtx, "invoke_tool", started, invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
 		}
-		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
-			in.Actor = hdrActor
-		}
-		out, err := g.gw.Invoke(scopedCtx, in)
+		out, err := g.gw.Invoke(scopedCtx, gateway.InvokeRequest{
+			ToolID:     in.ToolID,
+			Arguments:  in.Arguments,
+			ApprovalID: in.ApprovalID,
+			Actor:      mcpHeader(req, "X-Gateway-Actor"),
+			SkillID:    mcpHeader(req, "X-Gateway-Skill"),
+		})
 		if err != nil {
 			return g.toolError(err)
 		}
