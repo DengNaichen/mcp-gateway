@@ -31,7 +31,7 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 	r := g.registry.Snapshot()
 	i := slices.IndexFunc(r.Servers, func(s registry.Server) bool { return s.ID == id })
 	if i < 0 {
-		return 0, invalid("请选择已注册的 MCP 服务")
+		return 0, ServerNotFound()
 	}
 	switch r.Servers[i].Kind {
 	case "mcp":

@@ -202,7 +202,7 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 			}
 			return nil
 		}
-		return invalid("未找到指定的上游服务")
+		return ServerNotFound()
 	})
 }
 
@@ -226,7 +226,7 @@ func (g *Gateway) ServerCredentials(id string) ([]CredentialStatus, error) {
 		}
 		return out, nil
 	}
-	return nil, invalid("未找到指定的上游服务")
+	return nil, ServerNotFound()
 }
 
 type OAuthStatus struct {
@@ -254,7 +254,7 @@ func (g *Gateway) ServerOAuthInfo(id string) (*OAuthStatus, *market.OAuthRemoteT
 			return nil, nil, invalid("未知服务协议")
 		}
 	}
-	return nil, nil, invalid("未找到指定的上游服务")
+	return nil, nil, ServerNotFound()
 }
 
 func (g *Gateway) oauthServer(id string) (registry.Server, error) {
@@ -328,7 +328,7 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 	servers := g.registry.Servers()
 	i := slices.IndexFunc(servers, func(s registry.Server) bool { return s.ID == id })
 	if i < 0 {
-		return invalid("未找到指定的上游服务")
+		return ServerNotFound()
 	}
 	switch servers[i].Kind {
 	case "mcp":
@@ -358,6 +358,11 @@ func (g *Gateway) DeleteServer(id string) error {
 	join := g.upstream.CancelOAuth(id)
 	defer join()
 	defer g.publicationConfigMu.Unlock()
+	// Every writer that removes a server holds publicationConfigMu, so the
+	// server cannot disappear between this check and the delete.
+	if !slices.ContainsFunc(g.registry.Servers(), func(s registry.Server) bool { return s.ID == id }) {
+		return ServerNotFound()
+	}
 	changes := map[string]string{}
 	for _, key := range g.credentials.Prefix(credentialPrefix(id)) {
 		changes[key] = ""

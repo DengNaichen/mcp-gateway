@@ -23,21 +23,31 @@ func decodeRaw(w http.ResponseWriter, r *http.Request, out any) ([]byte, error) 
 }
 
 func decodeRawLimit(w http.ResponseWriter, r *http.Request, out any, limit int64) ([]byte, error) {
-	return decodeBody(w, r, out, limit, false)
+	return decodeBody(w, r, out, limit, false, false)
+}
+
+// decodeOptional is decode for actions whose body has only optional fields:
+// an empty body means the zero value, so the action needs no "{}".
+func decodeOptional(w http.ResponseWriter, r *http.Request, out any) error {
+	_, err := decodeBody(w, r, out, 1<<20, false, true)
+	return err
 }
 
 // decodeStrict is decode for partial updates: a misspelled field is rejected
 // instead of being ignored, so it cannot silently leave a value unchanged.
 func decodeStrict(w http.ResponseWriter, r *http.Request, out any) error {
-	_, err := decodeBody(w, r, out, 1<<20, true)
+	_, err := decodeBody(w, r, out, 1<<20, true, false)
 	return err
 }
 
-func decodeBody(w http.ResponseWriter, r *http.Request, out any, limit int64, strict bool) ([]byte, error) {
+func decodeBody(w http.ResponseWriter, r *http.Request, out any, limit int64, strict, optional bool) ([]byte, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		return nil, problem(400, "请求过大或无法读取", err)
+	}
+	if optional && len(bytes.TrimSpace(raw)) == 0 {
+		return raw, nil
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	if strict {

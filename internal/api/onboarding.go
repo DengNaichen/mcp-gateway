@@ -28,7 +28,14 @@ func (g *server) registerSetup(mux *http.ServeMux) {
 			if check.Message == "" {
 				check.Message = "工具来源配置有误"
 			}
-			respond(w, 400, apitypes.Error{Error: check.Message, Detail: g.gw.ErrorDetail(err)})
+			// source_saved_unverified is the only code a saved source reports,
+			// so a client can tell "added, not connected" from "not added".
+			code := errorCode(err, "")
+			var setupErr *gateway.SetupSourceError
+			if errors.As(err, &setupErr) && setupErr.Saved {
+				code = "source_saved_unverified"
+			}
+			respond(w, 400, apitypes.Error{Error: check.Message, Detail: g.gw.ErrorDetail(err), Code: code})
 			return
 		}
 		respond(w, 200, wireCheck(check))
@@ -68,11 +75,14 @@ func (g *server) registerSetup(mux *http.ServeMux) {
 		if err != nil {
 			var setupErr *gateway.SetupModelError
 			if errors.As(err, &setupErr) {
-				msg := "模型连接测试失败，未保存配置"
+				// model_saved_unverified is the only code saved settings report.
+				// An unsaved failure keeps the provider code that explains it
+				// (model_rate_limited, ...) and falls back to model_not_saved.
+				msg, code := "模型连接测试失败，未保存配置", errorCode(setupErr.Err, "model_not_saved")
 				if setupErr.Saved {
-					msg = "配置已保存，模型路由尚未试通"
+					msg, code = "配置已保存，模型路由尚未试通", "model_saved_unverified"
 				}
-				failWithDetail(w, msg, g.gw.ErrorDetail(setupErr.Err), setupErr.Err)
+				failWithCode(w, msg, g.gw.ErrorDetail(setupErr.Err), code, setupErr.Err)
 				return
 			}
 			fail(w, err)

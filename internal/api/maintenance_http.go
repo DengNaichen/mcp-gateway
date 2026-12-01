@@ -43,7 +43,7 @@ func (g *server) registerMaintenance(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/maintenance/sources/{id}/run", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.RunMaintenanceRequest
-		if err := decode(w, r, &in); err != nil {
+		if err := decodeOptional(w, r, &in); err != nil {
 			fail(w, err)
 			return
 		}
