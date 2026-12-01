@@ -283,6 +283,8 @@ func restAllowedOps(op string) []string {
 		return []string{"get_tool_schema", "schema"}
 	case "catalog":
 		return []string{"catalog", "discover_tools"}
+	case "catalog_services":
+		return []string{"catalog_services", "catalog", "discover_tools"}
 	default:
 		return []string{op}
 	}

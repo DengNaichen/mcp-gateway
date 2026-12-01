@@ -1,8 +1,13 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 
 	"gatewaylab/internal/access"
@@ -85,4 +90,72 @@ func (g *Gateway) Catalog(ctx context.Context, actor string, includeDemo bool) C
 		}
 	}
 	return out
+}
+
+// ServiceSummary is one service the caller may use, without its tool list.
+type ServiceSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	AccessMode  string `json:"access_mode"`
+	ToolCount   int    `json:"tool_count"`
+}
+
+// ServiceCatalog is the service-level view of Catalog for one principal and
+// repository scope. ETag changes whenever any other field does.
+type ServiceCatalog struct {
+	RepoID      string           `json:"repo_id,omitempty"`
+	RepoKey     string           `json:"repo_key,omitempty"`
+	RepoName    string           `json:"repo_name,omitempty"`
+	ScopeStatus string           `json:"scope_status"`
+	ETag        string           `json:"etag"`
+	Services    []ServiceSummary `json:"services"`
+}
+
+func (g *Gateway) ServiceCatalog(ctx context.Context, actor string, includeDemo bool) ServiceCatalog {
+	reg := g.registry.Snapshot()
+	ev := scope.EventForContext(ctx)
+	out := ServiceCatalog{
+		RepoID:      ev.RepoID,
+		RepoKey:     cmp.Or(ev.MatchedRule, ev.RepoID),
+		RepoName:    ev.RepoName,
+		ScopeStatus: cmp.Or(ev.Status, "unscoped"),
+		Services:    []ServiceSummary{},
+	}
+	for _, server := range reg.Servers {
+		if !server.Enabled || server.Demo && !includeDemo {
+			continue
+		}
+		count, mode := 0, "ro"
+		for _, tool := range reg.Tools {
+			if tool.ServerID != server.ID || g.authorize(ctx, tool, actor).Effect == policy.EffectDeny {
+				continue
+			}
+			count++
+			if !tool.ReadOnly {
+				mode = "rw"
+			}
+		}
+		if count > 0 {
+			out.Services = append(out.Services, ServiceSummary{server.ID, server.Name, server.Description, mode, count})
+		}
+	}
+	slices.SortFunc(out.Services, func(a, b ServiceSummary) int { return strings.Compare(a.ID, b.ID) })
+	out.ETag = serviceCatalogETag(out)
+	return out
+}
+
+// serviceCatalogETag digests every field except the tag itself. The fixed field
+// order and the absence of omitempty keep the hashed JSON canonical.
+func serviceCatalogETag(c ServiceCatalog) string {
+	// Strings and integers always encode.
+	canonical, _ := json.Marshal(struct {
+		RepoID      string           `json:"repo_id"`
+		RepoKey     string           `json:"repo_key"`
+		RepoName    string           `json:"repo_name"`
+		ScopeStatus string           `json:"scope_status"`
+		Services    []ServiceSummary `json:"services"`
+	}{c.RepoID, c.RepoKey, c.RepoName, c.ScopeStatus, c.Services})
+	sum := sha256.Sum256(canonical)
+	return hex.EncodeToString(sum[:16])
 }
