@@ -24,10 +24,10 @@ func (g *server) verifyModelConnection(ctx context.Context, w http.ResponseWrite
 func (g *server) registerModel(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		settings, key := g.model.Config()
-		respond(w, 200, apitypes.SettingsStatus{Settings: apitypes.Settings(settings), KeyConfigured: key, CredentialsPersistent: g.credentialsPersistent})
+		respond(noStore(w), 200, apitypes.SettingsStatus{Settings: apitypes.Settings(settings), KeyConfigured: key, CredentialsPersistent: g.credentialsPersistent})
 	})
 	mux.HandleFunc("GET /api/model-profiles", func(w http.ResponseWriter, r *http.Request) {
-		respond(w, 200, wireProfileList(g.model.ModelProfiles()))
+		respond(noStore(w), 200, wireProfileList(g.model.ModelProfiles()))
 	})
 	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.SaveSettingsRequest

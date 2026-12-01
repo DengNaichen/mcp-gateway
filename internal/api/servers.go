@@ -34,7 +34,7 @@ func (g *server) managedTools(serverID string, enabled *bool) []registry.Tool {
 
 func (g *server) registerServers(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/servers", func(w http.ResponseWriter, r *http.Request) {
-		respond(w, 200, wireServerList(g.registry.Servers()))
+		respond(noStore(w), 200, wireServerList(g.registry.Servers()))
 	})
 	mux.HandleFunc("GET /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s, err := g.findServer(r.PathValue("id"))
@@ -42,7 +42,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireServer(s))
+		respond(noStore(w), 200, wireServer(s))
 	})
 	mux.HandleFunc("GET /api/servers/{id}/tools", func(w http.ResponseWriter, r *http.Request) {
 		s, err := g.findServer(r.PathValue("id"))
@@ -50,7 +50,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireToolList(g.managedTools(s.ID, nil)))
+		respond(noStore(w), 200, wireToolList(g.managedTools(s.ID, nil)))
 	})
 	mux.HandleFunc("GET /api/tools", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -65,7 +65,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 				return
 			}
 		}
-		respond(w, 200, wireToolList(g.managedTools(q.Get("server_id"), enabled)))
+		respond(noStore(w), 200, wireToolList(g.managedTools(q.Get("server_id"), enabled)))
 	})
 	mux.HandleFunc("PUT /api/servers", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.Server
