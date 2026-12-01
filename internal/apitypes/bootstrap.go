@@ -125,6 +125,14 @@ type AuthMe struct {
 	Shared        bool      `json:"shared"`
 	SecurityMode  string    `json:"security_mode"`
 	Principal     Principal `json:"principal"`
+	// Admin reports whether the caller may use management routes: an admin
+	// principal in shared mode; in local mode the local admin token, or any
+	// loopback caller when no token is configured.
+	Admin bool `json:"admin"`
+	// LocalAdminRequired reports a local-mode gateway that has a local admin
+	// token configured. When it is false in local mode, management routes are
+	// open to loopback callers and approvals are unavailable.
+	LocalAdminRequired bool `json:"local_admin_required"`
 }
 
 // LoginRequest is sent to POST /api/auth/login.

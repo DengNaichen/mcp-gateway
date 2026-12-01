@@ -263,7 +263,13 @@
       "AuthMe": {
         "additionalProperties": false,
         "properties": {
+          "admin": {
+            "type": "boolean"
+          },
           "authenticated": {
+            "type": "boolean"
+          },
+          "local_admin_required": {
             "type": "boolean"
           },
           "principal": {
@@ -277,7 +283,9 @@
           }
         },
         "required": [
+          "admin",
           "authenticated",
+          "local_admin_required",
           "principal",
           "security_mode",
           "shared"
