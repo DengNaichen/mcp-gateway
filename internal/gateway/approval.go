@@ -152,6 +152,26 @@ func approvalHash(req InvokeRequest, ev scope.EventScope, t registry.Tool, s reg
 			return "", err
 		}
 		parts = append(parts, fmt.Sprintf("%x", sha256.Sum256(def)))
+	case "mcp":
+		// The upstream an MCP call reaches: its endpoint, or the local process
+		// a stdio source starts. Repointing the source voids its approvals.
+		def, err := json.Marshal(struct {
+			Endpoint  string   `json:"endpoint"`
+			Transport string   `json:"transport,omitempty"`
+			Command   string   `json:"command,omitempty"`
+			Args      []string `json:"args,omitempty"`
+			WorkDir   string   `json:"work_dir,omitempty"`
+		}{
+			Endpoint:  s.Endpoint,
+			Transport: s.Transport,
+			Command:   s.Command,
+			Args:      s.Args,
+			WorkDir:   s.WorkDir,
+		})
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, fmt.Sprintf("%x", sha256.Sum256(def)))
 	}
 	if req.SkillID != "" {
 		parts = append(parts, req.SkillID)
