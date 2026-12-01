@@ -106,6 +106,13 @@ func TestPatchServerKeepsOmittedFieldsAndSavedCredentials(t *testing.T) {
 	if got := savedCredentials(t, f, "api"); !slices.Equal(got, []string{"TOKEN_A", "TOKEN_C"}) {
 		t.Fatalf("after dropping X-Tenant: %v", got)
 	}
+	// The pruned credential is deleted, not hidden: bringing its reference
+	// back finds it unset.
+	patch(`{"headers":{"Authorization":"Bearer ${TOKEN_A}","X-Tenant":"${TOKEN_B}"}}`)
+	if got := savedCredentials(t, f, "api"); !slices.Equal(got, []string{"TOKEN_A", "TOKEN_C"}) {
+		t.Fatalf("re-adding X-Tenant revived its credential: %v", got)
+	}
+	patch(`{"headers":{"Authorization":"Bearer ${TOKEN_A}"}}`)
 	// An explicit empty map clears the field and its credential.
 	want.Env = nil
 	if got := patch(`{"env":{},"redact_fields":["a.b","c"]}`); len(got.Env) != 0 || !slices.Equal(got.RedactFields, []string{"a.b", "c"}) || !reflect.DeepEqual(got.Headers, want.Headers) {
