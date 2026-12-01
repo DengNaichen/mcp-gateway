@@ -8,7 +8,7 @@
 
 - 请求和响应结构体在 [`internal/apitypes`](../../internal/apitypes)，这个包不依赖任何其他 internal 包。
 - 路由表 `apiRoutes` 在 [`internal/api/routes.go`](../../internal/api/routes.go)，记录每条路由的请求体、成功响应和查询参数；错误响应统一是 `Error`。
-- 生成器在 [`internal/api/openapi_doc.go`](../../internal/api/openapi_doc.go)。字段没有 `omitempty` 时为必填；结构体不允许多余字段；切片、map 和指针可为 `null`。
+- 生成器在 [`internal/api/openapi_doc.go`](../../internal/api/openapi_doc.go)。字段没有 `omitempty` 时为必填；结构体不允许多余字段；切片、map 和指针可为 `null`。服务端只在 `PATCH` 路由上拒绝多余字段，其余路由会忽略它们。
 
 修改 apitypes 字段或路由后重新生成：
 
@@ -28,6 +28,28 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 | `TestResponsesMatchSchema` | 真实后端的响应不符合文档中的 schema |
 
 `internal/api/wire_test.go` 另外保证领域类型新增字段时，apitypes 同步更新。
+
+[`internal/apiclient`](../../internal/apiclient) 的 `TestClientCoversEveryDocumentedRoute` 读取 `openapi.json`，在路由缺少对应的客户端方法，或客户端方法请求了未登记的路径时失败。有意不封装的路由登记在该测试的 `clientExclusions` 中。
+
+## 管理读取与局部更新
+
+管理客户端不需要加载 `GET /api/bootstrap`：
+
+| 路由 | 说明 |
+| --- | --- |
+| `GET /api/servers`、`GET /api/servers/{id}` | 服务定义 |
+| `GET /api/servers/{id}/tools`、`GET /api/tools?server_id=&enabled=` | 工具的管理视图，包含已停用的工具 |
+| `GET /api/settings`、`GET /api/model-profiles` | 当前模型设置和已保存的模型配置 |
+| `GET /api/approvals/{id}`、`GET /api/events/{id}` | 单条审批单和单条审计事件 |
+| `PATCH /api/servers/{id}`、`PATCH /api/tools/{id}` | 只修改请求体中出现的字段 |
+| `DELETE /api/tools/{id}` | 删除单个工具 |
+
+- 新增的列表响应统一为 `{"items": [...]}`。已有的列表路由保持原有形状。
+- `PATCH` 请求体中省略或为 `null` 的字段保持原值，出现的字段整体替换，空 map 或空数组表示清空。`PATCH /api/servers/{id}` 省略 `headers` 和 `env` 时保留它们引用的已保存凭据，只有替换后不再被引用的凭据才会删除。
+- 受控 CLI 服务的工具只能通过 `PATCH` 修改 `enabled`，不能单独删除，否则返回 `400 cli_tool_protected`。
+- 服务、工具、审批单和事件的 ID 不存在时返回 `404`，`code` 分别为 `server_not_found`、`tool_not_found`、`approval_not_found` 和 `event_not_found`。
+- `GET /api/events/query` 的 `after` 接受 RFC3339Nano 时间戳或 `时间|事件ID` 游标，只返回更新的事件，按时间正序排列，并且总是返回 `next_cursor`。持续跟随时把上一页的 `next_cursor` 作为下一次的 `after`。
+- `POST /api/setup/source` 在服务已保存但连接未通时返回 `code: "source_saved_unverified"`。`POST /api/setup/model` 在设置已保存但路由未通时返回 `model_saved_unverified`；未保存时返回模型服务的错误码，没有错误码时返回 `model_not_saved`。
 
 ## 受控 GitHub CLI 与 Skill 准入
 
