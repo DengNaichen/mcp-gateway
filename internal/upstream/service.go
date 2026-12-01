@@ -3,28 +3,34 @@ package upstream
 import (
 	"os"
 	"sync"
+	"time"
 
 	"golang.org/x/oauth2"
 )
 
 type Config struct {
-	LookupEnv    func(string, string) string
-	LookupSecret func(string, string) string
-	OpenBrowser  func(string) error
-	LoadOAuth    func(string) string
-	SaveOAuth    func(string, string) error
+	OAuthSessionTTL time.Duration
+	LookupEnv       func(string, string) string
+	LookupSecret    func(string, string) string
+	OpenBrowser     func(string) error
+	LoadOAuth       func(string) string
+	SaveOAuth       func(string, string) error
 }
 type Service struct {
-	lookupEnv    func(string, string) string
-	lookupSecret func(string, string) string
-	openBrowser  func(string) error
-	loadOAuth    func(string) string
-	saveOAuth    func(string, string) error
-	sessionMu    sync.Mutex
-	sessions     map[string]stdioSession
-	oauthInitMu  sync.Mutex
-	oauthMu      sync.RWMutex
-	oauthTokens  map[string]oauth2.TokenSource
+	attemptsMu     sync.Mutex
+	attempts       map[string]*oauthAttempt // keyed by server ID
+	attemptsClosed bool
+	attemptTTL     time.Duration
+	lookupEnv      func(string, string) string
+	lookupSecret   func(string, string) string
+	openBrowser    func(string) error
+	loadOAuth      func(string) string
+	saveOAuth      func(string, string) error
+	sessionMu      sync.Mutex
+	sessions       map[string]stdioSession
+	oauthInitMu    sync.Mutex
+	oauthMu        sync.RWMutex
+	oauthTokens    map[string]oauth2.TokenSource
 }
 
 func New(config Config) *Service {
@@ -34,7 +40,20 @@ func New(config Config) *Service {
 	if config.OpenBrowser == nil {
 		config.OpenBrowser = defaultOpenBrowserURL
 	}
-	return &Service{lookupEnv: config.LookupEnv, lookupSecret: config.LookupSecret, openBrowser: config.OpenBrowser, loadOAuth: config.LoadOAuth, saveOAuth: config.SaveOAuth, sessions: map[string]stdioSession{}, oauthTokens: map[string]oauth2.TokenSource{}}
+	if config.OAuthSessionTTL <= 0 {
+		config.OAuthSessionTTL = 5 * time.Minute
+	}
+	return &Service{
+		lookupEnv:    config.LookupEnv,
+		lookupSecret: config.LookupSecret,
+		openBrowser:  config.OpenBrowser,
+		loadOAuth:    config.LoadOAuth,
+		saveOAuth:    config.SaveOAuth,
+		sessions:     make(map[string]stdioSession),
+		oauthTokens:  make(map[string]oauth2.TokenSource),
+		attempts:     make(map[string]*oauthAttempt),
+		attemptTTL:   config.OAuthSessionTTL,
+	}
 }
 func (u *Service) serverLookup(s Server) func(string) string {
 	if s.Kind == "cli" {

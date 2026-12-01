@@ -109,7 +109,6 @@ func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mc
 		}
 		return session, nil
 	}
-	httpClient := &http.Client{Transport: headerTransport{headers: s.Headers, expand: func(value string) string { return os.Expand(value, u.serverLookup(s)) }, base: http.DefaultTransport}, CheckRedirect: noRedirect}
 	var oauthHandler auth.OAuthHandler
 	if s.OAuth && s.Headers["Authorization"] == "" {
 		h, cleanup, err := u.oauthHandlerForServer(s)
@@ -119,10 +118,15 @@ func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mc
 		defer cleanup()
 		oauthHandler = h
 	}
+	return u.connectHTTPMCP(ctx, s, client, oauthHandler)
+}
+
+func (u *Service) connectHTTPMCP(ctx context.Context, s Server, client *mcp.Client, handler auth.OAuthHandler) (*mcp.ClientSession, error) {
+	httpClient := &http.Client{Transport: headerTransport{headers: s.Headers, expand: func(value string) string { return os.Expand(value, u.serverLookup(s)) }, base: http.DefaultTransport}, CheckRedirect: noRedirect}
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
 		Endpoint:             s.Endpoint,
 		HTTPClient:           httpClient,
-		OAuthHandler:         oauthHandler,
+		OAuthHandler:         handler,
 		DisableStandaloneSSE: true,
 		MaxRetries:           -1,
 	}, nil)
@@ -195,6 +199,7 @@ func (u *Service) ForgetClosedSession(id string, session *mcp.ClientSession, err
 }
 
 func (u *Service) Close() error {
+	u.closeOAuthAttempts()
 	u.sessionMu.Lock()
 	defer u.sessionMu.Unlock()
 	var result error
