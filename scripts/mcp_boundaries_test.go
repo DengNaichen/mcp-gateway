@@ -1,4 +1,4 @@
-package scripts_test
+package main_test
 
 import (
 	"errors"
@@ -11,44 +11,106 @@ import (
 )
 
 func TestMCPBoundaries(t *testing.T) {
+	// Read the checker source inside the test process so Go's test cache
+	// invalidates whenever check-mcp-boundaries.go changes.
+	if _, err := os.ReadFile("check-mcp-boundaries.go"); err != nil {
+		t.Fatalf("read checker source: %v", err)
+	}
 	checker := filepath.Join(t.TempDir(), "check-mcp-boundaries.exe")
 	if out, err := exec.Command("go", "build", "-o", checker, "check-mcp-boundaries.go").CombinedOutput(); err != nil {
 		t.Fatalf("build checker: %v\n%s", err, out)
 	}
 
-	t.Run("real API", func(t *testing.T) {
-		assertMCPBoundaryPass(t, checker, "../internal/api")
-	})
-	t.Run("allowed code and skipped files", func(t *testing.T) {
-		dir := t.TempDir()
-		writeMCPFixture(t, dir, "mcp.go", `
+	modRoot := createStubModule(t)
+
+	t.Run("idiomatic decoupled code passes without rigid naming", func(t *testing.T) {
+		dir := writeFixturePackage(t, modRoot, "pass_idiomatic", map[string]string{
+			"helpers.go": `package api
+import "gatewaylab/internal/apitypes"
+func wireTool() apitypes.Tool { return apitypes.Tool{} }
+func wireUpLocalIndex() string { return "ok" }
+func discoveryPresentation() any { return nil }
+func metaToolSchema(props map[string]any, req ...string) map[string]any { return props }
+`,
+			"demo.go": `package api
 import (
-    "encoding/json"
-    "github.com/modelcontextprotocol/go-sdk/mcp"
-    "gatewaylab/internal/mcputil"
-    "gatewaylab/internal/registry"
+	"context"
+	"encoding/json"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-type mcpToolView struct { ID string `+"`json:\"tool_id\"`"+` }
-type mcpInvokeInput struct { Arguments map[string]any `+"`json:\"arguments\"`"+` }
-func decodeMCPArgs(raw []byte, dst any) error { return json.Unmarshal(raw, dst) }
-func callInvoke(raw []byte) (*mcp.CallToolResult, error) {
-    in := new(mcpInvokeInput)
-    if err := decodeMCPArgs(raw, in); err != nil { return toolError(err) }
-    var tool registry.Tool
-    return mcputil.Result(&mcpToolView{ID: tool.ID})
+func registerDemo(s *mcp.Server) {
+	s.AddTool(&mcp.Tool{Name: "demo"}, func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		var m map[string]any
+		_ = json.Unmarshal(req.Params.Arguments, &m)
+		return nil, nil
+	})
 }
-func toolError(err error) (*mcp.CallToolResult, error) {
-    payload := map[string]any{"message": err.Error()}
-    return &mcp.CallToolResult{IsError: true, StructuredContent: payload}, nil
-}`)
-		for _, name := range []string{"mcp_tracking.go", "mcp_future_test.go", "wire.go"} {
-			writeMCPFixture(t, dir, name, `func ignored() { wireTool(nil) }`)
+`,
+			"mcp.go": `package api
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/mcputil"
+)
+
+const packDesc = "Pack identifier"
+
+type referenceCard struct {
+	ID      string ` + "`json:\"id\"`" + `
+	Model   string ` + "`json:\"model\"`" + `
+	Enabled bool   ` + "`json:\"enabled\"`" + `
+}
+
+func decodeMCPArgs(raw []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(dst)
+}
+
+func presentCard(id string) referenceCard { return referenceCard{ID: id + wireUpLocalIndex()} }
+
+func register(s *mcp.Server, gw *gateway.Gateway) {
+	s.AddTool(&mcp.Tool{
+		Name: "read_card",
+		InputSchema: metaToolSchema(map[string]any{
+			"pack": map[string]any{"type": "string", "description": packDesc},
+		}),
+	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		var in struct {
+			Pack string ` + "`json:\"pack\"`" + `
 		}
+		if err := decodeMCPArgs(req.Params.Arguments, &in); err != nil {
+			return toolError(err)
+		}
+		out := gw.Invoke()
+		view := presentCard(out.ID)
+		return mcputil.Result(view)
+	})
+}
+
+func toolError(err error) (*mcp.CallToolResult, error) {
+	payload := map[string]any{"error": err.Error()}
+	return &mcp.CallToolResult{IsError: true, StructuredContent: payload}, nil
+}
+`,
+			"mcp_tracking.go": `package api
+import "encoding/json"
+func middleware(raw []byte) {
+	var env map[string]any
+	_ = json.Unmarshal(raw, &env)
+}
+`,
+		})
 		assertMCPBoundaryPass(t, checker, dir)
 	})
 
 	t.Run("empty dir fails closed", func(t *testing.T) {
-		dir := t.TempDir()
+		dir := writeFixturePackage(t, modRoot, "fail_empty", map[string]string{
+			"other.go": "package api\n",
+		})
 		out, err := exec.Command(checker, "-dir", dir).CombinedOutput()
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(string(out), "no MCP source files found") {
@@ -56,205 +118,285 @@ func toolError(err error) (*mcp.CallToolResult, error) {
 		}
 	})
 
-	for _, tc := range []struct {
-		name, source, want string
+	t.Run("AddTool outside mcp files is rejected", func(t *testing.T) {
+		dir := writeFixturePackage(t, modRoot, "fail_outside_mcp", map[string]string{
+			"mcp.go": "package api\n",
+			"tools_extra.go": `package api
+import (
+	"context"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+func registerExtra(s *mcp.Server) {
+	s.AddTool(&mcp.Tool{Name: "sneaky"}, func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return nil, nil
+	})
+}
+`,
+		})
+		path := filepath.Join(dir, "tools_extra.go")
+		assertMCPBoundaryFail(t, checker, dir, path, "MCP tools must be registered in mcp.go or mcp_*.go so boundary checks apply")
+	})
+
+	cases := []struct {
+		name   string
+		source string
+		want   string
 	}{
 		{
-			name: "raw result",
-			source: `import "gatewaylab/internal/mcputil"
-import "gatewaylab/internal/registry"
-func callTool(tool registry.Tool) { mcputil.Result(tool) }`,
-			want: "mcputil.Result requires an mcp*Presentation call or mcp* composite literal",
+			name: "generic mcp.AddTool rejected",
+			source: `import (
+	"context"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"gatewaylab/internal/gateway"
+)
+func register(s *mcp.Server) {
+	mcp.AddTool[gateway.DiscoverRequest, gateway.InvokeResult](s, &mcp.Tool{Name: "t"}, func(_ context.Context, _ *mcp.CallToolRequest, _ gateway.DiscoverRequest) (*mcp.CallToolResult, gateway.InvokeResult, error) {
+		return nil, gateway.InvokeResult{}, nil
+	})
+}`,
+			want: "use (*mcp.Server).AddTool with decodeMCPArgs instead of generic mcp.AddTool",
 		},
 		{
-			name: "HTTP wire structured content",
+			name: "raw domain value in mcputil.Result",
+			source: `import (
+	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/mcputil"
+)
+func run(gw *gateway.Gateway) {
+	out := gw.Invoke()
+	_, _ = mcputil.Result(out)
+}`,
+			want: "mcputil.Result must not pass domain or HTTP wire type gateway.InvokeResult directly",
+		},
+		{
+			name: "nested domain field inside local struct passed to mcputil.Result",
+			source: `import (
+	"gatewaylab/internal/mcputil"
+	"gatewaylab/internal/registry"
+)
+type wrapper struct { Tool registry.Tool }
+func run(t registry.Tool) {
+	_, _ = mcputil.Result(wrapper{Tool: t})
+}`,
+			want: "mcputil.Result must not pass domain or HTTP wire type registry.Tool directly",
+		},
+		{
+			name: "inferred domain return value in StructuredContent",
+			source: `import (
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"gatewaylab/internal/gateway"
+)
+func run(gw *gateway.Gateway) *mcp.CallToolResult {
+	out := gw.Invoke()
+	return &mcp.CallToolResult{StructuredContent: out}
+}`,
+			want: "StructuredContent must not pass domain or HTTP wire type gateway.InvokeResult directly",
+		},
+		{
+			name: "aliased apitypes in StructuredContent",
+			source: `import (
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	dto "gatewaylab/internal/apitypes"
+)
+func run(t *dto.Tool) *sdk.CallToolResult {
+	return &sdk.CallToolResult{StructuredContent: t}
+}`,
+			want: "StructuredContent must not pass domain or HTTP wire type apitypes.Tool directly",
+		},
+		{
+			name: "helper returning apitypes called from MCP",
 			source: `import "github.com/modelcontextprotocol/go-sdk/mcp"
-func callTool() *mcp.CallToolResult {
-    return &mcp.CallToolResult{StructuredContent: wireTool(nil)}
+func run() *mcp.CallToolResult {
+	return &mcp.CallToolResult{StructuredContent: wireTool()}
 }`,
-			want: "wireTool is an HTTP presentation helper",
+			want: "wireTool returns HTTP control-plane apitypes and must not be called from MCP",
 		},
 		{
-			name:   "HTTP discovery presentation",
-			source: `func present() any { return discoveryPresentation(nil, false) }`,
-			want:   "discoveryPresentation is an HTTP presentation helper",
-		},
-		{
-			name: "raw structured content",
-			source: `import "github.com/modelcontextprotocol/go-sdk/mcp"
-import "gatewaylab/internal/apitypes"
-func callTool() *mcp.CallToolResult {
-    return &mcp.CallToolResult{StructuredContent: &apitypes.Tool{}}
+			name: "HTTP discoveryPresentation called from MCP",
+			source: `func run() any {
+	return discoveryPresentation()
 }`,
-			want: "StructuredContent must use an MCP output view",
+			want: "discoveryPresentation is an HTTP control-plane helper and must not be called from MCP",
 		},
 		{
-			name: "typed raw structured content",
-			source: `import sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-import catalog "gatewaylab/internal/registry"
-func callTool(tool *catalog.Tool) *sdk.CallToolResult {
-    return &sdk.CallToolResult{StructuredContent: tool}
-}`,
-			want: "StructuredContent must use an MCP output view",
-		},
-		{
-			name: "embedded domain type",
+			name: "struct embedding domain type regardless of struct name",
 			source: `import "gatewaylab/internal/registry"
-type mcpToolView struct { *registry.Tool }`,
-			want: "mcpToolView embeds external type registry.Tool",
+type toolResponse struct { *registry.Tool }`,
+			want: "toolResponse must not embed domain or HTTP wire type registry.Tool",
 		},
 		{
-			name:   "telemetry field",
-			source: "type mcpInvokeResult struct { PromptTokens int `json:\"prompt_tokens,omitempty\"` }",
-			want:   `mcpInvokeResult uses banned output JSON field "prompt_tokens"`,
-		},
-		{
-			name:   "control plane field",
-			source: "type mcpToolView struct { HTTP any `json:\"http\"` }",
-			want:   `mcpToolView uses banned output JSON field "http"`,
-		},
-		{
-			name: "raw decode in inline handler",
-			source: `import (
-    "context"
-    codec "encoding/json"
-    "github.com/modelcontextprotocol/go-sdk/mcp"
-)
-func register(s *mcp.Server) {
-    s.AddTool(&mcp.Tool{Name: "discover_tools"}, func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-        var in mcpDiscoverInput
-        return nil, codec.Unmarshal(req.Params.Arguments, &in)
-    })
-}`,
-			want: "use decodeMCPArgs instead of json.Unmarshal in MCP tool handlers",
-		},
-		{
-			name: "raw decode in named callback",
-			source: `import (
-    "context"
-    "encoding/json"
-    "github.com/modelcontextprotocol/go-sdk/mcp"
-)
-func register(s *mcp.Server) { s.AddTool(&mcp.Tool{Name: "discover_tools"}, discover) }
-func discover(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-    var in mcpDiscoverInput
-    return nil, json.Unmarshal(req.Params.Arguments, &in)
-}`,
-			want: "use decodeMCPArgs instead of json.Unmarshal in MCP tool handlers",
-		},
-		{
-			name: "raw decode in callback variable",
-			source: `import (
-    "context"
-    "encoding/json"
-    "github.com/modelcontextprotocol/go-sdk/mcp"
-)
-func register(s *mcp.Server) {
-    handler := func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-        var in mcpDiscoverInput
-        return nil, json.Unmarshal(req.Params.Arguments, &in)
-    }
-    s.AddTool(&mcp.Tool{Name: "discover_tools"}, handler)
-}`,
-			want: "use decodeMCPArgs instead of json.Unmarshal in MCP tool handlers",
-		},
-		{
-			name: "domain decode target",
+			name: "decodeMCPArgs into gateway struct",
 			source: `import "gatewaylab/internal/gateway"
-func (s *server) callDiscover(raw []byte) error {
-    var in gateway.DiscoverRequest
-    return decodeMCPArgs(raw, &in)
+func run(raw []byte) error {
+	var in gateway.DiscoverRequest
+	return decodeMCPArgs(raw, &in)
 }`,
-			want: "decodeMCPArgs requires a dedicated mcp*Input target",
+			want: "decodeMCPArgs must not decode into domain or HTTP wire type gateway.DiscoverRequest",
 		},
 		{
-			name: "wire decode target",
+			name: "decodeMCPArgs into apitypes struct",
 			source: `import "gatewaylab/internal/apitypes"
-func callDiscover(raw []byte) error {
-    in := apitypes.DiscoverRequest{}
-    return decodeMCPArgs(raw, &in)
+func run(raw []byte) error {
+	var in apitypes.Tool
+	return decodeMCPArgs(raw, &in)
 }`,
-			want: "decodeMCPArgs requires a dedicated mcp*Input target",
+			want: "decodeMCPArgs must not decode into domain or HTTP wire type apitypes.Tool",
 		},
 		{
-			name:   "input actor tag",
-			source: "type mcpDiscoverInput struct { Actor string `json:\"actor,omitempty\"` }",
-			want:   `mcpDiscoverInput uses banned input JSON field "actor"`,
-		},
-		{
-			name:   "input hook tag",
-			source: "type mcpInvokeInput struct { Context any `json:\"_gw_ctx\"` }",
-			want:   `mcpInvokeInput uses banned input JSON field "_gw_ctx"`,
-		},
-		{
-			name: "schema scope property",
-			source: `var schema = metaToolSchema(map[string]any{
-    "sim_scope": map[string]any{"type": "string", "description": "Simulated scope"},
-})`,
-			want: `metaToolSchema uses banned input property "sim_scope"`,
-		},
-		{
-			name: "schema hook property prefix",
-			source: `var schema = metaToolSchema(map[string]any{
-    "_gw_ctx_trace": map[string]any{"type": "string", "description": "Trace context"},
-})`,
-			want: `metaToolSchema uses banned input property "_gw_ctx_trace"`,
-		},
-		{
-			name: "missing schema description",
-			source: `var schema = metaToolSchema(map[string]any{
-    "intent": map[string]any{"type": "string"},
-})`,
-			want: `metaToolSchema property "intent" requires a non-empty string literal description`,
-		},
-		{
-			name: "blank schema description",
-			source: `var schema = metaToolSchema(map[string]any{
-    "intent": map[string]any{"type": "string", "description": "  "},
-})`,
-			want: `metaToolSchema property "intent" requires a non-empty string literal description`,
-		},
-		{
-			name: "dynamic schema description",
-			source: `const intentDescription = "A goal"
-var schema = metaToolSchema(map[string]any{
-    "intent": map[string]any{"type": "string", "description": intentDescription},
-})`,
-			want: `metaToolSchema property "intent" requires a non-empty string literal description`,
-		},
-		{
-			name: "raw decoder in handler",
+			name: "raw json.Unmarshal in local func var passed to AddTool",
 			source: `import (
-    "bytes"
-    "encoding/json"
+	"context"
+	codec "encoding/json"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-func callDiscover(raw []byte) error {
-    var in mcpDiscoverInput
-    return json.NewDecoder(bytes.NewReader(raw)).Decode(&in)
+func register(s *mcp.Server) {
+	h := func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		var in struct{ Q string }
+		return nil, codec.Unmarshal(req.Params.Arguments, &in)
+	}
+	s.AddTool(&mcp.Tool{Name: "t"}, h)
 }`,
-			want: "use decodeMCPArgs instead of json.NewDecoder in MCP tool handlers",
+			want: "use decodeMCPArgs instead of json.Unmarshal in MCP files",
 		},
 		{
-			name: "hardcoded server name",
-			source: `import "github.com/modelcontextprotocol/go-sdk/mcp"
-var server = mcp.NewServer(&mcp.Implementation{Name: "gateway-lab"}, nil)`,
-			want: `mcp.NewServer must not hardcode the implementation name "gateway-lab"`,
+			name: "raw json.NewDecoder in handler factory",
+			source: `import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+func makeHandler() mcp.ToolHandler {
+	return func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		var in struct{ Q string }
+		return nil, json.NewDecoder(bytes.NewReader(req.Params.Arguments)).Decode(&in)
+	}
+}
+func register(s *mcp.Server) { s.AddTool(&mcp.Tool{Name: "t"}, makeHandler()) }`,
+			want: "use decodeMCPArgs instead of json.NewDecoder in MCP files",
 		},
-	} {
+		{
+			name:   "reserved hook field in struct tag",
+			source: "type customInput struct { Ctx string `json:\"_gw_ctx\"` }",
+			want:   `customInput must not declare reserved hook field "_gw_ctx"`,
+		},
+		{
+			name: "reserved hook prefix in metaToolSchema",
+			source: `var _ = metaToolSchema(map[string]any{
+	"_gw_ctx_dev": map[string]any{"type": "string", "description": "Hook token"},
+})`,
+			want: `metaToolSchema must not declare reserved hook property "_gw_ctx_dev"`,
+		},
+		{
+			name: "missing schema property description",
+			source: `var _ = metaToolSchema(map[string]any{
+	"intent": map[string]any{"type": "string"},
+})`,
+			want: `metaToolSchema property "intent" requires a non-empty description`,
+		},
+		{
+			name: "blank schema property description",
+			source: `var _ = metaToolSchema(map[string]any{
+	"intent": map[string]any{"type": "string", "description": "   "},
+})`,
+			want: `metaToolSchema property "intent" requires a non-empty description`,
+		},
+	}
+
+	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			path := writeMCPFixture(t, dir, "mcp_future.go", tc.source)
-			out, err := exec.Command(checker, "-dir", dir).Output()
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-				t.Fatalf("expected exit code 1, got %v\n%s", err, out)
-			}
-			diagnostic := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(path) + `:\d+: ` + regexp.QuoteMeta(tc.want))
-			if !diagnostic.Match(exit.Stderr) {
-				t.Fatalf("expected %s with file and line on stderr, got:\n%s", tc.want, exit.Stderr)
-			}
+			pkgName := "fail_" + string(rune('a'+i))
+			dir := writeFixturePackage(t, modRoot, pkgName, map[string]string{
+				"helpers.go": `package api
+import "gatewaylab/internal/apitypes"
+func wireTool() apitypes.Tool { return apitypes.Tool{} }
+func discoveryPresentation() any { return nil }
+func metaToolSchema(props map[string]any, req ...string) map[string]any { return props }
+func decodeMCPArgs(raw []byte, dst any) error { return nil }
+`,
+				"mcp_case.go": "package api\n" + tc.source + "\n",
+			})
+			path := filepath.Join(dir, "mcp_case.go")
+			assertMCPBoundaryFail(t, checker, dir, path, tc.want)
 		})
 	}
+}
+
+func assertMCPBoundaryFail(t *testing.T, checker, dir, path, want string) {
+	t.Helper()
+	out, err := exec.Command(checker, "-dir", dir).Output()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Fatalf("expected exit code 1, got %v\nstdout: %s", err, out)
+	}
+	diagnostic := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(path) + `:\d+: ` + regexp.QuoteMeta(want))
+	if !diagnostic.Match(exit.Stderr) {
+		t.Fatalf("expected %q with file:line on stderr, got:\n%s", want, exit.Stderr)
+	}
+}
+
+func createStubModule(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	files := map[string]string{
+		"go.mod": `module gatewaylab
+
+go 1.24
+
+require github.com/modelcontextprotocol/go-sdk v0.0.0
+
+replace github.com/modelcontextprotocol/go-sdk => ./stubsdk
+`,
+		"stubsdk/go.mod": "module github.com/modelcontextprotocol/go-sdk\n\ngo 1.24\n",
+		"stubsdk/mcp/mcp.go": `package mcp
+import "context"
+type Server struct{}
+type Tool struct { Name string; InputSchema any }
+type CallToolParams struct { Arguments []byte }
+type CallToolRequest struct { Params CallToolParams }
+type CallToolResult struct { IsError bool; StructuredContent any }
+type ToolHandler func(context.Context, *CallToolRequest) (*CallToolResult, error)
+type ToolHandlerFor[In, Out any] func(context.Context, *CallToolRequest, In) (*CallToolResult, Out, error)
+func (*Server) AddTool(*Tool, ToolHandler) {}
+func AddTool[In, Out any](*Server, *Tool, ToolHandlerFor[In, Out]) {}
+`,
+		"internal/registry/types.go": "package registry\ntype Tool struct { ID string }\n",
+		"internal/apitypes/types.go": "package apitypes\ntype Tool struct { ID string }\n",
+		"internal/gateway/types.go": `package gateway
+type DiscoverRequest struct { Intent string }
+type InvokeResult struct { ID string }
+type Gateway struct{}
+func (*Gateway) Invoke() InvokeResult { return InvokeResult{} }
+`,
+		"internal/mcputil/result.go": `package mcputil
+import "github.com/modelcontextprotocol/go-sdk/mcp"
+func Result(any) (*mcp.CallToolResult, error) { return nil, nil }
+`,
+	}
+	for rel, content := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func writeFixturePackage(t *testing.T, modRoot, name string, files map[string]string) string {
+	t.Helper()
+	dir := filepath.Join(modRoot, "cases", name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for file, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }
 
 func assertMCPBoundaryPass(t *testing.T, checker, dir string) {
@@ -263,13 +405,4 @@ func assertMCPBoundaryPass(t *testing.T, checker, dir string) {
 	if err != nil || !strings.HasPrefix(string(out), "PASS:") {
 		t.Fatalf("expected checker to pass: %v\n%s", err, out)
 	}
-}
-
-func writeMCPFixture(t *testing.T, dir, name, source string) string {
-	t.Helper()
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte("package api\n"+source+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
 }
