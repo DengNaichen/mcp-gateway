@@ -66,6 +66,20 @@ type ResolvedRequestScope struct {
 }
 
 type requestScopeKey struct{}
+type traceTurnKey struct{}
+
+func VerifiedTraceTurn(ctx context.Context) string {
+	turn, _ := ctx.Value(traceTurnKey{}).(string)
+	return turn
+}
+
+func withVerifiedTraceTurn(ctx context.Context, claims workspace.Claims) context.Context {
+	if turn := claims.TraceTurn(); turn != "" {
+		return context.WithValue(ctx, traceTurnKey{}, turn)
+	}
+	return ctx
+}
+
 type internalScopeBypassKey struct{}
 
 func WithRequestScope(ctx context.Context, sc ResolvedRequestScope) context.Context {
@@ -140,6 +154,7 @@ func (g *Service) ResolveMCPToolCallScope(ctx context.Context, urlAgent, toolNam
 		return ctx, cleanArgs, scopeProblem(ErrForbidden, "scope_invalid", "上下文凭证已被重放消费")
 	}
 
+	ctx = withVerifiedTraceTurn(ctx, claims)
 	resolved, evalErr := g.evaluateVerifiedClaims(ctx, claims, now)
 	if evalErr != nil {
 		return ctx, cleanArgs, evalErr
@@ -212,6 +227,7 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 		if !g.jtiReplay.consume(claims.JTI, claims.EXP, now) {
 			return ctx, scopeProblem(ErrForbidden, "scope_invalid", "X-Gateway-Scope 凭证已被重放消费")
 		}
+		ctx = withVerifiedTraceTurn(ctx, claims)
 		resolved, err := g.evaluateVerifiedClaims(ctx, claims, now)
 		if err != nil {
 			return ctx, err

@@ -28,6 +28,7 @@ import (
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/secrets"
 	"gatewaylab/internal/store"
+	"gatewaylab/internal/tooltrace"
 	"gatewaylab/internal/upstream"
 	"gatewaylab/internal/workspace"
 )
@@ -42,6 +43,7 @@ type Gateway struct {
 	model               *model.Service
 	credentials         *secrets.Store
 	activity            *activity.Service
+	tracer              *tooltrace.Recorder
 	dir                 string
 	baseURL             string
 	db                  *sql.DB
@@ -157,6 +159,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 		return nil, Services{}, err
 	}
 	g.market = market.New(market.Options{Dir: dir, Snapshot: g.registry.Snapshot, ImportMCP: g.ImportMCP, SaveCredentials: g.saveServerCredentials, ErrorDetail: g.ErrorDetail})
+	g.tracer = tooltrace.New(g.instanceID)
 	ready = true
 	return g, g.services(), nil
 }
@@ -195,7 +198,7 @@ func (g *Gateway) Close() error {
 	if g.maintenance != nil {
 		g.maintenance.Close()
 	}
-	result := g.upstream.Close()
+	result := errors.Join(g.upstream.Close(), g.tracer.Close())
 	if err := g.storage.Close(); err != nil {
 		result = errors.Join(result, fmt.Errorf("close sqlite: %w", err))
 	}

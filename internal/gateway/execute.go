@@ -21,6 +21,10 @@ import (
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/upstream"
 	"gatewaylab/internal/workspace"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
@@ -98,6 +102,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if req.CLIServiceID != "" {
 		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
 	}
+	ctx, request := g.startToolTrace(ctx, "invoke_tool", started, req.Actor)
 	defer func() {
 		status := "success"
 		detail := map[string]any{"tool_id": req.ToolID, "fields": req.Fields, "scope": scopeEv}
@@ -112,6 +117,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			status = "error"
 			detail["error"] = invokeAuditError(retErr)
 		}
+		detail["trace"] = request.Finish(status, time.Now())
 		g.activity.RecordAudit("invoke", req.Actor, status, req.ToolID, started, audit, detail)
 	}()
 	if err := g.scope.CheckExecutionScope(ctx); err != nil {
@@ -187,20 +193,26 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	callCtx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, "upstream.call",
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(attribute.String("gateway.service", s.ID), attribute.String("gateway.protocol", s.Kind), attribute.String("gen_ai.tool.name", t.ID)))
 	var data any
 	switch s.Kind {
 	case "cli":
-		data, err = cliexec.Run(ctx, g.dir, s, cliAction, req.Arguments, g.lookupServerSecretOnly(s.ID, "GH_TOKEN"))
+		data, err = cliexec.Run(callCtx, g.dir, s, cliAction, req.Arguments, g.lookupServerSecretOnly(s.ID, "GH_TOKEN"))
 	case "mcp":
-		data, err = g.upstream.CallMCP(ctx, s, t, req.Arguments)
+		data, err = g.upstream.CallMCP(callCtx, s, t, req.Arguments)
 	case "http":
 		if t.Adapter != "" {
-			data, err = g.callAdapter(ctx, s, t, req.Arguments)
+			data, err = g.callAdapter(callCtx, s, t, req.Arguments)
 		} else {
-			data, err = upstream.CallHTTPWithLookup(ctx, s, t, req.Arguments, g.serverLookup(s))
+			data, err = upstream.CallHTTPWithLookup(callCtx, s, t, req.Arguments, g.serverLookup(s))
 		}
 	}
-
+	if err != nil {
+		span.SetStatus(codes.Error, "")
+	}
+	span.End()
 	if err != nil {
 		if errors.Is(err, upstream.ErrInvalid) {
 			return result, err

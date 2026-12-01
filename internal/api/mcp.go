@@ -62,6 +62,11 @@ func (g *server) toolError(err error) (*mcp.CallToolResult, error) {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}, StructuredContent: payload}, nil
 }
 
+func (g *server) rejectMCPTool(ctx context.Context, name string, started time.Time, err error) (*mcp.CallToolResult, error) {
+	g.gw.RecordRejectedTool(ctx, name, name, started, scope.EventForContext(ctx), err)
+	return g.toolError(err)
+}
+
 func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "gateway-lab", Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{Name: "discover_tools", Description: "Describe your current task to discover a small set of authorized tools. Returns real tool IDs, schemas and usage reasons. Use invoke_tool to execute them. Rediscover as the task changes.", InputSchema: metaToolSchema(map[string]any{
@@ -77,7 +82,7 @@ func (g *server) mcpServer() *mcp.Server {
 		}
 		var in gateway.DiscoverRequest
 		if err := json.Unmarshal(cleanArgs, &in); err != nil {
-			return g.toolError(invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
+			return g.rejectMCPTool(scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
 		}
 		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
 			in.Actor = hdrActor
@@ -90,6 +95,7 @@ func (g *server) mcpServer() *mcp.Server {
 		return mcputil.Result(discoveryPresentation(out, in.SummaryOnly))
 	})
 	s.AddTool(&mcp.Tool{Name: "get_tool_schema", Description: "Read the current schema of an enabled authorized tool after summary discovery.", InputSchema: metaToolSchema(map[string]any{"tool_id": map[string]any{"type": "string"}, "actor": map[string]any{"type": "string"}}, "tool_id")}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "get_tool_schema")
 		if scopeErr != nil {
 			return g.toolError(scopeErr)
@@ -99,7 +105,7 @@ func (g *server) mcpServer() *mcp.Server {
 			Actor  string `json:"actor"`
 		}
 		if err := json.Unmarshal(cleanArgs, &in); err != nil {
-			return g.toolError(invalid("schema 请求参数无效"))
+			return g.rejectMCPTool(scopedCtx, "get_tool_schema", started, invalid("schema 请求参数无效"))
 		}
 		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
 			in.Actor = hdrActor
@@ -126,7 +132,7 @@ func (g *server) mcpServer() *mcp.Server {
 		}
 		var in gateway.InvokeRequest
 		if err := json.Unmarshal(cleanArgs, &in); err != nil {
-			return g.toolError(invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
+			return g.rejectMCPTool(scopedCtx, "invoke_tool", started, invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
 		}
 		if hdrActor := mcpHeader(req, "X-Gateway-Actor"); hdrActor != "" {
 			in.Actor = hdrActor

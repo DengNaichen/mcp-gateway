@@ -83,6 +83,7 @@ func TestClaudeAndCodexPreToolUse(t *testing.T) {
 			}
 		}
 		evBytes, _ := json.Marshal(map[string]any{
+			"turn_id":         "turn-123",
 			"hook_event_name": "PreToolUse",
 			"tool_name":       tc.toolName,
 			"cwd":             cwd,
@@ -130,7 +131,11 @@ func TestClaudeAndCodexPreToolUse(t *testing.T) {
 			AllowedOps: []string{wantOp},
 			ArgsHash:   argsHash,
 		}, time.Now())
-		if err != nil || claims.Cwd != cwd || claims.SID != "sess-abc" || claims.Ambiguous {
+		wantSID := "sess-abc"
+		if tc.platform == "codex" {
+			wantSID = workspace.CodexTurnSID(key, "sess-abc", "turn-123")
+		}
+		if err != nil || claims.Cwd != cwd || claims.SID != wantSID || claims.Ambiguous {
 			t.Fatalf("VerifyToken failed: %v %+v", err, claims)
 		}
 	}

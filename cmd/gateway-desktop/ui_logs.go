@@ -18,6 +18,8 @@ import (
 const logsDefaultTimelineLimit = 150
 
 type logsPageState struct {
+	view          int
+	trace         tracePageState
 	query         string
 	protocolIdx   int // index into logsProtocolValues
 	decisionIdx   int // index into logsDecisionValues
@@ -138,10 +140,20 @@ func (u *DesktopUI) renderLogs(c *ui.Context) {
 	// 2. Pending approvals review queue (above the ledger, highest priority).
 	u.renderLogsApprovalQueue(c, st)
 
-	// 3. Compact Filter Bar.
+	// 3. Request events / call traces view switch.
+	ui.Row(c).FillWidth().Children(func() {
+		SailSegmented(c.Key("logs-view"), &st.view, i18n.T("ops.trace-request-events"), i18n.T("ops.trace-calls")).
+			Label(i18n.T("ops.logs-title"))
+	})
+	if st.view == 1 {
+		u.renderCallTraces(c, st)
+		return
+	}
+
+	// 4. Compact Filter Bar.
 	renderLogsFilterBar(c, st, opts, len(filtered), len(events), st.remote.loading)
 
-	// 4. Empty State or Split Master-Detail Workbench.
+	// 5. Empty State or Split Master-Detail Workbench.
 	if len(filtered) == 0 {
 		u.renderLogsEmptyState(c, st, len(events))
 		return
@@ -164,6 +176,7 @@ func logsBuildToolIndex(tools []apitypes.Tool) map[string]apitypes.Tool {
 }
 
 func logsApplyPendingEvent(events []apitypes.Event, st *logsPageState, targetID string) {
+	st.view = 0
 	st.selectedID = targetID
 	for idx, ev := range events {
 		if ev.ID != targetID {
@@ -475,6 +488,15 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 		})
 
 		ui.Row(c).Shrink(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			if log, ok := readTraceLog(ev); ok {
+				if SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
+					st := u.logsState()
+					st.view = 1
+					st.trace.query, st.trace.status = "", 0
+					st.trace.groupID, st.trace.stepID = log.Trace.Group, log.Trace.Root.ID
+					st.trace.expanded = map[string]bool{log.Trace.Root.ID: true}
+				}
+			}
 			if ev.Kind == "discover" && strings.TrimSpace(ev.Title) != "" {
 				if SailSmallButton(c.Key("logs-replay-"+ev.ID), i18n.T("ops.replay-in-sandbox")).Clicked() {
 					if parsed.Scope != nil {

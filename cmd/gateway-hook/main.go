@@ -274,6 +274,12 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 		return emitHostNoop(platform, stdout)
 	}
 
+	if platform == "codex" {
+		if turnSID := workspace.CodexTurnSID(key, firstString(event, "session_id", "sessionId"), firstString(event, "turn_id")); turnSID != "" {
+			sid = turnSID
+		}
+	}
+
 	updated, err := injectSignedToken(tokenInjection{
 		Key:            key,
 		Agent:          platform,

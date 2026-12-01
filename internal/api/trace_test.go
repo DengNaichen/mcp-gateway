@@ -1,0 +1,209 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/protobuf/proto"
+
+	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/tooltrace"
+	"gatewaylab/internal/workspace"
+)
+
+func TestMCPToolTraces(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "")
+	exported := make(chan *coltrace.ExportTraceServiceRequest, 8)
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		request := new(coltrace.ExportTraceServiceRequest)
+		if err := proto.Unmarshal(body, request); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		exported <- request
+		w.Header().Set("Content-Type", "application/x-protobuf")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer collector.Close()
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", collector.URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_COMPRESSION", "none")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_HEADERS", "")
+
+	dir := t.TempDir()
+	g, svcs, err := gateway.New(dir, "http://127.0.0.1:8788")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := false
+	defer func() {
+		if !closed {
+			_ = g.Close()
+		}
+	}()
+	useKeywordModel(t, g, svcs)
+	registerMultiServiceUpstream(t, svcs.Registry)
+	host := httptest.NewServer(Handler(g, svcs))
+	defer host.Close()
+
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "codex-trace-test"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp?agent=codex"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeSession(session)
+	call := func(name string, args map[string]any, turn string, meta mcp.Meta) {
+		t.Helper()
+		if turn != "" {
+			key := scopeKey(t, dir)
+			field := workspace.CurrentContextField()
+			hash, err := workspace.CanonicalArgsHash(args, field)
+			if err != nil {
+				t.Fatal(err)
+			}
+			signed, err := workspace.SignToken(key, workspace.Claims{
+				Agent: "codex", Cwd: dir, SID: workspace.CodexTurnSID(key, "test-session", turn), Op: name, ArgsHash: hash,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			args[field] = signed
+		}
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args, Meta: meta})
+		if err != nil || result.IsError {
+			t.Fatalf("%s: %v, %+v", name, err, result)
+		}
+	}
+
+	call("discover_tools", map[string]any{"intent": "find github tool"}, "first", nil)
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "first", nil)
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "first", nil)
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "second", nil)
+
+	parent := "00-123456789012345678901234567890ab-1234567890123456-01"
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", mcp.Meta{"traceparent": parent})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/tools/github.list/schema", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("traceparent", parent)
+	direct, err := host.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = direct.Body.Close()
+	if direct.StatusCode != http.StatusOK {
+		t.Fatalf("REST schema returned %d", direct.StatusCode)
+	}
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", nil)
+
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := host.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var events []apitypes.Event
+	if err := json.NewDecoder(res.Body).Decode(&events); err != nil {
+		t.Fatal(err)
+	}
+	groups := map[string]map[string]int{}
+	var discovery, invocation tooltrace.Snapshot
+	for _, event := range events {
+		var payload struct {
+			Trace tooltrace.Snapshot `json:"trace"`
+		}
+		if err := json.Unmarshal(event.Detail, &payload); err != nil {
+			t.Fatal(err)
+		}
+		snapshot := payload.Trace
+		if snapshot.Root.ID == "" {
+			continue
+		}
+		if groups[snapshot.Group] == nil {
+			groups[snapshot.Group] = map[string]int{}
+		}
+		groups[snapshot.Group][event.Kind]++
+		if snapshot.TraceID == "123456789012345678901234567890ab" && snapshot.Root.ParentID != "1234567890123456" {
+			t.Fatalf("wrong upstream parent: %+v", snapshot)
+		}
+		switch event.Kind {
+		case "discover":
+			discovery = snapshot
+		case "invoke":
+			invocation = snapshot
+		}
+	}
+	if len(groups) != 4 || groups[""]["schema"] != 1 || discovery.Group == "" ||
+		discovery.Group != invocation.Group || groups[discovery.Group]["schema"] != 1 {
+		t.Fatalf("incorrect request correlation: %v", groups)
+	}
+	if !slices.ContainsFunc(discovery.Steps, func(step tooltrace.Span) bool {
+		return step.Name == "routing.score_tools" && step.ParentID == discovery.Root.ID && step.Attributes["gen_ai.usage.input_tokens"] == float64(123)
+	}) {
+		t.Fatalf("missing scoring span with usage: %+v", discovery)
+	}
+	if len(invocation.Steps) != 1 || invocation.Steps[0].Name != "upstream.call" || invocation.Steps[0].ParentID != invocation.Root.ID {
+		t.Fatalf("missing upstream span: %+v", invocation)
+	}
+	closed = true
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for len(exported) > 0 {
+		for _, resource := range (<-exported).ResourceSpans {
+			for _, scope := range resource.ScopeSpans {
+				for _, span := range scope.Spans {
+					found = found || span.Name == "routing.score_tools"
+					for _, attribute := range span.Attributes {
+						if attribute.Value.GetStringValue() == "find github tool" {
+							t.Fatal("OTLP spans must not contain the discovery intent")
+						}
+					}
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("OTLP export is missing routing spans")
+	}
+	reopened, disk, err := gateway.New(dir, "http://127.0.0.1:8788")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	for _, event := range disk.Activity.Recent() {
+		if event.Kind != "discover" {
+			continue
+		}
+		var payload struct {
+			Trace tooltrace.Snapshot `json:"trace"`
+		}
+		if err := json.Unmarshal(event.Detail, &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Trace.TraceID == discovery.TraceID && payload.Trace.Group == discovery.Group {
+			return
+		}
+	}
+	t.Fatal("trace did not survive reopening the SQLite activity log")
+}

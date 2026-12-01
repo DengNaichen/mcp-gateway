@@ -34,10 +34,18 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 5. **仓库绑定（`repos`）**：管理仓库锚点（Git `common_dir` / 非 Git `root_paths`）、仓库权限矩阵、复制 Hook 片段并开关 `enforce` 仓库隔离模式。
 6. **连接客户端（`clients`）**：一键向 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity 安装/更新/卸载官方插件（含 `gateway-hook` 集成）或写入用户级 MCP 配置。
 7. **访问与路由（`settings`）**：配置并测试 Decisions 模型、管理多组已保存的模型档案（`model_profiles`）、调整 `max_tools` / 超时与认证策略。
-8. **请求日志（`logs`）**：查看最近请求、作用域归因（`scope`）、耗时与脱敏后详情（SQLite 保存全部历史）。
+8. **请求日志（`logs`）**：查看最近请求、作用域归因（`scope`）、耗时与脱敏详情，并在「调用追踪」中按 Agent 轮次查看工具发现与执行。
 9. **路由沙盒（`playground`）**：输入自然语言意图（及可选 `sim_scope` 模拟仓库视角）实时调试 Decisions 相关性概率、查看真实 Schema 并手动试调用工具（支持 `fields` 响应裁剪）。
 
 内置的 Service Catalog（HTTP API）与 Observability（Go SDK 原生 MCP）示例服务实际经过对应适配器运行，响应带有 `demo: true`；演示工具默认不参与发现，在沙盒勾选「包含演示工具」时启用。
+
+## 调用追踪
+
+OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，以及实际执行的路由阶段和上游调用。关联的请求在桌面「请求日志 → 调用追踪」中共享同一时间轴。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
+
+Codex 的插件 Hook 使用宿主提供的会话与轮次 ID 关联调用。客户端也可通过 MCP `params._meta.traceparent` 或 HTTP `traceparent` 传递 W3C 追踪上下文。缺少轮次和追踪上下文的请求仍可在「请求事件」中查看。
+
+设置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`（完整 traces 地址）或 `OTEL_EXPORTER_OTLP_ENDPOINT`（基址）可启用 OTLP/HTTP 导出。导出的 span 使用工具名、服务、模型、候选数量、状态、耗时和 Token 用量等结构化元数据。
 
 ## 模型配置
 

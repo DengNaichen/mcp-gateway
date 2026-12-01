@@ -25,6 +25,12 @@ linters:
       # Mirrors the direct-import allowlists in scripts/check-foundation.py.
       # check-foundation.py additionally checks transitive dependencies.
       rules:
+        leaf-tooltrace:
+          files: ["**/internal/tooltrace/**"]
+          list-mode: lax
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "tooltrace collects spans without dependencies on the application domains"
         leaf-registry:
           files: ["**/internal/registry/**"]
           list-mode: lax
