@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -57,5 +58,25 @@ func TestCallApprovalExit(t *testing.T) {
 	out, stderr, code := execGatewayctl(t, []string{"-url", host.URL, "-scope", "off", "call", "svc.write"})
 	if code != 75 || stderr != "" || !strings.Contains(string(out), `"approval_id": "approval-42"`) {
 		t.Fatalf("exit %d, stdout %s, stderr %s", code, out, stderr)
+	}
+}
+
+func TestDataCommandsPreserveWireJSON(t *testing.T) {
+	const body = `{"id":"item","data":{"issue":9007199254740993},"extension":["kept"]}`
+	for _, tc := range []struct{ args, method, path string }{
+		{"list", "GET", "/catalog?actor=developer&agent=gatewayctl"},
+		{"search tools", "POST", "/discover?agent=gatewayctl"},
+		{"schema item", "GET", "/tools/item/schema?actor=developer&agent=gatewayctl"},
+		{"call item --approval a", "POST", "/invoke?agent=gatewayctl"},
+	} {
+		step := send(tc.method, tc.path, "", body)
+		if strings.HasPrefix(tc.args, "call") {
+			step.body = `{"actor":"developer","tool_id":"item","arguments":{},"approval_id":"a"}`
+		}
+		out, _, err := runHTTP(t, t.Context(), append([]string{"-scope", "off"}, strings.Fields(tc.args)...), "", step)
+		var compact bytes.Buffer
+		if err != nil || json.Compact(&compact, []byte(out)) != nil || compact.String() != body {
+			t.Fatalf("%s: %s %v", tc.args, out, err)
+		}
 	}
 }

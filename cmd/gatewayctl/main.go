@@ -18,7 +18,6 @@ import (
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
-
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin"
@@ -89,12 +88,14 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		}
 	}
 	c.client = apiclient.New(*endpoint, apiclient.WithToken(token))
+	var runErr error
 	switch group {
 	case "exec", "list", "search", "schema", "call":
-		return c.agentCommand(argsLeft, gatewayCommandOptions{Actor: *actor, RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
+		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{Actor: *actor, RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
 	default:
-		return c.manage(argsLeft)
+		runErr = c.manage(argsLeft)
 	}
+	return privateError(runErr, token)
 }
 
 func defaultToken() string {
@@ -111,59 +112,75 @@ type gatewayCommandOptions struct {
 }
 
 func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
-	signer := func(op, id string) apiclient.CallOption {
-		return apiclient.WithScopeSigner(func(body []byte) (string, error) { return signGatewayScope(o.ScopeMode, o.Agent, op, body, id) })
+	var raw json.RawMessage
+	options := func(op, id string) []apiclient.CallOption {
+		sign := func(body []byte) (string, error) { return signGatewayScope(o.ScopeMode, o.Agent, op, body, id) }
+		return []apiclient.CallOption{apiclient.WithScopeSigner(sign), apiclient.WithAgent(o.Agent), apiclient.WithResponseJSON(&raw)}
 	}
-	var value any
 	var err error
 	switch args[0] {
 	case "exec":
 		return c.runExec(args[1:], o)
 	case "list":
-		value, err = c.client.CatalogWithOptions(c.ctx, o.Actor, o.IncludeDemo, signer("catalog", ""), apiclient.WithAgent(o.Agent))
+		_, err = c.client.CatalogWithOptions(c.ctx, o.Actor, o.IncludeDemo, options("catalog", "")...)
 	case "search":
 		if len(args) < 2 {
 			return errors.New("search requires an intent")
 		}
 		in := apitypes.DiscoverRequest{Intent: strings.Join(args[1:], " "), Actor: o.Actor, Context: o.ContextText, IncludeDemo: o.IncludeDemo}
-		opts := []apiclient.CallOption{signer("discover_tools", ""), apiclient.WithAgent(o.Agent)}
+		opts := options("discover_tools", "")
 		if o.Summary {
-			value, err = c.client.DiscoverSummaryWithOptions(c.ctx, in, opts...)
+			_, err = c.client.DiscoverSummaryWithOptions(c.ctx, in, opts...)
 		} else {
-			value, err = c.client.DiscoverWithOptions(c.ctx, in, opts...)
+			_, err = c.client.DiscoverWithOptions(c.ctx, in, opts...)
 		}
 	case "schema":
 		if len(args) != 2 {
 			return errors.New("schema requires one tool id")
 		}
-		value, err = c.client.ToolSchemaWithOptions(c.ctx, args[1], o.Actor, signer("get_tool_schema", args[1]), apiclient.WithAgent(o.Agent))
+		_, err = c.client.ToolSchemaWithOptions(c.ctx, args[1], o.Actor, options("get_tool_schema", args[1])...)
 	case "call":
-		if len(args) != 2 {
-			return errors.New("call requires one tool id")
+		a := &action{FlagSet: flag.NewFlagSet("call", flag.ContinueOnError), args: args[1:], out: c.out}
+		a.SetOutput(io.Discard)
+		approval := a.String("approval", "", "Retry with an approved request ID")
+		if err := a.parse("<tool_id>"); err != nil {
+			return err
 		}
-		in := apitypes.InvokeRequest{Actor: o.Actor, ToolID: args[1]}
+		in := apitypes.InvokeRequest{Actor: o.Actor, ToolID: a.Arg(0), ApprovalID: *approval}
 		if err := json.Unmarshal([]byte(o.RawJSONArgs), &in.Arguments); err != nil {
 			return errors.New("invalid JSON tool arguments")
 		}
 		if o.Fields != "" {
 			in.Fields = strings.Split(o.Fields, ",")
 		}
-		result, err := c.client.InvokeWithOptions(c.ctx, in, signer("invoke_tool", ""), apiclient.WithAgent(o.Agent))
+		result, err := c.client.InvokeWithOptions(c.ctx, in, options("invoke_tool", "")...)
 		if err != nil {
 			return err
 		}
 		if challenge, pending := apiclient.PendingApproval(result); pending {
-			if err := writePrettyValueJSON(c.out, challenge); err != nil {
+			var envelope map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &envelope); err != nil {
+				return err
+			}
+			id, err := json.Marshal(challenge.ApprovalID)
+			if err != nil {
+				return err
+			}
+			envelope["approval_id"] = id
+			if err := writePrettyValueJSON(c.out, envelope); err != nil {
 				return err
 			}
 			return errApprovalRequired
 		}
-		value = result
+
 	}
 	if err != nil {
 		return err
 	}
-	return c.agentOutput(value)
+	if c.format == "table" {
+		return c.render(raw)
+	}
+	return writePrettyRawJSON(c.out, raw)
 }
 
 func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (string, error) {
