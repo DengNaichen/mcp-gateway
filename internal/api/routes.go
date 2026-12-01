@@ -53,6 +53,8 @@ var apiRoutes = []route{
 	{Method: "POST", Path: "/api/servers/openapi", Summary: "Register an HTTP source and the tools generated from its OpenAPI document", Request: apitypes.ImportOpenAPIRequest{}, Responses: ok(apitypes.ImportOpenAPIResult{})},
 	{Method: "GET", Path: "/api/servers/{id}/credentials", Summary: "Read credential availability without secret values", Responses: ok(apitypes.ServerCredentials{})},
 	{Method: "PUT", Path: "/api/servers/{id}/credentials", Summary: "Save or clear service credentials", Request: apitypes.SaveCredentialsRequest{}, Responses: ok(apitypes.Saved{})},
+	{Method: "POST", Path: "/api/servers/{id}/oauth/start", Summary: "Start OAuth login and return a browser authorization URL", Request: apitypes.OAuthStartRequest{}, OptionalBody: true, Responses: ok(apitypes.OAuthStartResponse{})},
+	{Method: "POST", Path: "/api/servers/{id}/oauth/complete", Summary: "Complete OAuth login with a pasted callback URL or code and state", Request: apitypes.OAuthCompleteRequest{}, Responses: ok(apitypes.OAuthCompleteResponse{})},
 	{Method: "DELETE", Path: "/api/servers/{id}/oauth", Summary: "Clear a service's cached and saved OAuth session", Responses: ok(apitypes.Deleted{})},
 	{Method: "DELETE", Path: "/api/servers/{id}", Summary: "Delete a service, its tools and saved credentials", Responses: ok(apitypes.Deleted{})},
 
@@ -95,6 +97,7 @@ var apiRoutes = []route{
 }
 
 type route struct {
+	OptionalBody          bool
 	Method, Path, Summary string
 	// Public routes skip shared-mode authentication.
 	Public bool

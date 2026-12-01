@@ -79,6 +79,9 @@ func (g docGenerator) operation(r route) (map[string]any, error) {
 		return nil, err
 	}
 	if reqBody != nil {
+		if r.OptionalBody {
+			reqBody["required"] = false
+		}
 		op["requestBody"] = reqBody
 	}
 	responses, err := g.operationResponses(r.Responses)
