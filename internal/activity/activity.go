@@ -34,6 +34,7 @@ type Event struct {
 type Repository interface {
 	Recent(int) ([]store.ActivityRow, error)
 	Find(store.ActivityFilter) ([]store.ActivityRow, error)
+	ByID(string) (store.ActivityRow, error)
 	Insert(store.ActivityRow) error
 	LatestAgent() (*store.ActivityRow, error)
 }

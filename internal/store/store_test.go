@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"gatewaylab/internal/registry"
 )
@@ -400,5 +401,67 @@ PRAGMA user_version=8;
 		legacy.RepoID != "" || legacy.ServiceID != "" || legacy.Protocol != "" || legacy.Action != "" ||
 		legacy.Decision != "" || legacy.RuleID != "" || legacy.ApprovalID != "" || legacy.SkillID != "" {
 		t.Fatalf("legacy row changed: %+v", legacy)
+	}
+}
+
+func TestActivityLookupFiltersAndForwardCursor(t *testing.T) {
+	repo := Activity(openTestStore(t).DB)
+	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	// b and c share a timestamp, so only the (time, id) cursor separates them.
+	for _, row := range []ActivityRow{
+		{ID: "a", Time: at, Kind: "discover"},
+		{ID: "b", Time: at.Add(time.Second), Kind: "invoke", RuleID: "pol-1", ApprovalID: "apv_1"},
+		{ID: "c", Time: at.Add(time.Second), Kind: "approval", ApprovalID: "apv_1"},
+		{ID: "d", Time: at.Add(2 * time.Second), Kind: "invoke", RuleID: "pol-2"},
+	} {
+		row.Actor, row.Status, row.Title, row.Detail = "developer", "success", "event "+row.ID, []byte(`{"id":"`+row.ID+`"}`)
+		if err := repo.Insert(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := func(f ActivityFilter) string {
+		t.Helper()
+		if f.Limit == 0 {
+			f.Limit = 10
+		}
+		rows, err := repo.Find(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, row := range rows {
+			out += row.ID
+		}
+		return out
+	}
+
+	got, err := repo.ByID("b")
+	if err != nil || got.ID != "b" || got.Kind != "invoke" || got.RuleID != "pol-1" || string(got.Detail) != `{"id":"b"}` || !got.Time.Equal(at.Add(time.Second)) {
+		t.Fatalf("ByID: %+v, %v", got, err)
+	}
+	if _, err := repo.ByID("missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing row: %v", err)
+	}
+
+	tied := at.Add(time.Second)
+	for name, tc := range map[string]struct {
+		filter ActivityFilter
+		want   string
+	}{
+		"kind":                 {ActivityFilter{Kind: "invoke"}, "db"},
+		"rule":                 {ActivityFilter{RuleID: "pol-1"}, "b"},
+		"approval":             {ActivityFilter{ApprovalID: "apv_1"}, "cb"},
+		"kind and approval":    {ActivityFilter{Kind: "approval", ApprovalID: "apv_1"}, "c"},
+		"newest first":         {ActivityFilter{}, "dcba"},
+		"oldest first":         {ActivityFilter{Ascending: true}, "abcd"},
+		"after cursor in tie":  {ActivityFilter{After: &tied, AfterID: "b", Ascending: true}, "cd"},
+		"after time skips tie": {ActivityFilter{After: &tied, Ascending: true}, "d"},
+		"after newest":         {ActivityFilter{After: &tied, AfterID: "c", Ascending: true, Limit: 1}, "d"},
+		"after and before":     {ActivityFilter{After: &at, Before: &tied, BeforeID: "c", Ascending: true}, "b"},
+		"after limit":          {ActivityFilter{After: &at, AfterID: "a", Ascending: true, Limit: 2}, "bc"},
+	} {
+		if got := ids(tc.filter); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
 	}
 }

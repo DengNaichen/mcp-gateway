@@ -27,11 +27,18 @@ type ActivityRow struct {
 	SkillID    string          `json:"skill_id,omitempty"`
 }
 
+// ActivityFilter selects rows on one side of a (time, id) cursor. Before and
+// After are exclusive; an empty BeforeID or AfterID compares the time alone.
 type ActivityFilter struct {
 	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
+	Kind, RuleID, ApprovalID                                                     string
 	Before                                                                       *time.Time
 	BeforeID                                                                     string
-	Limit                                                                        int
+	After                                                                        *time.Time
+	AfterID                                                                      string
+	// Ascending returns the oldest matching rows first instead of the newest.
+	Ascending bool
+	Limit     int
 }
 
 type ActivityRepository struct{ db DBTX }
@@ -61,6 +68,18 @@ func (r ActivityRepository) LatestAgent() (*ActivityRow, error) {
 	return &events[0], nil
 }
 
+// ByID returns one row, or ErrNotFound.
+func (r ActivityRepository) ByID(id string) (ActivityRow, error) {
+	events, err := r.query("SELECT "+activityColumns+" FROM activity WHERE id=?", id)
+	if err != nil {
+		return ActivityRow{}, err
+	}
+	if len(events) == 0 {
+		return ActivityRow{}, ErrNotFound
+	}
+	return events[0], nil
+}
+
 func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
 	var clauses []string
 	var args []any
@@ -68,6 +87,7 @@ func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
 		{"actor", f.Actor}, {"repo_id", f.RepoID}, {"service_id", f.ServiceID},
 		{"protocol", f.Protocol}, {"decision", f.Decision}, {"status", f.Status},
 		{"action", f.Action}, {"skill_id", f.SkillID},
+		{"kind", f.Kind}, {"rule_id", f.RuleID}, {"approval_id", f.ApprovalID},
 	} {
 		if field.value != "" {
 			clauses = append(clauses, field.column+" = ?")
@@ -78,13 +98,20 @@ func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
 		clauses = append(clauses, "(instr(lower(title),lower(?)) > 0 OR instr(lower(action),lower(?)) > 0 OR instr(lower(service_id),lower(?)) > 0)")
 		args = append(args, f.Query, f.Query, f.Query)
 	}
-	if f.Before != nil {
-		stamp := activityTimestamp(*f.Before)
-		if f.BeforeID != "" {
-			clauses = append(clauses, "(time,id) < (?,?)")
-			args = append(args, stamp, f.BeforeID)
+	for _, bound := range []struct {
+		at       *time.Time
+		id       string
+		operator string
+	}{{f.Before, f.BeforeID, "<"}, {f.After, f.AfterID, ">"}} {
+		if bound.at == nil {
+			continue
+		}
+		stamp := activityTimestamp(*bound.at)
+		if bound.id != "" {
+			clauses = append(clauses, "(time,id) "+bound.operator+" (?,?)")
+			args = append(args, stamp, bound.id)
 		} else {
-			clauses = append(clauses, "time < ?")
+			clauses = append(clauses, "time "+bound.operator+" ?")
 			args = append(args, stamp)
 		}
 	}
@@ -93,7 +120,11 @@ func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
-	return r.query(query+" ORDER BY time DESC,id DESC LIMIT ?", append(args, f.Limit)...)
+	order := " ORDER BY time DESC,id DESC LIMIT ?"
+	if f.Ascending {
+		order = " ORDER BY time ASC,id ASC LIMIT ?"
+	}
+	return r.query(query+order, append(args, f.Limit)...)
 }
 
 func (r ActivityRepository) query(query string, args ...any) ([]ActivityRow, error) {

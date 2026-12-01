@@ -394,6 +394,8 @@ func TestResponsesMatchSchema(t *testing.T) {
 	check("GET", "/api/servers/missing", "/api/servers/{id}", nil)
 	check("GET", "/api/servers/ci/tools", "/api/servers/{id}/tools", nil)
 	check("GET", "/api/approvals/missing", "/api/approvals/{id}", nil)
+	check("GET", "/api/events/query?kind=invoke&after=2026-01-01T00:00:00Z", "/api/events/query", nil)
+	check("GET", "/api/events/missing", "/api/events/{id}", nil)
 	check("GET", "/api/tools/ci.logs/schema", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/tools/ci.logs/schema?sim_scope=", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/catalog?sim_scope=", "/api/catalog", nil)
