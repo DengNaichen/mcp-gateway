@@ -64,7 +64,7 @@ func (g *server) toolError(err error) (*mcp.CallToolResult, error) {
 
 func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "gateway-lab", Version: buildinfo.Current().Version}, nil)
-	s.AddTool(&mcp.Tool{Name: "discover_tools", Description: "Describe your current task to discover a small set of authorized tools. Returns real tool IDs, schemas and usage reasons. Use invoke_tool to execute them. Rediscover as the task changes.", InputSchema: metaToolSchema(map[string]any{
+	s.AddTool(&mcp.Tool{Name: "discover_tools", Description: "Describe your current task to discover a small set of authorized tools. Returns real tool IDs and input schemas. Use invoke_tool to execute them. Rediscover as the task changes.", InputSchema: metaToolSchema(map[string]any{
 		"summary_only": map[string]any{"type": "boolean", "description": "Return capability summaries; use get_tool_schema for the selected tool"},
 		"intent":       map[string]any{"type": "string", "description": "The capability needed now, in natural language"}, "context": map[string]any{"type": "string", "description": "Relevant known facts and previous attempts"}, "actor": map[string]any{"type": "string", "enum": []string{"developer", "observer"}, "description": "Simulated identity only"},
 		"services": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Service IDs to search within when the task names a service (for example [\"github\"]); omit to search every service"},
@@ -87,7 +87,7 @@ func (g *server) mcpServer() *mcp.Server {
 		if err != nil {
 			return g.toolError(err)
 		}
-		return mcputil.Result(discoveryPresentation(out, in.SummaryOnly))
+		return mcputil.Result(mcpDiscoverPresentation(out, in.SummaryOnly))
 	})
 	s.AddTool(&mcp.Tool{Name: "get_tool_schema", Description: "Read the current schema of an enabled authorized tool after summary discovery.", InputSchema: metaToolSchema(map[string]any{"tool_id": map[string]any{"type": "string"}, "actor": map[string]any{"type": "string"}}, "tool_id")}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "get_tool_schema")
@@ -108,7 +108,7 @@ func (g *server) mcpServer() *mcp.Server {
 		if err != nil {
 			return g.toolError(err)
 		}
-		return mcputil.Result(tool)
+		return mcputil.Result(mcpToolSchemaPresentation(tool))
 	})
 	s.AddTool(&mcp.Tool{Name: "invoke_tool", Description: "Execute a registered tool ID returned by discover_tools using arguments matching its input_schema. Authorization, enablement and schema are checked again. Optional fields projects nested response paths.", InputSchema: metaToolSchema(map[string]any{
 		"tool_id":     map[string]any{"type": "string"},
@@ -136,7 +136,7 @@ func (g *server) mcpServer() *mcp.Server {
 		if err != nil {
 			return g.toolError(err)
 		}
-		return mcputil.Result(out)
+		return mcputil.Result(mcpInvokePresentation(out))
 	})
 	return s
 }
