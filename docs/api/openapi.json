@@ -4492,6 +4492,30 @@
             }
           },
           {
+            "description": "Event kind, such as discover, invoke or approval",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Approval ID",
+            "in": "query",
+            "name": "approval_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Policy rule ID",
+            "in": "query",
+            "name": "rule_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Page size. Default 100, maximum 500",
             "in": "query",
             "name": "limit",
@@ -4500,9 +4524,17 @@
             }
           },
           {
-            "description": "Cursor from the preceding page or an RFC3339Nano timestamp",
+            "description": "Cursor from the preceding page or an RFC3339Nano timestamp. Returns older events, newest first",
             "in": "query",
             "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Cursor or RFC3339Nano timestamp. Returns only newer events, oldest first, and always sets next_cursor so it can be passed back as the next after",
+            "in": "query",
+            "name": "after",
             "schema": {
               "type": "string"
             }
@@ -4531,6 +4563,48 @@
           }
         },
         "summary": "Query audit activity with cursor pagination",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/events/{id}": {
+      "get": {
+        "description": "Shared mode requires an authenticated principal. Non-admin principals can query their own activity. Local mode requires the local admin token when configured.",
+        "operationId": "get_events_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "One audit event with its full detail",
         "tags": [
           "events"
         ]

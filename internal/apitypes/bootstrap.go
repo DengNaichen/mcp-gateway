@@ -35,14 +35,20 @@ type Event struct {
 	SkillID    string          `json:"skill_id,omitempty"`
 }
 
+// EventPage is returned by GET /api/events/query. NextCursor continues to
+// older events through before; on an after query it is always set and
+// continues to newer events through after.
 type EventPage struct {
 	Items      []Event `json:"items"`
 	NextCursor string  `json:"next_cursor"`
 	HasMore    bool    `json:"has_more"`
 }
 
+// EventFilter is the query of GET /api/events/query. Before and After take an
+// RFC3339Nano timestamp or a cursor. With After, events come oldest first.
 type EventFilter struct {
 	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
+	Kind, RuleID, ApprovalID, After                                                      string
 	Limit                                                                                int
 }
 

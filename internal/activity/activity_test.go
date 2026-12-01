@@ -18,6 +18,9 @@ func (r *blockedRepository) Recent(int) ([]store.ActivityRow, error) { return ni
 func (r *blockedRepository) Find(store.ActivityFilter) ([]store.ActivityRow, error) {
 	return nil, nil
 }
+func (r *blockedRepository) ByID(string) (store.ActivityRow, error) {
+	return store.ActivityRow{}, store.ErrNotFound
+}
 func (r *blockedRepository) LatestAgent() (*store.ActivityRow, error) {
 	return nil, nil
 }
