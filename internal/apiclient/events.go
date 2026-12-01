@@ -2,6 +2,8 @@ package apiclient
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -52,9 +54,18 @@ func EventCursor(e apitypes.Event) string {
 	return e.Time.UTC().Format(time.RFC3339Nano) + "|" + e.ID
 }
 
-// GetEvent calls GET /api/events/{id}: one event with its full detail.
+// ErrInvalidEventID reports an ID that cannot name an event: it is empty or
+// addresses another route under /api/events.
+var ErrInvalidEventID = errors.New("invalid event ID")
+
+// GetEvent calls GET /api/events/{id}: one event with its full detail. An ID
+// that would reach another route, such as "query", is ErrInvalidEventID
+// instead of that route's response decoded as an empty event.
 func (c *Client) GetEvent(ctx context.Context, id string) (apitypes.Event, error) {
+	if id == "" || id == "query" {
+		return apitypes.Event{}, fmt.Errorf("%w: %q", ErrInvalidEventID, id)
+	}
 	var out apitypes.Event
-	err := c.doJSON(ctx, http.MethodGet, "/events/"+url.PathEscape(id), nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/events/"+pathSegment(id), nil, &out)
 	return out, err
 }

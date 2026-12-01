@@ -3,7 +3,6 @@ package apiclient
 import (
 	"context"
 	"net/http"
-	"net/url"
 
 	"gatewaylab/internal/apitypes"
 )
@@ -21,5 +20,5 @@ func (c *Client) SaveSkill(ctx context.Context, skill apitypes.Skill) (apitypes.
 }
 
 func (c *Client) DeleteSkill(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/skills/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/skills/"+pathSegment(id), nil, nil)
 }

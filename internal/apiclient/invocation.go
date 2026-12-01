@@ -138,7 +138,7 @@ func (c *Client) CatalogServicesWithOptions(ctx context.Context, actor string, i
 // options.
 func (c *Client) ToolSchemaWithOptions(ctx context.Context, toolID, actor string, opts ...CallOption) (apitypes.ToolSchema, error) {
 	var out apitypes.ToolSchema
-	err := c.invocation(ctx, http.MethodGet, "/tools/"+url.PathEscape(toolID)+"/schema", catalogQuery(actor, false), nil, &out, newCallOptions(opts))
+	err := c.invocation(ctx, http.MethodGet, "/tools/"+pathSegment(toolID)+"/schema", catalogQuery(actor, false), nil, &out, newCallOptions(opts))
 	return out, err
 }
 
