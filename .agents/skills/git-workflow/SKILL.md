@@ -24,8 +24,8 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
 - `main` 是唯一长期分支，只通过 PR 修改；不直接在 `main` 上开发或提交功能代码。
 - 一个独立交付对应一个分支、一个 PR、最多一个可写 worktree。命名采用 `<type>/<short-name>`（如 `feat/...`、`fix/...`、`refactor/...`、`docs/...`、`chore/...`），小写、连字符分隔。
-- 有实现依赖时使用堆叠分支（以前置分支为基线）；前置 PR squash 合并后，用 `git rebase --onto origin/main <前置分支合并前 head> <当前分支>` 接回 `main`，核对 PR diff 无多余提交后再推送。
-- 分支合并后即删除，**不复用**。由于仓库采用 squash 合并，分支提交不会成为 `main` 的祖先，不可用 `git branch -d` 或文件名/年龄推断已合并，须通过 PR 记录确认（见[合并后清理](#合并后清理)）。
+- 有实现依赖时使用堆叠分支（以前置分支为基线）；前置 PR 合并后，用 `git rebase --onto origin/main <前置分支合并前 head> <当前分支>` 接回 `main`，核对 PR diff 无多余提交后再推送。
+- 分支合并后即删除，**不复用**。rebase 与 squash 合并都会在 `main` 上生成新的提交，分支提交不会成为 `main` 的祖先，不可用 `git branch -d` 或文件名/年龄推断已合并，须通过 PR 记录确认（见[合并后清理](#合并后清理)）。
 
 ## Worktree
 
@@ -115,16 +115,26 @@ node --test scripts/release-policy.test.mjs .agents/skills/git-workflow/scripts/
 - 修改原生桌面端或发布脚本时按需运行 `make package`、`.agents/skills/desktop-dev/scripts/verify-desktop-theme.py`、`.agents/skills/desktop-dev/scripts/verify-build-channels.py`。
 - 逐文件 `git add <path>`，不用 `git add -A` / `git add .`，避免混入无关改动或 `.DS_Store`。
 
+### 提交粒度
+
+PR 默认以 rebase 方式合并，分支上的每个提交都会原样进入 `main`。推送前确认：
+
+- 每个提交是一个可独立说明的改动单元，标题遵循 `<type>(<scope>): <summary>`，正文写清动机与取舍。
+- 每个提交单独编译通过；不留 `wip`、`fixup`、`address review` 之类的提交。
+- 需要整理已有提交时用非交互方式：从基线逐个 `git cherry-pick`，对需要改写的提交 `git commit --amend`，完成后用 `git diff <整理前> HEAD` 确认代码树不变。
+- 按真实的改动边界拆分提交，不为凑数量拆分。
+
 ## Pull Request
 
 - 显式推送分支：`git push -u origin <branch>`。
 - 按 [AGENTS.md](../../../AGENTS.md) 同步更新 Roster 任务记录（关联仓库、实际分支与 PR 链接）。
 - 使用 `gh pr create --repo DengNaichen/mcp-gateway --base main --head <branch>` 创建 PR，写明改动内容、实际运行的验证命令与结果。
 - **“开 PR”与“合并”是两次授权**：仅要求创建 PR 时，交付 PR 链接后停止，不自动合并或开启 auto-merge。
+- 合并方式：默认 rebase（`gh pr merge <number> --rebase`），保留每个提交。只有分支提交无法整理成独立单元的小改动才用 `--squash`。仓库要求线性历史，不使用 merge commit。
 
 ## 合并后清理
 
-squash 合并后从干净的**主 checkout** 运行 [scripts/finish-branch](scripts/finish-branch)：
+PR 合并后从干净的**主 checkout** 运行 [scripts/finish-branch](scripts/finish-branch)：
 
 ```sh
 .agents/skills/git-workflow/scripts/finish-branch <branch> --dry-run
