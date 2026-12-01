@@ -2,6 +2,7 @@ package apiclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,9 +18,10 @@ import (
 type CallOption func(*callOptions)
 
 type callOptions struct {
-	agent     string
-	signScope func([]byte) (string, error)
-	simScope  *apitypes.SimScope
+	responseJSON *json.RawMessage
+	agent        string
+	signScope    func([]byte) (string, error)
+	simScope     *apitypes.SimScope
 }
 
 func newCallOptions(opts []CallOption) callOptions {
@@ -30,6 +32,28 @@ func newCallOptions(opts []CallOption) callOptions {
 		}
 	}
 	return o
+}
+
+// WithResponseJSON also keeps the successful wire response. A CLI relaying
+// arbitrary tool data can preserve large JSON integers and extension fields.
+func WithResponseJSON(dst *json.RawMessage) CallOption {
+	return func(o *callOptions) { o.responseJSON = dst }
+}
+
+func (o callOptions) exchange(ctx context.Context, c *Client, method, path string, body, out any) (int, error) {
+	if o.responseJSON == nil {
+		return c.exchange(ctx, method, path, body, out, o.signScope)
+	}
+	var raw json.RawMessage
+	status, err := c.exchange(ctx, method, path, body, &raw, o.signScope)
+	if err != nil {
+		return status, err
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return status, fmt.Errorf("decode response: %w", err)
+	}
+	*o.responseJSON = raw
+	return status, nil
 }
 
 // WithAgent names the calling client in the agent query parameter. Send the
@@ -67,7 +91,8 @@ func WithSimScope(repoKey string) CallOption {
 // scope token is never redirected, so the token cannot reach another host.
 func (c *Client) invocation(ctx context.Context, method, path string, q url.Values, body, out any, o callOptions) error {
 	client, path := c.invocationTarget(path, q, body != nil, o)
-	return client.doJSONWithScope(ctx, method, path, body, out, o.signScope)
+	_, err := o.exchange(ctx, client, method, path, body, out)
+	return err
 }
 
 // invocationTarget applies o to an invocation route: the client to send with
@@ -96,9 +121,9 @@ var ErrMalformedApproval = errors.New("gateway accepted the invocation without a
 // invokeResult posts an invocation. 202 Accepted means the gateway ran
 // nothing, so it is returned only with the approval that PendingApproval
 // reports: a caller can never take an empty 202 for a completed call.
-func (c *Client) invokeResult(ctx context.Context, path string, body any, signScope func([]byte) (string, error)) (apitypes.InvokeResult, error) {
+func (c *Client) invokeResult(ctx context.Context, path string, body any, o callOptions) (apitypes.InvokeResult, error) {
 	var out apitypes.InvokeResult
-	status, err := c.exchange(ctx, http.MethodPost, path, body, &out, signScope)
+	status, err := o.exchange(ctx, c, http.MethodPost, path, body, &out)
 	if err != nil {
 		return out, err
 	}
@@ -181,7 +206,7 @@ func (c *Client) InvokeWithOptions(ctx context.Context, req apitypes.InvokeReque
 		req.SimScope = o.simScope
 	}
 	client, path := c.invocationTarget("/invoke", url.Values{}, true, o)
-	return client.invokeResult(ctx, path, req, o.signScope)
+	return client.invokeResult(ctx, path, req, o)
 }
 
 // PendingApproval reports an invocation the gateway accepted (202) without

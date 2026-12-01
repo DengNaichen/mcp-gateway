@@ -444,7 +444,7 @@ func (c *Client) Invoke(ctx context.Context, req apitypes.InvokeRequest) (apityp
 
 func (c *Client) InvokeScoped(ctx context.Context, req apitypes.InvokeRequest, sim *apitypes.SimScope) (apitypes.InvokeResult, error) {
 	req.SimScope = sim
-	return c.invokeResult(ctx, "/invoke", req, nil)
+	return c.invokeResult(ctx, "/invoke", req, callOptions{})
 }
 
 func (c *Client) GetScopes(ctx context.Context) (apitypes.ScopeOverview, error) {
