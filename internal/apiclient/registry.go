@@ -1,0 +1,65 @@
+package apiclient
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strconv"
+
+	"gatewaylab/internal/apitypes"
+)
+
+// ListServers calls GET /api/servers: every registered source.
+func (c *Client) ListServers(ctx context.Context) ([]apitypes.Server, error) {
+	var out apitypes.ServerList
+	err := c.doJSON(ctx, http.MethodGet, "/servers", nil, &out)
+	return out.Items, err
+}
+
+// GetServer calls GET /api/servers/{id}.
+func (c *Client) GetServer(ctx context.Context, id string) (apitypes.Server, error) {
+	var out apitypes.Server
+	err := c.doJSON(ctx, http.MethodGet, "/servers/"+url.PathEscape(id), nil, &out)
+	return out, err
+}
+
+// ListServerTools calls GET /api/servers/{id}/tools: the management view of
+// one source's tools, including disabled ones.
+func (c *Client) ListServerTools(ctx context.Context, serverID string) ([]apitypes.Tool, error) {
+	var out apitypes.ToolList
+	err := c.doJSON(ctx, http.MethodGet, "/servers/"+url.PathEscape(serverID)+"/tools", nil, &out)
+	return out.Items, err
+}
+
+// ListTools calls GET /api/tools: the management view of every tool matching
+// filter, including disabled ones.
+func (c *Client) ListTools(ctx context.Context, filter apitypes.ToolFilter) ([]apitypes.Tool, error) {
+	q := url.Values{}
+	if filter.ServerID != "" {
+		q.Set("server_id", filter.ServerID)
+	}
+	if filter.Enabled != nil {
+		q.Set("enabled", strconv.FormatBool(*filter.Enabled))
+	}
+	path := "/tools"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	var out apitypes.ToolList
+	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
+	return out.Items, err
+}
+
+// GetSettings calls GET /api/settings: the active model settings and key state.
+func (c *Client) GetSettings(ctx context.Context) (apitypes.SettingsStatus, error) {
+	var out apitypes.SettingsStatus
+	err := c.doJSON(ctx, http.MethodGet, "/settings", nil, &out)
+	return out, err
+}
+
+// ListModelProfiles calls GET /api/model-profiles.
+func (c *Client) ListModelProfiles(ctx context.Context) (apitypes.ModelProfileList, error) {
+	var out apitypes.ModelProfileList
+	err := c.doJSON(ctx, http.MethodGet, "/model-profiles", nil, &out)
+	return out, err
+}

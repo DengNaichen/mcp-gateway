@@ -72,6 +72,23 @@ type Registry struct {
 	Tools   []Tool   `json:"tools"`
 }
 
+// ServerList is returned by GET /api/servers.
+type ServerList struct {
+	Items []Server `json:"items"`
+}
+
+// ToolList is the management view returned by GET /api/tools and
+// GET /api/servers/{id}/tools. It includes disabled tools.
+type ToolList struct {
+	Items []Tool `json:"items"`
+}
+
+// ToolFilter narrows GET /api/tools. A nil Enabled lists both states.
+type ToolFilter struct {
+	ServerID string
+	Enabled  *bool
+}
+
 // SyncServerResult is returned by POST /api/servers/{id}/sync.
 type SyncServerResult struct {
 	Imported int `json:"imported"`

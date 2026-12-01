@@ -45,6 +45,19 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, 200, mapSlice(out, wireApproval))
 	})
+	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if !g.approvalAdmin(r) {
+			fail(w, problem(403, "查看审批单需要管理身份", nil))
+			return
+		}
+		out, err := g.gw.Approval(r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		respond(w, 200, wireApproval(out))
+	})
 	mux.HandleFunc("POST /api/approvals/{id}/approve", func(w http.ResponseWriter, r *http.Request) { g.decideApproval(w, r, "approved") })
 	mux.HandleFunc("POST /api/approvals/{id}/deny", func(w http.ResponseWriter, r *http.Request) { g.decideApproval(w, r, "denied") })
 }

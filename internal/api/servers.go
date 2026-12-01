@@ -4,12 +4,69 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/registry"
 )
 
+func (g *server) findServer(id string) (registry.Server, error) {
+	servers := g.registry.Servers()
+	i := slices.IndexFunc(servers, func(s registry.Server) bool { return s.ID == id })
+	if i < 0 {
+		return registry.Server{}, gateway.ServerNotFound()
+	}
+	return servers[i], nil
+}
+
+// managedTools is the management view: every tool matching the filter,
+// including disabled ones and ones no caller is authorized to see.
+func (g *server) managedTools(serverID string, enabled *bool) []registry.Tool {
+	out := []registry.Tool{}
+	for _, t := range g.registry.Snapshot().Tools {
+		if (serverID == "" || t.ServerID == serverID) && (enabled == nil || t.Enabled == *enabled) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func (g *server) registerServers(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/servers", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, 200, wireServerList(g.registry.Servers()))
+	})
+	mux.HandleFunc("GET /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s, err := g.findServer(r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, wireServer(s))
+	})
+	mux.HandleFunc("GET /api/servers/{id}/tools", func(w http.ResponseWriter, r *http.Request) {
+		s, err := g.findServer(r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, wireToolList(g.managedTools(s.ID, nil)))
+	})
+	mux.HandleFunc("GET /api/tools", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		var enabled *bool
+		if q.Has("enabled") {
+			switch q.Get("enabled") {
+			case "true", "false":
+				value := q.Get("enabled") == "true"
+				enabled = &value
+			default:
+				fail(w, invalid("enabled 必须为 true 或 false"))
+				return
+			}
+		}
+		respond(w, 200, wireToolList(g.managedTools(q.Get("server_id"), enabled)))
+	})
 	mux.HandleFunc("PUT /api/servers", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.Server
 		if err := decode(w, r, &in); err != nil {

@@ -100,6 +100,22 @@ func domainTool(t apitypes.Tool) registry.Tool {
 	}
 }
 
+func wireServerList(servers []registry.Server) apitypes.ServerList {
+	out := apitypes.ServerList{Items: make([]apitypes.Server, 0, len(servers))}
+	for _, s := range servers {
+		out.Items = append(out.Items, wireServer(s))
+	}
+	return out
+}
+
+func wireToolList(tools []registry.Tool) apitypes.ToolList {
+	out := apitypes.ToolList{Items: make([]apitypes.Tool, 0, len(tools))}
+	for _, t := range tools {
+		out.Items = append(out.Items, wireTool(t))
+	}
+	return out
+}
+
 func wireRegistry(r registry.Registry) apitypes.Registry {
 	return apitypes.Registry{Servers: mapSlice(r.Servers, wireServer), Tools: mapSlice(r.Tools, wireTool)}
 }
@@ -177,6 +193,17 @@ func wireProfile(p model.ModelProfile) apitypes.ModelProfile {
 func domainProfile(p apitypes.ModelProfile) model.ModelProfile {
 	return model.ModelProfile(p)
 }
+func wireProfileList(profiles []model.ModelProfile) apitypes.ModelProfileList {
+	out := apitypes.ModelProfileList{Items: make([]apitypes.ModelProfile, 0, len(profiles))}
+	for _, p := range profiles {
+		if p.Active {
+			out.ActiveID = p.ID
+		}
+		out.Items = append(out.Items, wireProfile(p))
+	}
+	return out
+}
+
 func wirePing(r model.PingModelResult) apitypes.PingModelResult { return apitypes.PingModelResult(r) }
 
 // --- scope ---

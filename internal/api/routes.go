@@ -26,6 +26,7 @@ var apiRoutes = []route{
 	}, Responses: ok(apitypes.EventPage{})},
 
 	{Method: "GET", Path: "/api/approvals", Summary: "List recent approvals, pending first", Query: []query{{"status", "string", "Approval status"}, {"limit", "integer", "Page size. Default 100, maximum 500"}}, Responses: ok([]apitypes.Approval{})},
+	{Method: "GET", Path: "/api/approvals/{id}", Summary: "One approval", Responses: ok(apitypes.Approval{})},
 	{Method: "POST", Path: "/api/approvals/{id}/approve", Summary: "Approve a pending request for one execution", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
 	{Method: "POST", Path: "/api/approvals/{id}/deny", Summary: "Deny a pending request", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
 
@@ -49,6 +50,8 @@ var apiRoutes = []route{
 	{Method: "POST", Path: "/api/invoke", Summary: "Invoke a registered tool", Invocation: true, Request: apitypes.InvokeRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
 	{Method: "POST", Path: "/api/cli/exec", Summary: "Invoke a controlled GitHub CLI tool", Invocation: true, Request: apitypes.CLIExecRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
 
+	{Method: "GET", Path: "/api/servers", Summary: "List registered tool sources", Responses: ok(apitypes.ServerList{})},
+	{Method: "GET", Path: "/api/servers/{id}", Summary: "One registered tool source", Responses: ok(apitypes.Server{})},
 	{Method: "PUT", Path: "/api/servers", Summary: "Create or replace a tool source", Request: apitypes.Server{}, Responses: ok(apitypes.Server{})},
 	{Method: "POST", Path: "/api/servers/openapi", Summary: "Register an HTTP source and the tools generated from its OpenAPI document", Request: apitypes.ImportOpenAPIRequest{}, Responses: ok(apitypes.ImportOpenAPIResult{})},
 	{Method: "GET", Path: "/api/servers/{id}/credentials", Summary: "Read credential availability without secret values", Responses: ok(apitypes.ServerCredentials{})},
@@ -59,14 +62,18 @@ var apiRoutes = []route{
 	{Method: "DELETE", Path: "/api/servers/{id}", Summary: "Delete a service, its tools and saved credentials", Responses: ok(apitypes.Deleted{})},
 
 	{Method: "POST", Path: "/api/servers/{id}/sync", Summary: "Re-read an MCP source's tools/list", Responses: ok(apitypes.SyncServerResult{})},
+	{Method: "GET", Path: "/api/servers/{id}/tools", Summary: "Management view of a source's tools, enabled and disabled", Responses: ok(apitypes.ToolList{})},
 	{Method: "POST", Path: "/api/servers/{id}/tools", Summary: "Choose which of a source's tools are enabled", Request: apitypes.EnableToolsRequest{}, Responses: ok(apitypes.Saved{})},
+	{Method: "GET", Path: "/api/tools", Summary: "Management view of every registered tool, enabled and disabled", Query: []query{{"server_id", "string", "Only tools of this source"}, {"enabled", "boolean", "Only enabled (true) or disabled (false) tools"}}, Responses: ok(apitypes.ToolList{})},
 	{Method: "PUT", Path: "/api/tools", Summary: "Create or replace a tool", Request: apitypes.Tool{}, Responses: ok(apitypes.Tool{})},
 
 	{Method: "GET", Path: "/api/setup/status", Summary: "Onboarding progress", Responses: ok(apitypes.SetupStatus{})},
 	{Method: "POST", Path: "/api/setup/source", Summary: "Save a source and test its connection", Request: apitypes.Server{}, Responses: map[int]any{200: apitypes.ConnectionCheck{}, 400: apitypes.Error{}}},
 	{Method: "POST", Path: "/api/setup/model", Summary: "Save model settings and try a routing request", Request: apitypes.SetupModelRequest{}, Responses: ok(apitypes.DiscoverResult{})},
 	{Method: "POST", Path: "/api/model/ping", Summary: "Test model connectivity without saving", Request: apitypes.PingModelRequest{}, Responses: ok(apitypes.PingModelResult{})},
+	{Method: "GET", Path: "/api/settings", Summary: "The active model settings", Responses: ok(apitypes.SettingsStatus{})},
 	{Method: "PUT", Path: "/api/settings", Summary: "Save the active model settings", Request: apitypes.SaveSettingsRequest{}, Responses: ok(apitypes.Saved{})},
+	{Method: "GET", Path: "/api/model-profiles", Summary: "List saved model profiles", Responses: ok(apitypes.ModelProfileList{})},
 	{Method: "PUT", Path: "/api/model-profiles", Summary: "Create or update a model profile after a passing connectivity check", Request: apitypes.SaveModelProfileRequest{}, Responses: ok(apitypes.ModelProfile{})},
 	{Method: "POST", Path: "/api/model-profiles/{id}/activate", Summary: "Make a model profile active", Responses: ok(apitypes.ModelProfile{})},
 	{Method: "DELETE", Path: "/api/model-profiles/{id}", Summary: "Delete a model profile", Responses: ok(apitypes.Deleted{})},
