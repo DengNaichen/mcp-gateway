@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/model"
@@ -301,6 +304,223 @@ console.log(JSON.stringify({isolated:
 		}, dir)
 		if !report.Passed {
 			t.Fatalf("adapter acceptance did not receive only synthetic credentials: %+v", report)
+		}
+	})
+}
+
+// blockingBackend holds the next credential write open, with the credential
+// write lock held, until the test releases it.
+type blockingBackend struct {
+	credentialBackend
+	entered, release chan struct{}
+}
+
+func (b *blockingBackend) Save(data []byte) error {
+	if b.entered != nil {
+		entered, release := b.entered, b.release
+		b.entered, b.release = nil, nil
+		close(entered)
+		<-release
+	}
+	return b.credentialBackend.Save(data)
+}
+
+// hold arms the backend and returns a channel closed once a write is parked
+// and the function that lets it finish.
+func (b *blockingBackend) hold() (<-chan struct{}, func()) {
+	b.entered, b.release = make(chan struct{}), make(chan struct{})
+	release := b.release
+	return b.entered, func() { close(release) }
+}
+
+func newBlockingGateway(t *testing.T) (*Gateway, *blockingBackend) {
+	t.Helper()
+	t.Setenv("GATEWAY_AUTH_FILE", "")
+	t.Setenv("GATEWAY_CREDENTIAL_STORE", "")
+	b := &blockingBackend{}
+	g, _, err := NewWithOptions(t.TempDir(), "http://127.0.0.1:8789", Options{CredentialBackend: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = g.Close() })
+	return g, b
+}
+
+func registeredServer(t *testing.T, g *Gateway, id string) registry.Server {
+	t.Helper()
+	for _, s := range g.registry.Servers() {
+		if s.ID == id {
+			return s
+		}
+	}
+	t.Fatalf("server %s is not registered", id)
+	return registry.Server{}
+}
+
+// mustStayBlocked fails when done completes while another writer still holds
+// the lock it has to wait for.
+func mustStayBlocked(t *testing.T, done <-chan error, what string) {
+	t.Helper()
+	select {
+	case err := <-done:
+		t.Fatalf("%s did not wait for the writer in progress (err=%v)", what, err)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// A partial update saves the definition it read merged with its changes. An
+// OpenAPI import replaces that definition, so the two must not interleave: an
+// import landing in between would be half overwritten by the stale merge.
+func TestPatchServerSerializesWithOpenAPIImport(t *testing.T) {
+	g, b := newBlockingGateway(t)
+	old := registry.Server{ID: "api", Name: "API", Kind: "http", Endpoint: "https://old.example.com", Enabled: true,
+		Headers: map[string]string{"Authorization": "Bearer ${TOKEN_A}", "X-Old": "${TOKEN_B}"}}
+	if err := g.saveServerCredentials(old, map[string]string{"TOKEN_B": "secret-b"}); err != nil {
+		t.Fatal(err)
+	}
+	imported := registry.Server{ID: "api", Name: "Imported", Endpoint: "https://new.example.com", Enabled: true,
+		Headers: map[string]string{"X-New": "${TOKEN_N}"}}
+	const spec = `{"openapi":"3.0.0","info":{"title":"t","version":"1"},"paths":{"/items":{"get":{"operationId":"listItems","summary":"List items","responses":{"200":{"description":"ok"}}}}}}`
+
+	// Dropping X-Old prunes TOKEN_B, so the update parks in the credential
+	// write after it read the definition and before it saves the merge.
+	parked, release := b.hold()
+	name, headers := "Renamed", map[string]string{"Authorization": "Bearer ${TOKEN_A}"}
+	patched := make(chan error, 1)
+	go func() {
+		_, err := g.PatchServer("api", ServerPatch{Name: &name, Headers: &headers})
+		patched <- err
+	}()
+	<-parked
+	importDone := make(chan error, 1)
+	go func() {
+		_, err := g.ImportOpenAPI(context.Background(), imported, []byte(spec), "", nil)
+		importDone <- err
+	}()
+	mustStayBlocked(t, importDone, "the OpenAPI import")
+	release()
+	if err := <-patched; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-importDone; err != nil {
+		t.Fatal(err)
+	}
+
+	got := registeredServer(t, g, "api")
+	if got.Name != "Imported" || got.Endpoint != imported.Endpoint || !maps.Equal(got.Headers, imported.Headers) {
+		t.Fatalf("the partial update overwrote the import with the definition it read earlier: %+v", got)
+	}
+	if !slices.ContainsFunc(g.registry.Snapshot().Tools, func(tool registry.Tool) bool { return tool.ServerID == "api" }) {
+		t.Fatal("the import registered no tools")
+	}
+}
+
+// A credential saved for a reference that a concurrent update removes must not
+// outlive the reference: bringing the reference back finds it unset.
+func TestRemovedCredentialReferenceStaysUnsetWhenReAdded(t *testing.T) {
+	both := map[string]string{"Authorization": "Bearer ${TOKEN_A}", "X-Tenant": "${TOKEN_B}"}
+	onlyA := map[string]string{"Authorization": "Bearer ${TOKEN_A}"}
+	setup := func(t *testing.T) (*Gateway, *blockingBackend) {
+		g, b := newBlockingGateway(t)
+		source := registry.Server{ID: "api", Name: "API", Kind: "http", Endpoint: "https://api.example.com", Enabled: true, Headers: both}
+		if err := g.saveServerCredentials(source, map[string]string{"TOKEN_A": "secret-a"}); err != nil {
+			t.Fatal(err)
+		}
+		return g, b
+	}
+	patchHeaders := func(g *Gateway, headers map[string]string) error {
+		_, err := g.PatchServer("api", ServerPatch{Headers: &headers})
+		return err
+	}
+	// requireUnset re-adds the X-Tenant reference and reports what it finds.
+	requireUnset := func(t *testing.T, g *Gateway) {
+		t.Helper()
+		if key := g.credentials.Get(credentialPrefix("api") + "TOKEN_B"); key != "" {
+			t.Fatal("the credential of the removed reference is still stored")
+		}
+		if err := patchHeaders(g, both); err != nil {
+			t.Fatal(err)
+		}
+		statuses, err := g.ServerCredentials("api")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, status := range statuses {
+			if status.Saved != (status.Name == "TOKEN_A") {
+				t.Fatalf("after re-adding the reference: %+v", statuses)
+			}
+		}
+		if len(statuses) != 2 {
+			t.Fatalf("references after re-adding: %+v", statuses)
+		}
+	}
+
+	t.Run("credential save arrives during the removal", func(t *testing.T) {
+		g, b := setup(t)
+		// Removing every header prunes TOKEN_A, which parks the update inside
+		// the credential write lock after it listed the stored keys.
+		parked, release := b.hold()
+		patched := make(chan error, 1)
+		go func() { patched <- patchHeaders(g, map[string]string{}) }()
+		<-parked
+		saved := make(chan error, 1)
+		go func() { saved <- g.SetServerCredentials("api", map[string]string{"TOKEN_B": "secret-b"}) }()
+		mustStayBlocked(t, saved, "the credential save")
+		release()
+		if err := <-patched; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-saved; err == nil {
+			t.Fatal("a credential was saved for a reference the configuration no longer has")
+		}
+		if err := patchHeaders(g, onlyA); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.SetServerCredentials("api", map[string]string{"TOKEN_A": "secret-a"}); err != nil {
+			t.Fatal(err)
+		}
+		requireUnset(t, g)
+	})
+	t.Run("removal arrives during the credential save", func(t *testing.T) {
+		g, b := setup(t)
+		parked, release := b.hold()
+		saved := make(chan error, 1)
+		go func() { saved <- g.SetServerCredentials("api", map[string]string{"TOKEN_B": "secret-b"}) }()
+		<-parked
+		patched := make(chan error, 1)
+		go func() { patched <- patchHeaders(g, onlyA) }()
+		mustStayBlocked(t, patched, "the reference removal")
+		release()
+		if err := <-saved; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-patched; err != nil {
+			t.Fatal(err)
+		}
+		requireUnset(t, g)
+	})
+	t.Run("deleting the source", func(t *testing.T) {
+		g, b := setup(t)
+		parked, release := b.hold()
+		saved := make(chan error, 1)
+		go func() { saved <- g.SetServerCredentials("api", map[string]string{"TOKEN_B": "secret-b"}) }()
+		<-parked
+		deleted := make(chan error, 1)
+		go func() { deleted <- g.DeleteServer("api") }()
+		mustStayBlocked(t, deleted, "the delete")
+		release()
+		if err := errors.Join(<-saved, <-deleted); err != nil {
+			t.Fatal(err)
+		}
+		if keys := g.credentials.Prefix(credentialPrefix("api")); len(keys) != 0 {
+			t.Fatalf("deleting the source left credentials behind: %v", keys)
+		}
+		if err := g.SaveServer(registry.Server{ID: "api", Name: "API", Kind: "http", Endpoint: "https://api.example.com", Enabled: true, Headers: both}); err != nil {
+			t.Fatal(err)
+		}
+		statuses, err := g.ServerCredentials("api")
+		if err != nil || slices.ContainsFunc(statuses, func(s CredentialStatus) bool { return s.Saved }) {
+			t.Fatalf("a re-created source inherited credentials: %+v err=%v", statuses, err)
 		}
 	})
 }

@@ -107,14 +107,21 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 		}
 		changes[prefix+name] = value
 	}
-	if prune {
-		for _, key := range g.credentials.Prefix(prefix) {
-			if !slices.Contains(refs, strings.TrimPrefix(key, prefix)) {
-				changes[key] = ""
+	// The stored keys are listed inside the credential write lock. A credential
+	// saved for a reference this change removes is then either already stored
+	// and pruned here, or rejected afterwards against the new configuration; it
+	// cannot survive unreferenced and come back when the reference returns.
+	plan := func(stored []string) (map[string]string, error) {
+		if prune {
+			for _, key := range stored {
+				if name, ok := strings.CutPrefix(key, prefix); ok && !slices.Contains(refs, name) {
+					changes[key] = ""
+				}
 			}
 		}
+		return changes, nil
 	}
-	if err := g.credentials.Update(changes, func() error { return g.registry.SaveServer(s, tools...) }); err != nil {
+	if err := g.credentials.UpdateKeys(plan, func() error { return g.registry.SaveServer(s, tools...) }); err != nil {
 		return registry.Server{}, err
 	}
 	if previous.ID != "" && (previous.Endpoint != s.Endpoint || previous.Kind != s.Kind || previous.Transport != s.Transport || previous.OAuth != s.OAuth) {
@@ -363,14 +370,17 @@ func (g *Gateway) DeleteServer(id string) error {
 	if !slices.ContainsFunc(g.registry.Servers(), func(s registry.Server) bool { return s.ID == id }) {
 		return ServerNotFound()
 	}
-	changes := map[string]string{}
-	for _, key := range g.credentials.Prefix(credentialPrefix(id)) {
-		changes[key] = ""
+	// Listed inside the credential write lock, like the pruning in saveServer.
+	plan := func(stored []string) (map[string]string, error) {
+		changes := map[string]string{}
+		for _, key := range stored {
+			if strings.HasPrefix(key, credentialPrefix(id)) || strings.HasPrefix(key, "oauth/"+id+"/") {
+				changes[key] = ""
+			}
+		}
+		return changes, nil
 	}
-	for _, key := range g.credentials.Prefix("oauth/" + id + "/") {
-		changes[key] = ""
-	}
-	err := g.credentials.Update(changes, func() error { return g.registry.DeleteServer(id) })
+	err := g.credentials.UpdateKeys(plan, func() error { return g.registry.DeleteServer(id) })
 	if err == nil && g.upstream != nil {
 		g.upstream.ForgetOAuth(id)
 	}

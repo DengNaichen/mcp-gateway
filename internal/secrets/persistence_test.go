@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 type testBackend struct {
@@ -231,5 +232,52 @@ func TestKeychainNamespaceIsolation(t *testing.T) {
 	}
 	if stable.(*keychain).account == dev.(*keychain).account || stable.(*keychain).account == other.(*keychain).account {
 		t.Fatal("credential namespace collision")
+	}
+}
+
+// UpdateKeys lists the stored keys while it holds the write lock: a write that
+// arrives after the listing waits, so it is neither missed nor lost.
+func TestUpdateKeysListsKeysInsideTheWriteLock(t *testing.T) {
+	s := &Store{}
+	if err := s.Update(map[string]string{"server/a/OLD": "1", "server/b/KEEP": "2"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	listed, release := make(chan struct{}), make(chan struct{})
+	pruned := make(chan error, 1)
+	go func() {
+		pruned <- s.UpdateKeys(func(keys []string) (map[string]string, error) {
+			close(listed)
+			<-release
+			changes := map[string]string{}
+			for _, key := range keys {
+				if strings.HasPrefix(key, "server/a/") {
+					changes[key] = ""
+				}
+			}
+			return changes, nil
+		}, nil)
+	}()
+	<-listed
+	added := make(chan error, 1)
+	go func() { added <- s.Update(map[string]string{"server/a/NEW": "3"}, nil) }()
+	select {
+	case err := <-added:
+		t.Fatalf("a write landed between listing the keys and changing them (err=%v)", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	if err := errors.Join(<-pruned, <-added); err != nil {
+		t.Fatal(err)
+	}
+	if s.Get("server/a/OLD") != "" || s.Get("server/a/NEW") != "3" || s.Get("server/b/KEEP") != "2" {
+		t.Fatalf("stored keys after the prune and the later write: %v", s.Prefix("server/"))
+	}
+
+	// A failing plan changes nothing and skips the commit.
+	planErr := errors.New("stop")
+	err := s.UpdateKeys(func([]string) (map[string]string, error) { return map[string]string{"server/b/KEEP": ""}, planErr },
+		func() error { t.Error("commit ran after a failed plan"); return nil })
+	if !errors.Is(err, planErr) || s.Get("server/b/KEEP") != "2" {
+		t.Fatalf("failed plan: err=%v", err)
 	}
 }

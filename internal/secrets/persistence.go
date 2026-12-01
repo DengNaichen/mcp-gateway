@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 )
 
 // Error is a safe, actionable credential-store failure for the control plane.
@@ -43,8 +44,20 @@ func Open(backend Backend) (*Store, error) {
 // Update persists credentials before committing configuration, then publishes
 // the new in-memory snapshot. A failed configuration write restores credentials.
 func (s *Store) Update(changes map[string]string, commit func() error) error {
+	return s.UpdateKeys(func([]string) (map[string]string, error) { return changes, nil }, commit)
+}
+
+// UpdateKeys is Update for changes that depend on which keys are stored, such
+// as removing every key under a prefix. plan receives the stored key names
+// while the write lock is held, so no other write can add a key between the
+// enumeration and the change. Values never leave Store.
+func (s *Store) UpdateKeys(plan func(keys []string) (map[string]string, error), commit func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	changes, err := plan(slices.Collect(maps.Keys(s.values)))
+	if err != nil {
+		return err
+	}
 	next := maps.Clone(s.values)
 	if next == nil {
 		next = map[string]string{}

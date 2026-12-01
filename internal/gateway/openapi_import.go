@@ -54,6 +54,11 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 			return 0, fmt.Errorf("保存工具 %s 失败: %w", tool.ID, err)
 		}
 	}
+	// Shares the lock of every other server writer: a partial update reads the
+	// definition and saves the merged result under it, so an import cannot land
+	// in between and be half overwritten.
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
 	if err := g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
 		updated := registry.Registry{
 			Servers: slices.Clone(current.Servers),
