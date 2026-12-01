@@ -299,3 +299,50 @@ func FuzzResolveMCPToolCallScope(f *testing.F) {
 		}
 	})
 }
+
+// TestCatalogServicesAcceptsCatalogReadTokens: the service summary is a
+// narrower read than the catalog, so a hook token signed for either catalog
+// read opens it, while a summary token does not open the full catalog.
+func TestCatalogServicesAcceptsCatalogReadTokens(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	key := []byte("01234567890123456789012345678901")
+	s, err := New(Options{DB: db.DB, Dir: dir, BaseURL: "http://localhost", Key: key, Snapshot: func() registry.Registry { return registry.Registry{} }, AdminCaller: func(context.Context) bool { return false }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd := t.TempDir()
+	hash, err := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		signed, requested string
+		ok                bool
+	}{
+		{"catalog_services", "catalog_services", true},
+		{"catalog", "catalog_services", true},
+		{"discover_tools", "catalog_services", true},
+		{"get_tool_schema", "catalog_services", false},
+		{"invoke_tool", "catalog_services", false},
+		{"catalog_services", "catalog", false},
+		{"catalog_services", "discover_tools", false},
+	} {
+		now := time.Now()
+		token, err := workspace.SignToken(key, workspace.Claims{Channel: buildinfo.Current().Channel, Agent: "codex", Cwd: cwd, Op: tc.signed, ArgsHash: hash, IAT: now.Unix(), EXP: now.Add(time.Minute).Unix()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, err := s.ResolveRESTScope(context.Background(), RESTRequest{Token: token}, tc.requested, nil, nil)
+		if (err == nil) != tc.ok || err != nil && !errors.Is(err, ErrForbidden) {
+			t.Fatalf("token for %s on %s: %v", tc.signed, tc.requested, err)
+		}
+		if ev := EventForContext(ctx); tc.ok && (ev.Status != "observed" || ev.MatchedRule != "*") {
+			t.Fatalf("token for %s on %s resolved %+v", tc.signed, tc.requested, ev)
+		}
+	}
+}
