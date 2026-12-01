@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -118,6 +119,18 @@ func TestManagementReadsOneApproval(t *testing.T) {
 	decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals/"+id, "", ""), 403)
 }
 
+// requireAdminRead accepts an administrator's read: found or not, and when it
+// returns configuration, marked so no cache stores it for another caller.
+func requireAdminRead(t *testing.T, got *httptest.ResponseRecorder, path string) {
+	t.Helper()
+	if got.Code != 200 && got.Code != 404 {
+		t.Fatalf("admin GET %s: %d %s", path, got.Code, got.Body)
+	}
+	if cache := got.Header().Get("Cache-Control"); got.Code == 200 && cache != "no-store" {
+		t.Fatalf("admin GET %s: Cache-Control = %q, want no-store", path, cache)
+	}
+}
+
 // TestManagementReadsRequireAdmin: the read endpoints expose configuration the
 // catalog hides, so they are management routes in both modes.
 func TestManagementReadsRequireAdmin(t *testing.T) {
@@ -127,18 +140,14 @@ func TestManagementReadsRequireAdmin(t *testing.T) {
 		for _, path := range paths {
 			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, "", ""), 401)
 			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, observerTestToken, ""), 403)
-			if got := f.call(t, "GET", path, adminTestToken, ""); got.Code != 200 && got.Code != 404 {
-				t.Fatalf("admin GET %s: %d %s", path, got.Code, got.Body)
-			}
+			requireAdminRead(t, f.call(t, "GET", path, adminTestToken, ""), path)
 		}
 	})
 	t.Run("local token", func(t *testing.T) {
 		f := newActorFixtureWithOptions(t, false, gateway.Options{LocalAdminToken: adminTestToken})
 		for _, path := range paths {
 			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, "", ""), 403)
-			if got := f.call(t, "GET", path, adminTestToken, ""); got.Code != 200 && got.Code != 404 {
-				t.Fatalf("admin GET %s: %d %s", path, got.Code, got.Body)
-			}
+			requireAdminRead(t, f.call(t, "GET", path, adminTestToken, ""), path)
 		}
 	})
 }

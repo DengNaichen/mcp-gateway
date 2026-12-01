@@ -18,6 +18,14 @@ func respond(w http.ResponseWriter, status int, data any) {
 	}
 }
 
+// noStore marks the response to an administrator-only read. The body is
+// configuration for this caller alone, so no cache may store it and answer
+// another caller from it.
+func noStore(w http.ResponseWriter) http.ResponseWriter {
+	w.Header().Set("Cache-Control", "no-store")
+	return w
+}
+
 func decodeRaw(w http.ResponseWriter, r *http.Request, out any) ([]byte, error) {
 	return decodeRawLimit(w, r, out, 1<<20)
 }
