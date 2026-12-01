@@ -168,11 +168,29 @@ func (g *Gateway) Setup() (SetupStatus, error) {
 	return out, nil
 }
 
+// SetupSourceError reports a source test that failed after the source
+// definition was already saved.
+type SetupSourceError struct {
+	Saved bool
+	Err   error
+}
+
+func (e *SetupSourceError) Error() string { return e.Err.Error() }
+func (e *SetupSourceError) Unwrap() error { return e.Err }
+
+// TestSource saves the source, then tests its connection. A failure after the
+// save is a *SetupSourceError with Saved set; a failure before it left the
+// registry unchanged.
 func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check ConnectionCheck, retErr error) {
 	s, err := g.SaveServerDefinition(s)
 	if err != nil {
 		return check, err
 	}
+	defer func() {
+		if retErr != nil {
+			retErr = &SetupSourceError{Saved: true, Err: retErr}
+		}
+	}()
 	fingerprint, err := upstream.Fingerprint(s, g.serverLookup(s))
 	if err != nil {
 		return check, err
@@ -229,7 +247,7 @@ func (g *Gateway) EnableTools(id string, ids []string) error {
 	defer g.publicationConfigMu.Unlock()
 	return g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
 		if !slices.ContainsFunc(current.Servers, func(s registry.Server) bool { return s.ID == id }) {
-			return registry.Registry{}, invalid("服务不存在")
+			return registry.Registry{}, ServerNotFound()
 		}
 		for _, toolID := range ids {
 			if !slices.ContainsFunc(current.Tools, func(t registry.Tool) bool { return t.ID == toolID && t.ServerID == id }) {

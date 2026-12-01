@@ -176,14 +176,29 @@ func (e *appError) payload(message string) map[string]any {
 // machine-readable code, and Retry-After header while overriding the message
 // and attaching redacted diagnostic details.
 func failWithDetail(w http.ResponseWriter, message, detail string, err error) {
-	failWithMessage(w, message, detail, err)
+	failWithMessage(w, message, detail, "", err)
+}
+
+// failWithCode is failWithDetail with err's machine-readable code replaced,
+// for responses whose code reports the outcome of the request rather than the
+// cause of the failure.
+func failWithCode(w http.ResponseWriter, message, detail, code string, err error) {
+	failWithMessage(w, message, detail, code, err)
 }
 
 func fail(w http.ResponseWriter, err error) {
-	failWithMessage(w, "", "", err)
+	failWithMessage(w, "", "", "", err)
 }
 
-func failWithMessage(w http.ResponseWriter, message, detail string, err error) {
+// errorCode is err's machine-readable code, or fallback when it has none.
+func errorCode(err error, fallback string) string {
+	if app := httpError(err); app != nil && app.code != "" {
+		return app.code
+	}
+	return fallback
+}
+
+func failWithMessage(w http.ResponseWriter, message, detail, code string, err error) {
 	if app := httpError(err); app != nil {
 		if app.cause != nil {
 			slog.Warn("gateway operation failed", "status", app.status, "error", err)
@@ -196,6 +211,9 @@ func failWithMessage(w http.ResponseWriter, message, detail string, err error) {
 			w.Header().Set("Retry-After", strconv.Itoa(app.retryAfterSeconds()))
 		}
 		body := apitypes.Error{Error: msg, Detail: detail, Code: app.code}
+		if code != "" {
+			body.Code = code
+		}
 		if app.retryAfter > 0 {
 			body.RetryAfterSeconds = app.retryAfterSeconds()
 		}
@@ -207,5 +225,5 @@ func failWithMessage(w http.ResponseWriter, message, detail string, err error) {
 	if message != "" {
 		msg = message
 	}
-	respond(w, 500, apitypes.Error{Error: msg, Detail: detail})
+	respond(w, 500, apitypes.Error{Error: msg, Detail: detail, Code: code})
 }

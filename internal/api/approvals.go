@@ -68,7 +68,7 @@ func (g *server) decideApproval(w http.ResponseWriter, r *http.Request, decision
 		return
 	}
 	var in apitypes.ApprovalDecisionRequest
-	if err := decode(w, r, &in); err != nil {
+	if err := decodeOptional(w, r, &in); err != nil {
 		fail(w, err)
 		return
 	}

@@ -32,8 +32,8 @@ var apiRoutes = []route{
 
 	{Method: "GET", Path: "/api/approvals", Summary: "List recent approvals, pending first", Query: []query{{"status", "string", "Approval status"}, {"limit", "integer", "Page size. Default 100, maximum 500"}}, Responses: ok([]apitypes.Approval{})},
 	{Method: "GET", Path: "/api/approvals/{id}", Summary: "One approval", Responses: ok(apitypes.Approval{})},
-	{Method: "POST", Path: "/api/approvals/{id}/approve", Summary: "Approve a pending request for one execution", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
-	{Method: "POST", Path: "/api/approvals/{id}/deny", Summary: "Deny a pending request", Request: apitypes.ApprovalDecisionRequest{}, Responses: ok(apitypes.Approval{})},
+	{Method: "POST", Path: "/api/approvals/{id}/approve", Summary: "Approve a pending request for one execution", Request: apitypes.ApprovalDecisionRequest{}, OptionalBody: true, Responses: ok(apitypes.Approval{})},
+	{Method: "POST", Path: "/api/approvals/{id}/deny", Summary: "Deny a pending request", Request: apitypes.ApprovalDecisionRequest{}, OptionalBody: true, Responses: ok(apitypes.Approval{})},
 
 	{Method: "GET", Path: "/api/policies", Summary: "Policy rules and repository baseline enforcement", Responses: ok(apitypes.PolicyOverview{})},
 	{Method: "PUT", Path: "/api/policies/rules", Summary: "Create or update a deny or approval rule", Request: apitypes.PolicyRule{}, Responses: ok(apitypes.PolicyRule{})},
@@ -102,7 +102,7 @@ var apiRoutes = []route{
 	{Method: "PUT", Path: "/api/maintenance/sources", Summary: "Create or update a maintenance source", Request: apitypes.MaintenanceSource{}, Responses: ok(apitypes.Saved{})},
 	{Method: "GET", Path: "/api/maintenance/sources/{id}/acceptance", Summary: "A source's acceptance suite", Responses: ok(apitypes.AcceptanceSuite{})},
 	{Method: "PUT", Path: "/api/maintenance/sources/{id}/acceptance", Summary: "Replace a source's acceptance suite", Request: apitypes.AcceptanceSuite{}, Responses: ok(apitypes.Saved{})},
-	{Method: "POST", Path: "/api/maintenance/sources/{id}/run", Summary: "Start a maintenance run", Request: apitypes.RunMaintenanceRequest{}, Responses: map[int]any{202: apitypes.MaintenanceRun{}}},
+	{Method: "POST", Path: "/api/maintenance/sources/{id}/run", Summary: "Start a maintenance run", Request: apitypes.RunMaintenanceRequest{}, OptionalBody: true, Responses: map[int]any{202: apitypes.MaintenanceRun{}}},
 	{Method: "POST", Path: "/api/maintenance/sources/{id}/webhook/{provider}", Summary: "Repository event webhook (authenticated by the provider signature)", Public: true, Request: rawBody{"application/json"}, Responses: map[int]any{200: apitypes.WebhookResult{}, 202: apitypes.WebhookResult{}}},
 	{Method: "GET", Path: "/api/maintenance/runs/{id}", Summary: "A run and its tool changes", Responses: ok(apitypes.MaintenanceRunDetails{})},
 	{Method: "GET", Path: "/api/maintenance/runs/{id}/artifacts/{name}", Summary: "One run artifact", Responses: ok(apitypes.MaintenanceArtifact{})},
@@ -112,7 +112,6 @@ var apiRoutes = []route{
 }
 
 type route struct {
-	OptionalBody          bool
 	Method, Path, Summary string
 	// Public routes skip shared-mode authentication.
 	Public bool
@@ -125,8 +124,10 @@ type route struct {
 	Invocation bool
 	Query      []query
 	// Request is the JSON body type; nil when the route reads no body.
-	Request   any
-	Responses map[int]any
+	Request any
+	// OptionalBody routes accept an empty body as the zero Request.
+	OptionalBody bool
+	Responses    map[int]any
 }
 
 type query struct{ Name, Type, Description string }
