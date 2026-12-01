@@ -4682,7 +4682,7 @@
             }
           },
           {
-            "description": "Cursor from the preceding page or an RFC3339Nano timestamp. Returns older events, newest first",
+            "description": "next_cursor of the preceding page, an RFC3339Nano timestamp or a time|id cursor. Returns older events, newest first",
             "in": "query",
             "name": "before",
             "schema": {
@@ -4690,7 +4690,7 @@
             }
           },
           {
-            "description": "Cursor or RFC3339Nano timestamp. Returns only newer events, oldest first, and always sets next_cursor so it can be passed back as the next after",
+            "description": "Follows the log: returns events in the order they were committed and always sets next_cursor. Pass that next_cursor back to read each event committed since exactly once. Also takes an RFC3339Nano timestamp or a time|id cursor as a starting point",
             "in": "query",
             "name": "after",
             "schema": {

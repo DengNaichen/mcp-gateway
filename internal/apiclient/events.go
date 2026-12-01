@@ -12,10 +12,16 @@ import (
 
 // QueryEvents calls GET /api/events/query.
 //
-// To follow new activity without duplicates, start from EventCursor of the
-// newest event already shown (or an RFC3339Nano timestamp), then poll with
-// filter.After set to the NextCursor of the previous page. An After page lists
-// events oldest first and always returns a NextCursor.
+// Without filter.After, events come newest first and NextCursor continues to
+// older ones through filter.Before.
+//
+// With filter.After the query follows the log: events come in the order the
+// gateway committed them and NextCursor is always set. Poll with filter.After
+// set to the NextCursor of the previous page to receive every event committed
+// since exactly once, including one recorded earlier than an event already
+// received. Start from an RFC3339Nano timestamp, or from EventCursor of the
+// newest event already shown; only a returned NextCursor carries that
+// guarantee, so keep following with it rather than with a new EventCursor.
 func (c *Client) QueryEvents(ctx context.Context, filter apitypes.EventFilter) (apitypes.EventPage, error) {
 	query := url.Values{}
 	for _, field := range []struct{ key, value string }{
@@ -40,7 +46,8 @@ func (c *Client) QueryEvents(ctx context.Context, filter apitypes.EventFilter) (
 	return out, err
 }
 
-// EventCursor addresses e in EventFilter.Before and EventFilter.After.
+// EventCursor addresses e in EventFilter.Before, and in EventFilter.After as
+// the point to start following from.
 func EventCursor(e apitypes.Event) string {
 	return e.Time.UTC().Format(time.RFC3339Nano) + "|" + e.ID
 }

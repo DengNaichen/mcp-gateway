@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"strings"
 	"time"
@@ -27,18 +28,28 @@ type ActivityRow struct {
 	SkillID    string          `json:"skill_id,omitempty"`
 }
 
-// ActivityFilter selects rows on one side of a (time, id) cursor. Before and
-// After are exclusive; an empty BeforeID or AfterID compares the time alone.
+// ActivityFilter selects rows for Find and Follow. Before and After are
+// exclusive (time, id) cursors; an empty BeforeID or AfterID compares the time
+// alone.
 type ActivityFilter struct {
 	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
 	Kind, RuleID, ApprovalID                                                     string
 	Before                                                                       *time.Time
 	BeforeID                                                                     string
-	After                                                                        *time.Time
-	AfterID                                                                      string
-	// Ascending returns the oldest matching rows first instead of the newest.
-	Ascending bool
-	Limit     int
+	// After and AfterSeq are where Follow starts; Find ignores them.
+	After    *time.Time
+	AfterID  string
+	AfterSeq int64
+	Limit    int
+}
+
+// ActivityTail is one page of Follow.
+type ActivityTail struct {
+	Rows []ActivityRow
+	// More reports matching rows beyond the page.
+	More bool
+	// Next is the commit position to follow from after this page.
+	Next int64
 }
 
 type ActivityRepository struct{ db DBTX }
@@ -61,7 +72,7 @@ func (r ActivityRepository) Recent(limit int) ([]ActivityRow, error) {
 }
 
 func (r ActivityRepository) LatestAgent() (*ActivityRow, error) {
-	events, err := r.query("SELECT " + activityColumns + " FROM activity WHERE kind='agent' ORDER BY time DESC,id DESC LIMIT 1")
+	events, err := r.query("SELECT "+activityColumns+" FROM activity WHERE kind='agent' ORDER BY time DESC,id DESC LIMIT 1", nil)
 	if err != nil || len(events) == 0 {
 		return nil, err
 	}
@@ -70,7 +81,7 @@ func (r ActivityRepository) LatestAgent() (*ActivityRow, error) {
 
 // ByID returns one row, or ErrNotFound.
 func (r ActivityRepository) ByID(id string) (ActivityRow, error) {
-	events, err := r.query("SELECT "+activityColumns+" FROM activity WHERE id=?", id)
+	events, err := r.query("SELECT "+activityColumns+" FROM activity WHERE id=?", nil, id)
 	if err != nil {
 		return ActivityRow{}, err
 	}
@@ -80,7 +91,77 @@ func (r ActivityRepository) ByID(id string) (ActivityRow, error) {
 	return events[0], nil
 }
 
+// Find returns the newest matching rows first, optionally older than Before.
 func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
+	where, args := f.where()
+	return r.query("SELECT "+activityColumns+" FROM activity"+where+" ORDER BY time DESC,id DESC LIMIT ?", nil, append(args, f.Limit)...)
+}
+
+// Follow returns up to Limit matching rows committed after a position, in
+// commit order, and the position to continue from.
+//
+// The position is the rowid. A recorded time cannot serve: it is taken before
+// the insert, so a row can commit after a row with a later time, and a reader
+// that had already passed that time would never see it. The rowid is assigned
+// by the insert itself, through the single connection every writer shares, so
+// a row committed later always has a greater one. That relies on activity
+// being append-only: deleting the newest row would let its rowid be reused,
+// and a VACUUM after any delete may renumber the rest. Retention that needs
+// either must first give the table an AUTOINCREMENT key.
+//
+// The page starts after AfterSeq. When After is set it starts instead just
+// before the first-committed row that is newer than that (time, id) cursor, or
+// at the newest row when there is none.
+func (r ActivityRepository) Follow(f ActivityFilter) (ActivityTail, error) {
+	// Read before the page: a row committed in between is then either in the
+	// page or past head, so advancing an exhausted page to head skips nothing.
+	var head int64
+	if err := r.db.QueryRow("SELECT COALESCE(MAX(rowid),0) FROM activity").Scan(&head); err != nil {
+		return ActivityTail{}, labelError("load activity position", err)
+	}
+	start := f.AfterSeq
+	if f.After != nil {
+		clause, args := activityBound(">", *f.After, f.AfterID)
+		// Ranged over the time index. Left to itself SQLite walks the table in
+		// rowid order to the first match: all of it when nothing is newer,
+		// which is the usual case for a follower starting from now.
+		var first sql.NullInt64
+		if err := r.db.QueryRow("SELECT MIN(rowid) FROM activity INDEXED BY activity_by_time_id WHERE "+clause, args...).Scan(&first); err != nil {
+			return ActivityTail{}, labelError("load activity position", err)
+		}
+		start = head
+		if first.Valid {
+			start = first.Int64 - 1
+		}
+	}
+	where, args := f.where("rowid > ?")
+	var seqs []int64
+	rows, err := r.query("SELECT rowid,"+activityColumns+" FROM activity"+where+" ORDER BY rowid ASC LIMIT ?", &seqs, append(args, start, f.Limit+1)...)
+	if err != nil {
+		return ActivityTail{}, err
+	}
+	tail := ActivityTail{Rows: rows[:min(len(rows), f.Limit)], More: len(rows) > f.Limit, Next: start}
+	if len(tail.Rows) > 0 {
+		tail.Next = seqs[len(tail.Rows)-1]
+	}
+	if !tail.More {
+		// Nothing up to head is left to return, so the next page need not
+		// rescan rows the filter rejected.
+		tail.Next = max(tail.Next, head)
+	}
+	return tail, nil
+}
+
+func activityBound(operator string, at time.Time, id string) (string, []any) {
+	if id != "" {
+		return "(time,id) " + operator + " (?,?)", []any{activityTimestamp(at), id}
+	}
+	return "time " + operator + " ?", []any{activityTimestamp(at)}
+}
+
+// where builds the WHERE clause of the field filters and Before, followed by
+// extra clauses whose arguments the caller appends.
+func (f ActivityFilter) where(extra ...string) (string, []any) {
 	var clauses []string
 	var args []any
 	for _, field := range []struct{ column, value string }{
@@ -98,36 +179,21 @@ func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
 		clauses = append(clauses, "(instr(lower(title),lower(?)) > 0 OR instr(lower(action),lower(?)) > 0 OR instr(lower(service_id),lower(?)) > 0)")
 		args = append(args, f.Query, f.Query, f.Query)
 	}
-	for _, bound := range []struct {
-		at       *time.Time
-		id       string
-		operator string
-	}{{f.Before, f.BeforeID, "<"}, {f.After, f.AfterID, ">"}} {
-		if bound.at == nil {
-			continue
-		}
-		stamp := activityTimestamp(*bound.at)
-		if bound.id != "" {
-			clauses = append(clauses, "(time,id) "+bound.operator+" (?,?)")
-			args = append(args, stamp, bound.id)
-		} else {
-			clauses = append(clauses, "time "+bound.operator+" ?")
-			args = append(args, stamp)
-		}
+	if f.Before != nil {
+		clause, bound := activityBound("<", *f.Before, f.BeforeID)
+		clauses = append(clauses, clause)
+		args = append(args, bound...)
 	}
-
-	query := "SELECT " + activityColumns + " FROM activity"
-	if len(clauses) > 0 {
-		query += " WHERE " + strings.Join(clauses, " AND ")
+	clauses = append(clauses, extra...)
+	if len(clauses) == 0 {
+		return "", args
 	}
-	order := " ORDER BY time DESC,id DESC LIMIT ?"
-	if f.Ascending {
-		order = " ORDER BY time ASC,id ASC LIMIT ?"
-	}
-	return r.query(query+order, append(args, f.Limit)...)
+	return " WHERE " + strings.Join(clauses, " AND "), args
 }
 
-func (r ActivityRepository) query(query string, args ...any) ([]ActivityRow, error) {
+// query scans activity rows. With seqs, the first selected column is the
+// rowid of each row.
+func (r ActivityRepository) query(query string, seqs *[]int64, args ...any) ([]ActivityRow, error) {
 	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, labelError("load activity", err)
@@ -136,9 +202,14 @@ func (r ActivityRepository) query(query string, args ...any) ([]ActivityRow, err
 	out := []ActivityRow{}
 	for rows.Next() {
 		var e ActivityRow
+		var seq int64
 		var stamp, detail string
-		if err := rows.Scan(&e.ID, &stamp, &e.Kind, &e.Actor, &e.Status, &e.Title, &e.DurationMS, &detail,
-			&e.RepoID, &e.ServiceID, &e.Protocol, &e.Action, &e.Decision, &e.RuleID, &e.ApprovalID, &e.SkillID); err != nil {
+		dest := []any{&e.ID, &stamp, &e.Kind, &e.Actor, &e.Status, &e.Title, &e.DurationMS, &detail,
+			&e.RepoID, &e.ServiceID, &e.Protocol, &e.Action, &e.Decision, &e.RuleID, &e.ApprovalID, &e.SkillID}
+		if seqs != nil {
+			dest = append([]any{&seq}, dest...)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, labelError("read activity", err)
 		}
 		e.Time, err = time.Parse(time.RFC3339Nano, stamp)
@@ -147,6 +218,9 @@ func (r ActivityRepository) query(query string, args ...any) ([]ActivityRow, err
 		}
 		e.Detail = json.RawMessage(detail)
 		out = append(out, e)
+		if seqs != nil {
+			*seqs = append(*seqs, seq)
+		}
 	}
 	return out, labelError("iterate activity", rows.Err())
 }

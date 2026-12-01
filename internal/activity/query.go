@@ -2,6 +2,7 @@ package activity
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,13 +14,20 @@ var (
 	ErrNotFound     = errors.New("activity event not found")
 )
 
-// Filter selects audit events. Before and After each take an RFC3339Nano
-// timestamp or a "time|id" cursor and are exclusive.
+// Filter selects audit events.
 //
-// Without After, events come newest first and NextCursor continues to older
-// events through Before. With After, events come oldest first so a follower
-// never skips a burst larger than one page, and NextCursor is always set: pass
-// it back as the next After to read only events that arrived since.
+// Without After, events come newest first. Before takes an RFC3339Nano
+// timestamp or a "time|id" cursor, is exclusive, and NextCursor continues to
+// older events through it.
+//
+// With After, the query follows the log: events come in the order they were
+// committed, so a burst larger than one page drains in order, and NextCursor
+// is always set. Pass it back as the next After to read exactly the events
+// committed since, each once. After also takes an RFC3339Nano timestamp or a
+// "time|id" cursor as a starting point: the follow then begins at the first
+// event committed with a later time. Only the returned NextCursor is safe to
+// keep following with, because an event can be committed after one that
+// carries a later time.
 type Filter struct {
 	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
 	Kind, RuleID, ApprovalID, After                                                      string
@@ -32,7 +40,7 @@ type EventPage struct {
 	HasMore    bool
 }
 
-// Cursor addresses e in Filter.Before and Filter.After.
+// Cursor addresses e in Filter.Before, and in Filter.After as a starting point.
 func Cursor(e Event) string { return e.Time.Format(time.RFC3339Nano) + "|" + e.ID }
 
 func parseCursor(value string) (time.Time, string, error) {
@@ -42,6 +50,14 @@ func parseCursor(value string) (time.Time, string, error) {
 		return time.Time{}, "", ErrInvalidQuery
 	}
 	return parsed, id, nil
+}
+
+// followPrefix marks the NextCursor of an After page: a position in commit
+// order rather than a time.
+const followPrefix = "seq:"
+
+func followCursor(position int64) string {
+	return followPrefix + strconv.FormatInt(position, 10)
 }
 
 // Event returns one persisted event, or ErrNotFound.
@@ -69,7 +85,7 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 		Actor: f.Actor, RepoID: f.RepoID, ServiceID: f.ServiceID,
 		Protocol: f.Protocol, Decision: f.Decision, Status: f.Status, Query: f.Query,
 		Action: f.Action, SkillID: f.SkillID,
-		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, Limit: limit + 1,
+		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, Limit: limit,
 	}
 	if f.Before != "" {
 		parsed, id, err := parseCursor(f.Before)
@@ -79,12 +95,9 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 		filter.Before, filter.BeforeID = &parsed, id
 	}
 	if f.After != "" {
-		parsed, id, err := parseCursor(f.After)
-		if err != nil {
-			return EventPage{}, err
-		}
-		filter.After, filter.AfterID, filter.Ascending = &parsed, id, true
+		return s.follow(filter, f.After)
 	}
+	filter.Limit = limit + 1
 	rows, err := s.repo.Find(filter)
 	if err != nil {
 		return EventPage{}, err
@@ -93,11 +106,33 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 	for _, row := range rows[:min(len(rows), limit)] {
 		page.Items = append(page.Items, eventFromRow(row))
 	}
-	switch {
-	case filter.Ascending && len(page.Items) == 0:
-		page.NextCursor = f.After
-	case filter.Ascending || page.HasMore:
+	if page.HasMore {
 		page.NextCursor = Cursor(page.Items[len(page.Items)-1])
+	}
+	return page, nil
+}
+
+func (s *Service) follow(filter store.ActivityFilter, after string) (EventPage, error) {
+	if position, ok := strings.CutPrefix(after, followPrefix); ok {
+		parsed, err := strconv.ParseInt(position, 10, 64)
+		if err != nil || parsed < 0 {
+			return EventPage{}, ErrInvalidQuery
+		}
+		filter.AfterSeq = parsed
+	} else {
+		parsed, id, err := parseCursor(after)
+		if err != nil {
+			return EventPage{}, err
+		}
+		filter.After, filter.AfterID = &parsed, id
+	}
+	tail, err := s.repo.Follow(filter)
+	if err != nil {
+		return EventPage{}, err
+	}
+	page := EventPage{Items: make([]Event, 0, len(tail.Rows)), HasMore: tail.More, NextCursor: followCursor(tail.Next)}
+	for _, row := range tail.Rows {
+		page.Items = append(page.Items, eventFromRow(row))
 	}
 	return page, nil
 }
