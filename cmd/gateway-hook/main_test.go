@@ -84,6 +84,8 @@ func TestClaudeAndCodexPreToolUse(t *testing.T) {
 		}
 		evBytes, _ := json.Marshal(map[string]any{
 			"turn_id":         "turn-123",
+			"prompt_id":       "prompt-456",
+			"tool_use_id":     "toolu_789",
 			"hook_event_name": "PreToolUse",
 			"tool_name":       tc.toolName,
 			"cwd":             cwd,
@@ -131,11 +133,9 @@ func TestClaudeAndCodexPreToolUse(t *testing.T) {
 			AllowedOps: []string{wantOp},
 			ArgsHash:   argsHash,
 		}, time.Now())
-		wantSID := "sess-abc"
-		if tc.platform == "codex" {
-			wantSID = workspace.CodexTurnSID(key, "sess-abc", "turn-123")
-		}
-		if err != nil || claims.Cwd != cwd || claims.SID != wantSID || claims.Ambiguous {
+		wantTurn := map[string]string{"claude": "prompt-456", "codex": "turn-123"}[tc.platform]
+		if err != nil || claims.Cwd != cwd || claims.SID != "sess-abc" || claims.Ambiguous ||
+			claims.Turn != wantTurn || claims.CallID != "toolu_789" {
 			t.Fatalf("VerifyToken failed: %v %+v", err, claims)
 		}
 	}
@@ -260,7 +260,7 @@ func TestSignAndSnippetSubcommands(t *testing.T) {
 	ctxField := workspace.CurrentContextField()
 
 	var out, errBuf bytes.Buffer
-	code := runCLI([]string{"sign", "--agent", "opencode", "--cwd", cwd, "--op", "discover_tools", "--sid", "oc-9", "--data", dataDir}, strings.NewReader(`{"intent":"deploy check"}`), &out, &errBuf)
+	code := runCLI([]string{"sign", "--agent", "opencode", "--cwd", cwd, "--op", "discover_tools", "--sid", "oc-9", "--turn", "oc-turn-1", "--call", "oc-call-1", "--data", dataDir}, strings.NewReader(`{"intent":"deploy check"}`), &out, &errBuf)
 	if code != 0 {
 		t.Fatalf("sign failed: code=%d stderr=%s", code, errBuf.String())
 	}
@@ -273,7 +273,7 @@ func TestSignAndSnippetSubcommands(t *testing.T) {
 		AllowedOps: []string{"discover_tools"},
 		ArgsHash:   hash,
 	}, time.Now())
-	if err != nil || claims.Cwd != cwd || claims.SID != "oc-9" {
+	if err != nil || claims.Cwd != cwd || claims.SID != "oc-9" || claims.Turn != "oc-turn-1" || claims.CallID != "oc-call-1" {
 		t.Fatalf("VerifyToken sign output: %v %+v", err, claims)
 	}
 
@@ -479,5 +479,28 @@ func TestCodexHookSignsInstallationIdentity(t *testing.T) {
 	}
 	if claims.InstallationID != "install-123" {
 		t.Fatal("installation not signed")
+	}
+}
+
+func TestHostTraceIDs(t *testing.T) {
+	event := map[string]any{
+		"turn_id": "codex-turn", "prompt_id": "claude-prompt", "generation_id": "cursor-generation",
+		"tool_use_id": "call-1", "conversationId": "agy-conversation",
+	}
+	for _, tc := range []struct{ platform, turn, call string }{
+		{"codex", "codex-turn", "call-1"},
+		{"claude", "claude-prompt", "call-1"},
+		{"cursor", "cursor-generation", "call-1"},
+		// No documented per-turn ID yet; signed without one.
+		{"antigravity", "", ""},
+	} {
+		turn, call := hostTraceIDs(tc.platform, event)
+		if turn != tc.turn || call != tc.call {
+			t.Errorf("%s: got turn=%q call=%q, want turn=%q call=%q", tc.platform, turn, call, tc.turn, tc.call)
+		}
+	}
+	long := strings.Repeat("x", workspace.MaxHostIDLength+10)
+	if turn, _ := hostTraceIDs("claude", map[string]any{"prompt_id": long}); len(turn) != workspace.MaxHostIDLength {
+		t.Fatalf("host turn ID not bounded: %d", len(turn))
 	}
 }

@@ -67,7 +67,7 @@ func TestMCPToolTraces(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeSession(session)
-	call := func(name string, args map[string]any, turn string, meta mcp.Meta) {
+	call := func(name string, args map[string]any, hostSession, turn string, meta mcp.Meta) {
 		t.Helper()
 		if turn != "" {
 			key := scopeKey(t, dir)
@@ -77,7 +77,7 @@ func TestMCPToolTraces(t *testing.T) {
 				t.Fatal(err)
 			}
 			signed, err := workspace.SignToken(key, workspace.Claims{
-				Agent: "codex", Cwd: dir, SID: workspace.CodexTurnSID(key, "test-session", turn), Op: name, ArgsHash: hash,
+				Agent: "codex", Cwd: dir, SID: hostSession, Turn: turn, CallID: name + "@" + turn, Op: name, ArgsHash: hash,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -90,13 +90,15 @@ func TestMCPToolTraces(t *testing.T) {
 		}
 	}
 
-	call("discover_tools", map[string]any{"intent": "find github tool"}, "first", nil)
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "first", nil)
-	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "first", nil)
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "second", nil)
+	call("discover_tools", map[string]any{"intent": "find github tool"}, "session-a", "first", nil)
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-a", "first", nil)
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "session-a", "first", nil)
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-a", "second", nil)
+	// The same host turn ID in another session is a different turn.
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-b", "first", nil)
 
 	parent := "00-123456789012345678901234567890ab-1234567890123456-01"
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", mcp.Meta{"traceparent": parent})
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", "", mcp.Meta{"traceparent": parent})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/tools/github.list/schema", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +112,7 @@ func TestMCPToolTraces(t *testing.T) {
 	if direct.StatusCode != http.StatusOK {
 		t.Fatalf("REST schema returned %d", direct.StatusCode)
 	}
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", nil)
+	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", "", nil)
 
 	req, err = http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/events", nil)
 	if err != nil {
@@ -152,7 +154,7 @@ func TestMCPToolTraces(t *testing.T) {
 			invocation = snapshot
 		}
 	}
-	if len(groups) != 4 || groups[""]["schema"] != 1 || discovery.Group == "" ||
+	if len(groups) != 5 || groups[""]["schema"] != 1 || discovery.Group == "" ||
 		discovery.Group != invocation.Group || groups[discovery.Group]["schema"] != 1 {
 		t.Fatalf("incorrect request correlation: %v", groups)
 	}
@@ -160,6 +162,9 @@ func TestMCPToolTraces(t *testing.T) {
 		return step.Name == "routing.score_tools" && step.ParentID == discovery.Root.ID && step.Attributes["gen_ai.usage.input_tokens"] == float64(123)
 	}) {
 		t.Fatalf("missing scoring span with usage: %+v", discovery)
+	}
+	if invocation.Root.Attributes["gen_ai.tool.call.id"] != "invoke_tool@first" || invocation.Root.Attributes["gateway.agent"] != "codex" {
+		t.Fatalf("missing host call attributes: %+v", invocation.Root)
 	}
 	if len(invocation.Steps) != 1 || invocation.Steps[0].Name != "upstream.call" || invocation.Steps[0].ParentID != invocation.Root.ID {
 		t.Fatalf("missing upstream span: %+v", invocation)

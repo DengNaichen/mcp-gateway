@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,23 +74,47 @@ type Request struct {
 
 type requestKey struct{}
 
-func (r *Recorder) Start(ctx context.Context, name string, started time.Time, actor, turn string) (context.Context, *Request) {
-	request := &Request{}
-	parent := trace.SpanContextFromContext(ctx)
-	// Namespace external trace IDs by the authenticated identity, where present.
-	if turn != "" || parent.IsRemote() {
-		group := "turn:" + turn
-		if turn == "" {
-			group = "trace:" + parent.TraceID().String()
-		}
-		digest := sha256.Sum256([]byte(actor + "\x00" + group))
-		request.group = hex.EncodeToString(digest[:])
+// Correlation carries the host identifiers that tie a gateway request to the
+// agent turn that made it. Every field is optional.
+type Correlation struct {
+	Actor   string // authenticated gateway identity
+	Agent   string // host client, e.g. "claude"
+	Session string // host session or conversation
+	Turn    string // host user turn (one user message)
+	CallID  string // host tool call
+}
+
+// group keys requests of one turn. Host turn IDs come first; a remote W3C
+// trace context is the fallback. Keys are namespaced by identity, client and
+// session so IDs from different hosts or sessions never collide.
+func (c Correlation) group(parent trace.SpanContext) string {
+	var key string
+	switch {
+	case c.Turn != "":
+		key = strings.Join([]string{"turn", c.Actor, c.Agent, c.Session, c.Turn}, "\x00")
+	case parent.IsRemote():
+		key = strings.Join([]string{"trace", c.Actor, parent.TraceID().String()}, "\x00")
+	default:
+		return ""
+	}
+	digest := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(digest[:])
+}
+
+func (r *Recorder) Start(ctx context.Context, name string, started time.Time, c Correlation) (context.Context, *Request) {
+	request := &Request{group: c.group(trace.SpanContextFromContext(ctx))}
+	attributes := []attribute.KeyValue{attribute.String("gen_ai.tool.name", name)}
+	if c.Agent != "" {
+		attributes = append(attributes, attribute.String("gateway.agent", c.Agent))
+	}
+	if c.CallID != "" {
+		attributes = append(attributes, attribute.String("gen_ai.tool.call.id", c.CallID))
 	}
 	ctx = context.WithValue(ctx, requestKey{}, request)
 	ctx, request.span = r.provider.Tracer("mcp-gateway").Start(ctx, name,
 		trace.WithTimestamp(started),
 		trace.WithSpanKind(trace.SpanKindServer),
-		trace.WithAttributes(attribute.String("gen_ai.tool.name", name)),
+		trace.WithAttributes(attributes...),
 	)
 	return ctx, request
 }
@@ -139,8 +164,8 @@ func (processor *localSpans) OnEnd(span sdktrace.ReadOnlySpan) {
 	}
 	for _, field := range span.Attributes() {
 		switch string(field.Key) {
-		case "gateway.outcome", "gateway.candidates", "gateway.selected", "gateway.service", "gateway.protocol",
-			"gen_ai.tool.name", "gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens":
+		case "gateway.outcome", "gateway.candidates", "gateway.selected", "gateway.service", "gateway.protocol", "gateway.agent",
+			"gen_ai.tool.name", "gen_ai.tool.call.id", "gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens":
 			if step.Attributes == nil {
 				step.Attributes = make(map[string]any)
 			}

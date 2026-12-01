@@ -43,7 +43,17 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 
 OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，以及实际执行的路由阶段和上游调用。关联的请求在桌面「请求日志 → 调用追踪」中共享同一时间轴。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
 
-Codex 的插件 Hook 使用宿主提供的会话与轮次 ID 关联调用。客户端也可通过 MCP `params._meta.traceparent` 或 HTTP `traceparent` 传递 W3C 追踪上下文。缺少轮次和追踪上下文的请求仍可在「请求事件」中查看。
+插件 Hook 把宿主提供的会话、轮次和工具调用 ID 签入作用域凭证，网关只信任验签后的值。一个轮次指一条用户消息及回答它时的全部工具调用。各客户端的来源字段：
+
+| 客户端 | 轮次 ID | 工具调用 ID |
+| --- | --- | --- |
+| Codex | `turn_id` | `tool_use_id` |
+| Claude Code | `prompt_id` | `tool_use_id` |
+| Cursor | `generation_id` | `tool_use_id` |
+| OpenCode、Pi | `gateway-hook sign --turn --call`（插件尚未传入） | 同左 |
+| Antigravity | 暂无文档化的轮次 ID | — |
+
+归组键由身份、客户端、会话和轮次 ID 共同决定，不同会话中相同的轮次 ID 不会被合并。没有轮次 ID 时，客户端可通过 MCP `params._meta.traceparent` 或 HTTP `traceparent` 传递 W3C 追踪上下文。两者都没有的请求仍可在「请求事件」中查看。
 
 设置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`（完整 traces 地址）或 `OTEL_EXPORTER_OTLP_ENDPOINT`（基址）可启用 OTLP/HTTP 导出。导出的 span 使用工具名、服务、模型、候选数量、状态、耗时和 Token 用量等结构化元数据。
 

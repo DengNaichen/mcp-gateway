@@ -10,7 +10,10 @@ import (
 )
 
 func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.Time, actor string) (context.Context, *tooltrace.Request) {
-	return g.tracer.Start(ctx, name, started, actor, scope.VerifiedTraceTurn(ctx))
+	host := scope.VerifiedTrace(ctx)
+	return g.tracer.Start(ctx, name, started, tooltrace.Correlation{
+		Actor: actor, Agent: host.Agent, Session: host.Session, Turn: host.Turn, CallID: host.CallID,
+	})
 }
 
 // RecordRejectedTool adds an activity event for a request rejected at the

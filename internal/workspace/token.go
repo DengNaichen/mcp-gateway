@@ -27,6 +27,8 @@ const (
 	TokenTTL       = 60 * time.Second
 	ScopeKeyLength = 32
 	ScopeKeyFile   = "scope.key"
+	// MaxHostIDLength bounds host-provided session, turn and tool call IDs.
+	MaxHostIDLength = 256
 )
 
 var (
@@ -83,9 +85,14 @@ type Claims struct {
 	Op             string `json:"op"`
 	ArgsHash       string `json:"args_hash"`
 	SID            string `json:"sid,omitempty"`
-	IAT            int64  `json:"iat"`
-	EXP            int64  `json:"exp"`
-	JTI            string `json:"jti"`
+	// Turn identifies the host agent's current user turn (one user message and
+	// every tool call made while answering it); CallID identifies the host's
+	// tool call. Both are opaque host identifiers used only to correlate traces.
+	Turn   string `json:"turn,omitempty"`
+	CallID string `json:"call_id,omitempty"`
+	IAT    int64  `json:"iat"`
+	EXP    int64  `json:"exp"`
+	JTI    string `json:"jti"`
 }
 
 type VerifyParams struct {
@@ -225,6 +232,9 @@ func validateTokenClaims(claims Claims, expected VerifyParams, now time.Time) er
 	}
 	if expected.ArgsHash != "" && subtleCompareStrings(claims.ArgsHash, expected.ArgsHash) != 1 {
 		return fmt.Errorf("%w: arguments hash mismatch", ErrTokenInvalid)
+	}
+	if len(claims.SID) > MaxHostIDLength || len(claims.Turn) > MaxHostIDLength || len(claims.CallID) > MaxHostIDLength {
+		return fmt.Errorf("%w: host identifier too long", ErrTokenInvalid)
 	}
 	if claims.JTI == "" || len(claims.JTI) > 128 {
 		return fmt.Errorf("%w: invalid jti", ErrTokenInvalid)

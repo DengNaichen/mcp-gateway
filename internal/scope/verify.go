@@ -66,18 +66,22 @@ type ResolvedRequestScope struct {
 }
 
 type requestScopeKey struct{}
-type traceTurnKey struct{}
+type traceKey struct{}
 
-func VerifiedTraceTurn(ctx context.Context) string {
-	turn, _ := ctx.Value(traceTurnKey{}).(string)
-	return turn
+// TraceIdentity is the host correlation carried by a verified scope token.
+type TraceIdentity struct {
+	Agent, Session, Turn, CallID string
 }
 
-func withVerifiedTraceTurn(ctx context.Context, claims workspace.Claims) context.Context {
-	if turn := claims.TraceTurn(); turn != "" {
-		return context.WithValue(ctx, traceTurnKey{}, turn)
-	}
-	return ctx
+// VerifiedTrace returns host correlation IDs only from a verified scope token,
+// so an unsigned request cannot join another agent's turn.
+func VerifiedTrace(ctx context.Context) TraceIdentity {
+	id, _ := ctx.Value(traceKey{}).(TraceIdentity)
+	return id
+}
+
+func withVerifiedTrace(ctx context.Context, claims workspace.Claims) context.Context {
+	return context.WithValue(ctx, traceKey{}, TraceIdentity{Agent: claims.Agent, Session: claims.SID, Turn: claims.Turn, CallID: claims.CallID})
 }
 
 type internalScopeBypassKey struct{}
@@ -154,7 +158,7 @@ func (g *Service) ResolveMCPToolCallScope(ctx context.Context, urlAgent, toolNam
 		return ctx, cleanArgs, scopeProblem(ErrForbidden, "scope_invalid", "上下文凭证已被重放消费")
 	}
 
-	ctx = withVerifiedTraceTurn(ctx, claims)
+	ctx = withVerifiedTrace(ctx, claims)
 	resolved, evalErr := g.evaluateVerifiedClaims(ctx, claims, now)
 	if evalErr != nil {
 		return ctx, cleanArgs, evalErr
@@ -227,7 +231,7 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 		if !g.jtiReplay.consume(claims.JTI, claims.EXP, now) {
 			return ctx, scopeProblem(ErrForbidden, "scope_invalid", "X-Gateway-Scope 凭证已被重放消费")
 		}
-		ctx = withVerifiedTraceTurn(ctx, claims)
+		ctx = withVerifiedTrace(ctx, claims)
 		resolved, err := g.evaluateVerifiedClaims(ctx, claims, now)
 		if err != nil {
 			return ctx, err
