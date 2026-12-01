@@ -7,7 +7,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github"],
+    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext"],
     cwd=root, text=True,
 )
 allowed = {
@@ -54,6 +54,7 @@ allowed.update({
     "gatewaylab/internal/clientconfig": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/i18n"},
     "gatewaylab/internal/clientplugin": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
     "gatewaylab/internal/clientplugin/github": set(),
+    "gatewaylab/internal/uitext": set(),
 })
 stdlib = set(subprocess.check_output(["go", "list", "std"], cwd=root, text=True).splitlines())
 decoder = json.JSONDecoder()
@@ -66,6 +67,9 @@ while output.strip():
     if package["ImportPath"] in {"gatewaylab/internal/routing", "gatewaylab/internal/policy"}:
         forbidden = {"database/sql", "net/http", "os", "log/slog", "sync", "sync/atomic"}
         assert not forbidden.intersection(package.get("Imports", [])), f'{package["ImportPath"]} must stay pure'
+    if package["ImportPath"] == "gatewaylab/internal/uitext":
+        external = set(package.get("Imports", [])) - stdlib
+        assert not external, f"uitext imports non-standard packages {sorted(external)}"
     if package["ImportPath"] == "gatewaylab/internal/policy":
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f"policy imports non-standard packages {sorted(external)}"
@@ -154,7 +158,7 @@ while output.strip():
         desktop_allowed = {
             "gatewaylab/internal/api", "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes",
             "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin",
-            "gatewaylab/internal/i18n",
+            "gatewaylab/internal/i18n", "gatewaylab/internal/uitext",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
 print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop uses the HTTP contract; sandbox is independent of upstream")
