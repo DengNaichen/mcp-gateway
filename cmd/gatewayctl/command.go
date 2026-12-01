@@ -53,6 +53,7 @@ var commands = map[string]string{
 	"events":      "list | show | follow",
 	"traces":      "list | show",
 	"maintenance": "status | run | show | artifact | cancel | publish | rollback",
+	"tui":         "Open the interactive terminal control plane: tui [-theme auto|dark|light] [-no-color]",
 }
 
 func printHelp(w io.Writer, globals *flag.FlagSet, group string) error {

@@ -23,7 +23,7 @@
 `-url` 优先于 `GATEWAY_URL`，两者均未设置时连接当前渠道的本机网关。所有联网命令均可显式指定 `-token VAR` 从环境变量读取令牌，或用 `-token -` 从 stdin 读取一行。令牌来源按命令选择：
 
 - Agent 命令 `list`、`search`、`schema`、`call`、`exec` 仅使用显式指定的令牌或 `GATEWAY_TOKEN`。两者均未提供时，请求不携带 bearer 令牌。
-- 管理命令（含状态查询、服务及凭据配置、作用域、审批和审计）依次使用显式令牌、`GATEWAY_TOKEN`、Dev 渠道的 `GATEWAY_DEV_ADMIN_TOKEN`、`GATEWAY_ADMIN_TOKEN`。管理员环境变量仅应注入管理进程，避免 Agent 直接调用管理命令取得审批者身份。
+- 管理命令（含状态查询、服务及凭据配置、作用域、审批和审计）与终端控制面 `tui` 依次使用显式令牌、`GATEWAY_TOKEN`、Dev 渠道的 `GATEWAY_DEV_ADMIN_TOKEN`、`GATEWAY_ADMIN_TOKEN`。管理员环境变量仅应注入管理进程，避免 Agent 直接调用管理命令取得审批者身份。
 
 ## 仓库隔离和凭据处理
 

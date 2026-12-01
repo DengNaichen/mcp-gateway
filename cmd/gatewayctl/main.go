@@ -73,17 +73,12 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		return runPluginCommand(argsLeft[1:], *endpoint, stdout)
 	}
 	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
-	token := defaultToken(group)
-	if *tokenSource != "" {
-		var err error
-		source := *tokenSource
-		if source == "-" {
-			source = ""
-		}
-		token, err = c.secret(source, false)
-		if err != nil {
-			return err
-		}
+	if group == "tui" {
+		return c.tui(argsLeft[1:], *tokenSource)
+	}
+	token, err := c.token(group, *tokenSource)
+	if err != nil {
+		return err
 	}
 	c.client = apiclient.New(*endpoint, apiclient.WithToken(token))
 	var runErr error
@@ -99,9 +94,22 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	return privateError(runErr, token)
 }
 
+// token resolves the bearer token from an explicit -token source (an
+// environment variable name, or - for one line of stdin) or the group's
+// default variables.
+func (c *command) token(group, source string) (string, error) {
+	switch source {
+	case "":
+		return defaultToken(group), nil
+	case "-":
+		source = ""
+	}
+	return c.secret(source, false)
+}
+
 func defaultToken(group string) string {
 	switch group {
-	case "status", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance":
+	case "status", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance", "tui":
 	default:
 		return os.Getenv("GATEWAY_TOKEN")
 	}
