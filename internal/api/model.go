@@ -47,10 +47,14 @@ func (g *server) registerModel(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		if !g.verifyModelConnection(r.Context(), w, domainProfile(in.ModelProfile), in.APIKey, in.ClearKey) {
+		if !in.SkipPing && !g.verifyModelConnection(r.Context(), w, domainProfile(in.ModelProfile), in.APIKey, in.ClearKey) {
 			return
 		}
-		saved, err := g.gw.SaveModelProfile(domainProfile(in.ModelProfile), in.APIKey, in.ClearKey)
+		save := g.gw.SaveModelProfile
+		if in.KeepActive {
+			save = g.gw.StoreModelProfile
+		}
+		saved, err := save(domainProfile(in.ModelProfile), in.APIKey, in.ClearKey)
 		if err != nil {
 			fail(w, err)
 			return

@@ -244,6 +244,14 @@ func (g *Gateway) SaveModelProfile(p model.ModelProfile, key string, clearKey bo
 	out, err := g.model.SaveModelProfile(p, key, clearKey)
 	return out, err
 }
+
+// StoreModelProfile saves a profile without changing which one is active.
+func (g *Gateway) StoreModelProfile(p model.ModelProfile, key string, clearKey bool) (model.ModelProfile, error) {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
+	out, err := g.model.StoreModelProfile(p, key, clearKey)
+	return out, err
+}
 func (g *Gateway) ActivateModelProfile(id string) (model.ModelProfile, error) {
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()

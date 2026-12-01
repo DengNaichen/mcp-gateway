@@ -238,7 +238,18 @@ func ValidateModelProfile(p ModelProfile) (Settings, error) {
 	return s, nil
 }
 
+// SaveModelProfile saves a profile and makes it the active one.
 func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (ModelProfile, error) {
+	return g.saveModelProfile(p, key, clearKey, true)
+}
+
+// StoreModelProfile saves a profile without changing which one is active.
+// Saving the profile that is already active still updates the active settings.
+func (g *Service) StoreModelProfile(p ModelProfile, key string, clearKey bool) (ModelProfile, error) {
+	return g.saveModelProfile(p, key, clearKey, false)
+}
+
+func (g *Service) saveModelProfile(p ModelProfile, key string, clearKey, activate bool) (ModelProfile, error) {
 	s, err := ValidateModelProfile(p)
 	if err != nil {
 		return ModelProfile{}, err
@@ -260,9 +271,14 @@ func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (M
 		})
 	}
 
+	// The saved profile drives the active settings when it becomes active
+	// or already is.
+	active := activate || idx >= 0 && g.profiles[idx].Active
 	next := slices.Clone(g.profiles)
-	for i := range next {
-		next[i].Active = false
+	if activate {
+		for i := range next {
+			next[i].Active = false
+		}
 	}
 
 	var savedID string
@@ -271,7 +287,7 @@ func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (M
 		next[idx].Model = p.Model
 		next[idx].MaxTools = p.MaxTools
 		next[idx].TimeoutSeconds = p.TimeoutSeconds
-		next[idx].Active = true
+		next[idx].Active = active
 		next[idx].UpdatedAt = now
 		savedID = next[idx].ID
 	} else {
@@ -280,9 +296,13 @@ func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (M
 			savedID = "mp-" + uuid.NewString()[:8]
 		}
 		p.ID = savedID
-		p.Active = true
+		p.Active = active
 		p.UpdatedAt = now
-		next = append([]ModelProfile{p}, next...)
+		if active {
+			next = append([]ModelProfile{p}, next...)
+		} else {
+			next = append(next, p)
+		}
 	}
 
 	changes := map[string]string{}
@@ -297,6 +317,9 @@ func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (M
 			if err := persistModelProfilesTx(tx, next); err != nil {
 				return err
 			}
+			if !active {
+				return nil
+			}
 			return persistSettingsTx(tx, s)
 		})
 	}); err != nil {
@@ -304,11 +327,13 @@ func (g *Service) SaveModelProfile(p ModelProfile, key string, clearKey bool) (M
 	}
 
 	g.profiles = next
-	g.settings = s
 	if clearKey || key != "" {
 		g.clearOverride(savedID)
 	}
-	g.apiKey = g.profileKey(savedID)
+	if active {
+		g.settings = s
+		g.apiKey = g.profileKey(savedID)
+	}
 
 	outIdx := slices.IndexFunc(g.profiles, func(item ModelProfile) bool { return item.ID == savedID })
 	out := g.profiles[outIdx]

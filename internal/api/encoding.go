@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 func respond(w http.ResponseWriter, status int, data any) {
@@ -22,13 +23,30 @@ func decodeRaw(w http.ResponseWriter, r *http.Request, out any) ([]byte, error) 
 }
 
 func decodeRawLimit(w http.ResponseWriter, r *http.Request, out any, limit int64) ([]byte, error) {
+	return decodeBody(w, r, out, limit, false)
+}
+
+// decodeStrict is decode for partial updates: a misspelled field is rejected
+// instead of being ignored, so it cannot silently leave a value unchanged.
+func decodeStrict(w http.ResponseWriter, r *http.Request, out any) error {
+	_, err := decodeBody(w, r, out, 1<<20, true)
+	return err
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, out any, limit int64, strict bool) ([]byte, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		return nil, problem(400, "请求过大或无法读取", err)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
+	if strict {
+		decoder.DisallowUnknownFields()
+	}
 	if err := decoder.Decode(out); err != nil {
+		if field, unknown := strings.CutPrefix(err.Error(), "json: unknown field "); strict && unknown {
+			return raw, invalid("请求包含未知字段 " + field)
+		}
 		return raw, problem(400, "请求不是有效的 JSON", err)
 	}
 	var extra any

@@ -62,16 +62,16 @@ func (g *Gateway) SaveServer(s registry.Server) error {
 }
 
 func (g *Gateway) saveServerCredentials(s registry.Server, values map[string]string) error {
-	_, err := g.saveServer(s, values)
+	_, err := g.saveServer(s, values, nil)
 	return err
 }
 
 // SaveServerDefinition returns the configuration with its resolved CLI pin.
 func (g *Gateway) SaveServerDefinition(s registry.Server) (registry.Server, error) {
-	return g.saveServer(s, nil)
+	return g.saveServer(s, nil, nil)
 }
 
-func (g *Gateway) saveServer(s registry.Server, values map[string]string) (registry.Server, error) {
+func (g *Gateway) saveServer(s registry.Server, values map[string]string, update *ServerPatch) (registry.Server, error) {
 	g.publicationConfigMu.Lock()
 	var join func()
 	defer func() {
@@ -81,6 +81,14 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string) (regis
 		}
 	}()
 	previous, _ := g.oauthServer(s.ID)
+	prune := true
+	if update != nil {
+		if previous.ID == "" {
+			return registry.Server{}, ServerNotFound()
+		}
+		s = update.apply(previous)
+		prune = update.Headers != nil || update.Env != nil
+	}
 	var tools []registry.Tool
 	if s.Kind == "cli" {
 		var err error
@@ -99,9 +107,11 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string) (regis
 		}
 		changes[prefix+name] = value
 	}
-	for _, key := range g.credentials.Prefix(prefix) {
-		if !slices.Contains(refs, strings.TrimPrefix(key, prefix)) {
-			changes[key] = ""
+	if prune {
+		for _, key := range g.credentials.Prefix(prefix) {
+			if !slices.Contains(refs, strings.TrimPrefix(key, prefix)) {
+				changes[key] = ""
+			}
 		}
 	}
 	if err := g.credentials.Update(changes, func() error { return g.registry.SaveServer(s, tools...) }); err != nil {
@@ -111,6 +121,61 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string) (regis
 		join = g.upstream.CancelOAuth(s.ID)
 	}
 	return s, nil
+}
+
+// ServerPatch replaces the fields that are set and keeps the rest.
+type ServerPatch struct {
+	Name          *string
+	Description   *string
+	Kind          *string
+	Endpoint      *string
+	Headers       *map[string]string
+	Enabled       *bool
+	Transport     *string
+	OAuth         *bool
+	Command       *string
+	CommandSHA256 *string
+	Args          *[]string
+	Env           *map[string]string
+	WorkDir       *string
+	RedactFields  *[]string
+	RedactEmails  *bool
+}
+
+func patch[T any](field *T, value *T) {
+	if value != nil {
+		*field = *value
+	}
+}
+
+func (p ServerPatch) apply(s registry.Server) registry.Server {
+	patch(&s.Name, p.Name)
+	patch(&s.Description, p.Description)
+	patch(&s.Kind, p.Kind)
+	patch(&s.Endpoint, p.Endpoint)
+	patch(&s.Headers, p.Headers)
+	patch(&s.Enabled, p.Enabled)
+	patch(&s.Transport, p.Transport)
+	patch(&s.OAuth, p.OAuth)
+	patch(&s.Command, p.Command)
+	patch(&s.CommandSHA256, p.CommandSHA256)
+	patch(&s.Args, p.Args)
+	patch(&s.Env, p.Env)
+	patch(&s.WorkDir, p.WorkDir)
+	patch(&s.RedactFields, p.RedactFields)
+	patch(&s.RedactEmails, p.RedactEmails)
+	return s
+}
+
+// PatchServer updates part of a server definition under the same lock and
+// validation as a full save, so a caller never has to send back fields it did
+// not mean to change.
+//
+// Saved credentials are pruned only when the patch replaces Headers or Env.
+// A patch that leaves both alone cannot change which credentials are
+// referenced, so it never deletes one.
+func (g *Gateway) PatchServer(id string, p ServerPatch) (registry.Server, error) {
+	return g.saveServer(registry.Server{ID: id}, nil, &p)
 }
 
 // SetServerCredentials updates only existing references, without returning values.

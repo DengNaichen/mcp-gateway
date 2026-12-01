@@ -63,3 +63,24 @@ func (c *Client) ListModelProfiles(ctx context.Context) (apitypes.ModelProfileLi
 	err := c.doJSON(ctx, http.MethodGet, "/model-profiles", nil, &out)
 	return out, err
 }
+
+// PatchServer calls PATCH /api/servers/{id}: only the fields set in patch
+// change. Leaving Headers and Env nil keeps them and every saved credential.
+func (c *Client) PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.Server, error) {
+	var out apitypes.Server
+	err := c.doJSON(ctx, http.MethodPatch, "/servers/"+url.PathEscape(id), patch, &out)
+	return out, err
+}
+
+// PatchTool calls PATCH /api/tools/{id}: only the fields set in patch change,
+// and no other tool of the source is touched.
+func (c *Client) PatchTool(ctx context.Context, id string, patch apitypes.PatchToolRequest) (apitypes.Tool, error) {
+	var out apitypes.Tool
+	err := c.doJSON(ctx, http.MethodPatch, "/tools/"+url.PathEscape(id), patch, &out)
+	return out, err
+}
+
+// DeleteTool calls DELETE /api/tools/{id}.
+func (c *Client) DeleteTool(ctx context.Context, id string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/tools/"+url.PathEscape(id), nil, nil)
+}
