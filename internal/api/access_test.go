@@ -244,7 +244,8 @@ func TestLocalAdminTokenManagementAndScope(t *testing.T) {
 		who := call("GET", "/api/auth/me", credential.header, credential.value, "")
 		var auth apitypes.AuthMe
 		if who.Code != 200 || json.Unmarshal(who.Body.Bytes(), &auth) != nil ||
-			auth.Authenticated != credential.authenticated || auth.Shared || auth.SecurityMode != apitypes.SecurityModeLocalGuardrail {
+			auth.Authenticated != credential.authenticated || auth.Shared || auth.SecurityMode != apitypes.SecurityModeLocalGuardrail ||
+			auth.Admin != credential.authenticated || !auth.LocalAdminRequired {
 			t.Fatalf("unexpected local identity response: %d %s", who.Code, who.Body)
 		}
 		want := http.StatusForbidden
@@ -367,4 +368,38 @@ func TestAccessMetadataDrivenRoutesAndMCPIdentity(t *testing.T) {
 	if len(events) == 0 || events[0].Kind != "agent" || events[0].Actor != "reader" {
 		t.Fatalf("expected agent tools/list event attributed to reader, got %+v", events)
 	}
+}
+
+// TestAuthMeReportsAdminAndLocalTokenRequirement: a client can tell an open
+// local gateway from one that needs the local admin token, and whether its own
+// credential grants management access, in both local and shared mode.
+func TestAuthMeReportsAdminAndLocalTokenRequirement(t *testing.T) {
+	me := func(t *testing.T, f *actorFixture, token string) apitypes.AuthMe {
+		t.Helper()
+		return decodeM1Response[apitypes.AuthMe](t, f.call(t, "GET", "/api/auth/me", token, ""), 200)
+	}
+	t.Run("open local mode", func(t *testing.T) {
+		got := me(t, newActorFixture(t, false), "")
+		if got.Authenticated || got.Shared || !got.Admin || got.LocalAdminRequired {
+			t.Fatalf("open local identity: %+v", got)
+		}
+	})
+	t.Run("local token mode", func(t *testing.T) {
+		f := newActorFixtureWithOptions(t, false, gateway.Options{LocalAdminToken: adminTestToken})
+		if got := me(t, f, ""); got.Authenticated || got.Admin || !got.LocalAdminRequired {
+			t.Fatalf("tokenless caller: %+v", got)
+		}
+		if got := me(t, f, adminTestToken); !got.Authenticated || !got.Admin || !got.LocalAdminRequired {
+			t.Fatalf("bearer admin: %+v", got)
+		}
+	})
+	t.Run("shared mode", func(t *testing.T) {
+		f := newActorFixture(t, true)
+		if got := me(t, f, adminTestToken); !got.Authenticated || !got.Shared || !got.Admin || got.LocalAdminRequired || got.Principal.ID != "owner" {
+			t.Fatalf("admin principal: %+v", got)
+		}
+		if got := me(t, f, observerTestToken); !got.Authenticated || !got.Shared || got.Admin || got.LocalAdminRequired || got.Principal.ID != "watcher" {
+			t.Fatalf("non-admin principal: %+v", got)
+		}
+	})
 }

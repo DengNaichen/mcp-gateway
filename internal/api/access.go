@@ -113,12 +113,18 @@ func (g *server) protectAccess(next http.Handler) http.Handler {
 func (g *server) registerAccess(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/me", func(w http.ResponseWriter, r *http.Request) {
 		principal, ok := access.PrincipalFrom(r.Context())
+		admin := ok && principal.Admin
+		if g.access == nil {
+			admin = g.localAdmin == nil || access.IsLocalAdmin(r.Context())
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		respond(w, 200, apitypes.AuthMe{
-			Authenticated: ok || access.IsLocalAdmin(r.Context()),
-			Shared:        g.access != nil,
-			SecurityMode:  g.securityMode(),
-			Principal:     wirePrincipal(principal),
+			Authenticated:      ok || access.IsLocalAdmin(r.Context()),
+			Shared:             g.access != nil,
+			SecurityMode:       g.securityMode(),
+			Principal:          wirePrincipal(principal),
+			Admin:              admin,
+			LocalAdminRequired: g.access == nil && g.localAdmin != nil,
 		})
 	})
 	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
