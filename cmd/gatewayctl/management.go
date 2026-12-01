@@ -131,6 +131,10 @@ func (c *command) manage(args []string) error {
 	switch group {
 	case "status", "auth", "server", "tool":
 		value, err = c.registry(a)
+	case "scope":
+		value, err = c.scope(a)
+	case "policy", "skill", "approval":
+		value, err = c.governance(a)
 	case "model":
 		value, err = c.model(a)
 	default:
