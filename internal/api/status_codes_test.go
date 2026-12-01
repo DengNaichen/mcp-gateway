@@ -1,8 +1,10 @@
 package api
 
 import (
+	"database/sql"
 	"fmt"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -145,6 +147,20 @@ func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
 		t.Fatalf("unreachable model: %d %+v settings=%+v", out.Code, e, settings())
 	}
 
+	// Values rejected before the connection test save nothing either, and
+	// keep the message that names the problem.
+	rejected := start.Settings
+	rejected.MaxTools = 0
+	e := decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, rejected))), 400)
+	if e.Code != "model_not_saved" || e.Error != "返回工具数需为 1–12" || settings() != start {
+		t.Fatalf("rejected settings: %+v settings=%+v", e, settings())
+	}
+	rejected = start.Settings
+	rejected.BaseURL = "not a url"
+	if e := decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, rejected))), 400); e.Code != "model_not_saved" || e.Error == "" || settings() != start {
+		t.Fatalf("rejected base URL: %+v settings=%+v", e, settings())
+	}
+
 	// The model answers, but with no enabled tool the routing check cannot
 	// pass: the settings are saved and the code says so.
 	if err := f.g.EnableTools("svc", nil); err != nil {
@@ -152,9 +168,33 @@ func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
 	}
 	saved := start.Settings
 	saved.MaxTools = start.MaxTools + 1
-	e := decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, saved))), 400)
+	e = decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, saved))), 400)
 	if e.Code != "model_saved_unverified" || e.Error != "配置已保存，模型路由尚未试通" || settings().MaxTools != saved.MaxTools {
 		t.Fatalf("saved but unverified: %+v settings=%+v", e, settings())
+	}
+}
+
+// The values are valid and the connection is unchanged, but the save itself
+// fails: nothing is saved, and the code says so.
+func TestSetupModelReportsAFailedSaveAsNotSaved(t *testing.T) {
+	f := newActorFixture(t, false)
+	start := decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200)
+	db, err := sql.Open("sqlite", filepath.Join(f.svcs.DataDir, "gateway.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TRIGGER fail_settings_update BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'inject failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	changed := start.Settings
+	changed.MaxTools = start.MaxTools + 1
+	e := decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, changed))), 500)
+	if e.Code != "model_not_saved" || e.Error == "" {
+		t.Fatalf("failed save: %+v", e)
+	}
+	if after := decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200); after != start {
+		t.Fatalf("a failed save changed the settings: %+v, want %+v", after, start)
 	}
 }
 

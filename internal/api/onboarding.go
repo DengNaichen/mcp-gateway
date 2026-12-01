@@ -73,19 +73,20 @@ func (g *server) registerSetup(mux *http.ServeMux) {
 		}
 		result, err := g.gw.SetupModel(r.Context(), domainSettings(input.Settings), input.APIKey, input.ClearKey, input.Intent)
 		if err != nil {
+			// model_saved_unverified is the only code saved settings report.
+			// Every other failure left the settings as they were, whether the
+			// values were rejected, the model did not answer or the save
+			// failed: it keeps the code that explains it (model_rate_limited,
+			// ...) and falls back to model_not_saved.
+			msg, detail, code := "", "", errorCode(err, "model_not_saved")
 			var setupErr *gateway.SetupModelError
 			if errors.As(err, &setupErr) {
-				// model_saved_unverified is the only code saved settings report.
-				// An unsaved failure keeps the provider code that explains it
-				// (model_rate_limited, ...) and falls back to model_not_saved.
-				msg, code := "模型连接测试失败，未保存配置", errorCode(setupErr.Err, "model_not_saved")
+				msg, detail = "模型连接测试失败，未保存配置", g.gw.ErrorDetail(setupErr.Err)
 				if setupErr.Saved {
 					msg, code = "配置已保存，模型路由尚未试通", "model_saved_unverified"
 				}
-				failWithCode(w, msg, g.gw.ErrorDetail(setupErr.Err), code, setupErr.Err)
-				return
 			}
-			fail(w, err)
+			failWithCode(w, msg, detail, code, err)
 			return
 		}
 		respond(w, 200, wireDiscoverResult(result))
