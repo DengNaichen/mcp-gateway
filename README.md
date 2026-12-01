@@ -241,6 +241,8 @@ gatewayctl server oauth complete my-service --session "$session_id" --stdin
 
 `server import-openapi` 输出导入的工具数和实际使用的 `endpoint`。远程文档的相对服务地址以文档 URL 为基准，省略 `servers` 时采用文档所在站点的根路径。本地文档需提供绝对服务地址或 `--base-url`。
 
+`gatewayctl tui` 在终端里打开交互式控制面（概览、上游服务、工具、仓库授权、调用追踪、审计、模型），适合通过 SSH 管理远程网关。网关地址和令牌来源与管理命令相同，`-url`、`-token` 作为全局参数放在 `tui` 之前；`tui` 自身可选 `-theme auto|dark|light`、`-no-color`。stdin 或 stdout 不是终端时直接退出。设计见 [cli_tui_design.md](prototypes/cli-tui/cli_tui_design.md)。
+
 `gatewayctl plugin` 与桌面端「连接客户端」共享 [`internal/clientplugin`](internal/clientplugin) 引擎（模板内嵌自 [`plugins/`](plugins)），支持为 **Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity** 6 个客户端管理官方插件与用户级 MCP 配置：
 
 ```sh
