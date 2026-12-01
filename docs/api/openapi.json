@@ -2936,6 +2936,41 @@
         ],
         "type": "object"
       },
+      "ServiceCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "etag": {
+            "type": "string"
+          },
+          "repo_id": {
+            "type": "string"
+          },
+          "repo_key": {
+            "type": "string"
+          },
+          "repo_name": {
+            "type": "string"
+          },
+          "scope_status": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "etag",
+          "scope_status",
+          "services"
+        ],
+        "type": "object"
+      },
       "ServiceGrant": {
         "additionalProperties": false,
         "properties": {
@@ -2959,6 +2994,34 @@
           "access",
           "server_id",
           "tool_ids"
+        ],
+        "type": "object"
+      },
+      "ServiceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "access_mode": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "access_mode",
+          "description",
+          "id",
+          "name",
+          "tool_count"
         ],
         "type": "object"
       },
@@ -3851,6 +3914,89 @@
           {}
         ],
         "summary": "Authorized services and tool summaries",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/services": {
+      "get": {
+        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "operationId": "get_catalog_services",
+        "parameters": [
+          {
+            "description": "Simulated identity in local mode; ignored when the caller is authenticated",
+            "in": "query",
+            "name": "actor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Administrator simulation repository key. An explicitly empty value selects the full repository view.",
+            "in": "query",
+            "name": "sim_scope",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Include demo services",
+            "in": "query",
+            "name": "include_demo",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Agent key identifying the calling client",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Signed repository scope token issued by the scope hook",
+            "in": "header",
+            "name": "X-Gateway-Scope",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceCatalog"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {}
+        ],
+        "summary": "Authorized service summaries with a change-detection etag",
         "tags": [
           "catalog"
         ]

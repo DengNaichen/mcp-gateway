@@ -107,6 +107,26 @@ type Catalog struct {
 	Tools   []Capability    `json:"tools"`
 }
 
+// ServiceSummary is one authorized service without its tool list.
+type ServiceSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	AccessMode  string `json:"access_mode"` // "rw" | "ro"
+	ToolCount   int    `json:"tool_count"`
+}
+
+// ServiceCatalog is returned by GET /api/catalog/services. ETag changes
+// whenever the repository scope or any service summary does.
+type ServiceCatalog struct {
+	RepoID      string           `json:"repo_id,omitempty"`
+	RepoKey     string           `json:"repo_key,omitempty"`
+	RepoName    string           `json:"repo_name,omitempty"`
+	ScopeStatus string           `json:"scope_status"`
+	ETag        string           `json:"etag"`
+	Services    []ServiceSummary `json:"services"`
+}
+
 // ImportOpenAPIRequest is sent to POST /api/servers/openapi. The server parses
 // Spec (OpenAPI 3.0/3.1 JSON or YAML) or, when Spec is empty, downloads SpecURL.
 type ImportOpenAPIRequest struct {

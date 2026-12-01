@@ -165,25 +165,38 @@ func parseAPIError(resp *http.Response, respBytes []byte) *APIError {
 	}
 }
 
+// direct returns a copy of c that does not follow redirects, so a request and
+// its scope header are never forwarded to a redirect target.
+func (c *Client) direct() *Client {
+	direct := *c
+	hc := *c.httpClient
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	direct.httpClient = &hc
+	return &direct
+}
+
 func (c *Client) doJSON(ctx context.Context, method, path string, body any, out any) error {
 	return c.doJSONWithScope(ctx, method, path, body, out, nil)
 }
 
 func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body any, out any, signScope func([]byte) (string, error)) error {
 	var bodyReader io.Reader
-	var scopeToken string
+	var raw []byte
 	if body != nil {
-		raw, err := json.Marshal(body)
+		var err error
+		raw, err = json.Marshal(body)
 		if err != nil {
 			return fmt.Errorf("encode request: %w", err)
 		}
-		if signScope != nil {
-			scopeToken, err = signScope(raw)
-			if err != nil {
-				return err
-			}
-		}
 		bodyReader = bytes.NewReader(raw)
+	}
+	var scopeToken string
+	if signScope != nil {
+		var err error
+		scopeToken, err = signScope(raw)
+		if err != nil {
+			return err
+		}
 	}
 	req, err := c.newRequest(ctx, method, path, bodyReader)
 	if err != nil {
@@ -459,6 +472,42 @@ func (c *Client) Catalog(ctx context.Context, actor string, includeDemo bool) (a
 	var out apitypes.Catalog
 	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
 	return out, err
+}
+
+// CatalogServices calls GET /api/catalog/services: the authorized services
+// without their tools, with an etag that changes when the summary does.
+func (c *Client) CatalogServices(ctx context.Context, actor string, includeDemo bool) (apitypes.ServiceCatalog, error) {
+	q := url.Values{}
+	if actor != "" {
+		q.Set("actor", actor)
+	}
+	var out apitypes.ServiceCatalog
+	err := c.doJSON(ctx, http.MethodGet, catalogServicesPath(q, includeDemo), nil, &out)
+	return out, err
+}
+
+// CatalogServicesWithScope is CatalogServices for a client hook: scopeToken is
+// sent as X-Gateway-Scope and agent names the client the token was signed for.
+// A scope token is single-use, so sign a new one for every call.
+func (c *Client) CatalogServicesWithScope(ctx context.Context, agent, scopeToken string, includeDemo bool) (apitypes.ServiceCatalog, error) {
+	q := url.Values{}
+	if agent != "" {
+		q.Set("agent", agent)
+	}
+	var out apitypes.ServiceCatalog
+	err := c.direct().doJSONWithScope(ctx, http.MethodGet, catalogServicesPath(q, includeDemo), nil, &out, func([]byte) (string, error) { return scopeToken, nil })
+	return out, err
+}
+
+func catalogServicesPath(q url.Values, includeDemo bool) string {
+	if includeDemo {
+		q.Set("include_demo", "true")
+	}
+	path := "/catalog/services"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	return path
 }
 
 func (c *Client) ToolSchema(ctx context.Context, toolID, actor string) (apitypes.ToolSchema, error) {
