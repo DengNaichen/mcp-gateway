@@ -188,12 +188,12 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		n, err := g.gw.ImportOpenAPI(r.Context(), domainServer(in.Server), []byte(in.Spec), in.SpecURL, in.OperationIDs)
+		result, err := g.gw.ImportOpenAPI(r.Context(), domainServer(in.Server), []byte(in.Spec), in.SpecURL, in.OperationIDs)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, apitypes.ImportOpenAPIResult{Imported: n})
+		respond(w, 200, apitypes.ImportOpenAPIResult{Imported: result.Imported, Endpoint: result.Endpoint})
 	})
 	mux.HandleFunc("PUT /api/tools", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.Tool

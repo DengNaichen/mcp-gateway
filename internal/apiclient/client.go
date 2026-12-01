@@ -567,11 +567,11 @@ func (c *Client) ToolSchemaScoped(ctx context.Context, toolID, actor string, sim
 // ImportOpenAPI asks the gateway to register server and the tools generated
 // from an OpenAPI 3.0/3.1 document: specBytes when given, otherwise the
 // document the gateway downloads from specURL.
-func (c *Client) ImportOpenAPI(ctx context.Context, server apitypes.Server, specBytes []byte, specURL string, operationIDs []string) (int, error) {
+func (c *Client) ImportOpenAPI(ctx context.Context, server apitypes.Server, specBytes []byte, specURL string, operationIDs []string) (apitypes.ImportOpenAPIResult, error) {
 	req := apitypes.ImportOpenAPIRequest{Server: server, Spec: string(specBytes), SpecURL: strings.TrimSpace(specURL), OperationIDs: operationIDs}
 	var out apitypes.ImportOpenAPIResult
 	err := c.doJSON(ctx, http.MethodPost, "/servers/openapi", req, &out)
-	return out.Imported, err
+	return out, err
 }
 
 func (c *Client) Maintenance(ctx context.Context) (apitypes.MaintenanceStatus, error) {

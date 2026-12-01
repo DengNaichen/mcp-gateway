@@ -25,7 +25,7 @@ func DocumentEndpoint(data []byte, source string) (string, error) {
 		}
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return "", invalid("cannot read OpenAPI servers; supply --base-url")
+		return "", invalid("cannot read OpenAPI servers. Supply an explicit base URL")
 	}
 	endpoint := "/"
 	if len(doc.Servers) > 0 {
@@ -36,11 +36,11 @@ func DocumentEndpoint(data []byte, source string) (string, error) {
 		}
 	}
 	if endpoint == "" || strings.ContainsAny(endpoint, "{}") {
-		return "", invalid("unresolved OpenAPI server URL; supply --base-url")
+		return "", invalid("unresolved OpenAPI server URL. Supply an explicit base URL")
 	}
 	ref, err := url.Parse(endpoint)
 	if err != nil {
-		return "", invalid("invalid OpenAPI server URL; supply --base-url")
+		return "", invalid("invalid OpenAPI server URL. Supply an explicit base URL")
 	}
 	if !ref.IsAbs() {
 		base, err := url.Parse(source)
