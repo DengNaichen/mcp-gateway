@@ -32,6 +32,22 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 			eligible = toolsOfServices(eligible, chosen)
 		}
 	}
+	threshold := opts.BM25Threshold
+	if threshold <= 0 {
+		threshold = DefaultBM25Threshold
+	}
+	if opts.BM25 && len(eligible) > threshold {
+		topK := opts.BM25TopK
+		if topK <= 0 {
+			topK = DefaultBM25TopK
+		}
+		finish := startBM25Stage(ctx, len(eligible), topK)
+		hits := RecallBM25(req, eligible, topK)
+		if len(hits) > 0 {
+			eligible = hits
+		}
+		finish(len(eligible), len(hits) == 0)
+	}
 	decision, usage, err := SelectTools(ctx, client, maxTools, req, eligible, opts)
 	if err != nil {
 		return result, err

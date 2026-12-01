@@ -26,3 +26,13 @@ func startRoutingCall(ctx context.Context, name string, candidates int) (context
 		span.End()
 	}
 }
+
+func startBM25Stage(ctx context.Context, candidates, topK int) func(int, bool) {
+	_, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/routing").Start(ctx, "routing.bm25",
+		trace.WithAttributes(attribute.Int("gateway.candidates", candidates), attribute.Int("gateway.bm25_top_k", topK)),
+	)
+	return func(selected int, fallback bool) {
+		span.SetAttributes(attribute.Int("gateway.selected", selected), attribute.Bool("gateway.bm25_fallback", fallback))
+		span.End()
+	}
+}

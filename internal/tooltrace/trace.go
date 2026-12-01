@@ -165,6 +165,7 @@ func (processor *localSpans) OnEnd(span sdktrace.ReadOnlySpan) {
 	for _, field := range span.Attributes() {
 		switch string(field.Key) {
 		case "gateway.outcome", "gateway.candidates", "gateway.selected", "gateway.service", "gateway.protocol", "gateway.agent",
+			"gateway.bm25_top_k", "gateway.bm25_fallback",
 			"gen_ai.tool.name", "gen_ai.tool.call.id", "gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens":
 			if step.Attributes == nil {
 				step.Attributes = make(map[string]any)

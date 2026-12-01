@@ -1,6 +1,6 @@
 # 工具路由策略
 
-状态：2026-11-14 实测定稿，默认启用。三步纯路由策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
+默认启用方案 A：先按服务限定范围，大候选集用 BM25F 召回，再由 Decisions 逐工具判断并精选。策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
 
 ## 1. 问题
 
@@ -8,7 +8,7 @@
 
 约束：
 
-- 意图常是中文，工具描述是英文，关键词检索对不上，已经删掉。
+- 意图常是中文，工具描述多为英文。调用方宜用简短的英文关键词或短语描述能力，目标工具使用中文描述时可直接用中文。
 - Decisions 的是非题彼此独立，一道题看不见另一道题，表达不了「这几个里选一个」。
 - 输入 token 按分钟限速，成本随候选数线性增长（约 0.2k token/工具）。
 - 分数对输入格式敏感，固定阈值不可靠。
@@ -24,6 +24,24 @@
 规则：概率 ≥ 0.5 的服务进入下一步，按概率排序最多 3 个；都不够 0.5 时取最高的一个，让下一步决定。只有一个服务时跳过；请求带 `services` 参数时也跳过，直接限定在指定服务内。
 
 效果：单次请求的候选数由最大的服务决定，而不是所有工具之和。在 83 道正例里从未丢掉正确服务。开销随服务数增长（14 个服务约 6k token），与工具数无关。
+
+### 服务筛选后的 BM25 召回（方案 A，`bm25`）
+
+[BM25 召回器](../internal/routing/bm25.go) 在本地处理已授权、已按服务限定的候选。候选数 **超过 30** 时，最多取 **30** 个正分工具送入第二步。30 个及以下直接进入 Decisions，因此 GitHub 的 28 个工具全部保留。
+
+| 匹配字段 | 权重 |
+| --- | ---: |
+| 工具名和工具 ID | 3.0 |
+| 标签 | 2.0 |
+| 服务 ID | 1.5 |
+| 描述 | 1.0 |
+| 输入 schema 属性名 | 0.35 |
+
+排序器对描述使用 Okapi BM25 长度归一化（`k1=1.2`、`b=0.75`），并对名称、标签、服务 ID 和 schema 属性名叠加按 IDF 加权的字段加分。意图与工具名或 ID 完全相同时优先，意图包含完整本地工具名的所有词时加分，其余按分数降序、ID 升序排列。分词支持标识符拆词（同时保留 `GitHub`、`PostgreSQL` 等驼峰/帕斯卡专有名词的拼接词形）、对称英文单复数归一，以及中日韩文字的单字和相邻双字。上下文只取前 512 个字符，独有词权重为 0.3；背景词过多时整体降权，且仅上下文命中不会压制回退。
+
+排序器最多读取两层、64 个不同的 `properties` 属性名，并解析本地 `$defs`/`definitions` 引用（不遍历 `items`/`allOf`/`anyOf`/`oneOf`）。默认只有 BM25 使用这些名字。旧实验把参数名放进模型摘要后，共用 `projectId` 等参数的工具也被判为相关，精度从 81% 降至 71%。Decisions 的是非题和精选题仍使用原有摘要，只有显式开启旧选项 `params` 才会加入顶层参数名。
+
+若跨语言或同义表达导致意图无区分性词法命中（包括零命中、仅命中所有候选共有的服务名如「列出我所有的 Vercel 项目」、仅上下文命中，或超过 Top-K 个候选在最高分完全平局），网关将本轮全部候选交给 Decisions。`routing.bm25` span 记录召回前后的数量（`gateway.candidates`、`gateway.selected`）、配置的 `gateway.bm25_top_k` 和 `gateway.bm25_fallback`。回退时该标志为 `true`，两个数量相等。
 
 ### 第二步：逐工具是非题
 
@@ -46,7 +64,7 @@
 
 ## 3. 数据
 
-默认配置，14 个服务、391 个工具，一次运行：
+下表是 2026-11-14 的历史基线：14 个服务、391 个工具，使用 `hierarchical,refine`，每组运行一次。方案 A 尚无对应的在线精度、召回率或 token 测量。
 
 | 评测 | 召回 | 精度 | no_match | token/次 |
 | --- | --- | --- | --- | --- |
@@ -60,7 +78,7 @@
 
 ## 4. 试过并否决的
 
-- 关键词检索、BM25：中文意图对不上英文描述。pi 用 BM25，但它的用户是主模型，查询词和描述同语言。
+- 仅靠关键词检索：中文意图对不上英文描述时会漏选。方案 A 将词法检索用于缩减大候选集，零命中时由 Decisions 处理。
 - 把参数名加进候选摘要：精度 81% → 71%。`projectId`、`teamId` 这类公共参数让查找类工具也显得相关。pi 的排序器读属性名是为了匹配查询词，是非题却把它当相关性证据。
 - 调阈值：噪声工具概率 53–86%，正确工具 71–99%，有重叠，没有一个阈值能分开。
 - 按名字前缀在服务内再分一层：Vercel 分出 68 组、43 组只有一个工具，噪声工具和正确工具大多不在同一组。
@@ -70,13 +88,13 @@
 
 - 请求：`intent`、`context`、可选 `services`（服务 ID 列表，限定范围并跳过第一步）。
 - 响应：`status` 为 `selected` / `needs_context` / `no_match`；`servers` 是第一步选中的服务；每个工具的 `reason` 写明第二步概率和第三步占比；`prompt_tokens` 是三步之和。
-- 开关：`GATEWAY_ROUTING` 不设即全开；`flat` 只留第二步；`hierarchical`、`refine` 单开。
+- 开关：`GATEWAY_ROUTING` 为空时默认启用 `hierarchical,bm25,refine`。显式列出需要的阶段即可组合或单开：`hierarchical,refine` 可用于关闭 BM25 的 A/B 对照，`bm25` 只在逐工具判断前做召回，`flat` 仅做逐工具判断。
 
 ## 6. 已知限制
 
 - 阈值（0.5 过线、占比 ≥ 胜者一半、0.9 覆盖线）在这 105 道题上定的，题目是读过工具列表后写的，没有在未见过的意图上验证。每种配置只跑过一次，模型本身是确定的。
 - 只测了 `gemini-decision-1`。OpenAI 的 Decisions 接口单次 100 题的上限未验证；若它不返回 choice 的概率分布，第三步退化为只返回胜者。
-- 最大的服务（Vercel 151）仍超过 100 题上限，超限模型需要分片，未实现。
+- BM25 有命中时，默认最多发送 30 道工具题。零命中回退或关闭 BM25 时，大服务（如 Vercel 151 个工具）仍可能超过模型单次题数上限。部分命中也可能丢掉仅在语义上相关的工具。
 - 服务数再增长时第一步开销线性上涨；几十个服务以上要在服务层之上再分一层，或改用 embedding 做召回。
 - 「包含标识符查找」这条规则会把 `list_projects` 带进来，精选压住了它，但规则本身没变。
 - 新接的 11 个服务用占位凭据导入，只能路由不能执行；Figma 未授权。
@@ -86,6 +104,6 @@
 | pi | 本网关 |
 | --- | --- |
 | 系统提示里列 MCP 服务器一行摘要，脚本可读服务器的工具名 | 第一步的服务摘要 |
-| `tool_search` 用 BM25 取 8 个，主模型从中挑 | 第二步取 8 个，第三步的 choice 题挑 |
-| 排序器读 schema 属性名 | 试过，否决 |
+| `tool_search` 用 BM25 取 8 个，主模型从中挑 | 大候选集先召回最多 30 个，Decisions 逐个判断后最多取 8 个交给 choice 题 |
+| 排序器读 schema 属性名 | BM25 低权重使用，默认模型摘要省略 |
 | 工具变更以补丁追加、保住缓存 | 不适用：每次 discover 独立 |

@@ -67,18 +67,19 @@ func TestRoutingCandidatesCarryParameterNamesOnlyWhenEnabled(t *testing.T) {
 }
 
 func TestLoadRoutingOptions(t *testing.T) {
-	o, err := ParseOptions("")
-	if err != nil || !o.Hierarchical || !o.Refine || o.Params {
-		t.Fatalf("default must be hierarchical with refine: options=%+v err=%v", o, err)
+	for value, want := range map[string]Options{
+		"":                         {Hierarchical: true, BM25: true, Refine: true},
+		"flat":                     {},
+		"hierarchical, params":     {Hierarchical: true, Params: true},
+		"hierarchical,refine":      {Hierarchical: true, Refine: true},
+		"bm25":                     {BM25: true},
+		"hierarchical,bm25,refine": {Hierarchical: true, BM25: true, Refine: true},
+	} {
+		if got, err := ParseOptions(value); err != nil || got != want {
+			t.Errorf("ParseOptions(%q) = %+v, %v; want %+v", value, got, err, want)
+		}
 	}
-	if o, err = ParseOptions("flat"); err != nil || o != (Options{}) {
-		t.Fatalf("flat must disable every stage: options=%+v err=%v", o, err)
-	}
-	o, err = ParseOptions("hierarchical, params")
-	if err != nil || !o.Hierarchical || !o.Params || o.Refine {
-		t.Fatalf("options=%+v err=%v", o, err)
-	}
-	if _, err := ParseOptions("bm25"); err == nil {
+	if _, err := ParseOptions("unknown"); err == nil {
 		t.Fatal("unknown option must be rejected")
 	}
 }

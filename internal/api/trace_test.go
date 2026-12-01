@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,8 @@ import (
 
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
+	"gatewaylab/internal/registry"
+	"gatewaylab/internal/routing"
 	"gatewaylab/internal/tooltrace"
 	"gatewaylab/internal/workspace"
 )
@@ -57,6 +60,25 @@ func TestMCPToolTraces(t *testing.T) {
 	}()
 	useKeywordModel(t, g, svcs)
 	registerMultiServiceUpstream(t, svcs.Registry)
+	// Give the selected service enough tools for discovery to record local recall.
+	if err := svcs.Registry.Update(func(r registry.Registry) (registry.Registry, error) {
+		for idx, tool := range r.Tools {
+			if tool.ID == "github.list" {
+				r.Tools[idx].Description = "Find a GitHub tool"
+				for i := range routing.DefaultBM25Threshold {
+					extra := tool
+					extra.Name = fmt.Sprintf("extra_%d", i)
+					extra.ID = "github." + extra.Name
+					extra.Description = "Extra GitHub operation"
+					r.Tools = append(r.Tools, extra)
+				}
+				break
+			}
+		}
+		return r, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	host := httptest.NewServer(Handler(g, svcs))
 	defer host.Close()
 
@@ -167,6 +189,13 @@ func TestMCPToolTraces(t *testing.T) {
 		return step.Name == "routing.score_tools" && step.ParentID == discovery.Root.ID && step.Attributes["gen_ai.usage.input_tokens"] == float64(123)
 	}) {
 		t.Fatalf("missing scoring span with usage: %+v", discovery)
+	}
+	if !slices.ContainsFunc(discovery.Steps, func(step tooltrace.Span) bool {
+		return step.Name == "routing.bm25" && step.ParentID == discovery.Root.ID &&
+			step.Attributes["gateway.bm25_top_k"] == float64(routing.DefaultBM25TopK) &&
+			step.Attributes["gateway.bm25_fallback"] == false
+	}) {
+		t.Fatalf("missing local BM25 trace attributes: %+v", discovery)
 	}
 	if invocation.Root.Attributes["gen_ai.tool.call.id"] != "invoke_tool@first" || invocation.Root.Attributes["gateway.agent"] != "codex" {
 		t.Fatalf("missing host call attributes: %+v", invocation.Root)
