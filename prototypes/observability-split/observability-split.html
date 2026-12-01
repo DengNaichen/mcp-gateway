@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Gateway — 调用追踪与审计日志拆分原型</title>
+  <style>
+    :root {
+      --bg-canvas: #ffffff; --bg-surface: #ffffff; --bg-sidebar: #f8fafc; --bg-subtle: #f7f9fc;
+      --bg-muted: #eef2f6; --bg-hover: #f3f6fa;
+      --ink-strong: #111827; --ink-body: #374151; --ink-muted: #6b7280; --ink-faint: #9ca3af;
+      --border: #e5e9f0; --divider: #edf1f6; --border-strong: #cbd5e1;
+      --accent: #635bff; --accent-soft: #f5f6ff; --accent-border: #d5d2ff;
+      --success: #15803d; --success-dot: #16a34a; --success-bg: #dcfce7;
+      --warning: #b45309; --warning-dot: #d97706; --warning-bg: #fef3c7;
+      --danger: #b91c1c; --danger-dot: #dc2626; --danger-bg: #fee2e2;
+      --shadow-control: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    html[data-theme="dark"] {
+      --bg-canvas: #1a1a1e; --bg-surface: #232327; --bg-sidebar: #1a1a1e; --bg-subtle: #1c1c20;
+      --bg-muted: #303037; --bg-hover: #2c2c33;
+      --ink-strong: #f4f4f5; --ink-body: #d4d4d8; --ink-muted: #a1a1aa; --ink-faint: #71717a;
+      --border: #303036; --divider: #2b2b31; --border-strong: #43434c;
+      --accent: #7a73ff; --accent-soft: #272546; --accent-border: #454185;
+      --success: #4ade80; --success-dot: #22c55e; --success-bg: #132b20;
+      --warning: #fbbf24; --warning-dot: #f59e0b; --warning-bg: #2c2211;
+      --danger: #f87171; --danger-dot: #ef4444; --danger-bg: #2e161a;
+      --shadow-control: 0 2px 6px rgba(0, 0, 0, 0.22);
+      --shadow-card: 0 3px 10px rgba(0, 0, 0, 0.16);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font-family: var(--sans); background: var(--bg-canvas); color: var(--ink-body); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+    button { font: inherit; }
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar { width: 228px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+    .traffic-lights { display: flex; gap: 7px; padding: 14px 16px 6px; }
+    .tl { width: 11px; height: 11px; border-radius: 50%; }
+    .tl.red { background: #ff5f57; } .tl.yellow { background: #febc2e; } .tl.green { background: #28c840; }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 10px 14px 12px; }
+    .brand-icon { width: 24px; height: 24px; border-radius: 6px; background: var(--ink-strong); color: var(--bg-canvas); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
+    .brand-name { font-size: 14px; font-weight: 600; color: var(--ink-strong); }
+    .nav { flex: 1; overflow-y: auto; padding: 4px 10px 16px; }
+    .nav-group-label { font-size: 11px; font-weight: 600; color: var(--ink-faint); padding: 12px 8px 4px; }
+    .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; border-radius: 7px; color: var(--ink-body); cursor: pointer; font-size: 13px; font-weight: 500; margin-bottom: 1px; user-select: none; border: 0; background: transparent; width: 100%; text-align: left; }
+    .nav-item:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .nav-item.active { background: var(--bg-surface); color: var(--ink-strong); font-weight: 600; box-shadow: var(--shadow-control); }
+    .nav-item.disabled { opacity: 0.45; cursor: default; }
+    .nav-item.disabled:hover { background: transparent; color: var(--ink-body); }
+    .nav-badge { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+    .nav-badge.danger { color: #fff; background: var(--danger-dot); padding: 1px 6px; border-radius: 999px; }
+
+    /* Main */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar { height: 46px; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .crumb { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .proto-switch { display: inline-flex; align-items: center; gap: 2px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 7px; padding: 2px; font-size: 11.5px; }
+    .proto-switch span { color: var(--ink-muted); padding: 0 6px; }
+    .proto-switch button { border: 0; background: transparent; color: var(--ink-muted); padding: 3px 8px; border-radius: 5px; cursor: pointer; font-size: 11.5px; }
+    .proto-switch button.active { background: var(--bg-surface); color: var(--ink-strong); box-shadow: var(--shadow-control); font-weight: 600; }
+    .content { flex: 1; overflow-y: auto; padding: 22px 28px 40px; }
+    .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    h1 { font-size: 20px; font-weight: 650; color: var(--ink-strong); margin: 0; letter-spacing: -0.01em; }
+
+    /* Controls */
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search { height: 30px; width: 230px; border: 1px solid var(--border); border-radius: 7px; padding: 0 10px; background: var(--bg-surface); color: var(--ink-strong); font-size: 12.5px; outline: none; }
+    .search:focus { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .seg { display: inline-flex; background: var(--bg-muted); border-radius: 7px; padding: 2px; }
+    .seg button { border: 0; background: transparent; color: var(--ink-muted); height: 26px; padding: 0 10px; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: 500; }
+    .seg button.active { background: var(--bg-surface); color: var(--ink-strong); box-shadow: var(--shadow-control); }
+    .btn { height: 30px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--ink-strong); border-radius: 7px; padding: 0 12px; cursor: pointer; font-size: 12.5px; font-weight: 500; box-shadow: var(--shadow-control); }
+    .btn:hover { background: var(--bg-hover); }
+    .btn.primary { background: var(--ink-strong); color: var(--bg-canvas); border-color: var(--ink-strong); }
+    .btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
+    .link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font-size: 12.5px; font-weight: 500; }
+    .link:hover { text-decoration: underline; }
+    .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-muted); cursor: pointer; user-select: none; }
+
+    /* Layout */
+    .split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); box-shadow: var(--shadow-card); min-width: 0; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--divider); font-size: 12.5px; font-weight: 600; color: var(--ink-strong); }
+    .panel-head .meta { font-weight: 500; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+    .list { max-height: calc(100vh - 210px); overflow-y: auto; }
+    .row { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--divider); background: transparent; text-align: left; padding: 11px 16px; cursor: pointer; color: inherit; }
+    .row:last-child { border-bottom: 0; }
+    .row:hover { background: var(--bg-hover); }
+    .row.selected { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+    .row-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .row-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 550; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-title.mono { font-family: var(--mono); font-size: 12.5px; font-weight: 500; }
+    .row-time { font-size: 11.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .row-sub { margin: 4px 0 0 14px; font-size: 12px; color: var(--ink-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .sep { color: var(--ink-faint); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--success-dot); }
+    .dot.warn { background: var(--warning-dot); } .dot.err { background: var(--danger-dot); } .dot.muted { background: var(--ink-faint); }
+    .tag { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .tag.err { color: var(--danger); background: var(--danger-bg); }
+    .tag.warn { color: var(--warning); background: var(--warning-bg); }
+    .tag.quiet { color: var(--ink-muted); background: var(--bg-muted); font-weight: 500; }
+    .verb { display: inline-block; min-width: 52px; font-size: 12px; color: var(--ink-muted); flex-shrink: 0; }
+    .group-label { padding: 14px 16px 6px; font-size: 11.5px; font-weight: 600; color: var(--ink-faint); border-bottom: 1px solid var(--divider); display: flex; justify-content: space-between; }
+
+    /* Detail */
+    .detail { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .detail-title { font-size: 16px; font-weight: 650; color: var(--ink-strong); line-height: 1.4; overflow-wrap: anywhere; }
+    .detail-meta { margin-top: 4px; font-size: 12.5px; color: var(--ink-muted); display: flex; gap: 6px; flex-wrap: wrap; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stat { background: var(--bg-subtle); border: 1px solid var(--divider); border-radius: 8px; padding: 10px 12px; }
+    .stat-k { font-size: 11.5px; color: var(--ink-muted); }
+    .stat-v { margin-top: 3px; font-size: 17px; font-weight: 650; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+    .stat-v.err { color: var(--danger); }
+    .stat-sub { font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
+    .section-label { font-size: 12px; font-weight: 600; color: var(--ink-strong); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+    .section-label .meta { font-weight: 500; color: var(--ink-faint); font-size: 11.5px; }
+
+    /* Variant A: steps */
+    .steps { list-style: none; margin: 0; padding: 0; position: relative; }
+    .step { position: relative; padding: 0 0 14px 30px; }
+    .step::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 1px; background: var(--divider); }
+    .step:last-child::before { display: none; }
+    .step-num { position: absolute; left: 0; top: 0; width: 21px; height: 21px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 650; background: var(--bg-muted); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+    .step-num.err { background: var(--danger-bg); color: var(--danger); }
+    .step-num.warn { background: var(--warning-bg); color: var(--warning); }
+    .step-num.ok { background: var(--success-bg); color: var(--success); }
+    .step-head { display: flex; align-items: center; gap: 8px; min-height: 21px; cursor: pointer; }
+    .step-verb { font-size: 13px; font-weight: 600; color: var(--ink-strong); flex-shrink: 0; }
+    .step-target { font-family: var(--mono); font-size: 12px; color: var(--ink-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .step-target.text { font-family: var(--sans); font-size: 12.5px; }
+    .step-ms { font-size: 11.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .step-result { margin-top: 3px; font-size: 12.5px; color: var(--ink-muted); }
+    .step-result.err { color: var(--danger); }
+    .step-result.warn { color: var(--warning); }
+    .step-gap { margin: 0 0 14px 30px; font-size: 11.5px; color: var(--ink-faint); }
+    .step-more { margin-top: 8px; background: var(--bg-subtle); border: 1px solid var(--divider); border-radius: 8px; padding: 8px 12px; }
+    .kv { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; font-size: 12px; padding: 3px 0; }
+    .kv-k { color: var(--ink-muted); }
+    .kv-v { color: var(--ink-strong); font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+    .phases { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .phase { font-size: 11.5px; color: var(--ink-muted); background: var(--bg-surface); border: 1px solid var(--divider); border-radius: 6px; padding: 2px 7px; font-variant-numeric: tabular-nums; }
+
+    /* Variant B: Sentry-style trace waterfall (tree + aligned bars) */
+    .wf-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; }
+    .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-muted); }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+    .wf { border: 1px solid var(--divider); border-radius: 8px; overflow: hidden; --name-col: 46%; }
+    .wf-ruler, .wf-row { display: grid; grid-template-columns: var(--name-col) minmax(0, 1fr); }
+    .wf-ruler { height: 26px; border-bottom: 1px solid var(--divider); background: var(--bg-subtle); font-size: 10.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+    .wf-ruler > div:first-child { display: flex; align-items: center; padding: 0 10px; border-right: 1px solid var(--divider); }
+    .wf-ticks { position: relative; }
+    .wf-ticks span { position: absolute; top: 7px; transform: translateX(-50%); white-space: nowrap; }
+    .wf-ticks span.first { transform: none; padding-left: 6px; }
+    .wf-ticks span.last { transform: translateX(-100%); padding-right: 6px; }
+    .wf-row { min-height: 30px; cursor: pointer; border-top: 1px solid transparent; }
+    .wf-row:hover { background: var(--bg-hover); }
+    .wf-row.selected { background: var(--accent-soft); }
+    .wf-row.gap { cursor: default; }
+    .wf-row.gap:hover { background: transparent; }
+    .wf-label { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 10px 0 calc(8px + var(--depth) * 18px); border-right: 1px solid var(--divider); position: relative; }
+    .wf-label::before { content: ""; display: var(--guide, none); position: absolute; left: calc(15px + (var(--depth) - 1) * 18px); top: 0; bottom: 0; border-left: 1px solid var(--border); }
+    .wf-toggle { width: 16px; height: 16px; border: 0; background: transparent; color: var(--ink-muted); cursor: pointer; padding: 0; font-size: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+    .wf-toggle:hover { background: var(--bg-muted); }
+    .wf-toggle-spacer { width: 16px; flex-shrink: 0; }
+    .wf-op { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--ink-strong); }
+    .wf-op.child { font-weight: 500; color: var(--ink-muted); }
+    .wf-desc { min-width: 0; font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wf-desc.mono { font-family: var(--mono); font-size: 11.5px; }
+    .wf-desc.err { color: var(--danger); } .wf-desc.warn { color: var(--warning); }
+    .wf-count { flex-shrink: 0; font-size: 10.5px; color: var(--ink-faint); background: var(--bg-muted); border-radius: 999px; padding: 0 6px; }
+    .wf-track { position: relative; background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), var(--divider) calc(25% - 1px), var(--divider) 25%); }
+    .wf-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 12px; min-width: 3px; border-radius: 3px; }
+    .wf-bar.child { height: 8px; opacity: 0.75; }
+    .wf-bar.op-discover { background: #8b85ff; } .wf-bar.op-schema { background: #94a3b8; } .wf-bar.op-invoke { background: #22a06b; } .wf-bar.op-upstream { background: #5cc29a; } .wf-bar.op-phase { background: #b9b5ff; }
+    .wf-bar.err { background: var(--danger-dot); } .wf-bar.warn { background: var(--warning-dot); }
+    .wf-bar.gap { height: 10px; background: repeating-linear-gradient(135deg, var(--border-strong) 0 3px, transparent 3px 6px); border: 1px solid var(--border); opacity: 0.8; }
+    .wf-dur { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .wf-dur.left { transform: translate(-100%, -50%); padding-right: 6px; }
+    .wf-gap-label { font-size: 11.5px; color: var(--ink-faint); font-style: italic; }
+    .wf-break { position: absolute; top: 0; bottom: 0; width: 6px; transform: translateX(-3px); background: repeating-linear-gradient(90deg, var(--bg-surface) 0 2px, var(--border-strong) 2px 3px); }
+    .drawer { margin-top: 12px; border: 1px solid var(--divider); border-radius: 8px; background: var(--bg-subtle); padding: 12px 14px; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+    .drawer-title { font-size: 13px; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+
+    /* Audit */
+    .inbox { border: 1px solid color-mix(in srgb, var(--warning-dot) 35%, var(--border)); background: color-mix(in srgb, var(--warning-bg) 45%, var(--bg-surface)); border-radius: 10px; margin-bottom: 16px; }
+    .inbox-head { padding: 10px 16px; font-size: 12.5px; font-weight: 600; color: var(--warning); border-bottom: 1px solid color-mix(in srgb, var(--warning-dot) 20%, var(--border)); }
+    .inbox-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+    .inbox-main { flex: 1; min-width: 0; }
+    .inbox-title { font-family: var(--mono); font-size: 12.5px; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .inbox-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+    .decision { font-size: 11.5px; font-weight: 600; }
+    .decision.deny { color: var(--danger); } .decision.approve { color: var(--warning); }
+    .raw { border: 1px solid var(--divider); border-radius: 8px; }
+    .raw summary { padding: 8px 12px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
+    .raw pre { margin: 0; padding: 10px 12px; border-top: 1px solid var(--divider); font-family: var(--mono); font-size: 11px; color: var(--ink-body); background: var(--bg-subtle); max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .alert { border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.5; }
+    .alert.err { background: var(--danger-bg); color: var(--danger); }
+    .alert.warn { background: var(--warning-bg); color: var(--warning); }
+    .empty { padding: 40px 16px; text-align: center; color: var(--ink-muted); font-size: 12.5px; }
+    .hint { font-size: 12px; color: var(--ink-faint); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="traffic-lights"><span class="tl red"></span><span class="tl yellow"></span><span class="tl green"></span></div>
+      <div class="brand"><div class="brand-icon">M</div><div class="brand-name">MCP Gateway Dev</div></div>
+      <nav class="nav" id="nav"></nav>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <div class="crumb" id="crumb"></div>
+        <div class="topbar-right">
+          <div class="proto-switch" id="variant-switch"><span>追踪详情</span><button type="button" data-variant="steps">A 步骤</button><button type="button" data-variant="waterfall">B 瀑布图</button></div>
+          <div class="proto-switch" id="theme-switch"><button type="button" data-theme="light">浅色</button><button type="button" data-theme="dark">深色</button></div>
+        </div>
+      </div>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <script>
+    // ---------------------------------------------------------------------
+    // Sample data. Every field maps to something the gateway records today
+    // (see observability_split_design.md「数据来源」): activity kind/status/
+    // title, audit columns, discover result (tools / question), and spans
+    // (routing.* with candidates, selected and tokens; upstream.call).
+    // Gateway does not store response bodies, argument values or the agent's
+    // replies, so none appear here. Times are ms from the turn's first request.
+    // phases: [span label, candidates in, selected out, ms, input tokens]
+    // ---------------------------------------------------------------------
+    const CLIENTS = { claude: "Claude Code", codex: "Codex", cursor: "Cursor" };
+    const VERBS = { discover: "找工具", schema: "查看参数", invoke: "执行" };
+
+    const TURNS = [
+      {
+        id: "t-release", client: "codex", repo: "mcp-gateway", time: "10:42",
+        steps: [
+          { id: "s1", kind: "discover", target: "查 MCP Gateway 最新正式发布", start: 0, ms: 920, status: "warn",
+            result: "需要补充上下文：任务可能涉及 GitHub、Sentry，请说明要操作哪个服务，或在 services 参数中指定。",
+            phases: [["筛选服务", 14, 2, 182, 5602], ["工具打分", 64, 3, 537, 6102], ["精选", 3, 0, 147, 712]],
+            facts: { 路由模型: "gemini-decision-1", 调用ID: "exec-84e696b0…cbe2" } },
+          { id: "s2", kind: "discover", target: "查 GitHub 上 mcp-gateway 的最新 release", start: 1480, ms: 1090, status: "ok",
+            result: "选出 1 个工具：github.get_latest_release",
+            phases: [["工具打分", 28, 2, 783, 5640], ["精选", 2, 1, 240, 598]],
+            facts: { 路由模型: "gemini-decision-1", 调用ID: "exec-6dcbc5ff…b6b9" } },
+          { id: "s3", kind: "schema", target: "github.get_latest_release", start: 2670, ms: 28, status: "ok", result: "成功",
+            facts: { 调用ID: "exec-b8dd6611…9448" } },
+          { id: "s4", kind: "invoke", target: "github.get_latest_release", start: 2940, ms: 480, status: "ok", result: "成功",
+            upstream: { name: "github · MCP", offset: 14, ms: 454 },
+            facts: { 服务: "github · MCP", 决策: "已放行", 调用ID: "exec-0c41…77a2" } }
+        ]
+      },
+      {
+        id: "t-incidents", client: "claude", repo: "mcp-gateway", time: "10:36",
+        steps: [
+          { id: "s1", kind: "invoke", target: "observability.list_incidents", start: 0, ms: 12, status: "err",
+            result: "参数无效（Invalid tool arguments），请求没有发往上游",
+            facts: { 服务: "observability · MCP", 决策: "已放行", 调用ID: "toolu_01DuMXvNc5a2XzoSK1HGrpDi" } },
+          { id: "s2", kind: "schema", target: "observability.list_incidents", start: 2690, ms: 9, status: "ok", result: "成功",
+            facts: { 调用ID: "toolu_01Pti4fM57qF5SAAe3snbDJc" } }
+        ]
+      },
+      {
+        id: "t-services", client: "claude", repo: "mcp-gateway", time: "10:29",
+        steps: [
+          { id: "s1", kind: "schema", target: "catalog.list_services", start: 0, ms: 8, status: "ok", result: "成功",
+            facts: { 调用ID: "toolu_01V1gzqGfmrxFB85QAb76yWB" } },
+          { id: "s2", kind: "invoke", target: "catalog.list_services", start: 1520, ms: 31, status: "ok", result: "成功",
+            upstream: { name: "catalog · HTTP", offset: 6, ms: 22 },
+            facts: { 服务: "catalog · HTTP", 决策: "已放行", 调用ID: "toolu_01SgiNbm2gtWt6ePYxGbBQhT" } }
+        ]
+      },
+      {
+        id: "t-merge", client: "claude", repo: "mcp-gateway", time: "10:21",
+        steps: [
+          { id: "s1", kind: "invoke", target: "gh.pr.merge", start: 0, ms: 15, status: "warn", decision: "approve",
+            result: "等待审批（规则 pr-002：合并 PR 需人工确认）",
+            facts: { 服务: "gh · CLI", 决策: "需审批", 规则: "pr-002", 审批单: "apv-7f3a21" } }
+        ]
+      },
+      {
+        id: "t-diff", client: "codex", repo: "mcp-gateway", time: "10:12",
+        steps: [
+          { id: "s1", kind: "discover", target: "给本地未提交的改动生成摘要", start: 0, ms: 710, status: "warn",
+            result: "没有找到匹配的工具",
+            phases: [["筛选服务", 14, 1, 168, 5011], ["工具打分", 46, 0, 520, 8204]],
+            facts: { 路由模型: "gemini-decision-1" } }
+        ]
+      },
+      {
+        id: "t-long", client: "codex", repo: "checkout-service", time: "09:58",
+        steps: [
+          { id: "s1", kind: "discover", target: "查工作区里与 OAuth 回调失败相关、过去两周仍未关闭、并且包含浏览器重定向复现步骤和截图附件的任务，按最近更新时间排序", start: 0, ms: 860, status: "ok",
+            result: "选出 1 个工具：linear.search_issues", phases: [["筛选服务", 14, 1, 201, 5390], ["工具打分", 39, 1, 640, 8694]],
+            facts: { 路由模型: "gemini-decision-1" } },
+          { id: "s2", kind: "invoke", target: "linear.search_issues", start: 1180, ms: 599, status: "ok", result: "成功",
+            upstream: { name: "linear · MCP", offset: 18, ms: 568 }, facts: { 服务: "linear · MCP", 决策: "已放行" } }
+        ]
+      }
+    ];
+
+    const UNGROUPED = [
+      { id: "u1", client: "cursor", kind: "invoke", target: "catalog.list_services", time: "10:15:17", status: "ok" },
+      { id: "u2", client: "cursor", kind: "invoke", target: "catalog.get_service_owner", time: "10:14:13", status: "ok" },
+      { id: "u3", client: "cursor", kind: "schema", target: "catalog.list_services", time: "10:12:54", status: "ok" }
+    ];
+
+    const HANDSHAKES = [
+      { id: "h1", client: "claude", method: "initialize", time: "10:36:01" },
+      { id: "h2", client: "claude", method: "tools/list", time: "10:36:01" },
+      { id: "h3", client: "codex", method: "initialize", time: "10:42:02" },
+      { id: "h4", client: "codex", method: "tools/list", time: "10:42:02" }
+    ];
+
+    // ---------------------------------------------------------------------
+    // Derived views
+    // ---------------------------------------------------------------------
+    function turnTitle(t) {
+      const d = t.steps.find(s => s.kind === "discover");
+      if (d) return { text: d.target, mono: false };
+      return { text: VERBS[t.steps[0].kind] + " " + t.steps[0].target, mono: false };
+    }
+    function turnStats(t) {
+      const last = t.steps[t.steps.length - 1];
+      const total = last.start + last.ms;
+      const fails = t.steps.filter(s => s.status === "err").length;
+      const firstOk = t.steps.find(s => s.kind === "invoke" && s.status === "ok");
+      const pending = t.steps.some(s => s.decision === "approve" && s.status === "warn" && !s.resolved);
+      const noTool = t.steps.every(s => s.kind === "discover") && t.steps.some(s => s.status === "warn");
+      let state = "ok", label = "完成";
+      if (pending) { state = "warn"; label = "等待审批"; }
+      else if (noTool) { state = "warn"; label = "没找到工具"; }
+      else if (!firstOk) { state = "err"; label = "没有成功执行"; }
+      else if (fails) { state = "ok"; label = "完成（中途出错）"; }
+      return { total, fails, firstOk: firstOk ? firstOk.start + firstOk.ms : null, state, label, count: t.steps.length };
+    }
+    function fmtMs(ms) { return ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 2).replace(/\.?0+$/, "") + " s" : ms + " ms"; }
+
+    function auditEvents() {
+      const rows = [];
+      TURNS.forEach(t => t.steps.forEach(s => {
+        const [hh, mm] = t.time.split(":").map(Number);
+        const sec = Math.floor(s.start / 1000);
+        rows.push({ id: t.id + "/" + s.id, turnId: t.id, stepId: s.id, client: t.client, repo: t.repo, kind: s.kind, target: s.target, order: s.start,
+          status: s.status, result: s.result, decision: s.decision || "allow", facts: s.facts || {},
+          time: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(5 + sec).padStart(2, "0")}` });
+      }));
+      UNGROUPED.forEach(u => rows.push({ ...u, repo: "mcp-gateway", decision: "allow", result: u.status === "ok" ? "成功" : "失败", facts: {} }));
+      rows.push({ id: "deny-1", client: "cursor", repo: "checkout-service", kind: "invoke", target: "k8s.restart_deployment", status: "err",
+        decision: "deny", result: "已拦截：命中规则 pr-001（生产集群重启类写操作一律拦截）", facts: { 服务: "k8s · MCP", 规则: "pr-001" }, time: "09:41:20" });
+      return rows.sort(byNewest);
+    }
+    // Newest first; requests in the same second keep their order within the turn.
+    function byNewest(a, b) { return b.time.localeCompare(a.time) || (b.order || 0) - (a.order || 0); }
+
+    // ---------------------------------------------------------------------
+    // State + rendering
+    // ---------------------------------------------------------------------
+    const state = {
+      page: location.hash === "#audit" ? "audit" : "traces",
+      variant: "waterfall", theme: "light",
+      traceClient: "all", traceQuery: "", turnId: TURNS[0].id, openStep: null, collapsed: {}, compress: true,
+      auditQuery: "", auditDecision: "all", showHandshakes: false, eventId: null,
+      approvals: [{ id: "apv-7f3a21", turnId: "t-merge", target: "gh pr merge 482 -R DengNaichen/mcp-gateway --squash", who: "Claude Code · mcp-gateway", ttl: "4:32" }]
+    };
+
+    function esc(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+    function renderNav() {
+      const pend = state.approvals.length;
+      const item = (id, label, badge, disabled) => `<button type="button" class="nav-item ${state.page === id ? "active" : ""} ${disabled ? "disabled" : ""}" ${disabled ? "" : `data-page="${id}"`}><span>${label}</span>${badge || ""}</button>`;
+      document.getElementById("nav").innerHTML = `
+        <div class="nav-group-label">工作台</div>
+        ${item("", "概览", "", true)}${item("", "服务", "", true)}${item("", "工具目录", "", true)}${item("", "仓库绑定", "", true)}${item("", "连接客户端", "", true)}${item("", "访问与路由", "", true)}
+        <div class="nav-group-label">观测与调试</div>
+        ${item("traces", "调用追踪", "")}
+        ${item("audit", "审计日志", pend ? `<span class="nav-badge danger">${pend}</span>` : "")}
+        ${item("", "路由沙盒", "", true)}`;
+      document.getElementById("crumb").textContent = state.page === "traces" ? "调用追踪" : "审计日志";
+    }
+
+    function filteredTurns() {
+      const q = state.traceQuery.trim().toLowerCase();
+      return TURNS.filter(t => (state.traceClient === "all" || t.client === state.traceClient) &&
+        (!q || t.steps.some(s => s.target.toLowerCase().includes(q)) || CLIENTS[t.client].toLowerCase().includes(q)));
+    }
+
+    function renderTraces() {
+      const turns = filteredTurns();
+      const turn = turns.find(t => t.id === state.turnId) || turns[0];
+      if (turn) state.turnId = turn.id;
+      const ungrouped = UNGROUPED.filter(u => state.traceClient === "all" || u.client === state.traceClient);
+      return `
+        <div class="page-head">
+          <h1>调用追踪</h1>
+          <div class="toolbar">
+            <input class="search" id="trace-search" placeholder="搜索任务或工具…" value="${esc(state.traceQuery)}" />
+            <div class="seg">${[["all", "全部"], ["claude", "Claude Code"], ["codex", "Codex"], ["cursor", "Cursor"]].map(([k, l]) =>
+              `<button type="button" class="${state.traceClient === k ? "active" : ""}" data-trace-client="${k}">${l}</button>`).join("")}</div>
+          </div>
+        </div>
+        <div class="split">
+          <div class="panel">
+            <div class="panel-head"><span>Agent 回合</span><span class="meta">${turns.length}</span></div>
+            <div class="list">
+              ${turns.length ? turns.map(t => turnRow(t, turn)).join("") : `<div class="empty">没有匹配的回合</div>`}
+              ${ungrouped.length ? `
+                <div class="group-label"><span>未归入回合的调用</span><span>${ungrouped.length}</span></div>
+                <div class="row" style="cursor:default;">
+                  <div class="hint">这些客户端没有提供回合 ID（如 Cursor CLI），调用逐条记录在审计日志中。</div>
+                  <div style="margin-top:6px;"><button type="button" class="link" data-goto-audit-client="cursor">在审计日志中查看 →</button></div>
+                </div>` : ""}
+            </div>
+          </div>
+          <div class="panel">${turn ? turnDetail(turn) : `<div class="empty">选择一个回合</div>`}</div>
+        </div>`;
+    }
+
+    function turnRow(t, selected) {
+      const st = turnStats(t), title = turnTitle(t);
+      const tag = st.state === "err" ? `<span class="tag err">${st.label}</span>` : st.state === "warn" ? `<span class="tag warn">${st.label}</span>` : "";
+      return `<button type="button" class="row ${selected && t.id === selected.id ? "selected" : ""}" data-turn="${t.id}">
+        <div class="row-top"><span class="dot ${st.state === "ok" ? "" : st.state}"></span><span class="row-title">${esc(title.text)}</span><span class="row-time">${t.time}</span></div>
+        <div class="row-sub">${CLIENTS[t.client]}<span class="sep">·</span>${st.count} 步<span class="sep">·</span>${fmtMs(st.total)}${st.fails ? `<span class="sep">·</span><span style="color:var(--danger)">${st.fails} 次出错</span>` : ""}${tag}</div>
+      </button>`;
+    }
+
+    function turnDetail(t) {
+      const st = turnStats(t);
+      const counts = ["discover", "schema", "invoke"].map(k => t.steps.filter(s => s.kind === k).length);
+      return `<div class="detail">
+        <div>
+          <div class="detail-title">${esc(turnTitle(t).text)}</div>
+          <div class="detail-meta">${CLIENTS[t.client]}<span class="sep">·</span>${esc(t.repo)}<span class="sep">·</span>${t.time}</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-k">结果</div><div class="stat-v ${st.state === "err" ? "err" : ""}" style="font-size:14.5px;">${st.label}</div><div class="stat-sub">${st.count} 步</div></div>
+          <div class="stat"><div class="stat-k">到首次成功执行</div><div class="stat-v">${st.firstOk === null ? "—" : fmtMs(st.firstOk)}</div><div class="stat-sub">总计 ${fmtMs(st.total)}</div></div>
+          <div class="stat"><div class="stat-k">找工具 / 查看参数 / 执行</div><div class="stat-v">${counts.join(" / ")}</div><div class="stat-sub">${st.fails ? `${st.fails} 次出错` : "没有出错"}</div></div>
+        </div>
+        <div>
+          <div class="section-label"><span>经过</span><span class="meta">从网关收到第一个请求开始计时；「网关外」是两次请求之间的时间</span></div>
+          ${state.variant === "steps" ? stepsView(t) : waterfallView(t)}
+          ${turnEnding(t, st)}
+        </div>
+      </div>`;
+    }
+
+    // Only facts the gateway saw: it cannot see what the agent told the user.
+    function turnEnding(t, st) {
+      const pending = t.steps.find(s => s.decision === "approve" && s.status === "warn" && !s.resolved);
+      if (pending) return `<div class="alert warn" style="margin-top:4px;">审批单 ${esc(pending.facts.审批单)} 仍在等待处理。<button type="button" class="link" data-goto-event="${t.id}/${pending.id}">去处理 →</button></div>`;
+      if (st.state === "err") return `<div class="alert err" style="margin-top:4px;">这个回合里网关没有收到成功的执行请求。</div>`;
+      return "";
+    }
+
+    function stepsView(t) {
+      return `<ol class="steps">${t.steps.map((s, i) => {
+        const prev = t.steps[i - 1];
+        const gap = prev ? s.start - (prev.start + prev.ms) : 0;
+        const open = state.openStep === t.id + "/" + s.id;
+        const cls = s.status === "err" ? "err" : s.status === "warn" ? "warn" : "ok";
+        return `${gap >= 1000 ? `<li class="step-gap">网关外 ${fmtMs(gap)}</li>` : ""}
+          <li class="step">
+            <span class="step-num ${cls}">${i + 1}</span>
+            <div class="step-head" data-step="${t.id}/${s.id}">
+              <span class="step-verb">${VERBS[s.kind]}</span>
+              <span class="step-target ${s.kind === "discover" ? "text" : ""}">${esc(s.target)}</span>
+              <span class="step-ms">${fmtMs(s.ms)}</span>
+            </div>
+            <div class="step-result ${s.status === "err" ? "err" : s.status === "warn" ? "warn" : ""}">${esc(s.result)}</div>
+            ${open ? stepMore(t, s) : ""}
+          </li>`;
+      }).join("")}</ol>`;
+    }
+
+    function stepMore(t, s) {
+      const facts = Object.entries(s.facts || {});
+      return `<div class="step-more">
+        ${s.phases ? `<div class="kv"><span class="kv-k">路由过程</span><span><span class="phases">${s.phases.map(([n, a, b, ms]) => `<span class="phase">${n} ${a} → ${b} · ${fmtMs(ms)}</span>`).join("")}</span></span></div>
+          <div class="kv"><span class="kv-k">输入 Token</span><span class="kv-v">${s.phases.reduce((n, p) => n + p[4], 0).toLocaleString("en-US")}</span></div>` : ""}
+        ${facts.map(([k, v]) => `<div class="kv"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`).join("")}
+        <div style="margin-top:6px;"><button type="button" class="link" data-goto-event="${t.id}/${s.id}">在审计日志中查看这条请求 →</button></div>
+      </div>`;
+    }
+
+    // Rows of the trace tree: steps, their children (routing phases or the
+    // upstream call) and the agent's think time between steps.
+    function traceRows(t) {
+      const rows = [];
+      t.steps.forEach((s, i) => {
+        const prev = t.steps[i - 1];
+        const gapStart = prev ? prev.start + prev.ms : 0;
+        if (prev && s.start - gapStart >= 300) rows.push({ gap: true, start: gapStart, ms: s.start - gapStart, depth: 0 });
+        const key = t.id + "/" + s.id;
+        const children = [];
+        let at = s.start + 6;
+        (s.phases || []).forEach(([n, a, b, ms], j) => {
+          children.push({ key: key + "/p" + j, step: s, op: "phase", label: n, desc: `${a} → ${b}`, start: at, ms, depth: 1 });
+          at += ms + 4;
+        });
+        if (s.upstream) children.push({ key: key + "/up", step: s, op: "upstream", label: "上游调用", desc: s.upstream.name, start: s.start + s.upstream.offset, ms: s.upstream.ms, depth: 1 });
+        rows.push({ key, step: s, op: s.kind, label: VERBS[s.kind], desc: s.status === "ok" ? s.target : s.result, descMono: s.status === "ok" && s.kind !== "discover",
+          tone: s.status === "err" ? "err" : s.status === "warn" ? "warn" : "", start: s.start, ms: s.ms, depth: 0, children: children.length });
+        if (!state.collapsed[key]) rows.push(...children);
+      });
+      return rows;
+    }
+
+    // Time compression shrinks the agent's think time so gateway work stays
+    // readable; the ruler then marks each break instead of labelling a scale.
+    function timeScale(t) {
+      const last = t.steps[t.steps.length - 1];
+      const total = last.start + last.ms;
+      const gaps = traceRows(t).filter(r => r.gap);
+      // Shrink each think gap to a share of the gateway's own working time.
+      const active = t.steps.reduce((n, st) => n + st.ms, 0);
+      const cap = Math.max(active * 0.3, 1);
+      const cut = state.compress ? gaps.map(g => ({ start: g.start, ms: g.ms, saved: Math.max(0, g.ms - cap) })) : [];
+      const shown = total - cut.reduce((n, g) => n + g.saved, 0);
+      const x = ms => {
+        let v = ms;
+        for (const g of cut) {
+          if (ms >= g.start + g.ms) v -= g.saved;
+          else if (ms > g.start) v -= g.saved * (ms - g.start) / g.ms;
+        }
+        return v / shown * 100;
+      };
+      return { x, total, compressed: cut.some(g => g.saved > 0), breaks: cut.filter(g => g.saved > 0).map(g => x(g.start + g.ms / 2)) };
+    }
+
+    function waterfallView(t) {
+      const sc = timeScale(t);
+      const ticks = sc.compressed
+        ? `<span class="first" style="left:0">0</span><span class="last" style="left:100%">${fmtMs(sc.total)}</span>`
+        : [0, 0.25, 0.5, 0.75, 1].map((f, i, a) => `<span class="${i === 0 ? "first" : i === a.length - 1 ? "last" : ""}" style="left:${f * 100}%">${fmtMs(Math.round(sc.total * f))}</span>`).join("");
+      const rows = traceRows(t).map(r => {
+        const left = sc.x(r.start), width = Math.max(sc.x(r.start + r.ms) - left, 0.4);
+        // Duration label: after the bar, else before it, else inside its end.
+        const place = left + width < 78 ? "after" : left > 18 ? "before" : "inside";
+        const pos = place === "after" ? `left:${left + width}%;padding-left:6px;` : place === "before" ? `left:${left}%;` : `left:${left + width}%;`;
+        const dur = `<span class="wf-dur ${place === "after" ? "" : "left"}" style="${pos}">${fmtMs(Math.round(r.ms))}</span>`;
+        if (r.gap) {
+          return `<div class="wf-row gap"><div class="wf-label" style="--depth:0"><span class="wf-toggle-spacer"></span><span class="wf-gap-label">网关外</span></div>
+            <div class="wf-track"><div class="wf-bar gap" style="left:${left}%;width:${width}%"></div>${dur}</div></div>`;
+        }
+        const toggle = r.children ? `<button type="button" class="wf-toggle" data-collapse="${r.key}" aria-label="${state.collapsed[r.key] ? "展开" : "折叠"}">${state.collapsed[r.key] ? "▸" : "▾"}</button>` : `<span class="wf-toggle-spacer"></span>`;
+        const selected = !r.depth && state.openStep === r.key;
+        return `<div class="wf-row ${selected ? "selected" : ""}" data-step="${r.depth ? r.key.split("/").slice(0, 2).join("/") : r.key}">
+          <div class="wf-label" style="--depth:${r.depth};${r.depth ? "--guide:block;" : ""}">${r.depth ? `<span class="wf-toggle-spacer"></span>` : toggle}
+            <span class="wf-op ${r.depth ? "child" : ""}">${esc(r.label)}</span>
+            <span class="wf-desc ${r.descMono ? "mono" : ""} ${r.tone || ""}">${esc(r.desc)}</span>
+            ${r.children && state.collapsed[r.key] ? `<span class="wf-count">${r.children}</span>` : ""}
+          </div>
+          <div class="wf-track"><div class="wf-bar op-${r.op} ${r.depth ? "child" : ""} ${r.tone || ""}" style="left:${left}%;width:${width}%"></div>${dur}</div>
+        </div>`;
+      }).join("");
+      const open = t.steps.find(s => state.openStep === t.id + "/" + s.id);
+      return `<div class="wf-tools">
+          <div class="legend"><span><i style="background:#8b85ff"></i>找工具</span><span><i style="background:#94a3b8"></i>查看参数</span><span><i style="background:#22a06b"></i>执行</span><span><i style="background:var(--danger-dot)"></i>出错</span></div>
+          <label class="check"><input type="checkbox" id="compress" ${state.compress ? "checked" : ""}/> 压缩网关外时间</label>
+        </div>
+        <div class="wf">
+          <div class="wf-ruler"><div>步骤</div><div class="wf-ticks">${ticks}${sc.breaks.map(b => `<span class="wf-break" style="left:${b}%"></span>`).join("")}</div></div>
+          ${rows}
+        </div>
+        ${open ? `<div class="drawer"><div class="drawer-head"><span class="drawer-title">${VERBS[open.kind]} · ${esc(open.target)}</span><span class="step-ms">${fmtMs(open.ms)} · 第 ${fmtMs(open.start)} 开始</span></div>
+          <div class="step-result ${open.status === "err" ? "err" : open.status === "warn" ? "warn" : ""}" style="margin:0 0 4px;">${esc(open.result)}</div>${stepMore(t, open)}</div>`
+          : `<div class="hint" style="margin-top:8px;">点击一行查看这一步的结果、参数和路由过程。</div>`}`;
+    }
+
+    function filteredAudit() {
+      const q = state.auditQuery.trim().toLowerCase();
+      let rows = auditEvents();
+      if (state.showHandshakes) rows = rows.concat(HANDSHAKES.map(h => ({ id: h.id, client: h.client, kind: "handshake", target: h.method, status: "ok", decision: "allow", result: "协议握手", facts: {}, time: h.time, repo: "" }))).sort(byNewest);
+      return rows.filter(r => (state.auditDecision === "all" || r.decision === state.auditDecision) &&
+        (!q || [r.target, r.result, CLIENTS[r.client], r.repo].join(" ").toLowerCase().includes(q)));
+    }
+
+    function renderAudit() {
+      const rows = filteredAudit();
+      const ev = rows.find(r => r.id === state.eventId) || rows[0];
+      if (ev) state.eventId = ev.id;
+      return `
+        <div class="page-head">
+          <h1>审计日志</h1>
+          <div class="toolbar">
+            <input class="search" id="audit-search" placeholder="搜索工具、命令或结果…" value="${esc(state.auditQuery)}" />
+            <div class="seg">${[["all", "全部"], ["allow", "已放行"], ["approve", "需审批"], ["deny", "已拦截"]].map(([k, l]) =>
+              `<button type="button" class="${state.auditDecision === k ? "active" : ""}" data-decision="${k}">${l}</button>`).join("")}</div>
+            <label class="check"><input type="checkbox" id="handshakes" ${state.showHandshakes ? "checked" : ""}/> 显示连接握手</label>
+          </div>
+        </div>
+        ${state.approvals.length ? `<div class="inbox"><div class="inbox-head">${state.approvals.length} 个请求等待审批</div>
+          ${state.approvals.map(a => `<div class="inbox-row"><div class="inbox-main"><div class="inbox-title">${esc(a.target)}</div><div class="inbox-sub">${esc(a.who)} · 剩余 ${a.ttl}</div></div>
+            <button type="button" class="btn sm" data-deny="${a.id}">拒绝</button><button type="button" class="btn sm primary" data-approve="${a.id}">批准</button></div>`).join("")}</div>` : ""}
+        <div class="split">
+          <div class="panel">
+            <div class="panel-head"><span>请求</span><span class="meta">${rows.length}</span></div>
+            <div class="list">${rows.length ? rows.map(r => auditRow(r, ev)).join("") : `<div class="empty">没有匹配的请求</div>`}</div>
+          </div>
+          <div class="panel">${ev ? auditDetail(ev) : `<div class="empty">选择一条请求</div>`}</div>
+        </div>`;
+    }
+
+    function auditRow(r, selected) {
+      const dot = r.decision === "deny" || r.status === "err" ? "err" : r.status === "warn" ? "warn" : r.kind === "handshake" ? "muted" : "";
+      const dec = r.decision === "deny" ? `<span class="decision deny">已拦截</span>` : r.decision === "approve" ? `<span class="decision approve">需审批</span>` : "";
+      return `<button type="button" class="row ${selected && r.id === selected.id ? "selected" : ""}" data-event="${r.id}">
+        <div class="row-top"><span class="dot ${dot}"></span><span class="verb">${r.kind === "handshake" ? "握手" : VERBS[r.kind]}</span><span class="row-title ${r.kind === "discover" ? "" : "mono"}">${esc(r.target)}</span>${dec}<span class="row-time">${r.time}</span></div>
+        <div class="row-sub">${CLIENTS[r.client]}${r.repo ? `<span class="sep">·</span>${esc(r.repo)}` : ""}</div>
+      </button>`;
+    }
+
+    function auditDetail(r) {
+      const facts = Object.entries(r.facts || {});
+      const raw = { id: r.id, kind: r.kind, client: r.client, repo: r.repo, target: r.target, decision: r.decision, status: r.status, time: "2026-12-01T" + r.time + "Z", ...(r.turnId ? { trace: { turn: r.turnId, step: r.stepId } } : {}) };
+      const tone = r.decision === "deny" || r.status === "err" ? "err" : r.status === "warn" ? "warn" : "";
+      return `<div class="detail">
+        <div>
+          <div class="detail-title" style="font-family:${r.kind === "discover" ? "var(--sans)" : "var(--mono)"};font-size:${r.kind === "discover" ? 16 : 14.5}px;">${esc(r.target)}</div>
+          <div class="detail-meta">${r.kind === "handshake" ? "握手" : VERBS[r.kind]}<span class="sep">·</span>${CLIENTS[r.client]}${r.repo ? `<span class="sep">·</span>${esc(r.repo)}` : ""}<span class="sep">·</span>${r.time}</div>
+        </div>
+        ${tone ? `<div class="alert ${tone}">${esc(r.result)}</div>` : `<div style="font-size:13px;color:var(--ink-body);">${esc(r.result)}</div>`}
+        <div>
+          <div class="kv"><span class="kv-k">决策</span><span class="kv-v">${{ allow: "已放行", approve: "需审批", deny: "已拦截" }[r.decision]}</span></div>
+          ${facts.map(([k, v]) => `<div class="kv"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`).join("")}
+          <div class="kv"><span class="kv-k">所属回合</span><span>${r.turnId ? `<button type="button" class="link" data-goto-turn="${r.turnId}/${r.stepId}">在调用追踪中查看 →</button>` : `<span style="font-size:12px;color:var(--ink-faint)">${r.kind === "handshake" ? "—" : "客户端未提供回合 ID"}</span>`}</span></div>
+        </div>
+        <details class="raw"><summary>原始事件</summary><pre>${esc(JSON.stringify(raw, null, 2))}</pre></details>
+      </div>`;
+    }
+
+    function render() {
+      document.documentElement.dataset.theme = state.theme;
+      renderNav();
+      document.getElementById("content").innerHTML = state.page === "traces" ? renderTraces() : renderAudit();
+      document.querySelectorAll("#variant-switch button").forEach(b => b.classList.toggle("active", b.dataset.variant === state.variant));
+      document.querySelectorAll("#theme-switch button").forEach(b => b.classList.toggle("active", b.dataset.theme === state.theme));
+      document.getElementById("variant-switch").style.visibility = state.page === "traces" ? "visible" : "hidden";
+    }
+
+    // Event delegation keeps the markup free of inline handlers.
+    document.addEventListener("click", e => {
+      const el = e.target.closest("button, .step-head, .wf-row");
+      if (!el) return;
+      const d = el.dataset;
+      if (d.collapse) { state.collapsed[d.collapse] = !state.collapsed[d.collapse]; }
+      else if (d.page) { state.page = d.page; }
+      else if (d.variant) { state.variant = d.variant; }
+      else if (d.theme) { state.theme = d.theme; }
+      else if (d.traceClient) { state.traceClient = d.traceClient; }
+      else if (d.turn) { state.turnId = d.turn; state.openStep = null; }
+      else if (d.step) { state.openStep = state.openStep === d.step ? null : d.step; }
+      else if (d.decision) { state.auditDecision = d.decision; }
+      else if (d.event) { state.eventId = d.event; }
+      else if (d.gotoEvent) { state.page = "audit"; state.auditDecision = "all"; state.auditQuery = ""; state.eventId = d.gotoEvent; }
+      else if (d.gotoTurn) { const [turn, step] = d.gotoTurn.split("/"); state.page = "traces"; state.traceClient = "all"; state.traceQuery = ""; state.turnId = turn; state.openStep = turn + "/" + step; }
+      else if (d.gotoAuditClient) { state.page = "audit"; state.auditDecision = "all"; state.auditQuery = CLIENTS[d.gotoAuditClient]; state.eventId = null; }
+      else if (d.approve || d.deny) {
+        const id = d.approve || d.deny;
+        state.approvals = state.approvals.filter(a => a.id !== id);
+        const step = TURNS.find(t => t.id === "t-merge").steps[0];
+        step.result = d.approve ? "已批准（你），等待 Agent 重新执行" : "已拒绝（你）";
+        step.facts.决策 = d.approve ? "需审批 · 已批准" : "需审批 · 已拒绝";
+        step.status = d.approve ? "warn" : "err";
+        step.resolved = true;
+      } else return;
+      render();
+    });
+    document.addEventListener("input", e => {
+      if (e.target.id === "trace-search") state.traceQuery = e.target.value;
+      else if (e.target.id === "audit-search") state.auditQuery = e.target.value;
+      else return;
+      const pos = e.target.selectionStart;
+      render();
+      const input = document.getElementById(e.target.id);
+      input.focus(); input.setSelectionRange(pos, pos);
+    });
+    document.addEventListener("change", e => {
+      if (e.target.id === "handshakes") state.showHandshakes = e.target.checked;
+      else if (e.target.id === "compress") state.compress = e.target.checked;
+      else return;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
