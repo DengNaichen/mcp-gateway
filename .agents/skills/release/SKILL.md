@@ -16,6 +16,7 @@ description: "管理 mcp-gateway 的版本升级、tag 打标、GitHub Actions �
   2. 当前 `HEAD` 必须严格指向 `refs/tags/v<version>`。
   3. GitHub 上 `v<version>` 必须不存在或仍为 `draft`；**已正式发布的版本禁止覆盖上传，必须升版**。无法查询 GitHub 状态时失败中止。
 - **凭据与敏感产物**：`.env.release`、`*.p12`、`*.cer`、`*.pem`、`*.key`、`mygo-update.key`、`*.dmg`、`build/` 均已忽略，严禁提交到仓库。
+- **默认升版策略**：除非用户明确要求升级大版本（`minor` / `major`），发版一律默认按 `patch` 末位 +1（例如 `0.3.2` -> `0.3.3`），无需额外猜测；仅在推送 `main` 或打 `v<version>` tag 前按目标版本号执行即可。
 - **执行确认**：推送 `main`、推送 `v<version>` tag 或本地 `--upload` 会影响远端发布状态，运行前须确认目标版本号与发布意图。
 
 ## 发版前检查
