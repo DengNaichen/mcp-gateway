@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestEventsFollow(t *testing.T) {
@@ -42,11 +44,13 @@ func TestEventsFollow(t *testing.T) {
 			}
 			fmt.Fprint(w, `{"items":[{"id":"b"},{"id":"c"}],"has_more":true,"next_cursor":"seq:3"}`)
 		case 4:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case 5:
 			if q.Get("after") != "seq:3" {
 				t.Error(q)
 			}
 			fmt.Fprint(w, `{"items":[{"id":"d"}],"next_cursor":"seq:4"}`)
-		case 5:
+		case 6:
 			if q.Get("after") != "seq:4" {
 				t.Error(q)
 			}
@@ -123,5 +127,56 @@ func TestMaintenanceAndEventFilters(t *testing.T) {
 				t.Fatalf("%s %v", out, err)
 			}
 		})
+	}
+}
+
+func TestEventsFollowRejectsBefore(t *testing.T) {
+	for _, args := range []string{"events follow --before c", "events list --before c --follow"} {
+		_, _, err := runHTTP(t, t.Context(), strings.Fields(args), "")
+		if err == nil || !strings.Contains(err.Error(), "--before") {
+			t.Fatalf("%s: %v", args, err)
+		}
+	}
+}
+
+func TestEventsFollowInterruptExitsZero(t *testing.T) {
+	ready := make(chan struct{})
+	host := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(ready)
+		<-r.Context().Done()
+	}))
+	defer host.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := gatewayctlSubprocess(t, ctx, []string{"-url", host.URL, "events", "follow"})
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ready:
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			t.Error(err)
+		}
+	case <-ctx.Done():
+		t.Error("follow failed to reach the gateway")
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("SIGINT exit: %v", err)
+	}
+}
+
+func TestTraceScanBounds(t *testing.T) {
+	missing := get("/events/turn", "{}")
+	missing.status = 404
+	gap := `{"items":[{"id":"other"}],"has_more":true,"next_cursor":"older"}`
+	match := `{"items":[{"id":"found","detail":{"trace":{"group":"turn"}}}],"has_more":true,"next_cursor":"gap"}`
+	out, note, err := runHTTP(t, t.Context(), strings.Fields("traces show turn"), "", missing,
+		get("/events/query?limit=100", gap), get("/events/query?before=older&limit=100", match), get("/events/query?before=gap&limit=100", gap))
+	if err != nil || note != "" || !strings.Contains(out, "found") {
+		t.Fatalf("scan through first gap and stop after match: %s %s %v", out, note, err)
+	}
+	out, note, err = runHTTP(t, t.Context(), strings.Fields("traces show turn --max-pages 1"), "", missing, get("/events/query?limit=100", match))
+	if err != nil || !strings.Contains(note, "--max-pages") || !strings.Contains(out, "found") {
+		t.Fatalf("capped scan: %s %s %v", out, note, err)
 	}
 }

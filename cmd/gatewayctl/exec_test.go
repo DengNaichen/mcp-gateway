@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -221,14 +222,20 @@ func TestGatewayctlRESTCommandsSignScope(t *testing.T) {
 	}
 }
 
-func execGatewayctl(t *testing.T, args []string) ([]byte, string, int) {
+func gatewayctlSubprocess(t *testing.T, ctx context.Context, args []string) *exec.Cmd {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestGatewayctlExecSubprocess$")
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestGatewayctlExecSubprocess$")
 	cmd.Env = append(os.Environ(), "GATEWAYCTL_EXEC_TEST_ARGS="+string(raw))
+	return cmd
+}
+
+func execGatewayctl(t *testing.T, args []string) ([]byte, string, int) {
+	t.Helper()
+	cmd := gatewayctlSubprocess(t, t.Context(), args)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

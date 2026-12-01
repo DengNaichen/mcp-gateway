@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"slices"
 	"syscall"
 	"time"
 
+	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )
 
@@ -44,6 +47,9 @@ func (c *command) events(a *action) (any, error) {
 		return nil, errors.New("--limit and --interval must be positive")
 	}
 	if *follow {
+		if a.provided("before") {
+			return nil, errors.New("--before cannot be combined with follow")
+		}
 		return nil, c.followEvents(f, *interval)
 	}
 	page, err := c.client.QueryEvents(c.ctx, f)
@@ -86,7 +92,7 @@ func (c *command) pollEvents(ctx context.Context, history apitypes.EventFilter, 
 	tail := history
 	tail.Before = ""
 	tail.After = "9999-12-31T23:59:59Z"
-	head, err := c.client.QueryEvents(ctx, tail)
+	head, err := c.followPage(ctx, tail, interval)
 	if err != nil {
 		return err
 	}
@@ -94,7 +100,7 @@ func (c *command) pollEvents(ctx context.Context, history apitypes.EventFilter, 
 		return errors.New("gateway did not return a follow cursor")
 	}
 	tail.After = head.NextCursor
-	page, err := c.client.QueryEvents(ctx, history)
+	page, err := c.followPage(ctx, history, interval)
 	if err != nil {
 		return err
 	}
@@ -107,7 +113,7 @@ func (c *command) pollEvents(ctx context.Context, history apitypes.EventFilter, 
 		overlap[e.ID] = true
 	}
 	for {
-		batch, err := c.client.QueryEvents(ctx, tail)
+		batch, err := c.followPage(ctx, tail, interval)
 		if err != nil {
 			return err
 		}
@@ -133,6 +139,33 @@ func (c *command) pollEvents(ctx context.Context, history apitypes.EventFilter, 
 		}
 	}
 }
+
+// Retry a transient failure at the same cursor before publishing any events.
+func (c *command) followPage(ctx context.Context, filter apitypes.EventFilter, interval time.Duration) (apitypes.EventPage, error) {
+	delay := min(interval, time.Second)
+	for attempt := 0; ; attempt++ {
+		page, err := c.client.QueryEvents(ctx, filter)
+		if err == nil || ctx.Err() != nil || attempt == 3 {
+			return page, err
+		}
+		var api *apiclient.APIError
+		var network net.Error
+		switch {
+		case errors.As(err, &api) && (api.Status == http.StatusTooManyRequests || api.Status >= 500 && api.Status <= 504):
+			delay = max(delay, api.RetryAfter)
+		case errors.As(err, &network):
+		default:
+			return page, err
+		}
+		select {
+		case <-ctx.Done():
+			return page, ctx.Err()
+		case <-time.After(delay):
+		}
+		delay = min(delay*2, 4*time.Second)
+	}
+}
+
 func (c *command) streamEvent(e apitypes.Event) error {
 	if c.tableMode() {
 		_, err := fmt.Fprintf(c.out, "%s  %-16s  %-12s  %-10s  %s\n", e.Time.Format(time.RFC3339), cell(e.ID), cell(e.Kind), cell(e.Status), cell(e.Title))
