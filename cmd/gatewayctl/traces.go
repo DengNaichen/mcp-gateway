@@ -72,10 +72,14 @@ func (t *turn) add(e traceEvent) {
 func (c *command) traces(a *action) (any, error) {
 	switch a.Name() {
 	case "traces show":
+		maxPages := a.Int("max-pages", 20, "Maximum history pages to scan")
 		if err := a.parse("<group-or-event-id>"); err != nil {
 			return nil, err
 		}
-		return c.showTrace(a.Arg(0))
+		if *maxPages <= 0 {
+			return nil, errors.New("--max-pages must be positive")
+		}
+		return c.showTrace(a.Arg(0), *maxPages)
 	case "traces list":
 		limit := a.Int("limit", 100, "Number of recent events to group (up to 500)")
 		q := a.String("q", "", "Filter recent events")
@@ -120,7 +124,7 @@ func (c *command) traces(a *action) (any, error) {
 	}
 }
 
-func (c *command) showTrace(id string) (any, error) {
+func (c *command) showTrace(id string, maxPages int) (any, error) {
 	group := id
 	event, err := c.client.GetEvent(c.ctx, id)
 	if err == nil {
@@ -139,7 +143,8 @@ func (c *command) showTrace(id string) (any, error) {
 	// retaining only members of this turn, including older pages.
 	var events []traceEvent
 	filter := apitypes.EventFilter{Limit: 100}
-	for {
+	for i := range maxPages {
+		previous := len(events)
 		page, err := c.client.QueryEvents(c.ctx, filter)
 		if err != nil {
 			return nil, err
@@ -150,7 +155,13 @@ func (c *command) showTrace(id string) (any, error) {
 				events = append(events, t)
 			}
 		}
-		if !page.HasMore {
+		if !page.HasMore || previous > 0 && len(events) == previous {
+			break
+		}
+		if i+1 == maxPages {
+			if _, err := fmt.Fprintln(c.errOut, "Reached --max-pages. Older trace events may be missing."); err != nil {
+				return nil, err
+			}
 			break
 		}
 		if page.NextCursor == "" || page.NextCursor == filter.Before {
@@ -158,8 +169,11 @@ func (c *command) showTrace(id string) (any, error) {
 		}
 		filter.Before = page.NextCursor
 	}
+	if event.ID != "" && !slices.ContainsFunc(events, func(t traceEvent) bool { return t.event.ID == event.ID }) {
+		events = append(events, readTrace(event))
+	}
 	if len(events) == 0 {
-		return nil, errors.New("trace group or event not found")
+		return nil, errors.New("trace group or event not found in scanned history")
 	}
 	slices.Reverse(events)
 	return c.traceTree(group, events)
