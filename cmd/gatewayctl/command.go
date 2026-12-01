@@ -28,6 +28,9 @@ type command struct {
 }
 
 var commands = map[string]string{
+	"status": "Runtime health, authorization, readiness and approvals", "auth": "status",
+	"server": "list | show | add | save | import-openapi | enable | disable | patch | sync | rm | cred list/set/unset | oauth login/clear",
+	"tool":   "list | enable | disable | set | rm", "model": "status | list | ping | add | set | use | rm",
 	"list": "list", "search": "search <intent>", "schema": "schema <tool_id>", "call": "call <tool_id>", "exec": "exec [flags] [--] <gh arguments>",
 	"plugin": "status | check | install | update | remove | verify-prompt",
 }
@@ -61,8 +64,6 @@ func printHelp(w io.Writer, globals *flag.FlagSet, group string) error {
 	globals.PrintDefaults()
 	return nil
 }
-
-func (c *command) manage(_ []string) error { return errors.New("unknown command (see --help)") }
 
 var envName = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -131,8 +132,11 @@ func (c *command) agentOutput(v any) error {
 	return writePrettyValueJSON(c.out, v)
 }
 
+func (c *command) tableMode() bool {
+	return c.format == "table" || c.format == "auto" && terminal(c.out)
+}
 func (c *command) render(v any) error {
-	if c.format == "json" || c.format == "auto" && !terminal(c.out) {
+	if !c.tableMode() {
 		return writePrettyValueJSON(c.out, v)
 	}
 	b, err := json.Marshal(v)
