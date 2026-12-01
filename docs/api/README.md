@@ -45,11 +45,13 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 | `DELETE /api/tools/{id}` | 删除单个工具 |
 
 - 新增的列表响应统一为 `{"items": [...]}`。已有的列表路由保持原有形状。
-- `PATCH` 请求体中省略或为 `null` 的字段保持原值，出现的字段整体替换，空 map 或空数组表示清空。`PATCH /api/servers/{id}` 省略 `headers` 和 `env` 时保留它们引用的已保存凭据，只有替换后不再被引用的凭据才会删除。
+- `PATCH` 请求体必须是一个 JSON 对象，字段名区分大小写，未知字段返回 `400`。省略或为 `null` 的字段保持原值，出现的字段整体替换，空 map 或空数组表示清空。`PATCH /api/servers/{id}` 省略 `headers` 和 `env` 时保留它们引用的已保存凭据，只有替换后不再被引用的凭据才会删除。
+- 服务、工具、模型设置和模型配置的读取接口返回 `Cache-Control: no-store`。
+- `PUT /api/model-profiles` 带 `id` 时只保存该 ID 的配置，ID 不存在则新建。不带 `id` 时更新地址和模型相同的配置。
 - 受控 CLI 服务的工具只能通过 `PATCH` 修改 `enabled`，不能单独删除，否则返回 `400 cli_tool_protected`。
-- 服务、工具、审批单和事件的 ID 不存在时返回 `404`，`code` 分别为 `server_not_found`、`tool_not_found`、`approval_not_found` 和 `event_not_found`。
-- `GET /api/events/query` 的 `after` 接受 RFC3339Nano 时间戳或 `时间|事件ID` 游标，只返回更新的事件，按时间正序排列，并且总是返回 `next_cursor`。持续跟随时把上一页的 `next_cursor` 作为下一次的 `after`。
-- `POST /api/setup/source` 在服务已保存但连接未通时返回 `code: "source_saved_unverified"`。`POST /api/setup/model` 在设置已保存但路由未通时返回 `model_saved_unverified`；未保存时返回模型服务的错误码，没有错误码时返回 `model_not_saved`。
+- 以下管理接口在 ID 不存在时返回 `404` 和对应的 `code`：`/api/servers/{id}` 及其子路由返回 `server_not_found`，`PATCH` 和 `DELETE /api/tools/{id}` 返回 `tool_not_found`，`GET /api/approvals/{id}` 返回 `approval_not_found`，`GET /api/events/{id}` 返回 `event_not_found`。其他接口沿用各自的约定：对不存在的审批单执行 `approve` 或 `deny` 返回 `403 approval_invalid`，`POST /api/invoke` 调用不存在的工具返回不带 `code` 的 `404`。
+- `GET /api/events/query` 带 `after` 时按事件提交的先后顺序返回，并且总是返回 `next_cursor`。持续跟随时把上一页的 `next_cursor` 原样作为下一次的 `after`，此后提交的每个事件恰好返回一次，包括记录时间较早但提交较晚的事件。`after` 也接受 RFC3339Nano 时间戳或 `时间|事件ID` 游标作为起点，从第一条时间更晚的事件开始跟随。跟随返回的 `next_cursor` 是提交位置（`seq:<n>`），不是时间，不能用作 `before`。
+- `POST /api/setup/source` 在服务已保存但连接未通时返回 `code: "source_saved_unverified"`。`POST /api/setup/model` 在设置已保存但路由未通时返回 `model_saved_unverified`。设置未保存时（参数无效、连接测试失败或保存失败）返回该错误自带的错误码，没有错误码时返回 `model_not_saved`。
 
 ## 受控 GitHub CLI 与 Skill 准入
 
