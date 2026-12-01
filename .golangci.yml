@@ -254,6 +254,9 @@ linters:
               desc: "clientconfig edits MCP client files on the user's own machine; backend packages and /api must not reach it"
             - pkg: gatewaylab/internal/clientplugin
               desc: "clientplugin installs plugins into MCP clients on the user's own machine; backend packages and /api must not reach it"
+        # gatewayctl, including its terminal UI, is an out-of-process client:
+        # it reaches the gateway only through the /api HTTP contract and never
+        # links backend packages, internal/api, or the desktop.
         gatewayctl-http-contract:
           files: ["**/cmd/gatewayctl/**"]
           list-mode: strict
@@ -264,6 +267,7 @@ linters:
             - gatewaylab/internal/buildinfo$
             - gatewaylab/internal/clientconfig$
             - gatewaylab/internal/clientplugin$
+            - gatewaylab/internal/uitext$
             - gatewaylab/internal/workspace$
             - github.com/mattn/go-isatty$
         # The desktop UI talks to the backend only through the /api HTTP
