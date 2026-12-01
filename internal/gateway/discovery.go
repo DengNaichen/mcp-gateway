@@ -12,6 +12,7 @@ import (
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
+	"gatewaylab/internal/tooltrace"
 )
 
 func (g *Gateway) Discover(ctx context.Context, req DiscoverRequest) (DiscoverResult, error) {
@@ -22,16 +23,25 @@ func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, cat
 	req.Actor = access.RequestActor(ctx, req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
+	var request *tooltrace.Request
+	if record {
+		ctx, request = g.startToolTrace(ctx, "discover_tools", started, req.Actor)
+	}
 	defer func() {
 		result.DurationMS = time.Since(started).Milliseconds()
 		if !record {
 			return
 		}
 		if retErr != nil {
-			g.activity.Record("discover", req.Actor, "error", req.Intent, started, map[string]any{"error": g.ErrorDetail(retErr), "scope": scopeEv})
+			g.activity.Record("discover", req.Actor, "error", req.Intent, started, map[string]any{
+				"error": g.ErrorDetail(retErr), "scope": scopeEv, "trace": request.Finish("error", time.Now()),
+			})
 		} else {
 			result.Scope = &scopeEv
-			g.activity.Record("discover", req.Actor, result.Status, req.Intent, started, result)
+			g.activity.Record("discover", req.Actor, result.Status, req.Intent, started, struct {
+				DiscoverResult
+				Trace tooltrace.Snapshot `json:"trace"`
+			}{result, request.Finish(result.Status, time.Now())})
 		}
 	}()
 	if err := g.scope.CheckExecutionScope(ctx); err != nil {

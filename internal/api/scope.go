@@ -75,6 +75,7 @@ func (g *server) registerScopes(mux *http.ServeMux) {
 }
 
 func (g *server) resolveRESTScope(ctx context.Context, r *http.Request, op string, rawBody []byte, sim *scope.SimScope) (context.Context, error) {
+	ctx = extractMCPTraceContext(ctx, r.Header, nil)
 	next, err := g.scope.ResolveRESTScope(ctx, scope.RESTRequest{Token: r.Header.Get("X-Gateway-Scope"), Agent: r.URL.Query().Get("agent"), ToolID: r.PathValue("id")}, op, rawBody, sim)
 	return next, err
 }

@@ -622,3 +622,25 @@ func FuzzVerifyTokenMutation(f *testing.F) {
 		}
 	})
 }
+
+func TestTokenHostTraceIDs(t *testing.T) {
+	key := make([]byte, ScopeKeyLength)
+	sign := func(c Claims) (Claims, error) {
+		c.Agent, c.Cwd, c.Op, c.ArgsHash = "claude", "/repo", "invoke_tool", "hash"
+		tok, err := SignToken(key, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return VerifyToken(key, tok, VerifyParams{URLAgent: "claude", ArgsHash: "hash"}, time.Now())
+	}
+	got, err := sign(Claims{SID: "s", Turn: "prompt-1", CallID: "toolu_1"})
+	if err != nil || got.SID != "s" || got.Turn != "prompt-1" || got.CallID != "toolu_1" {
+		t.Fatalf("round trip: %v %+v", err, got)
+	}
+	long := strings.Repeat("x", MaxHostIDLength+1)
+	for _, c := range []Claims{{SID: long}, {Turn: long}, {CallID: long}} {
+		if _, err := sign(c); !errors.Is(err, ErrTokenInvalid) {
+			t.Fatalf("over-long host ID accepted: %+v err=%v", c, err)
+		}
+	}
+}

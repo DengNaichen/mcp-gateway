@@ -64,6 +64,8 @@ func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		cwd := fs.String("cwd", "", "Session working directory")
 		op := fs.String("op", "", "Gateway meta-tool name")
 		sid := fs.String("sid", "", "Optional session identifier")
+		turn := fs.String("turn", "", "Optional host turn identifier (one user message)")
+		callID := fs.String("call", "", "Optional host tool call identifier")
 		dataDir := fs.String("data", "", "Gateway data directory")
 		if err := fs.Parse(rest); err != nil {
 			return 2
@@ -73,6 +75,8 @@ func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			Cwd:             *cwd,
 			Op:              *op,
 			SID:             *sid,
+			Turn:            *turn,
+			CallID:          *callID,
 			ExplicitDataDir: *dataDir,
 			Stdin:           stdin,
 			Stdout:          stdout,
@@ -274,6 +278,7 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 		return emitHostNoop(platform, stdout)
 	}
 
+	turn, callID := hostTraceIDs(platform, event)
 	updated, err := injectSignedToken(tokenInjection{
 		Key:            key,
 		Agent:          platform,
@@ -281,6 +286,8 @@ func handleHostHook(ctx context.Context, opts hostHookOptions) error {
 		Ambiguous:      ambiguous,
 		Op:             op,
 		SID:            sid,
+		Turn:           turn,
+		CallID:         callID,
 		InstallationID: opts.InstallationID,
 		Input:          inputObj,
 	})
@@ -321,6 +328,8 @@ type signCommandOptions struct {
 	Cwd             string
 	Op              string
 	SID             string
+	Turn            string
+	CallID          string
 	ExplicitDataDir string
 	Stdin           io.Reader
 	Stdout          io.Writer
@@ -357,12 +366,14 @@ func handleSign(opts signCommandOptions) error {
 	}
 
 	updated, err := injectSignedToken(tokenInjection{
-		Key:   key,
-		Agent: agent,
-		Cwd:   cwd,
-		Op:    op,
-		SID:   sanitizeSID(opts.SID),
-		Input: inputObj,
+		Key:    key,
+		Agent:  agent,
+		Cwd:    cwd,
+		Op:     op,
+		SID:    sanitizeSID(opts.SID),
+		Turn:   sanitizeSID(opts.Turn),
+		CallID: sanitizeSID(opts.CallID),
+		Input:  inputObj,
 	})
 	if err != nil {
 		return err
@@ -377,6 +388,8 @@ type tokenInjection struct {
 	Ambiguous      bool
 	Op             string
 	SID            string
+	Turn           string
+	CallID         string
 	InstallationID string
 	Input          map[string]any
 }
@@ -406,6 +419,8 @@ func injectSignedToken(req tokenInjection) (map[string]any, error) {
 		Op:             req.Op,
 		ArgsHash:       argsHash,
 		SID:            req.SID,
+		Turn:           req.Turn,
+		CallID:         req.CallID,
 		IAT:            now,
 		EXP:            now + int64(workspace.TokenTTL/time.Second),
 	})
@@ -631,6 +646,32 @@ func firstObject(obj map[string]any, keys ...string) (map[string]any, bool) {
 		}
 	}
 	return nil, false
+}
+
+// hostTraceIDs reads the host's turn and tool call identifiers from a hook
+// event. Hosts without a documented turn ID return "" and their calls are
+// grouped only by an incoming W3C trace context, if any.
+//   - Codex: turn_id
+//   - Claude Code: prompt_id ("UUID identifying the user prompt currently being processed")
+//   - Cursor: generation_id ("changes with every user message"). cursor-agent
+//     2026.11.22 sends generation_id equal to conversation_id on every turn
+//     and fires no beforeSubmitPrompt hook, so an ID equal to the conversation
+//     is not a turn: using it would merge a whole conversation into one turn.
+func hostTraceIDs(platform string, event map[string]any) (turn, callID string) {
+	switch platform {
+	case "codex":
+		turn = firstString(event, "turn_id", "turnId")
+	case "claude":
+		turn = firstString(event, "prompt_id", "promptId")
+	case "cursor":
+		turn = firstString(event, "generation_id", "generationId")
+		if turn == firstString(event, "conversation_id", "conversationId") {
+			turn = ""
+		}
+	default:
+		return "", ""
+	}
+	return sanitizeSID(turn), sanitizeSID(firstString(event, "tool_use_id", "toolUseId"))
 }
 
 func sanitizeSID(s string) string {

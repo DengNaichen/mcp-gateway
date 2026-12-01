@@ -142,8 +142,10 @@ func SelectServices(ctx context.Context, client Client, req Request, servers map
 	if err != nil {
 		return nil, Usage{}, fmt.Errorf("encode service routing context: %w", err)
 	}
-	answers, err := client.Decisions(ctx, string(input), instructions)
+	callCtx, finish := startRoutingCall(ctx, "routing.select_services", len(ids))
+	answers, err := client.Decisions(callCtx, string(input), instructions)
 	if err != nil {
+		finish(answers.Usage, 0, err)
 		return nil, answers.Usage, err
 	}
 	order := make([]int, len(ids))
@@ -158,6 +160,7 @@ func SelectServices(ctx context.Context, client Client, req Request, servers map
 		}
 		chosen = append(chosen, ids[i])
 	}
+	finish(answers.Usage, len(chosen), nil)
 	return chosen, answers.Usage, nil
 }
 
@@ -230,8 +233,7 @@ type refineRequest struct {
 // refineSelection asks the choice question over the survivors and keeps the
 // winner plus survivors with at least refineShare of its share. When "none"
 // wins and no survivor is confidently relevant, nothing is selected.
-func refineSelection(ctx context.Context, in refineRequest) (Decision, Usage, error) {
-	var decision Decision
+func refineSelection(ctx context.Context, in refineRequest) (decision Decision, usage Usage, retErr error) {
 	tools := make([]Tool, len(in.Candidates))
 	for i, c := range in.Candidates {
 		tools[i] = c.Tool
@@ -249,7 +251,9 @@ func refineSelection(ctx context.Context, in refineRequest) (Decision, Usage, er
 		criteria = append(criteria, Choice{Value: c.ID, Description: strings.SplitN(strings.TrimSpace(c.Description), "\n", 2)[0]})
 	}
 	criteria = append(criteria, Choice{Value: refineNone, Description: "No candidate directly performs the task; a candidate that only looks up or prepares data for it does not count."})
-	answer, usage, err := in.Client.Choose(ctx, string(input), refineInstructions(), criteria)
+	callCtx, finish := startRoutingCall(ctx, "routing.refine", len(in.Candidates))
+	defer func() { finish(usage, len(decision.Tools), retErr) }()
+	answer, usage, err := in.Client.Choose(callCtx, string(input), refineInstructions(), criteria)
 	if err != nil {
 		return decision, usage, err
 	}
@@ -333,13 +337,16 @@ func SelectTools(ctx context.Context, client Client, maxTools int, req Request, 
 	for i, t := range tools {
 		instructions[i] = relevanceInstructions(t.ID)
 	}
-	answers, err := client.Decisions(ctx, string(input), instructions)
+	callCtx, finish := startRoutingCall(ctx, "routing.score_tools", len(tools))
+	answers, err := client.Decisions(callCtx, string(input), instructions)
 	usage = answers.Usage
 	if err != nil {
+		finish(usage, 0, err)
 		return decision, usage, err
 	}
 	if opts.Refine {
 		if candidates := survivors(answers, tools, refineCandidates); len(candidates) > 0 {
+			finish(usage, len(candidates), nil)
 			decision, refineUsage, err := refineSelection(ctx, refineRequest{
 				Client:     client,
 				MaxTools:   maxTools,
@@ -353,6 +360,7 @@ func SelectTools(ctx context.Context, client Client, maxTools int, req Request, 
 		}
 	}
 	decision, err = chooseTools(answers, tools, maxTools)
+	finish(usage, len(decision.Tools), err)
 	return decision, usage, err
 }
 

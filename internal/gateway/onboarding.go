@@ -388,17 +388,3 @@ func (g *Gateway) ErrorDetail(err error) string {
 	}
 	return message
 }
-
-func (g *Gateway) RecordAgentTool(name, actor string, start time.Time, err error) {
-	status := "success"
-	detail := map[string]any{"method": "tools/call", "tool": name}
-	if err != nil {
-		status = "error"
-		if name == "invoke_tool" {
-			detail["error"] = invokeAuditError(err)
-		} else {
-			detail["error"] = g.ErrorDetail(err)
-		}
-	}
-	g.activity.Record("agent", actor, status, name, start, detail)
-}

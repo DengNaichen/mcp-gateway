@@ -18,20 +18,24 @@ import (
 const logsDefaultTimelineLimit = 150
 
 type logsPageState struct {
-	query         string
-	protocolIdx   int // index into logsProtocolValues
-	decisionIdx   int // index into logsDecisionValues
-	repoLabel     string
-	repoKey       string // "": all, logsRepoUnbound, or Repository.ID
-	serviceLabel  string
-	serviceID     string
-	remote        logsRemotePage
-	selectedID    string
-	payloadTab    int // 0: 完整事件 JSON, 1: Detail 详情载荷
-	timelineLimit int
-	timelineScrl  ui.ScrollState
-	bindingRepo   bool
-	approvals     approvalsState
+	query        string
+	protocolIdx  int // index into logsProtocolValues
+	decisionIdx  int // index into logsDecisionValues
+	repoLabel    string
+	repoKey      string // "": all, logsRepoUnbound, or Repository.ID
+	serviceLabel string
+	serviceID    string
+	remote       logsRemotePage
+	selectedID   string
+	payloadTab   int // 0: 完整事件 JSON, 1: Detail 详情载荷
+	showRaw      bool
+	// showHandshakes reveals connection rows (initialize, tools/list), which
+	// say a client connected rather than what it did.
+	showHandshakes bool
+	timelineLimit  int
+	timelineScrl   ui.ScrollState
+	bindingRepo    bool
+	approvals      approvalsState
 }
 
 func (u *DesktopUI) logsState() *logsPageState {
@@ -171,6 +175,9 @@ func logsApplyPendingEvent(events []apitypes.Event, st *logsPageState, targetID 
 		}
 		if !logsMatchesFilters(ev, st) {
 			st.resetFilters()
+		}
+		if ev.Kind == "agent" {
+			st.showHandshakes = true
 		}
 		if idx >= st.timelineLimit {
 			st.timelineLimit = idx + 50
@@ -328,9 +335,8 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				SailStatusDot(c, logsRowDotColor(ev))
-				ui.Text(c, logsRowKindLabel(ev)).
-					Font("monospace").
-					FontSize(11.5).
+				ui.Text(c, traceVerb(ev.Kind)).
+					FontSize(12).
 					TextColor(SailInkMuted).
 					SingleLine()
 				if ev.SkillID != "" {
@@ -377,7 +383,7 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 			FontWeight(500).
 			TextColor(titleColor).
 			SingleLine()
-		if ev.Kind == "invoke" || ev.Kind == "agent" || ev.Kind == "agent_tool" {
+		if ev.Kind != "discover" {
 			titleElem.Font("monospace").FontSize(12.5)
 		}
 	})
@@ -447,8 +453,7 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 				} else {
 					SailQuietStatus(c, ev.Status, logsStatusDotColor(ev.Status), SailInkStrong)
 				}
-				ui.Text(c, logsKindBadgeLabel(ev.Kind)).
-					Font("monospace").
+				ui.Text(c, traceVerb(ev.Kind)).
 					FontSize(12).
 					TextColor(SailInkMuted).
 					SingleLine()
@@ -475,6 +480,11 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 		})
 
 		ui.Row(c).Shrink(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			if req, ok := readTraceRequest(ev); ok && req.Trace.Group != "" {
+				if SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
+					u.OpenTrace(req.Trace.Group, req.Trace.Root.ID)
+				}
+			}
 			if ev.Kind == "discover" && strings.TrimSpace(ev.Title) != "" {
 				if SailSmallButton(c.Key("logs-replay-"+ev.ID), i18n.T("ops.replay-in-sandbox")).Clicked() {
 					if parsed.Scope != nil {
@@ -659,6 +669,16 @@ func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRow
 }
 
 func (u *DesktopUI) renderLogsPayloadViewer(c *ui.Context, st *logsPageState, parsed logsParsedDetail) {
+	label := i18n.T("ops.raw-show")
+	if st.showRaw {
+		label = i18n.T("ops.raw-hide")
+	}
+	if SailSmallButton(c.Key("logs-raw-toggle"), label).Clicked() {
+		st.showRaw = !st.showRaw
+	}
+	if !st.showRaw {
+		return
+	}
 	ui.Column(c).FillWidth().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.Start).Children(func() {
 			ui.Segmented(c.Key("logs-payload-tab"), &st.payloadTab, i18n.T("ops.raw-event-json"), i18n.T("ops.detail-payload")).
@@ -718,21 +738,6 @@ func logsStatusDotColor(status string) ui.Color {
 		return SailWarningInk
 	default:
 		return SailSuccessInk
-	}
-}
-
-func logsKindBadgeLabel(kind string) string {
-	switch kind {
-	case "discover":
-		return "discover"
-	case "invoke":
-		return "invoke"
-	case "agent", "agent_tool":
-		return "agent_tool"
-	case "maintenance":
-		return "maintenance"
-	default:
-		return kind
 	}
 }
 

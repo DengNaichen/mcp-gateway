@@ -69,7 +69,7 @@ Linux 生成的 `.app` 未经 macOS 签名；CI 保留带执行权限的 Dev `.t
 
 ## 桌面端本地验收
 
-### 1. 明暗主题与九页面截图验收
+### 1. 明暗主题与全页面截图验收
 
 使用 [verify-desktop-theme.py](scripts/verify-desktop-theme.py)：
 
@@ -78,7 +78,7 @@ make package
 python3 .agents/skills/desktop-dev/scripts/verify-desktop-theme.py
 ```
 
-脚本使用临时端口（`127.0.0.1:0`）、临时数据目录与 `GATEWAY_DESKTOP_CONTROL` socket 启动 `build/dev/*/MCP Gateway Dev.app`，依次切换 `light` / `dark` / `system` 主题并截取全部 9 个视图（`overview`、`services`、`market`、`catalog`、`repos`、`playground`、`logs`、`settings`、`clients`）截图到 `/tmp/gateway-theme-*`，结束时自动退出所启动的进程。
+脚本使用临时端口（`127.0.0.1:0`）、临时数据目录与 `GATEWAY_DESKTOP_CONTROL` socket 启动 `build/dev/*/MCP Gateway Dev.app`，依次切换 `light` / `dark` / `system` 主题并截取全部 10 个视图（`overview`、`services`、`market`、`catalog`、`repos`、`playground`、`traces`、`logs`、`settings`、`clients`）截图到 `/tmp/gateway-theme-*`，结束时自动退出所启动的进程。
 
 矩阵视图可用隔离的仓库、默认授权及超长名称样例复验（不会修改用户配置）：
 

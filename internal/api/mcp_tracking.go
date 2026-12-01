@@ -14,6 +14,8 @@ import (
 	"gatewaylab/internal/access"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/workspace"
+
+	"go.opentelemetry.io/otel/propagation"
 )
 
 type trackingWriter struct {
@@ -44,6 +46,7 @@ type mcpRPCInput struct {
 		} `json:"clientInfo"`
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
+		Meta      json.RawMessage `json:"_meta"`
 	} `json:"params"`
 }
 
@@ -112,9 +115,10 @@ func (g *server) trackMCP(next http.Handler) http.Handler {
 		}
 		start := time.Now()
 		if input.Method == "tools/call" && workspace.IsMetaTool(input.Params.Name) {
-			scopedCtx, cleanArgs, scopeErr := g.scope.ResolveMCPToolCallScope(r.Context(), agent, input.Params.Name, input.Params.Arguments)
+			ctx := extractMCPTraceContext(r.Context(), r.Header, input.Params.Meta)
+			scopedCtx, cleanArgs, scopeErr := g.scope.ResolveMCPToolCallScope(ctx, agent, input.Params.Name, input.Params.Arguments)
 			if scopeErr != nil {
-				g.recordRejectedMCPScope(r.Context(), rejectedMCPScope{
+				g.recordRejectedMCPScope(scopedCtx, rejectedMCPScope{
 					agent: agent, toolName: input.Params.Name, rawArgs: input.Params.Arguments, start: start, err: scopeErr,
 				})
 				writeJSONRPCScopeError(w, input.ID, scopeErr)
@@ -142,7 +146,6 @@ type rejectedMCPScope struct {
 }
 
 func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScope) {
-	actor := access.RequestActor(ctx, "")
 	status := "invalid"
 	var app *scope.Error
 	if errors.As(rej.err, &app) {
@@ -153,30 +156,35 @@ func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScop
 			status = "ambiguous"
 		}
 	}
-	evScope := scope.EventScope{Agent: rej.agent, Status: status}
-	switch rej.toolName {
-	case "discover_tools":
-		var in struct {
-			Intent string `json:"intent"`
-		}
-		_ = json.Unmarshal(rej.rawArgs, &in)
-		title := in.Intent
-		if title == "" {
-			title = "discover_tools"
-		}
-		g.activity.Record("discover", actor, "error", title, rej.start, map[string]any{"error": g.gw.ErrorDetail(rej.err), "scope": evScope})
-	case "invoke_tool":
-		var in struct {
-			ToolID string `json:"tool_id"`
-		}
-		_ = json.Unmarshal(rej.rawArgs, &in)
-		title := in.ToolID
-		if title == "" {
-			title = "invoke_tool"
-		}
-		g.activity.Record("invoke", actor, "error", title, rej.start, map[string]any{"tool_id": in.ToolID, "error": g.gw.ErrorDetail(rej.err), "scope": evScope})
+	var in struct {
+		Intent string `json:"intent"`
+		ToolID string `json:"tool_id"`
 	}
-	g.gw.RecordAgentTool(rej.toolName, actor, rej.start, rej.err)
+	_ = json.Unmarshal(rej.rawArgs, &in)
+	title := in.ToolID
+	if rej.toolName == "discover_tools" {
+		title = in.Intent
+	}
+	if title == "" {
+		title = rej.toolName
+	}
+	g.gw.RecordRejectedTool(ctx, rej.toolName, title, rej.start, scope.EventScope{Agent: rej.agent, Status: status}, rej.err)
+}
+
+func extractMCPTraceContext(ctx context.Context, headers http.Header, rawMeta json.RawMessage) context.Context {
+	propagator := propagation.TraceContext{}
+	ctx = propagator.Extract(ctx, propagation.HeaderCarrier(headers))
+	var meta map[string]any
+	if json.Unmarshal(rawMeta, &meta) != nil {
+		return ctx
+	}
+	carrier := propagation.MapCarrier{}
+	for _, key := range propagator.Fields() {
+		if value, ok := meta[key].(string); ok {
+			carrier.Set(key, value)
+		}
+	}
+	return propagator.Extract(ctx, carrier)
 }
 
 func writeJSONRPCScopeError(w http.ResponseWriter, rawID json.RawMessage, err error) {

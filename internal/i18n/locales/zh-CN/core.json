@@ -10,7 +10,7 @@
   "nav.repos": "仓库绑定",
   "nav.clients": "连接客户端",
   "nav.settings": "访问与路由",
-  "nav.logs": "请求日志",
+  "nav.logs": "审计日志",
   "nav.playground": "路由沙盒",
   "menu.file": "文件",
   "menu.view": "视图",
@@ -18,5 +18,6 @@
   "menu.refresh_data": "刷新控制面数据",
   "menu.copy_mcp_url": "复制 MCP 接入地址",
   "menu.quit": "退出 %s",
-  "tray.status.starting": "状态：正在启动网关…"
+  "tray.status.starting": "状态：正在启动网关…",
+  "nav.traces": "调用追踪"
 }

@@ -93,10 +93,10 @@ func TestApprovalHelpers(t *testing.T) {
 }
 
 func TestLogsNavItemPendingBadge(t *testing.T) {
-	if item := logsNavItem(12, 0); item.badge != "12" || item.badgeDanger {
-		t.Fatalf("no pending approvals should show event count, got %+v", item)
+	if item := logsNavItem(0); item.badge != "" || item.badgeDanger {
+		t.Fatalf("no pending approvals should show no badge, got %+v", item)
 	}
-	if item := logsNavItem(12, 3); item.badge != "3" || !item.badgeDanger {
+	if item := logsNavItem(3); item.badge != "3" || !item.badgeDanger {
 		t.Fatalf("pending approvals should show a red count, got %+v", item)
 	}
 
@@ -106,7 +106,7 @@ func TestLogsNavItemPendingBadge(t *testing.T) {
 	u.State = &boot
 	u.Loading = false
 	tester := ui.NewTester(u.View, 1360, 900)
-	if err := tester.Click("请求日志"); err != nil {
+	if err := tester.Click("审计日志"); err != nil {
 		t.Fatal(err)
 	}
 	if u.CurrentView() != ViewLogs || !tester.HasText("待审批队列") {
@@ -201,7 +201,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 			if tester.HasText("待审批队列") {
 				t.Fatal("queue should disappear after the last pending approval is decided")
 			}
-			if logsNavItem(len(u.State.Events), u.State.PendingApprovals).badgeDanger {
+			if logsNavItem(u.State.PendingApprovals).badgeDanger {
 				t.Fatal("sidebar badge should fall back once nothing is pending")
 			}
 			// The linked approval card on the audit event shows the verdict.

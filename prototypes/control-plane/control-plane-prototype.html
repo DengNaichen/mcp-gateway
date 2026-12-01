@@ -863,6 +863,81 @@
       align-items: start;
     }
     .master-detail.logs-layout { grid-template-columns: 376px minmax(0, 1fr); }
+    .trace-list-row {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--divider);
+      background: transparent;
+      text-align: left;
+      font: inherit;
+    }
+    .trace-list-row .row-name { font-family: var(--sans); font-weight: 500; }
+    .trace-card { min-width: 0; }
+    .trace-card .card-header { flex-wrap: wrap; }
+    .trace-heading { min-width: 0; overflow-wrap: anywhere; }
+    .trace-heading .quiet-meta { margin-top: 4px; flex-wrap: wrap; white-space: normal; }
+    .metric-tiles.trace-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .trace-timeline { overflow-x: auto; }
+    .trace-waterfall { min-width: 364px; }
+    .trace-ruler, .trace-span {
+      display: grid;
+      grid-template-columns: minmax(168px, 43%) minmax(125px, 1fr) 64px;
+      align-items: stretch;
+      padding-right: 4px;
+    }
+    .trace-ruler { color: var(--ink-muted); font-size: 10.5px; padding-top: 8px; padding-bottom: 6px; }
+    .trace-ticks { position: relative; }
+    .trace-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+    .trace-ticks span:first-child { transform: none; }
+    .trace-ticks span:last-child { transform: translateX(-100%); }
+    .trace-waterfall-row { position: relative; border-top: 1px solid var(--divider); }
+    .trace-waterfall-row:hover { background: var(--bg-hover); }
+    .trace-waterfall-row.selected { background: var(--accent-soft); }
+    .trace-span {
+      width: 100%;
+      min-height: 31px;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      color: var(--ink-strong);
+      font: inherit;
+      cursor: pointer;
+    }
+    .trace-span-name {
+      align-self: center;
+      min-width: 0;
+      padding-left: calc(22px + var(--trace-depth) * 16px);
+      padding-right: 6px;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .trace-span > .trace-duration, .trace-ruler > :last-child { align-self: center; text-align: right; }
+    .trace-duration { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+    .trace-disclosure { position: absolute; z-index: 1; left: 0; top: 2px; width: 22px; }
+    .trace-disclosure[aria-expanded="true"] > span { transform: rotate(90deg); }
+    .trace-track {
+      position: relative;
+      background: linear-gradient(to right, var(--divider) 1px, transparent 1px) left top / 25% 100%;
+      border-right: 1px solid var(--divider);
+    }
+    .trace-bar {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      min-width: 2px;
+      height: 8px;
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--accent) 54%, var(--bg-surface));
+    }
+    .trace-bar.child { height: 6px; opacity: 0.72; }
+    .trace-bar.warn { background: color-mix(in srgb, var(--warning) 54%, var(--bg-surface)); }
+    .trace-bar.bad { background: color-mix(in srgb, var(--danger) 65%, var(--bg-surface)); }
+    .trace-waterfall-row.selected .trace-bar { outline: 1px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 1090px) {
+      .master-detail.trace-layout { grid-template-columns: minmax(0, 1fr); }
+    }
     .master-detail.repos-layout { grid-template-columns: 284px minmax(0, 1fr); }
     .view-seg {
       display: inline-flex;
@@ -1527,8 +1602,14 @@
 
     let selectedLogId = "ev-101";
     let logSearch = "";
-    let logKindFilter = "all"; // all | discover | invoke
-    let logStatusFilter = "all"; // all | selected | no_match | error
+    let logKindFilter = "all";
+    let logStatusFilter = "all";
+    let logView = "events";
+    let traceQuery = "";
+    let traceFilter = "all";
+    let selectedTraceId = "";
+    let selectedSpanId = "";
+    let expandedTraceRequests = new Set();
     let logPayloadTab = "event"; // event | detail
 
     let openPopoverKey = "";
@@ -2424,6 +2505,7 @@
 
     function openApprovals() {
       const first = pendingApprovals()[0];
+      logView = "events";
       logProtocolFilter = "all"; logDecisionFilter = "approve"; logRepoFilter = "all"; logServiceFilter = "all"; logSearch = "";
       if (first) selectedLogId = first.id;
       switchPage("logs");
@@ -2684,6 +2766,115 @@
         </div>`;
     }
 
+    const traceRoutingModel = "gemini-decision-1";
+
+    function traceDiscovery(id, start, duration, status, outcome, attributes, children, message = "") {
+      return { id, name: "discover_tools", start, duration, status, outcome, attributes, children, message };
+    }
+
+    function tracePhase(id, name, start, duration, attributes) {
+      return { id, name, start, duration, status: "ok", outcome: "已完成", attributes };
+    }
+
+    function traceInvocation(id, start, duration, tool, serviceDuration, error = "") {
+      const status = error ? "bad" : "ok";
+      const outcome = error ? "上游失败" : "执行成功";
+      return {
+        id, name: "invoke_tool", start, duration, status, outcome, attributes: { 工具: tool },
+        children: [{
+          id: id + "-upstream", name: "上游 MCP", start: start + 12, duration: serviceDuration, status, outcome,
+          attributes: { 服务: tool.split(".")[0], 工具: tool, 协议: "MCP" }, message: error
+        }]
+      };
+    }
+
+    const TRACE_RUNS = [
+      {
+        id: "9f3a2b6c4d8e471092fd45ca221bb731", title: "查 MCP Gateway 最新正式发布", client: "Codex", repo: "mcp-gateway", time: "10:42:18", status: "ok",
+        calls: [
+          traceDiscovery("attempt-1", 0, 920, "warn", "需要上下文", { 模型: traceRoutingModel, 候选: "391 → 0", "输入 Token": "12,416", 服务: "GitHub、Sentry" }, [
+            tracePhase("attempt-1-services", "服务筛选", 12, 182, { 模型: traceRoutingModel, 服务: "14 → 2", "输入 Token": "5,602" }),
+            tracePhase("attempt-1-score", "工具打分", 210, 537, { 模型: traceRoutingModel, 候选: "64 → 3", "输入 Token": "6,102" }),
+            tracePhase("attempt-1-refine", "精选", 759, 147, { 模型: traceRoutingModel, 候选: "3 → 0", "输入 Token": "712" })
+          ], "“正式发布”同时匹配 GitHub 发布和 Sentry 发布。下一次发现限定了 GitHub。"),
+          traceDiscovery("attempt-2", 1480, 1090, "ok", "已返回候选", { 模型: traceRoutingModel, 候选: "28 → 1", "输入 Token": "6,238", 返回工具: "github.get_latest_release" }, [
+            tracePhase("attempt-2-score", "工具打分", 1502, 783, { 模型: traceRoutingModel, 候选: "28 → 2", "输入 Token": "5,640" }),
+            tracePhase("attempt-2-refine", "精选", 2302, 240, { 模型: traceRoutingModel, 候选: "2 → 1", "输入 Token": "598", 返回工具: "github.get_latest_release" })
+          ]),
+          { id: "schema", name: "get_tool_schema", start: 2670, duration: 28, status: "ok", outcome: "已返回 Schema", attributes: { 工具: "github.get_latest_release" } },
+          traceInvocation("invoke", 2940, 480, "github.get_latest_release", 454)
+        ]
+      },
+      {
+        id: "b9ec114e4139a321d8f70c82d621b451", title: "查生产环境最近一次部署", client: "Claude Code", repo: "mcp-gateway", time: "10:36:05", status: "bad",
+        calls: [
+          traceDiscovery("deploy-discover", 0, 810, "ok", "已返回候选", { 模型: traceRoutingModel, 候选: "151 → 1", 返回工具: "vercel.list_deployments", "输入 Token": "31,920" }, [
+            tracePhase("deploy-score", "工具打分", 20, 748, { 候选: "151 → 1", "输入 Token": "31,920" })
+          ]),
+          traceInvocation("deploy-invoke", 1050, 1430, "vercel.list_deployments", 1398, "上游返回 429。请求触发 Vercel 速率限制。")
+        ]
+      },
+      {
+        id: "6d9e5dfeb14c45f59e966cfe657e108a", title: "查 GitHub 仓库的开放 PR", client: "Codex", repo: "mcp-gateway", time: "10:29:47", status: "ok",
+        calls: [
+          traceDiscovery("pr-discover", 0, 610, "ok", "已返回候选", { 模型: traceRoutingModel, 候选: "28 → 1", 返回工具: "github.list_pull_requests", "输入 Token": "5,382" }, [
+            tracePhase("pr-score", "工具打分", 14, 568, { 候选: "28 → 1", "输入 Token": "5,382" })
+          ]),
+          traceInvocation("pr-invoke", 750, 330, "github.list_pull_requests", 294)
+        ]
+      },
+      {
+        id: "94f45a4b63164fc2974cf680b7326e82", title: "给本地未提交的改动生成摘要", client: "Cursor", repo: "mcp-gateway", time: "10:23:10", status: "warn",
+        calls: [
+          traceDiscovery("no-match", 0, 710, "warn", "未匹配", { 模型: traceRoutingModel, 候选: "28 → 0", "输入 Token": "5,431" }, [
+            tracePhase("no-match-score", "工具打分", 18, 654, { 候选: "28 → 0", "输入 Token": "5,431" })
+          ], "当前工具目录里没有读取本地 Git 改动的工具。")
+        ]
+      },
+      {
+        id: "e773d6486f4e4a5382c12dfa58d86269", title: "查工作区里与 OAuth 回调失败相关、过去两周仍未关闭且包含浏览器重定向复现步骤的任务", client: "Codex", repo: "mcp-gateway", time: "10:08:56", status: "ok",
+        calls: [
+          traceDiscovery("issue-discover", 0, 860, "ok", "已返回候选", { 模型: traceRoutingModel, 候选: "45 → 1", 返回工具: "roster.search_issues", "输入 Token": "8,694" }, [
+            tracePhase("issue-score", "工具打分", 18, 822, { 候选: "45 → 1", "输入 Token": "8,694" })
+          ]),
+          traceInvocation("issue-invoke", 1180, 599, "roster.search_issues", 575)
+        ]
+      }
+    ];
+
+
+    // Trace spans and event records share the same request IDs.
+    const TRACE_REQUESTS = TRACE_RUNS.flatMap(trace => {
+      const startedAt = Date.parse("2026-11-17T" + trace.time + "Z");
+      const agent = { Codex: "codex", "Claude Code": "claude", Cursor: "cursor" }[trace.client];
+      return trace.calls.map(span => {
+        const data = span.attributes;
+        const kind = { discover_tools: "discover", get_tool_schema: "schema", invoke_tool: "invoke" }[span.name];
+        const status = span.status === "bad" ? "error" : span.status === "warn"
+          ? (span.outcome === "需要上下文" ? "needs_context" : "no_match") : "selected";
+        const candidateCount = Number.parseInt(data.候选, 10);
+        const tokensIn = Number(data["输入 Token"]?.replaceAll(",", "") || 0);
+        return {
+          id: span.id, traceId: trace.id, kind, method: "tools/call", metaTool: span.name, status,
+          title: kind === "discover" ? trace.title : data.工具,
+          actor: "developer", ms: span.duration, date: "2026-11-17",
+          time: new Date(startedAt + span.start).toISOString().slice(11, 23),
+          model: data.模型, eligible: Number.isNaN(candidateCount) ? undefined : candidateCount,
+          tokens: tokensIn ? tokensIn.toLocaleString("en-US") + " tok" : undefined, tokensIn, tokensOut: 0,
+          tools: data.返回工具 ? [{ id: data.返回工具, rw: false }] : undefined,
+          reason: span.status === "warn" ? span.message : undefined,
+          err: span.status === "bad" ? span.children?.find(child => child.message)?.message : undefined,
+          scope: { agent, repo_id: "repo-gw", repo_name: trace.repo, root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" }
+        };
+      });
+    });
+    TRACE_REQUESTS.forEach(l => {
+      l.protocol = "mcp";
+      l.decision = "allow";
+      l.service = (l.tools && l.tools[0]) ? l.tools[0].id.split(".")[0] : (l.kind !== "discover" && l.title && l.title.includes(".") ? l.title.split(".")[0] : "");
+    });
+    const REQUEST_LOGS = [...LOGS, ...TRACE_REQUESTS].sort((a, b) => b.time.localeCompare(a.time));
+
     function esc(s) {
       return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
@@ -2883,7 +3074,7 @@
       const logEl = document.getElementById("nav-logs-count");
       if (logEl) {
         const pend = pendingApprovals().length;
-        logEl.textContent = pend > 0 ? String(pend) : (LOGS.length > 0 ? String(LOGS.length) : "");
+        logEl.textContent = pend > 0 ? String(pend) : (REQUEST_LOGS.length > 0 ? String(REQUEST_LOGS.length) : "");
         logEl.classList.toggle("nav-count-pending", pend > 0);
         logEl.title = pend > 0 ? `${pend} 条待审批` : "";
       }
@@ -4747,24 +4938,8 @@
     }
 
     function renderLogs() {
-      const errorTotal = LOGS.filter(l => l.status === "error").length;
-      const filtered = LOGS.filter(l => {
-        if (logProtocolFilter !== "all" && l.protocol !== logProtocolFilter) return false;
-        if (logDecisionFilter !== "all" && l.decision !== logDecisionFilter) return false;
-        if (logRepoFilter === "unbound" && l.scope && l.scope.repo_id) return false;
-        if (logRepoFilter !== "all" && logRepoFilter !== "unbound" && !(l.scope && l.scope.repo_id === logRepoFilter)) return false;
-        if (logServiceFilter !== "all" && l.service !== logServiceFilter) return false;
-        const hay = [l.title, l.err, l.reason, l.ruleId, l.approvalId, l.cli && l.cli.command, JSON.stringify(l.scope || {})].join(" ").toLowerCase();
-        if (logSearch && !hay.includes(logSearch.toLowerCase())) return false;
-        return true;
-      });
+      const errorTotal = REQUEST_LOGS.filter(l => l.status === "error").length;
       const pendingTotal = pendingApprovals().length;
-      const hasFilter = logProtocolFilter !== "all" || logDecisionFilter !== "all" || logRepoFilter !== "all" || logServiceFilter !== "all" || logSearch.trim() !== "";
-      const ev = filtered.find(l => l.id === selectedLogId) || filtered[0] || null;
-      const sc = ev && ev.scope ? ev.scope : null;
-      const canQuickBind = sc && sc.root && !sc.repo_id && !REPOS.some(r => r.root_paths.includes(sc.root) || r.name === sc.root.split("/").pop());
-      const agentLabel = (id) => (AGENTS.find(a => a.id === id) || {}).label || id || "—";
-
       return `
         <div class="section-header">
           <h1 class="section-title">请求日志</h1>
@@ -4776,11 +4951,63 @@
             <button class="btn btn-sm" type="button" onclick="refreshPrototypeState()">${svgIcon("refresh", 13)}<span>刷新</span></button>
           </div>
         </div>
+        <div class="segmented" style="align-self:flex-start;" role="group" aria-label="请求日志视图">
+          ${[["events", "请求事件"], ["traces", "调用追踪"]].map(([id, label]) => `
+            <button class="seg-btn ${logView === id ? "active" : ""}" type="button" aria-pressed="${logView === id}" data-log-view="${id}" onclick="switchLogView('${id}')">${label}</button>
+          `).join("")}
+        </div>
+        ${logView === "traces" ? renderCallTraces() : renderRequestEvents()}
+      `;
+    }
 
+    function switchLogView(view) {
+      logView = view;
+      render();
+      document.querySelector('[data-log-view="' + view + '"]').focus({ preventScroll: true });
+    }
+
+    function setRequestLogSelection(id) {
+      logView = "events";
+      selectedLogId = id;
+      logSearch = ""; logProtocolFilter = "all"; logDecisionFilter = "all"; logRepoFilter = "all"; logServiceFilter = "all";
+    }
+
+    function updateLogSearch(input) {
+      const tracing = input.id === "trace-search";
+      if (tracing) traceQuery = input.value;
+      else logSearch = input.value;
+      const filtered = tracing ? filterCallTraces() : filterRequestEvents();
+      const total = tracing ? TRACE_RUNS.length : REQUEST_LOGS.length;
+      document.getElementById("log-filter-count").textContent = filtered.length + " / " + total;
+      document.getElementById("log-results").innerHTML = tracing ? renderCallTraceResults(filtered) : renderRequestEventResults(filtered);
+      if (!tracing) document.getElementById("reset-request-filters").style.display = hasRequestLogFilter() ? "" : "none";
+    }
+
+    function hasRequestLogFilter() {
+      return logProtocolFilter !== "all" || logDecisionFilter !== "all" || logRepoFilter !== "all" || logServiceFilter !== "all" || logSearch.trim() !== "";
+    }
+
+    function filterRequestEvents() {
+      return REQUEST_LOGS.filter(l => {
+        if (logProtocolFilter !== "all" && l.protocol !== logProtocolFilter) return false;
+        if (logDecisionFilter !== "all" && l.decision !== logDecisionFilter) return false;
+        if (logRepoFilter === "unbound" && l.scope && l.scope.repo_id) return false;
+        if (logRepoFilter !== "all" && logRepoFilter !== "unbound" && !(l.scope && l.scope.repo_id === logRepoFilter)) return false;
+        if (logServiceFilter !== "all" && l.service !== logServiceFilter) return false;
+        const hay = [l.title, l.id, l.traceId, l.metaTool, l.err, l.reason, l.ruleId, l.approvalId, l.cli && l.cli.command, JSON.stringify(l.scope || {})].join(" ").toLowerCase();
+        if (logSearch && !hay.includes(logSearch.trim().toLowerCase())) return false;
+        return true;
+      });
+    }
+
+    function renderRequestEvents() {
+      const filtered = filterRequestEvents();
+      const pendingTotal = pendingApprovals().length;
+      return `
         <div class="card" style="padding:14px 18px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <input class="search" style="width:220px;" placeholder="搜索意图、命令、RuleID 或 ApprovalID…" value="${esc(logSearch)}" oninput="logSearch=this.value;render();" />
+              <input id="request-search" class="search" style="width:220px;" aria-label="搜索请求事件" placeholder="搜索意图、命令、RuleID 或 ApprovalID…" value="${esc(logSearch)}" oninput="if (!event.isComposing) updateLogSearch(this)" />
               <div class="segmented">
                 ${[["all", "全部"], ["mcp", "MCP"], ["http", "HTTP"], ["cli", "CLI"]].map(([k, l]) => `<button class="seg-btn ${logProtocolFilter === k ? "active" : ""}" type="button" onclick="logProtocolFilter='${k}';render();">${l}</button>`).join("")}
               </div>
@@ -4798,13 +5025,24 @@
               </select>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              ${hasFilter ? `<button class="btn btn-sm" type="button" onclick="resetLogFilters();">重置</button>` : ""}
-              <span class="quiet-meta">${filtered.length} / ${LOGS.length}</span>
+              <button id="reset-request-filters" class="btn btn-sm" type="button" style="${hasRequestLogFilter() ? "" : "display:none;"}" onclick="resetLogFilters();">重置</button>
+              <span id="log-filter-count" class="quiet-meta">${filtered.length} / ${REQUEST_LOGS.length}</span>
             </div>
           </div>
         </div>
 
-        ${LOGS.length === 0 ? `
+        <div id="log-results">${renderRequestEventResults(filtered)}</div>
+      `;
+    }
+
+    function renderRequestEventResults(filtered) {
+      const ev = filtered.find(l => l.id === selectedLogId) || filtered[0] || null;
+      const sc = ev?.scope;
+      const canQuickBind = sc && sc.root && !sc.repo_id && !REPOS.some(r => r.root_paths.includes(sc.root) || r.name === sc.root.split("/").pop());
+      const agentLabel = (id) => (AGENTS.find(a => a.id === id) || {}).label || id || "—";
+
+      return `
+        ${REQUEST_LOGS.length === 0 ? `
           <div class="sail-empty"><div style="font-weight:600;color:var(--ink-strong);">暂无请求记录</div><button class="btn btn-sm" type="button" onclick="switchPage('playground')">前往路由沙盒</button></div>
         ` : filtered.length === 0 ? `
           <div class="sail-empty"><div style="font-weight:600;color:var(--ink-strong);">无匹配日志</div><button class="btn btn-sm" type="button" onclick="resetLogFilters();">清空筛选</button></div>
@@ -4821,7 +5059,7 @@
                   const dotCls = l.decision === "deny" ? "dot-err" : l.decision === "approve" ? (pend ? "dot-warn" : "dot-muted") : l.status === "error" ? "dot-err" : l.status === "no_match" ? "dot-warn" : "dot-ok";
                   const decTag = l.decision === "deny" ? `<span class="dec dec-deny">已拦截</span>` : l.decision === "approve" ? `<span class="dec ${pend ? "dec-approve" : ""}">${{ pending: "待审批", approved: "已批准", denied: "已拒绝", expired: "已过期" }[l.approval ? l.approval.state : "pending"]}</span>` : "";
                   return `
-                    <div class="hairline-row ${ev && l.id === ev.id ? "selected" : ""}" onclick="selectedLogId='${l.id}';render();">
+                    <div class="hairline-row ${ev && l.id === ev.id ? "selected" : ""}" data-request-id="${l.id}" onclick="selectedLogId='${l.id}';render();">
                       <div class="row-main">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                           <div style="display:flex;align-items:center;gap:8px;">
@@ -4847,10 +5085,11 @@
                     <span class="quiet-meta mono">${esc(ev.kind)}</span>
                     <span class="quiet-meta mono" style="color:var(--ink-faint);">${esc(ev.id)}</span>
                   </div>
-                  <div style="display:flex;gap:6px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${ev.traceId ? `<button class="btn btn-sm" type="button" onclick="openRequestTrace('${ev.id}')">查看调用追踪 ${svgIcon("arrowUpRight", 12)}</button>` : ""}
                     ${ev.kind === "discover" ? `<button class="btn btn-sm" type="button" onclick="replayLogInPlayground('${ev.id}')">沙盒重放</button>` : ""}
                     ${ev.kind === "invoke" && TOOLS.some(t => t.id === ev.title) ? `<button class="btn btn-sm" type="button" onclick="selectedToolId='${ev.title}';switchPage('catalog');">查看契约</button>` : ""}
-                    <button class="btn btn-sm" type="button" onclick="copyText(JSON.stringify(LOGS.find(x=>x.id==='${ev.id}'),null,2),'已复制事件 JSON')">复制 JSON</button>
+                    <button class="btn btn-sm" type="button" onclick="copyText(JSON.stringify(REQUEST_LOGS.find(x=>x.id==='${ev.id}'),null,2),'已复制事件 JSON')">复制 JSON</button>
                   </div>
                 </div>
 
@@ -4894,7 +5133,7 @@
                 ${ev.err ? `<div class="sail-alert err"><span>${esc(ev.err)}</span></div>` : ""}
                 ${ev.reason ? `<div class="sail-alert info"><span>${esc(ev.reason)}</span></div>` : ""}
 
-                <div style="display:flex;flex-direction:column;gap:8px;">
+                ${ev.kind === "discover" || ev.tools?.length ? `<div style="display:flex;flex-direction:column;gap:8px;">
                   <div style="font-size:12.5px;font-weight:600;color:var(--ink-strong);">命中工具 (${(ev.tools || []).length})</div>
                   ${(ev.tools && ev.tools.length) ? `
                     <div class="card-flush">
@@ -4905,16 +5144,16 @@
                               <span class="row-name">${esc(t.id)}</span>
                               ${t.rw ? `<span class="badge badge-rw">写操作</span>` : ""}
                             </div>
-                            <div class="row-summary">${esc(t.reason)}</div>
+                            ${t.reason ? `<div class="row-summary">${esc(t.reason)}</div>` : ""}
                           </div>
                           <div class="row-right">
-                            <button class="btn btn-sm" type="button" onclick="selectedToolId='${t.id}';switchPage('catalog');">目录详情</button>
+                            ${TOOLS.some(tool => tool.id === t.id) ? `<button class="btn btn-sm" type="button" onclick="selectedToolId='${t.id}';switchPage('catalog');">目录详情</button>` : ""}
                           </div>
                         </div>
                       `).join("")}
                     </div>
                   ` : `<div class="quiet-meta">未命中候选工具</div>`}
-                </div>
+                </div>` : ""}
 
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   <div class="segmented" style="align-self:flex-start;">
@@ -4924,7 +5163,7 @@
                   <div class="code-navy">
                     <div class="code-navy-hdr">
                       <span>${logPayloadTab === "event" ? "EVENT JSON" : "DETAIL PAYLOAD"}</span>
-                      <button class="endpoint-copy" style="color:#fff;" type="button" onclick="copyText(JSON.stringify(${logPayloadTab === "event" ? `LOGS.find(x=>x.id==='${ev.id}')` : `LOGS.find(x=>x.id==='${ev.id}').scope||{}`},null,2),'已复制载荷 JSON')">复制</button>
+                      <button class="endpoint-copy" style="color:#fff;" type="button" onclick="copyText(this.closest('.code-navy').querySelector('pre').textContent,'已复制载荷 JSON')">复制</button>
                     </div>
                     <pre>${esc(JSON.stringify(logPayloadTab === "event" ? ev : { scope: ev.scope, tools: ev.tools, reason: ev.reason, err: ev.err }, null, 2))}</pre>
                   </div>
@@ -4933,6 +5172,204 @@
             ` : ""}
           </div>
         `}
+      `;
+    }
+
+    const traceFilters = [["all", "全部"], ["ok", "已执行"], ["warn", "未命中"], ["bad", "失败"]];
+    const traceTone = { ok: "ok", warn: "warn", bad: "err" };
+
+    function formatTraceTime(ms) {
+      return ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(2) + " s";
+    }
+
+    function traceEnd(span) {
+      return span.start + span.duration;
+    }
+
+    function traceDuration(trace) {
+      return Math.max(...trace.calls.map(traceEnd));
+    }
+
+    function chooseTrace(trace, spanId) {
+      const error = trace.calls.find(span => span.status === "bad");
+      const defaultSpan = error?.children?.find(span => span.status === "bad") || error || trace.calls[0];
+      selectedTraceId = trace.id;
+      selectedSpanId = spanId || defaultSpan.id;
+      const parent = trace.calls.find(span => span.id === selectedSpanId || span.children?.some(step => step.id === selectedSpanId));
+      expandedTraceRequests = new Set(parent?.children ? [parent.id] : []);
+    }
+
+    function selectTraceRun(id) {
+      chooseTrace(TRACE_RUNS.find(trace => trace.id === id));
+      render();
+      document.querySelector('[data-trace-id="' + id + '"]').focus({ preventScroll: true });
+    }
+
+    function updateTraceStep(id, expand) {
+      const trace = TRACE_RUNS.find(trace => trace.id === selectedTraceId);
+      const scroll = document.querySelector(".trace-timeline").scrollLeft;
+      if (!expand) {
+        selectedSpanId = id;
+      } else if (expandedTraceRequests.has(id)) {
+        const parent = trace.calls.find(span => span.id === id);
+        if (parent.children.some(span => span.id === selectedSpanId)) selectedSpanId = id;
+        expandedTraceRequests.delete(id);
+      } else {
+        expandedTraceRequests.add(id);
+      }
+      render();
+      document.querySelector(".trace-timeline").scrollLeft = scroll;
+      document.querySelector((expand ? "[data-trace-expand=" : "[data-trace-span=") + '"' + id + '"]').focus({ preventScroll: true });
+    }
+
+    function openRequestTrace(id) {
+      const event = REQUEST_LOGS.find(log => log.id === id);
+      const trace = TRACE_RUNS.find(run => run.id === event?.traceId);
+      if (!trace) return;
+      traceQuery = "";
+      traceFilter = "all";
+      chooseTrace(trace, id);
+      logView = "traces";
+      render();
+      document.querySelector('[data-trace-span="' + id + '"]').focus({ preventScroll: true });
+    }
+
+    function openTraceRequest(id) {
+      setRequestLogSelection(id);
+      render();
+      document.querySelector('[data-request-id="' + id + '"]').scrollIntoView({ block: "nearest" });
+    }
+
+    function filterCallTraces() {
+      const query = traceQuery.trim().toLowerCase();
+      return TRACE_RUNS.filter(trace => (traceFilter === "all" || trace.status === traceFilter) &&
+        (!query || JSON.stringify(trace).toLowerCase().includes(query)));
+    }
+
+    function renderCallTraces() {
+      const filtered = filterCallTraces();
+      return `
+        <div class="card" style="padding:14px 18px;">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input id="trace-search" class="search" aria-label="搜索调用追踪" placeholder="搜索任务、工具名或 Trace ID…" value="${esc(traceQuery)}" oninput="if (!event.isComposing) updateLogSearch(this)" />
+              <div class="segmented" role="group" aria-label="追踪结果">
+                ${traceFilters.map(([id, label]) => `<button class="seg-btn ${traceFilter === id ? "active" : ""}" type="button" aria-pressed="${traceFilter === id}" onclick="traceFilter='${id}';render();">${label}</button>`).join("")}
+              </div>
+            </div>
+            <span id="log-filter-count" class="quiet-meta">${filtered.length} / ${TRACE_RUNS.length}</span>
+          </div>
+        </div>
+        <div id="log-results">${renderCallTraceResults(filtered)}</div>
+      `;
+    }
+
+    function renderCallTraceResults(filtered) {
+      const trace = filtered.find(run => run.id === selectedTraceId) || filtered[0];
+      if (trace && trace.id !== selectedTraceId) chooseTrace(trace);
+
+      return `
+        ${trace ? `
+          <div class="master-detail logs-layout trace-layout">
+            <div class="card-flush">
+              <div class="card-header" style="padding:14px 20px;border-bottom:1px solid var(--divider);">
+                <h2 class="card-title">Agent 轮次</h2><span class="quiet-meta">${filtered.length} 条</span>
+              </div>
+              ${filtered.map(run => `
+                <button type="button" class="hairline-row trace-list-row ${run === trace ? "selected" : ""}" data-trace-id="${run.id}" aria-pressed="${run === trace}" onclick="selectTraceRun('${run.id}')">
+                  <span class="row-main">
+                    <span class="card-header">
+                      <span class="quiet-meta"><span class="dot dot-${traceTone[run.status]}"></span>${traceFilters.find(([id]) => id === run.status)[1]}</span>
+                      <span class="quiet-meta mono">${formatTraceTime(traceDuration(run))} · ${esc(run.time)}</span>
+                    </span>
+                    <span class="row-name" title="${esc(run.title)}">${esc(run.title)}</span>
+                    <span class="row-summary">${esc(run.client)} · ${esc(run.repo)}</span>
+                  </span>
+                </button>
+              `).join("")}
+            </div>
+            ${renderTraceInspector(trace)}
+          </div>
+        ` : `
+          <div class="sail-empty">
+            <div style="font-weight:600;color:var(--ink-strong);">无匹配追踪</div>
+            <button class="btn btn-sm" type="button" onclick="traceQuery='';traceFilter='all';render();">清空筛选</button>
+          </div>
+        `}
+      `;
+    }
+
+    function renderTraceInspector(trace) {
+      const total = traceDuration(trace);
+      const parent = trace.calls.find(span => span.id === selectedSpanId || span.children?.some(step => step.id === selectedSpanId));
+      const span = parent.id === selectedSpanId ? parent : parent.children.find(step => step.id === selectedSpanId);
+      const successful = trace.calls.filter(call => call.name === "invoke_tool" && call.status === "ok");
+      const firstSuccess = successful.length ? formatTraceTime(Math.min(...successful.map(traceEnd))) : "—";
+      const counts = ["discover_tools", "get_tool_schema", "invoke_tool"].map(name => trace.calls.filter(call => call.name === name).length);
+      const metrics = [["网关可见耗时", formatTraceTime(total)], ["至首次执行成功", firstSuccess], ["发现 / Schema / 执行", counts.join(" / ")]];
+      const tickLabels = [0, 0.25, 0.5, 0.75, 1].map(fraction =>
+        `<span style="left:${fraction * 100}%;">${fraction ? formatTraceTime(total * fraction) : "0"}</span>`
+      ).join("");
+      const attributes = { 开始: "+" + formatTraceTime(span.start), 耗时: formatTraceTime(span.duration), ...span.attributes };
+
+      return `
+        <div class="card trace-card">
+          <div class="card-header">
+            <div class="trace-heading">
+              <h2 class="card-title">${esc(trace.title)}</h2>
+              <span class="quiet-meta">${esc(trace.client)} · ${esc(trace.repo)} · ${esc(trace.time)}</span>
+            </div>
+            <button class="btn btn-sm" type="button" title="${trace.id}" onclick="copyText('${trace.id}','已复制 Trace ID')">复制 Trace ID</button>
+          </div>
+          <div class="metric-tiles trace-metrics">
+            ${metrics.map(([label, value]) => `
+              <div class="metric-tile"><span class="metric-tile-k">${label}</span><span class="metric-tile-v mono">${value}</span></div>
+            `).join("")}
+          </div>
+          <div>
+            <div class="card-header" style="flex-wrap:wrap;">
+              <h3 class="card-title" style="font-size:13px;">调用时间线</h3><span class="quiet-meta">从本轮首个网关请求计时</span>
+            </div>
+            <div class="trace-timeline" role="region" aria-label="调用时间轴">
+              <div class="trace-waterfall">
+                <div class="trace-ruler mono"><span></span><div class="trace-ticks">${tickLabels}</div><span>耗时</span></div>
+                ${trace.calls.map(call => renderTraceSpan(call, total)).join("")}
+              </div>
+            </div>
+          </div>
+          <div class="card-subtle">
+            <div class="card-header">
+              <div class="row-title-line">
+                <h3 class="card-title" style="font-size:13px;">${esc(span.name)}</h3>
+                <span class="quiet-meta"><span class="dot dot-${traceTone[span.status]}"></span>${esc(span.outcome)}</span>
+              </div>
+              <button class="btn-ghost-link" type="button" onclick="openTraceRequest('${parent.id}')">查看请求事件 ${svgIcon("arrowUpRight", 12)}</button>
+            </div>
+            <div>${Object.entries(attributes).map(([key, value]) => `
+              <div class="kv-row"><span class="kv-k">${esc(key)}</span><span class="kv-v mono">${esc(value)}</span></div>
+            `).join("")}</div>
+            ${span.message ? `<div class="sail-alert ${traceTone[span.status]}"><span>${esc(span.message)}</span></div>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTraceSpan(span, total, depth = 0) {
+      const expanded = expandedTraceRequests.has(span.id);
+      const selected = selectedSpanId === span.id;
+      const time = formatTraceTime(span.duration);
+      return `
+        <div class="trace-waterfall-row ${selected ? "selected" : ""}">
+          ${span.children ? `<button class="btn-icon trace-disclosure" type="button" aria-label="${expanded ? "收起" : "展开"} ${esc(span.name)}" aria-expanded="${expanded}" data-trace-expand="${span.id}" onclick="updateTraceStep('${span.id}',true)">${svgIcon("chevronRight", 12)}</button>` : ""}
+          <button class="trace-span" type="button" aria-pressed="${selected}" data-trace-span="${span.id}" style="--trace-depth:${depth};" onclick="updateTraceStep('${span.id}',false)">
+            <span class="trace-span-name ${depth ? "" : "mono"}" title="${esc(span.name + " · " + span.outcome)}">${esc(span.name)}
+              ${span.status !== "ok" ? `<span class="quiet-meta" style="color:var(--${span.status === "bad" ? "danger" : "warning"});font-size:11px;">${esc(span.outcome)}</span>` : ""}
+            </span>
+            <span class="trace-track" aria-hidden="true"><span class="trace-bar ${depth ? "child" : ""} ${span.status}" style="left:${span.start / total * 100}%;width:${span.duration / total * 100}%;"></span></span>
+            <span class="trace-duration mono">${time}</span>
+          </button>
+        </div>
+        ${expanded ? span.children.map(child => renderTraceSpan(child, total, depth + 1)).join("") : ""}
       `;
     }
 
@@ -5577,7 +6014,7 @@
     }
 
     function replayLogInPlayground(logId) {
-      const ev = LOGS.find(l => l.id === logId);
+      const ev = REQUEST_LOGS.find(l => l.id === logId);
       if (ev) {
         playgroundIntent = ev.title;
         if (ev.scope) {
@@ -5844,7 +6281,7 @@
               <div style="display:flex;gap:8px;">
                 ${canBind ? `<button class="btn btn-sm" type="button" onclick="closeOverviewDrawer();bindFromLog('${esc(ev.scope.root)}');">绑定此仓库</button>` : ""}
                 ${ev.kind === "discover" ? `<button class="btn btn-sm" type="button" onclick="closeOverviewDrawer();replayLogInPlayground('${ev.id}');">沙盒重放</button>` : ""}
-                <button class="btn btn-sm" type="button" onclick="selectedLogId='${ev.id}';closeOverviewDrawer();switchPage('logs');">日志详情 ${svgIcon("arrowUpRight", 12)}</button>
+                <button class="btn btn-sm" type="button" onclick="setRequestLogSelection('${ev.id}');closeOverviewDrawer();switchPage('logs');">日志详情 ${svgIcon("arrowUpRight", 12)}</button>
               </div>
             `;
           }
@@ -5944,7 +6381,12 @@
     }
 
     hydrateShellIcons();
-    render();
+    if (location.hash === "#traces") {
+      logView = "traces";
+      switchPage("logs");
+    } else {
+      render();
+    }
   </script>
 </body>
 </html>

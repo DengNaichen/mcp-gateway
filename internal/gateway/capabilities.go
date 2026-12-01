@@ -3,11 +3,14 @@ package gateway
 import (
 	"context"
 	"slices"
+	"time"
 
+	"gatewaylab/internal/access"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
+	"gatewaylab/internal/scope"
 )
 
 type ToolSchema struct {
@@ -15,7 +18,20 @@ type ToolSchema struct {
 	NeedsApproval bool `json:"needs_approval,omitempty"`
 }
 
-func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (ToolSchema, error) {
+func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (_ ToolSchema, retErr error) {
+	recordActor := access.RequestActor(ctx, actor)
+	started := time.Now()
+	ctx, request := g.startToolTrace(ctx, "get_tool_schema", started, recordActor)
+	defer func() {
+		status := "success"
+		detail := map[string]any{"tool_id": id, "scope": scope.EventForContext(ctx)}
+		if retErr != nil {
+			status = "error"
+			detail["error"] = g.ErrorDetail(retErr)
+		}
+		detail["trace"] = request.Finish(status, time.Now())
+		g.activity.Record("schema", recordActor, status, id, started, detail)
+	}()
 	if err := g.scope.CheckExecutionScope(ctx); err != nil {
 		return ToolSchema{}, err
 	}

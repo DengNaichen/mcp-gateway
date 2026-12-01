@@ -118,23 +118,25 @@ func TestInvokeAuditPreservesScopeRejectionCodes(t *testing.T) {
 	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: "blocked"}); err == nil {
 		t.Fatal("invocation without a required scope token succeeded")
 	}
-	// MCP can record a scope error before Invoke is reached.
+	// MCP can reject a call at the transport boundary before Invoke is reached.
 	invalid := &scope.Error{Kind: scope.ErrForbidden, Code: "scope_invalid", Message: "internal credential diagnostics"}
-	g.RecordAgentTool("invoke_tool", "developer", time.Now(), fmt.Errorf("MCP scope resolution: %w", invalid))
+	g.RecordRejectedTool(t.Context(), "invoke_tool", "blocked", time.Now(), scope.EventScope{}, fmt.Errorf("MCP scope resolution: %w", invalid))
 
 	page, err := svcs.Activity.Query(activity.Filter{Status: "error"})
-	want := map[string]string{"agent": "scope_invalid", "invoke": "scope_required"}
-	if err != nil || len(page.Items) != len(want) {
+	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("query denied activity: %+v, %v", page, err)
 	}
+	want := map[string]bool{"scope_required": true, "scope_invalid": true}
 	for _, event := range page.Items {
-		code, ok := want[event.Kind]
 		var detail struct {
 			Error string `json:"error"`
 		}
-		if err := json.Unmarshal(event.Detail, &detail); err != nil || !ok || detail.Error != code {
-			t.Fatalf("%s audit error = %q, want %q (decode: %v)", event.Kind, detail.Error, code, err)
+		if err := json.Unmarshal(event.Detail, &detail); err != nil || event.Kind != "invoke" || !want[detail.Error] {
+			t.Fatalf("%s audit error = %q, want one of %v (decode: %v)", event.Kind, detail.Error, want, err)
 		}
-		delete(want, event.Kind)
+		if strings.Contains(string(event.Detail), "internal credential diagnostics") {
+			t.Fatalf("invocation audit kept the internal scope message: %s", event.Detail)
+		}
+		delete(want, detail.Error)
 	}
 }
