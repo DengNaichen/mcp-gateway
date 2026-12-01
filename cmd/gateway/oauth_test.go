@@ -33,6 +33,8 @@ func TestHeadlessOAuthClient(t *testing.T) {
 	client := apiclient.New(host.URL, apiclient.WithAdminToken(adminTestToken))
 	for _, s := range []apitypes.Server{
 		{ID: "remote", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
+		{ID: ".", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
+		{ID: "..", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
 		{ID: "other", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
 		{ID: "plain", Kind: "mcp", Endpoint: peer.URL + "/mcp"},
 		{ID: "stdio", Kind: "mcp", OAuth: true, Transport: "stdio", Command: "unused"},
@@ -54,9 +56,9 @@ func TestHeadlessOAuthClient(t *testing.T) {
 			}
 		}
 	}
-	start := func(t *testing.T) (apitypes.OAuthStartResponse, apitypes.OAuthCompleteRequest) {
+	start := func(t *testing.T, id string) (apitypes.OAuthStartResponse, apitypes.OAuthCompleteRequest) {
 		t.Helper()
-		result, err := client.StartServerOAuth(ctx, "remote")
+		result, err := client.StartServerOAuth(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +66,7 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		if err != nil || auth.String() == "" || auth.Query().Get("redirect_uri") != result.RedirectURL || auth.Query().Get("state") == "" {
 			t.Fatal("invalid authorization URL")
 		}
-		if result.ServerID != "remote" || result.SessionID == "" || result.ExpiresIn <= 0 || !result.ExpiresAt.After(time.Now()) {
+		if result.ServerID != id || result.SessionID == "" || result.ExpiresIn <= 0 || !result.ExpiresAt.After(time.Now()) {
 			t.Fatal("invalid session metadata")
 		}
 		return result, apitypes.OAuthCompleteRequest{SessionID: result.SessionID, Code: "auth-code-xyz", State: auth.Query().Get("state"), Iss: peer.URL}
@@ -77,7 +79,7 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		}
 	}
 	t.Run("pasted callback and credential status", func(t *testing.T) {
-		result, req := start(t)
+		result, req := start(t, "remote")
 		verifyStatus(t, false)
 		callback := result.RedirectURL + "?" + url.Values{"code": {req.Code}, "state": {req.State}, "iss": {req.Iss}}.Encode()
 		out, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: "  " + callback + "\n"})
@@ -93,7 +95,7 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		}
 	})
 	t.Run("stray loopback callbacks leave login pending", func(t *testing.T) {
-		result, req := start(t)
+		result, req := start(t, "remote")
 		for _, query := range []string{"code=junk", "code=junk&state=wrong", "error=access_denied", "error=server_error&state=wrong", "error_description=private-detail"} {
 			resp, err := http.Get(result.RedirectURL + "?" + query)
 			if err != nil {
@@ -115,7 +117,7 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		}{
 			{"invalid_scope", 400}, {"server_error", 502}, {"temporarily_unavailable", 502}, {"private-unknown", 400},
 		} {
-			result, req := start(t)
+			result, req := start(t, "remote")
 			q := url.Values{"state": {req.State}, "error": {tc.code}, "error_description": {"private-description"}}
 			resp, err := http.Get(result.RedirectURL + "?" + q.Encode())
 			if err != nil {
@@ -135,7 +137,7 @@ func TestHeadlessOAuthClient(t *testing.T) {
 	})
 	t.Run("forwarded callback", func(t *testing.T) {
 		for _, success := range []bool{true, false} {
-			result, req := start(t)
+			result, req := start(t, "remote")
 			if !success {
 				req.Code = "private-bad-code"
 			}
@@ -159,8 +161,8 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		}
 	})
 	t.Run("session replacement and logout", func(t *testing.T) {
-		first, req := start(t)
-		second, req2 := start(t)
+		first, req := start(t, "remote")
+		second, req2 := start(t, "remote")
 		if first.SessionID == second.SessionID {
 			t.Fatal("reused session ID")
 		}
@@ -184,16 +186,25 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		checkError(t, err, 404)
 	})
 	t.Run("provider and state errors", func(t *testing.T) {
-		result, req := start(t)
+		result, req := start(t, "remote")
 		_, err := client.CompleteServerOAuth(ctx, "remote", apitypes.OAuthCompleteRequest{SessionID: req.SessionID, CallbackURL: result.RedirectURL + "?error=access_denied&error_description=private-denial&state=" + url.QueryEscape(req.State)})
 		checkError(t, err, 400)
 		verifyStatus(t, false)
-		_, req = start(t)
+		_, req = start(t, "remote")
 		req.State = "private-wrong-state"
 		_, err = client.CompleteServerOAuth(ctx, "remote", req)
 		checkError(t, err, 400)
 		verifyStatus(t, false)
 	})
+	for _, id := range []string{".", ".."} {
+		t.Run("server ID "+id, func(t *testing.T) {
+			_, req := start(t, id)
+			out, err := client.CompleteServerOAuth(ctx, id, req)
+			if err != nil || !out.Authorized || out.ServerID != id {
+				t.Fatalf("complete for server %q: %+v, %v", id, out, err)
+			}
+		})
+	}
 	t.Run("routing and input", func(t *testing.T) {
 		for id, status := range map[string]int{"missing": 404, "plain": 400, "stdio": 400} {
 			_, err := client.StartServerOAuth(ctx, id)

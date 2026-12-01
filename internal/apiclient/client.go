@@ -139,6 +139,19 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 	return req, nil
 }
 
+// pathSegment escapes id as one path segment. The segments "." and ".." are
+// valid registry IDs but mean path navigation when sent as they are: the
+// gateway's router resolves them away and the request reaches another route.
+func pathSegment(id string) string {
+	switch id {
+	case ".":
+		return "%2E"
+	case "..":
+		return "%2E%2E"
+	}
+	return url.PathEscape(id)
+}
+
 func parseAPIError(resp *http.Response, respBytes []byte) *APIError {
 	var errBody apitypes.Error
 	_ = json.Unmarshal(respBytes, &errBody)
@@ -313,12 +326,12 @@ func (c *Client) SaveModelProfileRequest(ctx context.Context, req apitypes.SaveM
 
 func (c *Client) ActivateModelProfile(ctx context.Context, id string) (apitypes.ModelProfile, error) {
 	var out apitypes.ModelProfile
-	err := c.doJSON(ctx, http.MethodPost, "/model-profiles/"+url.PathEscape(id)+"/activate", nil, &out)
+	err := c.doJSON(ctx, http.MethodPost, "/model-profiles/"+pathSegment(id)+"/activate", nil, &out)
 	return out, err
 }
 
 func (c *Client) DeleteModelProfile(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/model-profiles/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/model-profiles/"+pathSegment(id), nil, nil)
 }
 
 func (c *Client) TestModel(ctx context.Context, settings apitypes.Settings, apiKey string, clearKey bool, intent string) (apitypes.DiscoverResult, error) {
@@ -389,7 +402,7 @@ func (c *Client) SaveServer(ctx context.Context, server apitypes.Server) (apityp
 
 func (c *Client) SyncServer(ctx context.Context, serverID string) (int, error) {
 	var out apitypes.SyncServerResult
-	err := c.doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/sync", struct{}{}, &out)
+	err := c.doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/sync", struct{}{}, &out)
 	return out.Imported, err
 }
 
@@ -397,7 +410,7 @@ func (c *Client) EnableServerTools(ctx context.Context, serverID string, toolIDs
 	if toolIDs == nil {
 		toolIDs = []string{}
 	}
-	return c.doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/tools", apitypes.EnableToolsRequest{IDs: toolIDs}, nil)
+	return c.doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/tools", apitypes.EnableToolsRequest{IDs: toolIDs}, nil)
 }
 
 func (c *Client) SaveTool(ctx context.Context, tool apitypes.Tool) (apitypes.Tool, error) {
@@ -451,7 +464,7 @@ func (c *Client) SaveRepository(ctx context.Context, in apitypes.SaveRepositoryR
 }
 
 func (c *Client) DeleteRepository(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/scopes/repositories/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/scopes/repositories/"+pathSegment(id), nil, nil)
 }
 
 func (c *Client) SaveScopeRule(ctx context.Context, rule apitypes.ScopeRule) (apitypes.ScopeRule, error) {
@@ -535,7 +548,7 @@ func (c *Client) ToolSchema(ctx context.Context, toolID, actor string) (apitypes
 }
 
 func (c *Client) ToolSchemaScoped(ctx context.Context, toolID, actor string, simScope *apitypes.SimScope) (apitypes.ToolSchema, error) {
-	path := "/tools/" + url.PathEscape(toolID) + "/schema"
+	path := "/tools/" + pathSegment(toolID) + "/schema"
 	q := url.Values{}
 	if actor != "" {
 		q.Set("actor", actor)
@@ -573,17 +586,17 @@ func (c *Client) SaveMaintenanceSource(ctx context.Context, src apitypes.Mainten
 
 func (c *Client) GetAcceptance(ctx context.Context, serverID string) (apitypes.AcceptanceSuite, error) {
 	var out apitypes.AcceptanceSuite
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/sources/"+url.PathEscape(serverID)+"/acceptance", nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/maintenance/sources/"+pathSegment(serverID)+"/acceptance", nil, &out)
 	return out, err
 }
 
 func (c *Client) SaveAcceptance(ctx context.Context, serverID string, suite apitypes.AcceptanceSuite) error {
-	return c.doJSON(ctx, http.MethodPut, "/maintenance/sources/"+url.PathEscape(serverID)+"/acceptance", suite, nil)
+	return c.doJSON(ctx, http.MethodPut, "/maintenance/sources/"+pathSegment(serverID)+"/acceptance", suite, nil)
 }
 
 func (c *Client) RunMaintenance(ctx context.Context, serverID string, force bool) (apitypes.MaintenanceRun, error) {
 	var out apitypes.MaintenanceRun
-	err := c.doJSON(ctx, http.MethodPost, "/maintenance/sources/"+url.PathEscape(serverID)+"/run", apitypes.RunMaintenanceRequest{Force: force}, &out)
+	err := c.doJSON(ctx, http.MethodPost, "/maintenance/sources/"+pathSegment(serverID)+"/run", apitypes.RunMaintenanceRequest{Force: force}, &out)
 	return out, err
 }
 
@@ -598,7 +611,7 @@ func (c *Client) GetMaintenanceRun(ctx context.Context, runID string) (apitypes.
 // the tool changes it proposes.
 func (c *Client) GetMaintenanceRunDetails(ctx context.Context, runID string) (apitypes.MaintenanceRunDetails, error) {
 	var out apitypes.MaintenanceRunDetails
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+url.PathEscape(runID), nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID), nil, &out)
 	return out, err
 }
 
@@ -606,42 +619,42 @@ func (c *Client) GetMaintenanceRunDetails(ctx context.Context, runID string) (ap
 // name is a key of the run's Artifacts.
 func (c *Client) GetMaintenanceArtifact(ctx context.Context, runID, name string) (apitypes.MaintenanceArtifact, error) {
 	var out apitypes.MaintenanceArtifact
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+url.PathEscape(runID)+"/artifacts/"+url.PathEscape(name), nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID)+"/artifacts/"+pathSegment(name), nil, &out)
 	return out, err
 }
 
 func (c *Client) CancelMaintenanceRun(ctx context.Context, runID string) error {
-	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+url.PathEscape(runID)+"/cancel", struct{}{}, nil)
+	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/cancel", struct{}{}, nil)
 }
 
 func (c *Client) PublishMaintenanceRun(ctx context.Context, runID string) error {
-	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+url.PathEscape(runID)+"/publish", struct{}{}, nil)
+	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/publish", struct{}{}, nil)
 }
 
 func (c *Client) RollbackMaintenanceRun(ctx context.Context, runID string) error {
-	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+url.PathEscape(runID)+"/rollback", struct{}{}, nil)
+	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/rollback", struct{}{}, nil)
 }
 
 func (c *Client) ServerCredentials(ctx context.Context, id string) (apitypes.ServerCredentials, error) {
 	var out apitypes.ServerCredentials
-	err := c.doJSON(ctx, http.MethodGet, "/servers/"+url.PathEscape(id)+"/credentials", nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/servers/"+pathSegment(id)+"/credentials", nil, &out)
 	return out, err
 }
 func (c *Client) SaveServerCredentials(ctx context.Context, id string, values map[string]string) error {
-	return c.doJSON(ctx, http.MethodPut, "/servers/"+url.PathEscape(id)+"/credentials", apitypes.SaveCredentialsRequest{Values: values}, nil)
+	return c.doJSON(ctx, http.MethodPut, "/servers/"+pathSegment(id)+"/credentials", apitypes.SaveCredentialsRequest{Values: values}, nil)
 }
 func (c *Client) ClearServerOAuth(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/servers/"+url.PathEscape(id)+"/oauth", nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/servers/"+pathSegment(id)+"/oauth", nil, nil)
 }
 
 func (c *Client) StartServerOAuth(ctx context.Context, serverID string) (apitypes.OAuthStartResponse, error) {
 	var out apitypes.OAuthStartResponse
-	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/oauth/start", nil, &out)
+	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/start", nil, &out)
 	return out, err
 }
 
 func (c *Client) CompleteServerOAuth(ctx context.Context, serverID string, req apitypes.OAuthCompleteRequest) (apitypes.OAuthCompleteResponse, error) {
 	var out apitypes.OAuthCompleteResponse
-	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+url.PathEscape(serverID)+"/oauth/complete", req, &out)
+	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/complete", req, &out)
 	return out, err
 }

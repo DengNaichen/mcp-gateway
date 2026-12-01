@@ -19,21 +19,21 @@ func (c *Client) ListServers(ctx context.Context) ([]apitypes.Server, error) {
 // GetServer calls GET /api/servers/{id}.
 func (c *Client) GetServer(ctx context.Context, id string) (apitypes.Server, error) {
 	var out apitypes.Server
-	err := c.doJSON(ctx, http.MethodGet, "/servers/"+url.PathEscape(id), nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/servers/"+pathSegment(id), nil, &out)
 	return out, err
 }
 
 // DeleteServer calls DELETE /api/servers/{id}: the source, its tools and its
 // saved credentials. An unknown ID is a 404 APIError.
 func (c *Client) DeleteServer(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/servers/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/servers/"+pathSegment(id), nil, nil)
 }
 
 // ListServerTools calls GET /api/servers/{id}/tools: the management view of
 // one source's tools, including disabled ones.
 func (c *Client) ListServerTools(ctx context.Context, serverID string) ([]apitypes.Tool, error) {
 	var out apitypes.ToolList
-	err := c.doJSON(ctx, http.MethodGet, "/servers/"+url.PathEscape(serverID)+"/tools", nil, &out)
+	err := c.doJSON(ctx, http.MethodGet, "/servers/"+pathSegment(serverID)+"/tools", nil, &out)
 	return out.Items, err
 }
 
@@ -74,7 +74,7 @@ func (c *Client) ListModelProfiles(ctx context.Context) (apitypes.ModelProfileLi
 // change. Leaving Headers and Env nil keeps them and every saved credential.
 func (c *Client) PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.Server, error) {
 	var out apitypes.Server
-	err := c.doJSON(ctx, http.MethodPatch, "/servers/"+url.PathEscape(id), patch, &out)
+	err := c.doJSON(ctx, http.MethodPatch, "/servers/"+pathSegment(id), patch, &out)
 	return out, err
 }
 
@@ -82,11 +82,11 @@ func (c *Client) PatchServer(ctx context.Context, id string, patch apitypes.Patc
 // and no other tool of the source is touched.
 func (c *Client) PatchTool(ctx context.Context, id string, patch apitypes.PatchToolRequest) (apitypes.Tool, error) {
 	var out apitypes.Tool
-	err := c.doJSON(ctx, http.MethodPatch, "/tools/"+url.PathEscape(id), patch, &out)
+	err := c.doJSON(ctx, http.MethodPatch, "/tools/"+pathSegment(id), patch, &out)
 	return out, err
 }
 
 // DeleteTool calls DELETE /api/tools/{id}.
 func (c *Client) DeleteTool(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/tools/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/tools/"+pathSegment(id), nil, nil)
 }

@@ -181,6 +181,29 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 		t.Fatalf("follower missed the new event: %+v", follow.Items)
 	}
 
+	// An ID that looks like a route or like path navigation still addresses
+	// its own resource.
+	for _, id := range []string{"query", ""} {
+		if got, err := admin.GetEvent(ctx, id); !errors.Is(err, apiclient.ErrInvalidEventID) {
+			t.Fatalf("GetEvent(%q) = %+v, %v", id, got, err)
+		}
+	}
+	for _, id := range []string{".", ".."} {
+		_, err := admin.SaveServer(ctx, apitypes.Server{ID: id, Name: "Dots", Kind: "http", Endpoint: "https://dots.example.com", Enabled: true})
+		must(err)
+		if got, err := admin.GetServer(ctx, id); err != nil || got.ID != id {
+			t.Fatalf("GetServer(%q) = %+v, %v", id, got, err)
+		}
+		if got, err := admin.PatchServer(ctx, id, apitypes.PatchServerRequest{Enabled: &disabled}); err != nil || got.ID != id || got.Enabled {
+			t.Fatalf("PatchServer(%q) = %+v, %v", id, got, err)
+		}
+		if tools, err := admin.ListServerTools(ctx, id); err != nil || len(tools) != 0 {
+			t.Fatalf("ListServerTools(%q) = %+v, %v", id, tools, err)
+		}
+		must(admin.DeleteServer(ctx, id))
+		apiError(admin.DeleteServer(ctx, id), http.StatusNotFound, "server_not_found")
+	}
+
 	// Deleting the server is no longer a silent success the second time.
 	must(admin.DeleteServer(ctx, "api"))
 	apiError(admin.DeleteServer(ctx, "api"), http.StatusNotFound, "server_not_found")

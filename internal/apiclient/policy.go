@@ -3,7 +3,6 @@ package apiclient
 import (
 	"context"
 	"net/http"
-	"net/url"
 
 	"gatewaylab/internal/apitypes"
 )
@@ -21,7 +20,7 @@ func (c *Client) SavePolicyRule(ctx context.Context, rule apitypes.PolicyRule) (
 }
 
 func (c *Client) DeletePolicyRule(ctx context.Context, id string) error {
-	return c.doJSON(ctx, http.MethodDelete, "/policies/rules/"+url.PathEscape(id), nil, nil)
+	return c.doJSON(ctx, http.MethodDelete, "/policies/rules/"+pathSegment(id), nil, nil)
 }
 
 func (c *Client) EvaluatePolicy(ctx context.Context, req apitypes.PolicyEvaluateRequest) (apitypes.PolicyEvaluateResult, error) {
