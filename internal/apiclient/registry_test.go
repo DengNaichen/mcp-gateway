@@ -124,3 +124,45 @@ func TestPatchClientSendsOnlySetFields(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthDeleteServerAndMaintenanceRunClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.EscapedPath() {
+		case "GET /api/health":
+			_, _ = w.Write([]byte(`{"status":"ok","version":"1.2.3","channel":"dev","instance_id":"i1"}`))
+		case "DELETE /api/servers/svc":
+			_, _ = w.Write([]byte(`{"deleted":true}`))
+		case "GET /api/maintenance/runs/run-1":
+			_, _ = w.Write([]byte(`{"run":{"id":"run-1","status":"ready","artifacts":{"adapter.mjs":"digest"}},"changes":[{"id":"svc.read","kind":"added"}]}`))
+		case "GET /api/maintenance/runs/run-1/artifacts/adapter.mjs":
+			_, _ = w.Write([]byte(`{"name":"adapter.mjs","content":"export default {}"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"missing","code":"server_not_found"}`))
+		}
+	}))
+	defer srv.Close()
+	c, ctx := New(srv.URL), context.Background()
+
+	if h, err := c.Health(ctx); err != nil || h.Status != "ok" || h.Version != "1.2.3" || h.InstanceID != "i1" {
+		t.Fatalf("Health: %+v %v", h, err)
+	}
+	if err := c.DeleteServer(ctx, "svc"); err != nil {
+		t.Fatal(err)
+	}
+	var apiErr *APIError
+	if err := c.DeleteServer(ctx, "missing"); !errors.As(err, &apiErr) || apiErr.Status != 404 || apiErr.Code != "server_not_found" {
+		t.Fatalf("deleting a missing server: %v", err)
+	}
+	details, err := c.GetMaintenanceRunDetails(ctx, "run-1")
+	if err != nil || details.Run.ID != "run-1" || details.Run.Artifacts["adapter.mjs"] != "digest" || len(details.Changes) != 1 || details.Changes[0].ID != "svc.read" {
+		t.Fatalf("GetMaintenanceRunDetails: %+v %v", details, err)
+	}
+	// The older method keeps returning the run alone.
+	if run, err := c.GetMaintenanceRun(ctx, "run-1"); err != nil || run.ID != "run-1" || run.Status != "ready" {
+		t.Fatalf("GetMaintenanceRun: %+v %v", run, err)
+	}
+	if a, err := c.GetMaintenanceArtifact(ctx, "run-1", "adapter.mjs"); err != nil || a.Name != "adapter.mjs" || a.Content != "export default {}" {
+		t.Fatalf("GetMaintenanceArtifact: %+v %v", a, err)
+	}
+}

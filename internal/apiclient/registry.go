@@ -23,6 +23,12 @@ func (c *Client) GetServer(ctx context.Context, id string) (apitypes.Server, err
 	return out, err
 }
 
+// DeleteServer calls DELETE /api/servers/{id}: the source, its tools and its
+// saved credentials. An unknown ID is a 404 APIError.
+func (c *Client) DeleteServer(ctx context.Context, id string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/servers/"+url.PathEscape(id), nil, nil)
+}
+
 // ListServerTools calls GET /api/servers/{id}/tools: the management view of
 // one source's tools, including disabled ones.
 func (c *Client) ListServerTools(ctx context.Context, serverID string) ([]apitypes.Tool, error) {

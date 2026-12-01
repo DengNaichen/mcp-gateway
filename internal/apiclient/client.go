@@ -236,6 +236,14 @@ func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body 
 	return nil
 }
 
+// Health calls GET /api/health: liveness, build identity and instance ID. It
+// needs no credentials, so it also tells an old gateway from an unreachable one.
+func (c *Client) Health(ctx context.Context) (apitypes.Health, error) {
+	var out apitypes.Health
+	err := c.doJSON(ctx, http.MethodGet, "/health", nil, &out)
+	return out, err
+}
+
 func (c *Client) AuthMe(ctx context.Context) (apitypes.AuthMe, error) {
 	var out apitypes.AuthMe
 	err := c.doJSON(ctx, http.MethodGet, "/auth/me", nil, &out)
@@ -573,10 +581,27 @@ func (c *Client) RunMaintenance(ctx context.Context, serverID string, force bool
 	return out, err
 }
 
+// GetMaintenanceRun returns the run of GET /api/maintenance/runs/{id} without
+// its tool changes; GetMaintenanceRunDetails returns both.
 func (c *Client) GetMaintenanceRun(ctx context.Context, runID string) (apitypes.MaintenanceRun, error) {
-	var resp apitypes.MaintenanceRunDetails
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+url.PathEscape(runID), nil, &resp)
+	resp, err := c.GetMaintenanceRunDetails(ctx, runID)
 	return resp.Run, err
+}
+
+// GetMaintenanceRunDetails calls GET /api/maintenance/runs/{id}: the run and
+// the tool changes it proposes.
+func (c *Client) GetMaintenanceRunDetails(ctx context.Context, runID string) (apitypes.MaintenanceRunDetails, error) {
+	var out apitypes.MaintenanceRunDetails
+	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+url.PathEscape(runID), nil, &out)
+	return out, err
+}
+
+// GetMaintenanceArtifact calls GET /api/maintenance/runs/{id}/artifacts/{name}.
+// name is a key of the run's Artifacts.
+func (c *Client) GetMaintenanceArtifact(ctx context.Context, runID, name string) (apitypes.MaintenanceArtifact, error) {
+	var out apitypes.MaintenanceArtifact
+	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+url.PathEscape(runID)+"/artifacts/"+url.PathEscape(name), nil, &out)
+	return out, err
 }
 
 func (c *Client) CancelMaintenanceRun(ctx context.Context, runID string) error {
