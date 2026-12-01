@@ -416,3 +416,55 @@ func TestApprovalConsumedAfterUpstreamError(t *testing.T) {
 		t.Fatal("failed execution was not consumed exactly once")
 	}
 }
+
+// An approval is granted for the upstream it would have reached. Repointing an
+// MCP source voids it; an edit that leaves the target alone does not.
+func TestApprovalBoundToMCPTarget(t *testing.T) {
+	f := newApprovalFixture(t, false, adminTestToken)
+	source := registry.Server{ID: "remote", Name: "Remote", Kind: "mcp", Transport: "http", Endpoint: "http://127.0.0.1:1/mcp", Enabled: true}
+	if err := f.g.SaveServer(source); err != nil {
+		t.Fatal(err)
+	}
+	tool := registry.Tool{ID: "remote.change", ServerID: "remote", Name: "change", Description: "Change status", Enabled: true,
+		Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{})}
+	if err := f.svcs.Registry.SaveTool(tool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.g.SavePolicyRule(policy.Rule{Enabled: true, Effect: "approve", RepoKey: "*", ServiceID: "remote", Access: "rw"}); err != nil {
+		t.Fatal(err)
+	}
+	const body = `{"tool_id":"remote.change","arguments":{}}`
+	retry := func(id string) *httptest.ResponseRecorder {
+		return f.call(t, "POST", "/api/invoke", "", fmt.Sprintf(`{"tool_id":"remote.change","arguments":{},"approval_id":%q}`, id))
+	}
+	patch := func(body string) {
+		t.Helper()
+		decodeM1Response[apitypes.Server](t, f.call(t, "PATCH", "/api/servers/remote", adminTestToken, body), 200)
+	}
+
+	kept := requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required")
+	patch(`{"name":"Renamed","description":"same upstream","headers":{"Authorization":"Bearer ${REMOTE_TOKEN}"}}`)
+	if got := requireChallenge(t, retry(kept), "approval_pending"); got != kept {
+		t.Fatalf("an edit that kept the target replaced approval %s with %s", kept, got)
+	}
+	decideLocal(t, f, kept, "deny")
+
+	for _, repoint := range []string{
+		`{"endpoint":"http://127.0.0.1:2/mcp"}`,
+		`{"transport":"stdio","endpoint":"","command":"first-server"}`,
+		`{"command":"second-server"}`,
+		`{"args":["--scope","all"]}`,
+		`{"work_dir":"/srv/other"}`,
+	} {
+		id := requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required")
+		decideLocal(t, f, id, "approve")
+		patch(repoint)
+		requireApprovalError(t, retry(id), "approval_invalid")
+		// The approval stays unusable, and the new target needs its own.
+		if next := requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required"); next == id {
+			t.Fatalf("PATCH %s reused approval %s for the new target", repoint, id)
+		} else {
+			decideLocal(t, f, next, "deny")
+		}
+	}
+}
