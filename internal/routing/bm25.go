@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/blevesearch/snowballstem"
+	"github.com/blevesearch/snowballstem/english"
 )
 
 func isCJK(r rune) bool {
@@ -75,35 +78,33 @@ func tokenize(text string) []string {
 }
 
 func normalizeToken(raw string) string {
-	word := stem(strings.ToLower(raw))
+	word := strings.ToLower(raw)
 	switch word {
 	case "", "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it", "of", "on", "or", "that", "the", "this", "to", "with", "into", "about", "your", "my", "our", "can", "please", "want", "need":
 		return ""
-	default:
-		return word
 	}
+	return stem(word)
 }
 
-// stem applies a symmetric plural normalizer so singular and plural forms
-// map to the same token without splitting related tool nouns like meeting/meetings
-// or setting/settings.
+// stem normalizes ASCII English words with the Snowball (Porter2) stemmer so
+// plurals and verb inflections (e.g. deploy/deployed/deploying, query/queries)
+// converge without hand-maintained suffix tables.
 func stem(word string) string {
-	switch {
-	case len(word) > 4 && strings.HasSuffix(word, "ies") &&
-		!strings.HasSuffix(word, "kies") && !strings.HasSuffix(word, "vies"):
-		return word[:len(word)-3] + "y"
-	case len(word) > 4 && (strings.HasSuffix(word, "shes") ||
-		strings.HasSuffix(word, "sses") || strings.HasSuffix(word, "xes") || strings.HasSuffix(word, "zzes") ||
-		strings.HasSuffix(word, "iases") || strings.HasSuffix(word, "tuses") ||
-		(strings.HasSuffix(word, "ches") && !strings.HasSuffix(word, "aches"))):
-		return word[:len(word)-2]
-	case len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") &&
-		!strings.HasSuffix(word, "ias") && !strings.HasSuffix(word, "is") &&
-		!strings.HasSuffix(word, "os") && !strings.HasSuffix(word, "us"):
-		return word[:len(word)-1]
-	default:
+	if len(word) < 3 || !isASCIILowerLetters(word) {
 		return word
 	}
+	env := snowballstem.NewEnv(word)
+	english.Stem(env)
+	return env.Current()
+}
+
+func isASCIILowerLetters(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 'a' || s[i] > 'z' {
+			return false
+		}
+	}
+	return true
 }
 
 // schemaPropertyNames reads two levels of properties, including local definitions.

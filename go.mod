@@ -3,6 +3,7 @@ module gatewaylab
 go 1.27.4
 
 require (
+	github.com/blevesearch/snowballstem v0.9.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v0.10.0
 	github.com/gofrs/flock v0.13.2

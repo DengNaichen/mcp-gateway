@@ -9,18 +9,59 @@ import (
 
 func TestTokenize(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
-		{"gitlab.get_job_trace/getRuntimeErrors:HTTPServer,PascalCase!kebab-case", "gitlab get job trace get runtime error getruntimeerror http server httpserver pascal case pascalcase kebab case"},
-		{"GitHub PostgreSQL GraphQL OpenAPI macOS", "git hub github postgre sql postgresql graph ql graphql open api openapi mac os macos"},
+		{"gitlab.get_job_trace/getRuntimeErrors:HTTPServer,PascalCase!kebab-case", "gitlab get job trace get runtim error getruntimeerror http server httpserver pascal case pascalcas kebab case"},
+		{"GitHub PostgreSQL GraphQL OpenAPI macOS", "git hub github postgr sql postgresql graph ql graphql open api openapi mac os maco"},
 		{"OAuth2 oauth2 V2 s3/v2API", "oauth2 oauth2 v2 s3 v2 api v2api"},
-		{"issues repositories deployments logs searches batches wishes classes boxes buzzes", "issue repository deployment log search batch wish class box buzz"},
-		{"meeting meetings setting settings alias aliases cache caches cookie cookies size sizes status statuses release releases schema schemas", "meeting meeting setting setting alias alias cache cache cookie cookie size size status status release release schema schema"},
-		{"string thing bring ping red feed glass status analysis", "string thing bring ping red feed glass status analysis"},
+		{"string thing bring ping red feed glass status", "string thing bring ping red feed glass status"},
 		{"a an and are as at be by for from in is it of on or that the this to with into about your my our can please want need", ""},
-		{"get list create delete update search log run read write set add remove find show check fetch send post put patch call exec start stop open close query describe inspect deploy build test sync cancel approve deny", "get list create delete update search log run read write set add remove find show check fetch send post put patch call exec start stop open close query describe inspect deploy build test sync cancel approve deny"},
 		{"查日志HTTP エラー 오류 する", "查 查日 日 日志 志 http エ エラ ラ ラー ー 오 오류 류 す する る"},
 	} {
 		if got := strings.Join(tokenize(tc.input), " "); got != tc.want {
 			t.Errorf("tokenize(%q) = %q, want %q", tc.input, got, tc.want)
+		}
+	}
+	// Tool-search verbs must never be dropped as stop words.
+	verbs := strings.Fields("get list create delete update search log run read write set add remove find show check fetch send post put patch call exec start stop open close query describe inspect deploy build test sync cancel approve deny")
+	if got := tokenize(strings.Join(verbs, " ")); len(got) != len(verbs) {
+		t.Fatalf("tool verbs dropped: got %d (%v), want %d", len(got), got, len(verbs))
+	}
+	// Snowball (Porter2) equivalence groups: related forms must converge to the same token.
+	for _, group := range [][]string{
+		{"issue", "issues"},
+		{"repository", "repositories"},
+		{"deployment", "deployments", "deploy", "deployed", "deploying"},
+		{"log", "logs", "logged", "logging"},
+		{"search", "searches", "searched", "searching"},
+		{"create", "created", "creating"},
+		{"delete", "deleted", "deleting"},
+		{"update", "updated", "updating"},
+		{"merge", "merged", "merging"},
+		{"query", "queries", "queried", "querying"},
+		{"entry", "entries"},
+		{"meeting", "meetings"},
+		{"setting", "settings"},
+		{"cache", "caches", "cached", "caching"},
+		{"cookie", "cookies"},
+		{"size", "sizes"},
+		{"status", "statuses"},
+		{"release", "releases", "released", "releasing"},
+		{"schema", "schemas"},
+		{"archive", "archived", "archiving"},
+		{"schedule", "scheduled", "scheduling"},
+		{"batch", "batches"},
+		{"wish", "wishes"},
+		{"class", "classes"},
+		{"box", "boxes"},
+		{"buzz", "buzzes"},
+	} {
+		want := tokenize(group[0])
+		if len(want) != 1 {
+			t.Fatalf("tokenize(%q) = %v, want single token", group[0], want)
+		}
+		for _, form := range group[1:] {
+			if got := tokenize(form); !slices.Equal(got, want) {
+				t.Errorf("tokenize(%q) = %v, want same stem as %q (%v)", form, got, group[0], want)
+			}
 		}
 	}
 }
@@ -84,6 +125,25 @@ func TestBM25PascalCaseProductNames(t *testing.T) {
 	}
 	if got := recallIDs(Request{Intent: "PostgreSQL query"}, tools, 1); !slices.Equal(got, []string{"postgres.query"}) {
 		t.Fatalf("PostgreSQL query = %v, want [postgres.query]", got)
+	}
+}
+
+func TestBM25VerbInflectionRecall(t *testing.T) {
+	tools := []Tool{
+		{ID: "vercel.create_deployment", ServerID: "vercel", Name: "create_deployment", Description: "Deploy a project build"},
+		{ID: "github.merge_pull_request", ServerID: "github", Name: "merge_pull_request", Description: "Merge an open pull request"},
+		{ID: "sentry.list_events", ServerID: "sentry", Name: "list_events", Description: "Query recent error entries"},
+		{ID: "slack.archive_channel", ServerID: "slack", Name: "archive_channel", Description: "Archive a channel"},
+	}
+	for _, tc := range []struct{ intent, want string }{
+		{"deploying build", "vercel.create_deployment"},
+		{"merged pull request", "github.merge_pull_request"},
+		{"querying error entry", "sentry.list_events"},
+		{"archiving channel", "slack.archive_channel"},
+	} {
+		if got := recallIDs(Request{Intent: tc.intent}, tools, 1); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("recall(%q) = %v, want [%s]", tc.intent, got, tc.want)
+		}
 	}
 }
 
