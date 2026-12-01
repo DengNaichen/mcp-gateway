@@ -224,7 +224,7 @@ func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body 
 		return fmt.Errorf("%w: %w", ErrUnauthorized, parseAPIError(resp, respBytes))
 	}
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || (signScope != nil && method == http.MethodGet && resp.StatusCode != http.StatusOK) {
 		return parseAPIError(resp, respBytes)
 	}
 
