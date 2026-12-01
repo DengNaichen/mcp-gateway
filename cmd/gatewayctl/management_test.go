@@ -163,3 +163,60 @@ func TestOpenAPIImport(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRegistryAndModelWrites(t *testing.T) {
+	const profile = `{"id":"m","base_url":"http://m","model":"v2","max_tools":7,"timeout_seconds":8,"active":false,"key_configured":false,"skip_ping":true,"keep_active":true}`
+	for _, tc := range []struct {
+		cmd, input string
+		steps      []exchange
+	}{
+		{"server add --id s --kind mcp --transport stdio --command echo --args one,two", "", []exchange{send("PUT", "/servers", `{"id":"s","name":"s","kind":"mcp","description":"","endpoint":"","transport":"stdio","enabled":true,"command":"echo","args":["one","two"]}`, "{}")}},
+		{"server save -f -", `{"id":"s","enabled":false}`, []exchange{send("PUT", "/servers", `{"id":"s","name":"","kind":"","endpoint":"","description":"","enabled":false}`, "{}")}},
+		{"server patch s -f -", `{"env":{}}`, []exchange{send("PATCH", "/servers/s", `{"env":{}}`, "{}")}},
+		{"server enable s", "", []exchange{send("PATCH", "/servers/s", `{"enabled":true}`, "{}")}},
+		{"server rm s", "", []exchange{send("DELETE", "/servers/s", "", "{}")}},
+		{"server sync s", "", []exchange{send("POST", "/servers/s/sync", "{}", `{"imported":2}`)}},
+		{"server cred list s", "", []exchange{get("/servers/s/credentials", `{"credentials":[{"name":"TEST_KEY"}]}`)}},
+		{"server show s", "", []exchange{get("/servers/s", `{"id":"s"}`), get("/servers/s/credentials", "{}"), get("/servers/s/tools", `{"items":[{}]}`)}},
+		{"server oauth clear s", "", []exchange{send("DELETE", "/servers/s/oauth", "", "{}")}},
+		{"tool enable t", "", []exchange{send("PATCH", "/tools/t", `{"enabled":true}`, "{}")}},
+		{"tool disable t", "", []exchange{send("PATCH", "/tools/t", `{"enabled":false}`, "{}")}},
+		{"tool rm t", "", []exchange{send("DELETE", "/tools/t", "", "{}")}},
+		{"model list", "", []exchange{get("/model-profiles", `{"active_id":"m","items":[]}`)}},
+		{"model use m", "", []exchange{send("POST", "/model-profiles/m/activate", "", "{}")}},
+		{"model rm m", "", []exchange{send("DELETE", "/model-profiles/m", "", "{}")}},
+		{"model add --name m --base-url http://m --model v2 --max-tools 7 --timeout 8 --skip-ping --keep-active --api-key-stdin", "test-only\n", []exchange{send("PUT", "/model-profiles", strings.TrimSuffix(profile, "}")+`,"api_key":"test-only"}`, "{}")}},
+		{"model set --id m --model v2 --skip-ping --keep-active", "", []exchange{get("/model-profiles", `{"items":[{"id":"m","model":"v1","base_url":"http://m","max_tools":7,"timeout_seconds":8}]}`), send("PUT", "/model-profiles", profile, "{}")}},
+		{"scope show", "", []exchange{get("/scopes", `{"rules":[]}`)}},
+		{"scope snippet codex", "", []exchange{get("/scopes/snippets?agent=codex", `{"snippet":"config"}`)}},
+		{"scope repo rm r", "", []exchange{send("DELETE", "/scopes/repositories/r", "", "{}")}},
+		{"policy list", "", []exchange{get("/policies", "{}")}},
+		{"policy rm p", "", []exchange{send("DELETE", "/policies/rules/p", "", "{}")}},
+		{"skill list", "", []exchange{get("/skills", "[]")}},
+		{"skill rm s", "", []exchange{send("DELETE", "/skills/s", "", "{}")}},
+		{"approval approve a", "", []exchange{send("POST", "/approvals/a/approve", "{}", "{}")}},
+		{"approval show a", "", []exchange{get("/approvals/a", `{"id":"a"}`)}},
+	} {
+		t.Run(tc.cmd, func(t *testing.T) {
+			out, stderr, err := runHTTP(t, t.Context(), strings.Fields(tc.cmd), tc.input, tc.steps...)
+			if err != nil || !json.Valid([]byte(out)) || strings.Contains(out+stderr, "test-only") {
+				t.Fatalf("%s %s %v", out, stderr, err)
+			}
+		})
+	}
+}
+
+func TestConfigurationRejectsLiteralCredentials(t *testing.T) {
+	for _, tc := range []struct{ cmd, input string }{
+		{"model add --base-url https://model.invalid/v1?api_key=secret-input", ""},
+		{"server add --id s --endpoint https://u:secret-input@server.invalid", ""},
+		{"server add --id s --args --token,secret-input", ""},
+		{"server save -f -", `{"headers":{"Authorization":"Bearer secret-input"}}`},
+		{"server patch s -f -", `{"env":{"KEY":"secret-input"}}`},
+	} {
+		out, prompt, err := runHTTP(t, t.Context(), strings.Fields(tc.cmd), tc.input)
+		if err == nil || strings.Contains(out+prompt+err.Error(), "secret-input") {
+			t.Fatalf("unexpected result: %s %s %v", out, prompt, err)
+		}
+	}
+}
