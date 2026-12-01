@@ -9,6 +9,7 @@
 ## Lint 与分层
 
 - `internal/*` 的分层依赖由 depguard（[.golangci.yml](.golangci.yml)）与 [scripts/check-foundation.py](scripts/check-foundation.py)（传递依赖与其他属性）共同强制；提交前运行 `golangci-lint run`（格式化用 `golangci-lint fmt`）。
+- [scripts/check-mcp-boundaries.go](scripts/check-mcp-boundaries.go) 检查面向 Agent 的 MCP 输入与输出边界。
 
 ## Roster
 
