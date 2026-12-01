@@ -102,12 +102,12 @@ func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
-		Description: "Find authorized tools for your current task. Returns matching tool IDs and input schemas ready for invoke_tool. Set summary_only=true to inspect lightweight summaries first.",
+		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Returns tool IDs and input schemas for invoke_tool. Set summary_only=true for short summaries.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
 		InputSchema: metaToolSchema(map[string]any{
-			"intent":       map[string]any{"type": "string", "description": "The capability needed right now, in natural language."},
+			"intent":       map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},
 			"context":      map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
-			"services":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional service IDs to narrow the search. Omit to search all authorized services."},
+			"services":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "When you know the service, pass its ID from the repository's available services list, for example [\"github\"]. Omit to search all authorized services."},
 			"summary_only": map[string]any{"type": "boolean", "description": "If true, omit input_schema and return short summaries; fetch schemas via get_tool_schema."},
 		}, "intent"),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
