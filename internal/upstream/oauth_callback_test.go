@@ -3,6 +3,7 @@ package upstream
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"gatewaylab/internal/contracttest"
 )
 
 // A failed OAuth exchange must survive the SDK's discover -> initialize fallback.
@@ -145,4 +148,68 @@ func TestRenderOAuthCallbackPage(t *testing.T) {
 			t.Errorf("invalid page should omit meta-section divider")
 		}
 	})
+}
+
+func TestDesktopOAuthStepUpAndTimeout(t *testing.T) {
+	peer, _ := contracttest.OAuthMCP()
+	defer peer.Close()
+	var previousState string
+	var cancel context.CancelFunc
+	svc := New(Config{OpenBrowser: func(raw string) error {
+		if cancel != nil {
+			cancel()
+			return nil
+		}
+		auth, err := url.Parse(raw)
+		if err != nil {
+			return err
+		}
+		redirect := auth.Query().Get("redirect_uri")
+		state := auth.Query().Get("state")
+		if previousState != "" {
+			if previousState == state {
+				t.Error("step-up reused the first OAuth state")
+			}
+			resp, err := http.Get(redirect + "?error=access_denied&state=" + url.QueryEscape(previousState))
+			if err != nil {
+				return err
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Error("step-up accepted the previous OAuth state")
+			}
+		}
+		previousState = state
+		resp, err := http.Get(redirect + "?code=auth-code-xyz&state=" + url.QueryEscape(state))
+		if err != nil {
+			return err
+		}
+		return resp.Body.Close()
+	}})
+	defer svc.Close()
+	server := Server{ID: "remote", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"}
+	h, cleanup, err := svc.oauthHandlerForServer(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	req := httptest.NewRequest(http.MethodPost, server.Endpoint, nil)
+	authorize := func(ctx context.Context, status int) error {
+		resp := &http.Response{StatusCode: status, Header: http.Header{}, Body: http.NoBody}
+		resp.Header.Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="write", resource_metadata="`+peer.URL+`/.well-known/oauth-protected-resource/mcp"`)
+		return h.Authorize(ctx, req, resp)
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	if err := authorize(ctx, http.StatusUnauthorized); err != nil {
+		t.Fatal(err)
+	}
+	if err := authorize(ctx, http.StatusForbidden); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel = context.WithCancel(ctx)
+	defer cancel()
+	if err := authorize(ctx, http.StatusForbidden); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "等待浏览器 OAuth 登录超时或已取消") {
+		t.Fatalf("desktop cancellation: %v", err)
+	}
 }

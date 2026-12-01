@@ -10,8 +10,8 @@ func TestCheckBrowserURL(t *testing.T) {
 		"http://[::1]:9000/authorize",
 	}
 	for _, raw := range allowed {
-		if err := checkBrowserURL(raw); err != nil {
-			t.Errorf("checkBrowserURL(%q) = %v, want nil", raw, err)
+		if _, err := parseBrowserURL(raw); err != nil {
+			t.Errorf("parseBrowserURL(%q) = %v, want nil", raw, err)
 		}
 	}
 	rejected := []string{
@@ -24,8 +24,8 @@ func TestCheckBrowserURL(t *testing.T) {
 		"",
 	}
 	for _, raw := range rejected {
-		if err := checkBrowserURL(raw); err == nil {
-			t.Errorf("checkBrowserURL(%q) = nil, want error", raw)
+		if _, err := parseBrowserURL(raw); err == nil {
+			t.Errorf("parseBrowserURL(%q) = nil, want error", raw)
 		}
 	}
 }

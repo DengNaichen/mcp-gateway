@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"net/http"
 
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/upstream"
+	"gatewaylab/internal/gateway"
 )
 
 func (g *server) registerServers(mux *http.ServeMux) {
@@ -67,7 +69,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 		}
 		result, err := g.gw.StartServerOAuth(r.Context(), r.PathValue("id"))
 		if err != nil {
-			fail(w, err)
+			failOAuth(w, err)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -80,8 +82,8 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			return
 		}
 		id := r.PathValue("id")
-		if err := g.gw.CompleteServerOAuth(r.Context(), id, in.SessionID, upstream.OAuthCompleteInput{CallbackURL: in.CallbackURL, Code: in.Code, State: in.State, Iss: in.Iss}); err != nil {
-			fail(w, err)
+		if err := g.gw.CompleteServerOAuth(r.Context(), id, in.SessionID, gateway.OAuthCompleteInput{CallbackURL: in.CallbackURL, Code: in.Code, State: in.State, Iss: in.Iss}); err != nil {
+			failOAuth(w, err)
 			return
 		}
 		respond(w, 200, apitypes.OAuthCompleteResponse{Authorized: true, ServerID: id})
@@ -135,4 +137,14 @@ func (g *server) registerServers(mux *http.ServeMux) {
 		}
 		respond(w, 200, in)
 	})
+}
+
+func failOAuth(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, context.Canceled):
+		err = problem(http.StatusRequestTimeout, "OAuth 请求已取消", nil)
+	case errors.Is(err, context.DeadlineExceeded):
+		err = problem(http.StatusGatewayTimeout, "OAuth 请求超时", nil)
+	}
+	fail(w, err)
 }

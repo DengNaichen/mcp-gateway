@@ -73,18 +73,18 @@ func (g *Gateway) SaveServerDefinition(s registry.Server) (registry.Server, erro
 
 func (g *Gateway) saveServer(s registry.Server, values map[string]string) (registry.Server, error) {
 	g.publicationConfigMu.Lock()
-	defer g.publicationConfigMu.Unlock()
+	var join func()
+	defer func() {
+		g.publicationConfigMu.Unlock()
+		if join != nil {
+			join()
+		}
+	}()
+	previous, _ := g.oauthServer(s.ID)
 	var tools []registry.Tool
 	if s.Kind == "cli" {
-		var previousPin string
-		for _, old := range g.registry.Servers() {
-			if old.ID == s.ID {
-				previousPin = old.CommandSHA256
-				break
-			}
-		}
 		var err error
-		s, err = cliexec.Pin(s, previousPin)
+		s, err = cliexec.Pin(s, previous.CommandSHA256)
 		if err != nil {
 			return registry.Server{}, err
 		}
@@ -106,6 +106,9 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string) (regis
 	}
 	if err := g.credentials.Update(changes, func() error { return g.registry.SaveServer(s, tools...) }); err != nil {
 		return registry.Server{}, err
+	}
+	if previous.ID != "" && (previous.Endpoint != s.Endpoint || previous.Kind != s.Kind || previous.Transport != s.Transport || previous.OAuth != s.OAuth) {
+		join = g.upstream.CancelOAuth(s.ID)
 	}
 	return s, nil
 }
@@ -198,26 +201,65 @@ func (g *Gateway) oauthServer(id string) (registry.Server, error) {
 	return registry.Server{}, fault.New(fault.NotFound, "未找到指定的上游服务", nil)
 }
 
-func (g *Gateway) StartServerOAuth(ctx context.Context, id string) (upstream.OAuthStartResult, error) {
+type OAuthStartResult upstream.OAuthStartResult
+type OAuthCompleteInput upstream.OAuthCompleteInput
+
+func (g *Gateway) StartServerOAuth(ctx context.Context, id string) (OAuthStartResult, error) {
+	wait, err := g.registerServerOAuth(ctx, id)
+	if err != nil {
+		return OAuthStartResult{}, err
+	}
+	result, err := wait()
+	return OAuthStartResult(result), err
+}
+
+func (g *Gateway) registerServerOAuth(ctx context.Context, id string) (func() (upstream.OAuthStartResult, error), error) {
 	g.publicationConfigMu.RLock()
 	defer g.publicationConfigMu.RUnlock()
 	s, err := g.oauthServer(id)
 	if err != nil {
-		return upstream.OAuthStartResult{}, err
+		return nil, err
 	}
-	return g.upstream.StartOAuth(ctx, s)
+	if g.upstream == nil {
+		return nil, fault.New(fault.Unavailable, "上游服务不可用", nil)
+	}
+	return g.upstream.RegisterOAuth(ctx, s)
 }
 
-func (g *Gateway) CompleteServerOAuth(ctx context.Context, id, sessionID string, input upstream.OAuthCompleteInput) error {
-	if _, err := g.oauthServer(id); err != nil {
+func (g *Gateway) CompleteServerOAuth(ctx context.Context, id, sessionID string, input OAuthCompleteInput) error {
+	server, err := g.oauthServer(id)
+	if err != nil {
 		return err
 	}
-	return g.upstream.CompleteOAuth(ctx, id, sessionID, input)
+	if g.upstream == nil {
+		return fault.New(fault.Unavailable, "上游服务不可用", nil)
+	}
+	if err := g.upstream.CompleteOAuth(ctx, id, sessionID, upstream.OAuthCompleteInput(input)); err != nil {
+		return err
+	}
+	// An exchange can persist its token before the SDK finishes the MCP
+	// handshake. Logout, deletion or an endpoint edit can win during cleanup.
+	g.publicationConfigMu.RLock()
+	defer g.publicationConfigMu.RUnlock()
+	current, err := g.oauthServer(id)
+	if err != nil {
+		return err
+	}
+	if current.Kind != server.Kind || current.Transport != server.Transport || current.Endpoint != server.Endpoint || !current.OAuth || !g.upstream.HasOAuthSession(current) {
+		return fault.New(fault.NotFound, "未找到有效的 OAuth 会话", nil)
+	}
+	return nil
 }
 
 func (g *Gateway) ClearServerOAuth(id string) error {
 	g.publicationConfigMu.Lock()
-	defer g.publicationConfigMu.Unlock()
+	var join func()
+	defer func() {
+		g.publicationConfigMu.Unlock()
+		if join != nil {
+			join()
+		}
+	}()
 	servers := g.registry.Servers()
 	i := slices.IndexFunc(servers, func(s registry.Server) bool { return s.ID == id })
 	if i < 0 {
@@ -230,7 +272,7 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 	default:
 		return invalid("未知服务协议")
 	}
-	g.upstream.CancelOAuth(id)
+	join = g.upstream.CancelOAuth(id)
 	changes := map[string]string{}
 	for _, key := range g.credentials.Prefix("oauth/" + id + "/") {
 		changes[key] = ""
@@ -248,8 +290,9 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 
 func (g *Gateway) DeleteServer(id string) error {
 	g.publicationConfigMu.Lock()
+	join := g.upstream.CancelOAuth(id)
+	defer join()
 	defer g.publicationConfigMu.Unlock()
-	g.upstream.CancelOAuth(id)
 	changes := map[string]string{}
 	for _, key := range g.credentials.Prefix(credentialPrefix(id)) {
 		changes[key] = ""
@@ -258,7 +301,7 @@ func (g *Gateway) DeleteServer(id string) error {
 		changes[key] = ""
 	}
 	err := g.credentials.Update(changes, func() error { return g.registry.DeleteServer(id) })
-	if err == nil {
+	if err == nil && g.upstream != nil {
 		g.upstream.ForgetOAuth(id)
 	}
 	return err

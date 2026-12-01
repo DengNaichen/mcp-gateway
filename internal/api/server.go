@@ -67,7 +67,6 @@ type Instance struct {
 
 // Options configures the backend host credential policy.
 type Options struct {
-	OpenBrowser        func(string) error
 	PersistCredentials bool
 	LocalAdminToken    string
 	LookupAccessToken  func(string) string
@@ -77,7 +76,6 @@ type Options struct {
 // origin used to build MCP and OAuth callback URLs.
 func Open(dataDir, baseURL string, opts Options) (*Instance, error) {
 	g, svcs, err := gateway.NewWithOptions(dataDir, baseURL, gateway.Options{
-		OpenBrowser:        opts.OpenBrowser,
 		PersistCredentials: opts.PersistCredentials,
 		LocalAdminToken:    opts.LocalAdminToken,
 		LookupAccessToken:  opts.LookupAccessToken,
