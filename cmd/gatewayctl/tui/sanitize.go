@@ -129,14 +129,3 @@ func skipString(s string, i int) int {
 	}
 	return i
 }
-
-// redactSecrets replaces every occurrence of a non-trivial secret with a
-// mask, so an upstream error that echoes a submitted value cannot leak it.
-func redactSecrets(text string, secrets ...string) string {
-	for _, secret := range secrets {
-		if secret = strings.TrimSpace(secret); len(secret) >= 4 {
-			text = strings.ReplaceAll(text, secret, "••••")
-		}
-	}
-	return text
-}

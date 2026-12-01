@@ -55,7 +55,16 @@ func (c *command) tui(args []string, tokenSource string) error {
 		return err
 	}
 
+	// One owner for SIGINT and SIGTERM from here on: the auto-theme probe
+	// changes termios, and a signal during it must not kill the process
+	// before the probe restores them. Bubble Tea installs no handler of its
+	// own; cancelling ctx ends it.
+	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	dark, mono := tui.ResolveTheme(tui.ThemeOptions{Mode: *theme, NoColor: *noColor, Getenv: os.Getenv, Output: out})
+	if ctx.Err() != nil {
+		return nil
+	}
 	renderer := lipgloss.NewRenderer(out)
 	// Bubbles widgets style through the default renderer: it must never query
 	// the terminal background on its own, and must honor -no-color too.
@@ -64,8 +73,6 @@ func (c *command) tui(args []string, tokenSource string) error {
 		lipgloss.SetColorProfile(termenv.Ascii)
 	}
 
-	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	client := apiclient.New(c.endpoint, apiclient.WithToken(token))
 	// OSC 52 goes to stderr when it is the terminal, so it never interleaves
 	// with a frame being written to stdout.
@@ -73,7 +80,7 @@ func (c *command) tui(args []string, tokenSource string) error {
 	if terminal(os.Stderr) {
 		clipboard = os.Stderr
 	}
-	err = tui.Run(ctx, tui.NewAPI(client), in, out, tui.NewTheme(renderer, dark, mono), tui.Options{
+	err = tui.Run(ctx, tui.NewAPI(client, token), in, out, tui.NewTheme(renderer, dark, mono), tui.Options{
 		DisplayURL: c.endpoint,
 		Getenv:     os.Getenv,
 		Clipboard:  clipboard,

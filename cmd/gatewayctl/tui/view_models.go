@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"gatewaylab/cmd/gatewayctl/internal/redact"
 	"gatewaylab/internal/apitypes"
 )
 
@@ -27,13 +28,17 @@ type modelsState struct {
 	pingFailed bool
 }
 
-// safeEndpoint drops userinfo, query and fragment from a base URL.
+func newModelsState() modelsState { return modelsState{pings: map[string]pingResult{}} }
+
+// safeEndpoint drops userinfo, query and fragment from a URL. A value that
+// does not parse as a URL with a host is shown only if it carries no auth
+// material.
 func safeEndpoint(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" {
-		return sanitizeLine(raw)
+		return sanitizeLine(redact.URL(raw))
 	}
-	u.User, u.RawQuery, u.Fragment = nil, "", ""
+	u.User, u.RawQuery, u.ForceQuery, u.Fragment = nil, "", false, ""
 	return sanitizeLine(u.String())
 }
 
@@ -41,7 +46,7 @@ func endpointHost(raw string) string {
 	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.Host != "" {
 		return sanitizeLine(u.Host)
 	}
-	return sanitizeLine(raw)
+	return sanitizeLine(redact.URL(raw))
 }
 
 func (m *Model) profiles() []apitypes.ModelProfile { return m.data.profiles.Items }
@@ -195,10 +200,8 @@ func (m *Model) modelsKey(msg tea.KeyMsg) tea.Cmd {
 		return m.openProfileModal(p, false)
 	case "l", "right":
 		m.focus[viewModels] = 1
-		m.pushed = m.width < 80
 	case "h", "left":
 		m.focus[viewModels] = 0
-		m.pushed = false
 	}
 	return nil
 }
@@ -224,18 +227,19 @@ func (m *Model) activateProfile(p apitypes.ModelProfile) tea.Cmd {
 // pingProfile runs a live, non-mutating ping; the result is stored under
 // the profile's own ID so a late answer cannot land on another profile.
 func (m *Model) pingProfile(p apitypes.ModelProfile) tea.Cmd {
-	if m.md.pings == nil {
-		m.md.pings = map[string]pingResult{}
-	}
 	id := p.ID
 	settings := apitypes.Settings{BaseURL: p.BaseURL, Model: p.Model, MaxTools: p.MaxTools, TimeoutSeconds: p.TimeoutSeconds}
+	private := p.BaseURL != safeEndpoint(p.BaseURL)
 	cmd := m.mutate("ping:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		return api.PingModel(ctx, settings, id, "", false)
 	}, func(m *Model, v any, err error) tea.Cmd {
 		r := pingResult{}
-		if err != nil {
+		switch {
+		case err != nil && private:
+			r.err = privateErrText(err)
+		case err != nil:
 			r.err = errText(err)
-		} else {
+		default:
 			res := v.(apitypes.PingModelResult)
 			r = pingResult{ok: res.OK, model: res.Model, ms: res.DurationMS}
 			if !res.OK {
@@ -260,10 +264,14 @@ type profileModal struct {
 	modalBase
 	profile apitypes.ModelProfile
 	isNew   bool
-	fields  []textinput.Model
-	focus   int
-	saving  bool
-	err     string
+	// shownURL is the Base URL as prefilled: without userinfo, query or
+	// fragment. Saving it unchanged keeps the saved URL, private parts
+	// included, which are never put in the unmasked field.
+	shownURL string
+	fields   []textinput.Model
+	focus    int
+	saving   bool
+	err      string
 }
 
 var profileLabels = []string{"Base URL", "Model", "Max tools", "Timeout (s)", "API key"}
@@ -272,7 +280,11 @@ func (m *Model) openProfileModal(p apitypes.ModelProfile, isNew bool) tea.Cmd {
 	if !m.guardWrite() {
 		return nil
 	}
-	values := []string{p.BaseURL, p.Model, strconv.Itoa(p.MaxTools), strconv.Itoa(p.TimeoutSeconds), ""}
+	shownURL := p.BaseURL
+	if shownURL != "" {
+		shownURL = safeEndpoint(p.BaseURL)
+	}
+	values := []string{shownURL, p.Model, strconv.Itoa(p.MaxTools), strconv.Itoa(p.TimeoutSeconds), ""}
 	fields := make([]textinput.Model, len(values))
 	for i, v := range values {
 		in := newInput()
@@ -286,7 +298,7 @@ func (m *Model) openProfileModal(p apitypes.ModelProfile, isNew bool) tea.Cmd {
 	fields[4].Placeholder = map[bool]string{true: "leave empty to keep the saved key", false: "required for most providers"}[p.KeyConfigured]
 	var pm *profileModal
 	open := m.openModal(func(id int) modal {
-		pm = &profileModal{modalBase: modalBase{id}, profile: p, isNew: isNew, fields: fields}
+		pm = &profileModal{modalBase: modalBase{id}, profile: p, isNew: isNew, shownURL: shownURL, fields: fields}
 		return pm
 	})
 	return tea.Batch(open, pm.fields[0].Focus())
@@ -332,30 +344,38 @@ func (p *profileModal) save(m *Model, skipPing bool) tea.Cmd {
 		p.err = "Max tools must be 1–12 and timeout 5–180 seconds"
 		return nil
 	}
+	baseURL := strings.TrimSpace(p.fields[0].Value())
+	if baseURL == p.shownURL {
+		baseURL = p.profile.BaseURL
+	} else if err := redact.CheckURL(baseURL); err != nil {
+		p.err = "Base URL: " + err.Error() + " (put the key in the API key field)"
+		return nil
+	}
 	key := strings.TrimSpace(p.fields[4].Value())
-	p.fields[4].Reset()
 	req := apitypes.SaveModelProfileRequest{
-		ModelProfile: apitypes.ModelProfile{ID: p.profile.ID, BaseURL: strings.TrimSpace(p.fields[0].Value()), Model: strings.TrimSpace(p.fields[1].Value()), MaxTools: maxTools, TimeoutSeconds: timeout},
+		ModelProfile: apitypes.ModelProfile{ID: p.profile.ID, BaseURL: baseURL, Model: strings.TrimSpace(p.fields[1].Value()), MaxTools: maxTools, TimeoutSeconds: timeout},
 		KeyUpdate:    apitypes.KeyUpdate{APIKey: key},
 		SkipPing:     skipPing,
 		KeepActive:   !p.profile.Active,
 	}
-	p.saving, p.err = true, ""
+	// A request carrying a key or the saved URL's private parts is
+	// reported by status and code only.
+	private := key != "" || baseURL != safeEndpoint(baseURL)
 	mid := p.mid
-	return m.mutate("profile:"+cmp(p.profile.ID, "new"), func(ctx context.Context, api GatewayAPI) (any, error) {
+	cmd := m.mutate("profile:"+cmp(p.profile.ID, "new"), func(ctx context.Context, api GatewayAPI) (any, error) {
 		saved, err := api.SaveModelProfileRequest(ctx, req)
-		if err != nil {
-			return nil, redactedError{errText(err, key), err}
+		if err != nil && private {
+			return nil, redactedError{privateErrText(err), err}
 		}
-		return saved, nil
+		return saved, err
 	}, func(m *Model, v any, err error) tea.Cmd {
 		cur, open := m.modal.(*profileModal)
 		if err != nil {
 			if open && cur.mid == mid {
-				cur.saving, cur.err = false, err.Error()
+				cur.saving, cur.err = false, errText(err)
 				return nil
 			}
-			m.flash("Profile not saved: "+err.Error(), true)
+			m.flash("Profile not saved: "+errText(err), true)
 			return nil
 		}
 		if open && cur.mid == mid {
@@ -366,6 +386,13 @@ func (p *profileModal) save(m *Model, skipPing bool) tea.Cmd {
 		m.flash("Saved "+sanitizeLine(saved.Model), false)
 		return m.fetchSlot(slotModels)
 	})
+	if cmd == nil {
+		// Refused (disconnected or already saving): the key draft stays.
+		return nil
+	}
+	p.fields[4].Reset()
+	p.saving, p.err = true, ""
+	return cmd
 }
 
 func (p *profileModal) close() {

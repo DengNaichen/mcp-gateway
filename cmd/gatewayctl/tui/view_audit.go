@@ -94,6 +94,13 @@ func (m *Model) selectedEvent() (apitypes.Event, bool) {
 }
 
 func (m *Model) viewAudit(w, h int) []string {
+	top := m.auditTop(w, h)
+	rest := max(h-len(top), 3)
+	return append(top, m.masterDetail(w, rest, m.ledgerPane, m.eventDetail)...)
+}
+
+// auditTop is the pending-approvals strip above the ledger.
+func (m *Model) auditTop(w, h int) []string {
 	t := m.theme
 	var top []string
 	pending := pendingApprovals(m.data.approvals)
@@ -114,8 +121,7 @@ func (m *Model) viewAudit(w, h int) []string {
 		}
 		top = append(top, m.hairline(w))
 	}
-	rest := max(h-len(top), 3)
-	return append(top, m.masterDetail(w, rest, m.ledgerPane, m.eventDetail)...)
+	return top
 }
 
 func (m *Model) approvalRow(a apitypes.Approval, w int) string {
@@ -170,6 +176,10 @@ func (m *Model) ledgerPane(w, h int) []string {
 }
 
 func (m *Model) eventDetail(w, h int) []string {
+	return scrolled(m.eventDetailLines(w), w, h, m.au.scroll)
+}
+
+func (m *Model) eventDetailLines(w int) []string {
 	t := m.theme
 	ev, ok := m.selectedEvent()
 	if !ok {
@@ -240,7 +250,7 @@ func (m *Model) eventDetail(w, h int) []string {
 			lines = append(lines, t.Faint.Render(fmt.Sprintf("J detail JSON (%d bytes)", len(ev.Detail))))
 		}
 	}
-	return scrolled(lines, w, h, &m.au.scroll)
+	return lines
 }
 
 // reconcileExpired disables approvals whose TTL ran out locally and reads
@@ -272,7 +282,8 @@ func (m *Model) auditKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if m.focus[viewAudit] == 1 {
 		if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
-			m.au.scroll = max(m.au.scroll+d, 0)
+			m.au.scroll += d
+			m.clampScrolls()
 			return nil
 		}
 	}
@@ -320,11 +331,9 @@ func (m *Model) auditKey(msg tea.KeyMsg) tea.Cmd {
 			m.au.zone = 1
 		}
 		m.focus[viewAudit] = 1
-		m.pushed = m.width < 80
 		return nil
 	case "h", "left":
 		m.focus[viewAudit] = 0
-		m.pushed = false
 		return nil
 	case "a", "d":
 		approve := msg.String() == "a"
@@ -351,7 +360,7 @@ func (m *Model) auditKey(msg tea.KeyMsg) tea.Cmd {
 // the loaded window is read by ID.
 func (m *Model) openAuditEvent(id string) tea.Cmd {
 	m.jump = &jumpFrame{from: m.view, target: viewAudit, auFilter: m.filters[viewAudit], auDecision: m.au.decision, auHandshakes: m.au.handshakes, auSel: m.au.sel, auZone: m.au.zone}
-	m.view, m.pushed, m.zoom = viewAudit, false, false
+	m.view, m.zoom = viewAudit, false
 	m.au.sel, m.au.zone, m.au.scroll = id, 1, 0
 	m.focus[viewAudit] = 0
 	visible := false
@@ -392,7 +401,7 @@ func (m *Model) jumpToNewestApproval() tea.Cmd {
 		m.flash("No pending approvals", false)
 		return nil
 	}
-	m.view, m.pushed, m.zoom = viewAudit, false, false
+	m.view, m.zoom = viewAudit, false
 	m.au.zone, m.au.appSel = 0, a.ID
 	m.focus[viewAudit] = 0
 	return m.enterView()

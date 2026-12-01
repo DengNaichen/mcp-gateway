@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 	"time"
 
@@ -171,8 +172,18 @@ func (o *oauthModal) key(m *Model, msg tea.KeyMsg) tea.Cmd {
 	return cmd
 }
 
+// authURL is the authorization URL as displayed and copied: sanitized, and
+// only if it is an absolute http(s) URL.
+func (o *oauthModal) authURL() string {
+	u := sanitizeLine(o.start.AuthorizationURL)
+	if p, err := url.Parse(u); err != nil || (p.Scheme != "https" && p.Scheme != "http") || p.Host == "" {
+		return ""
+	}
+	return u
+}
+
 func (o *oauthModal) copyURL(m *Model) tea.Cmd {
-	u := o.start.AuthorizationURL
+	u := o.authURL()
 	if u == "" || m.opts.Clipboard == nil {
 		m.flash("Clipboard unavailable — press u and select the URL", true)
 		return nil
@@ -190,25 +201,27 @@ func (o *oauthModal) complete(m *Model) tea.Cmd {
 		return nil
 	}
 	callback := strings.TrimSpace(o.input.Value())
-	o.input.Reset()
-	if o.expired(m.now()) {
-		o.err = "The login session expired — press s to start again"
+	invalid := func(msg string) tea.Cmd {
+		o.input.Reset()
+		o.err = msg
 		return nil
+	}
+	if o.expired(m.now()) {
+		return invalid("The login session expired — press s to start again")
 	}
 	if callback == "" {
-		o.err = "Paste the full redirect URL from the browser's address bar"
-		return nil
+		return invalid("Paste the full redirect URL from the browser's address bar")
 	}
 	if !strings.Contains(callback, "code=") && !strings.Contains(callback, "error=") {
-		o.err = "That does not look like the redirect URL (no code= or error= parameter)"
-		return nil
+		return invalid("That does not look like the redirect URL (no code= or error= parameter)")
 	}
-	o.completing, o.err = true, ""
 	id, mid, session := o.server.ID, o.mid, o.start.SessionID
-	return m.mutate("oauth:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
+	cmd := m.mutate("oauth:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		resp, err := api.CompleteServerOAuth(ctx, id, apitypes.OAuthCompleteRequest{SessionID: session, CallbackURL: callback})
 		if err != nil {
-			return nil, redactedError{errText(err, callback), err}
+			// The gateway's message may reflect the code or state on their
+			// own; only the status and code are shown.
+			return nil, redactedError{privateErrText(err), err}
 		}
 		return resp, nil
 	}, func(m *Model, v any, err error) tea.Cmd {
@@ -227,6 +240,13 @@ func (o *oauthModal) complete(m *Model) tea.Cmd {
 		}
 		return cur.finish(m, "Signed in")
 	})
+	if cmd == nil {
+		// Refused (disconnected or already completing): keep the paste.
+		return nil
+	}
+	o.input.Reset()
+	o.completing, o.err = true, ""
+	return cmd
 }
 
 // finish closes the modal and verifies the service with a fresh check.
@@ -244,13 +264,13 @@ func (o *oauthModal) View(m *Model, w, h int) []string {
 	t := m.theme
 	inner := w - 4
 	title := "Headless OAuth login · " + sanitizeLine(o.server.Name)
-	url := sanitizeLine(o.start.AuthorizationURL)
-	if o.raw && url != "" {
+	authURL := o.authURL()
+	if o.raw && authURL != "" {
 		// Borderless, full width: native selection and tmux copy mode get
 		// the URL with nothing but line breaks in between.
 		fw := max(m.width, 20)
 		lines := []string{t.Muted.Render("Authorization URL — select it, or press y to copy. esc returns.")}
-		return append(lines, strings.Split(ansi.Hardwrap(url, fw, false), "\n")...)
+		return append(lines, strings.Split(ansi.Hardwrap(authURL, fw, false), "\n")...)
 	}
 	var body []string
 	switch {
@@ -266,7 +286,7 @@ func (o *oauthModal) View(m *Model, w, h int) []string {
 		}
 		body = append(body, spread(t.Strong.Render("1  Open this URL in a browser on your machine"), t.Muted.Render(ttl), inner))
 		maxURL := max(h-14, 2)
-		urlLines := wrap(url, inner-3)
+		urlLines := wrap(cmp(authURL, "(the gateway returned no usable http(s) URL)"), inner-3)
 		if len(urlLines) > maxURL {
 			urlLines = append(urlLines[:maxURL-1], t.Faint.Render("… u shows the full URL"))
 		}

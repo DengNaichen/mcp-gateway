@@ -90,8 +90,8 @@ func TestCredentialEntryNeverEchoesAndSavesOnlyTouchedFields(t *testing.T) {
 			t.Fatalf("secret sent to %s %s", r.Method, r.Path)
 		}
 	}
-	if len(g.requestsTo(http.MethodPost, "/api/setup/source")) != 1 {
-		t.Fatal("Enter saves and then tests")
+	if len(g.requestsTo(http.MethodPost, "/api/servers/github/sync")) != 1 || len(g.requestsTo(http.MethodPost, "/api/setup/source")) != 0 {
+		t.Fatal("Enter saves and then tests the MCP service by ID, without re-saving its definition")
 	}
 	if hs.m.bucketOf("github") != bucketReady || hs.m.sv.sel != "github" {
 		t.Fatalf("github bucket %v selection %q; want Ready with the selection held", hs.m.bucketOf("github"), hs.m.sv.sel)
@@ -115,8 +115,8 @@ func TestCredentialClearIsExplicitAndErrorsAreRedacted(t *testing.T) {
 	hs.typeText(sentinel)
 	hs.keys("enter")
 	cm := hs.m.modal.(*credsModal)
-	if !strings.Contains(cm.err, "••••") || cm.inputs[cm.focus].Value() != "" {
-		t.Fatalf("error %q not redacted or draft not wiped", cm.err)
+	if cm.err != "gateway returned HTTP 400" || cm.inputs[cm.focus].Value() != "" {
+		t.Fatalf("error %q shows the gateway's message, or the draft was not wiped", cm.err)
 	}
 	assertNoSecret(t, hs, sentinel)
 	// Ctrl+D on GITHUB_HOST sends an explicit empty value; Ctrl+S skips the test.
@@ -127,7 +127,7 @@ func TestCredentialClearIsExplicitAndErrorsAreRedacted(t *testing.T) {
 	if !strings.Contains(last, `"GITHUB_HOST":""`) || strings.Contains(last, "GITHUB_TOKEN") {
 		t.Fatalf("clear body = %s", last)
 	}
-	if n := len(g.requestsTo(http.MethodPost, "/api/setup/source")); n != 0 {
+	if n := len(g.requestsTo(http.MethodPost, "/api/setup/source")) + len(g.requestsTo(http.MethodPost, "/api/servers/github/sync")); n != 0 {
 		t.Fatalf("ctrl+s must not test, got %d checks", n)
 	}
 	// Esc wipes whatever was typed.
@@ -179,8 +179,8 @@ func TestHeadlessOAuthTwoStepFlow(t *testing.T) {
 	if len(completes) != 1 || !strings.Contains(completes[0].Body, `"session_id":"sess-1"`) || !strings.Contains(completes[0].Body, "SECRETCODE123") {
 		t.Fatalf("complete requests = %+v", completes)
 	}
-	if len(g.requestsTo(http.MethodPost, "/api/setup/source")) != 1 {
-		t.Fatal("a successful login is verified with a fresh check")
+	if len(g.requestsTo(http.MethodPost, "/api/servers/linear/sync")) != 1 || len(g.requestsTo(http.MethodPost, "/api/setup/source")) != 0 {
+		t.Fatal("a successful login is verified by syncing the saved service")
 	}
 	if hs.m.bucketOf("linear") != bucketReady {
 		t.Fatalf("linear is %v after login", hs.m.bucketOf("linear"))

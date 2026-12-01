@@ -152,7 +152,6 @@ func (c *credsModal) submit(m *Model, test bool) tea.Cmd {
 		return nil
 	}
 	values := map[string]string{}
-	var secrets []string
 	for i, name := range c.names {
 		v := strings.TrimSpace(c.inputs[i].Value())
 		switch {
@@ -160,22 +159,19 @@ func (c *credsModal) submit(m *Model, test bool) tea.Cmd {
 			values[name] = ""
 		case v != "":
 			values[name] = v
-			secrets = append(secrets, v)
 		}
 	}
-	c.wipe()
 	if len(values) == 0 {
 		c.err = "Nothing to save: type a value, or ctrl+d to clear a saved one"
 		return nil
 	}
-	c.saving, c.err = true, ""
 	id, mid, from := c.server.ID, c.mid, m.bucketOf(c.server.ID)
-	return m.mutate("creds:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
+	cmd := m.mutate("creds:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		err := api.SaveServerCredentials(ctx, id, values)
 		if err != nil {
-			// The error text is redacted here, before the value leaves
-			// this closure, in case an upstream message echoes it.
-			return nil, redactedError{errText(err, secrets...), err}
+			// Only the status and code leave this closure: an upstream
+			// message can echo any part of a value, escaped or not.
+			return nil, redactedError{privateErrText(err), err}
 		}
 		return nil, nil
 	}, func(m *Model, _ any, err error) tea.Cmd {
@@ -198,18 +194,15 @@ func (c *credsModal) submit(m *Model, test bool) tea.Cmd {
 		m.flash("Credentials saved", false)
 		return m.fetchSlot(slotRegistry)
 	})
+	if cmd == nil {
+		// Refused (disconnected or already saving): the draft stays so the
+		// operator can retry.
+		return nil
+	}
+	c.wipe()
+	c.saving, c.err = true, ""
+	return cmd
 }
-
-// redactedError carries a display text with submitted secrets masked. It
-// unwraps to the original error so status codes still classify it; its
-// text is the only thing ever shown.
-type redactedError struct {
-	text string
-	err  error
-}
-
-func (e redactedError) Error() string { return e.text }
-func (e redactedError) Unwrap() error { return e.err }
 
 func (c *credsModal) focusFirst() tea.Cmd {
 	if len(c.inputs) == 0 {

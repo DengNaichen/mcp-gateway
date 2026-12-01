@@ -44,41 +44,66 @@ func cloneGrants(in []apitypes.ServiceGrant) []apitypes.ServiceGrant {
 	return out
 }
 
-// editRule builds the explicit rule to save for repoKey. The first edit of
-// an inherited repository copies the complete effective "*" grants,
-// tool_ids included, then applies the one change; removing the last grant
-// saves an explicit empty rule so inheritance does not silently return.
-func editRule(sc apitypes.ScopeOverview, repoKey string, edit func([]apitypes.ServiceGrant) []apitypes.ServiceGrant) apitypes.ScopeRule {
+// editRule builds the explicit rule to save for repoKey and reports whether
+// it changes anything. The first edit of an inherited repository copies the
+// complete effective "*" grants, tool_ids included, then applies the one
+// change; removing the last grant saves an explicit empty rule so
+// inheritance does not silently return. An edit that changes nothing is not
+// saved, so an inherited repository keeps inheriting.
+func editRule(sc apitypes.ScopeOverview, repoKey string, edit func([]apitypes.ServiceGrant) []apitypes.ServiceGrant) (apitypes.ScopeRule, bool) {
 	grants, _ := effectiveGrants(sc, repoKey)
 	out := edit(cloneGrants(grants))
 	if out == nil {
 		out = []apitypes.ServiceGrant{}
 	}
-	return apitypes.ScopeRule{RepoKey: repoKey, Grants: out}
+	return apitypes.ScopeRule{RepoKey: repoKey, Grants: out}, !slices.EqualFunc(grants, out, grantEqual)
 }
 
-func toggleGrant(serverID string) func([]apitypes.ServiceGrant) []apitypes.ServiceGrant {
+func grantEqual(a, b apitypes.ServiceGrant) bool {
+	return a.ServerID == b.ServerID && a.Access == b.Access && slices.Equal(a.ToolIDs, b.ToolIDs)
+}
+
+// Edits carry the state the operator asked for, decided from the screen at
+// keypress, never a toggle of whatever the gateway holds by the time the
+// write is rebased: if another admin already made the change, toggling the
+// fresh value would undo theirs.
+
+// setGranted grants serverID read-only, or revokes it.
+func setGranted(serverID string, want bool) func([]apitypes.ServiceGrant) []apitypes.ServiceGrant {
 	return func(g []apitypes.ServiceGrant) []apitypes.ServiceGrant {
-		if i := slices.IndexFunc(g, func(x apitypes.ServiceGrant) bool { return x.ServerID == serverID }); i >= 0 {
+		i := slices.IndexFunc(g, func(x apitypes.ServiceGrant) bool { return x.ServerID == serverID })
+		switch {
+		case want && i < 0:
+			return append(g, apitypes.ServiceGrant{ServerID: serverID, Access: "ro"})
+		case !want && i >= 0:
 			return slices.Delete(g, i, i+1)
 		}
-		return append(g, apitypes.ServiceGrant{ServerID: serverID, Access: "ro"})
+		return g
 	}
 }
 
-func flipAccess(serverID string) func([]apitypes.ServiceGrant) []apitypes.ServiceGrant {
+// setAccess sets an existing grant's access; a revoked grant stays revoked.
+func setAccess(serverID, access string) func([]apitypes.ServiceGrant) []apitypes.ServiceGrant {
 	return func(g []apitypes.ServiceGrant) []apitypes.ServiceGrant {
 		for i := range g {
 			if g[i].ServerID == serverID {
-				if strings.EqualFold(g[i].Access, "rw") {
-					g[i].Access = "ro"
-				} else {
-					g[i].Access = "rw"
-				}
+				g[i].Access = access
 			}
 		}
 		return g
 	}
+}
+
+// accessLevel maps a grant's access to a known value: "rw", "ro" (also for
+// an empty value), or "" for anything else.
+func accessLevel(access string) string {
+	switch strings.ToLower(strings.TrimSpace(access)) {
+	case "rw":
+		return "rw"
+	case "ro", "":
+		return "ro"
+	}
+	return ""
 }
 
 func setToolIDs(serverID string, ids []string) func([]apitypes.ServiceGrant) []apitypes.ServiceGrant {
@@ -209,7 +234,7 @@ func (m *Model) viewScopes(w, h int) []string {
 			switch {
 			case m.busy["scope:"+r.key]:
 				cell, style = " … ", t.Faint
-			case ok && strings.EqualFold(g.Access, "rw"):
+			case ok && accessLevel(g.Access) == "rw":
 				style = t.Warning
 			case inherited:
 				style = t.Faint
@@ -241,10 +266,9 @@ func (m *Model) viewScopes(w, h int) []string {
 			if len(g.ToolIDs) > 0 {
 				subset = fmt.Sprintf("%d selected tools", len(g.ToolIDs))
 			}
-			access := strings.ToLower(cmp(g.Access, "ro"))
-			if access == "rw" {
-				access = t.pill("RW", false)
-			}
+			// Rendered from known values only: the gateway's string never
+			// reaches the terminal.
+			access := map[string]string{"rw": t.pill("RW", false), "ro": "ro", "": t.Warning.Render("unknown access")}[accessLevel(g.Access)]
 			detail = access + " · " + subset
 		}
 		lines = append(lines, m.hairline(w), clip(t.Strong.Render(sanitizeLine(r.name))+t.Muted.Render(" × ")+t.Strong.Render(sanitizeLine(c.Name))+t.Muted.Render("  "+source+" · ")+detail, w))
@@ -330,16 +354,20 @@ func (m *Model) scopesKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	repo, server := rkeys[selIndex(rkeys, m.sc.row)], cols[selIndex(cids, m.sc.col)]
 	grants, _ := effectiveGrants(m.data.scopes, repo)
-	_, granted := findGrant(grants, server.ID)
+	g, granted := findGrant(grants, server.ID)
 	switch msg.String() {
 	case " ":
-		return m.saveGrant(repo, toggleGrant(server.ID), "Grant updated")
+		return m.saveGrant(repo, setGranted(server.ID, !granted), map[bool]string{true: "Granted (ro)", false: "Grant revoked"}[!granted])
 	case "w":
 		if !granted {
 			m.flash("Grant the service first (space)", true)
 			return nil
 		}
-		return m.saveGrant(repo, flipAccess(server.ID), "Access updated")
+		want := "rw"
+		if accessLevel(g.Access) == "rw" {
+			want = "ro"
+		}
+		return m.saveGrant(repo, setAccess(server.ID, want), "Access set to "+strings.ToUpper(want))
 	case "enter":
 		if !granted {
 			m.flash("Grant the service first (space), then choose its tools", true)
@@ -350,19 +378,31 @@ func (m *Model) scopesKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// scopeUnchanged reports a grant edit the gateway already reflects.
+type scopeUnchanged struct{}
+
 // saveGrant rereads the scope overview, rebases the one change on it and
-// saves the repository's explicit rule. Only that row is locked meanwhile.
+// saves the repository's explicit rule, unless it already matches. Only that
+// row is locked meanwhile.
 func (m *Model) saveGrant(repoKey string, edit func([]apitypes.ServiceGrant) []apitypes.ServiceGrant, done string) tea.Cmd {
 	return m.mutate("scope:"+repoKey, func(ctx context.Context, api GatewayAPI) (any, error) {
 		sc, err := api.GetScopes(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return api.SaveScopeRule(ctx, editRule(sc, repoKey, edit))
-	}, func(m *Model, _ any, err error) tea.Cmd {
-		if err != nil {
+		rule, changed := editRule(sc, repoKey, edit)
+		if !changed {
+			return scopeUnchanged{}, nil
+		}
+		return api.SaveScopeRule(ctx, rule)
+	}, func(m *Model, v any, err error) tea.Cmd {
+		_, unchanged := v.(scopeUnchanged)
+		switch {
+		case err != nil:
 			m.flash("Not saved: "+errText(err), true)
-		} else {
+		case unchanged:
+			m.flash("Nothing to save: the gateway already has this (changed elsewhere)", false)
+		default:
 			m.flash(done, false)
 		}
 		return m.fetchSlot(slotScopes)
@@ -388,7 +428,10 @@ func (m *Model) toggleEnforce() tea.Cmd {
 	}
 	return m.openModal(func(id int) modal {
 		return &confirmModal{modalBase: modalBase{id}, title: "Turn repository isolation off?", yes: "Turn off", onYes: apply,
-			body: []string{"With enforce off, every agent request is evaluated against the global default instead of its repository's grants.", "Deny and approve rules still apply."}}
+			body: []string{
+				"With enforce off, ordinary agent requests run in compatibility mode: no grant is checked, neither the repository's nor the global default, so any enabled tool can be called from any repository.",
+				"Deny and approve rules still apply.",
+			}}
 	})
 }
 
@@ -456,7 +499,7 @@ func (m *Model) policyKey(msg tea.KeyMsg) tea.Cmd {
 		id := rule.ID
 		return m.openModal(func(mid int) modal {
 			return &confirmModal{modalBase: modalBase{mid}, title: "Delete rule " + sanitizeLine(id) + "?", yes: "Delete",
-				body: []string{strings.ToUpper(rule.Effect) + " · " + sanitizeLine(cmp(rule.RepoKey, "*")) + " · " + sanitizeLine(cmp(rule.ServiceID, "*"))},
+				body: []string{strings.ToUpper(sanitizeLine(rule.Effect)) + " · " + sanitizeLine(cmp(rule.RepoKey, "*")) + " · " + sanitizeLine(cmp(rule.ServiceID, "*"))},
 				onYes: func(m *Model) tea.Cmd {
 					return m.mutate("policy:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 						return nil, api.DeletePolicyRule(ctx, id)
@@ -476,13 +519,18 @@ func (m *Model) policyKey(msg tea.KeyMsg) tea.Cmd {
 
 // ---- tool subset modal ----
 
+// subsetModal edits which tools a grant covers. An explicit allowlist stays
+// explicit even when it names every tool imported today; granting all tools,
+// including those imported later, is its own choice (u).
 type subsetModal struct {
 	modalBase
 	repoKey string
 	server  apitypes.Server
 	tools   []apitypes.Tool
 	chosen  map[string]bool
-	sel     int
+	// unrestricted: the grant covers all tools, present and future.
+	unrestricted bool
+	sel          int
 }
 
 func (m *Model) openSubsetModal(repoKey string, server apitypes.Server) tea.Cmd {
@@ -500,7 +548,7 @@ func (m *Model) openSubsetModal(repoKey string, server apitypes.Server) tea.Cmd 
 		chosen[t.ID] = len(g.ToolIDs) == 0 || slices.Contains(g.ToolIDs, t.ID)
 	}
 	return m.openModal(func(id int) modal {
-		return &subsetModal{modalBase: modalBase{id}, repoKey: repoKey, server: server, tools: tools, chosen: chosen}
+		return &subsetModal{modalBase: modalBase{id}, repoKey: repoKey, server: server, tools: tools, chosen: chosen, unrestricted: len(g.ToolIDs) == 0}
 	})
 }
 
@@ -518,36 +566,46 @@ func (s *subsetModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 		s.sel = max(s.sel-1, 0)
 	case " ":
 		if len(s.tools) > 0 {
+			// Unchecking a tool under "all tools" starts an explicit list.
+			s.unrestricted = false
 			id := s.tools[s.sel].ID
 			s.chosen[id] = !s.chosen[id]
 		}
 	case "r":
+		s.unrestricted = false
 		for _, t := range s.tools {
 			s.chosen[t.ID] = t.ReadOnly
 		}
 	case "a":
+		// Every tool imported today, as an explicit list.
+		s.unrestricted = false
 		for _, t := range s.tools {
 			s.chosen[t.ID] = true
 		}
+	case "u":
+		s.unrestricted = !s.unrestricted
+		if s.unrestricted {
+			for _, t := range s.tools {
+				s.chosen[t.ID] = true
+			}
+		}
 	case "enter":
+		if s.unrestricted {
+			m.closeModal()
+			return m.saveGrant(s.repoKey, setToolIDs(s.server.ID, nil), "All tools granted, including future ones")
+		}
 		var ids []string
-		all := true
 		for _, t := range s.tools {
 			if s.chosen[t.ID] {
 				ids = append(ids, t.ID)
-			} else {
-				all = false
 			}
 		}
-		if all {
-			ids = nil
-		}
-		if len(ids) == 0 && !all {
+		if len(ids) == 0 {
 			m.flash("Choose at least one tool, or revoke the grant with space", true)
 			return nil
 		}
 		m.closeModal()
-		return m.saveGrant(s.repoKey, setToolIDs(s.server.ID, ids), "Tool subset saved")
+		return m.saveGrant(s.repoKey, setToolIDs(s.server.ID, ids), "Tool allowlist saved")
 	}
 	return nil
 }
@@ -555,8 +613,13 @@ func (s *subsetModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 func (s *subsetModal) View(m *Model, w, h int) []string {
 	t := m.theme
 	inner := w - 4
-	body := []string{t.Muted.Render(clip("Tools this repository may call on "+sanitizeLine(s.server.Name)+". All checked = all tools.", inner))}
-	start, end := scrollWindow(len(s.tools), max(h-8, 3), s.sel, 0)
+	body := []string{t.Muted.Render(clip("Tools this repository may call on "+sanitizeLine(s.server.Name)+".", inner))}
+	mode := "[ ] All tools (unrestricted, includes tools imported later)"
+	if s.unrestricted {
+		mode = t.Warning.Render("[x] All tools (unrestricted, includes tools imported later)")
+	}
+	body = append(body, clip(mode, inner))
+	start, end := scrollWindow(len(s.tools), max(h-9, 3), s.sel, 0)
 	for i := start; i < end; i++ {
 		tool := s.tools[i]
 		box := "[ ]"
@@ -572,7 +635,7 @@ func (s *subsetModal) View(m *Model, w, h int) []string {
 	if len(s.tools) == 0 {
 		body = append(body, t.Faint.Render("No tools imported for this service"))
 	}
-	return m.modalBox("Tools · "+sanitizeLine(s.server.Name), body, m.keyHints("space", "toggle", "r", "read-only only", "a", "all", "enter", "save", "esc", "cancel"), w)
+	return m.modalBox("Tools · "+sanitizeLine(s.server.Name), body, m.keyHints("space", "toggle", "r", "read-only only", "a", "check all", "u", "all tools (unrestricted)", "enter", "save", "esc", "cancel"), w)
 }
 
 func (s *subsetModal) close() {}
@@ -588,8 +651,10 @@ type snippetModal struct {
 	modalBase
 	agent   int
 	loading bool
-	snip    apitypes.ScopeSnippetResponse
-	err     string
+	// snip is the selected agent's snippet; it is cleared whenever another
+	// agent is chosen, so nothing stale can be copied.
+	snip apitypes.ScopeSnippetResponse
+	err  string
 }
 
 type snippetLoadedMsg struct {
@@ -618,7 +683,7 @@ func (m *Model) openSnippetModal() tea.Cmd {
 }
 
 func (s *snippetModal) load(m *Model) tea.Cmd {
-	s.loading, s.err = true, ""
+	s.loading, s.err, s.snip = true, "", apitypes.ScopeSnippetResponse{}
 	agent, mid, api, ctx := s.agent, s.mid, m.api, m.ctx
 	return func() tea.Msg {
 		snip, err := api.GetHookSnippet(ctx, snippetAgents[agent].id)
@@ -655,11 +720,14 @@ func (s *snippetModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 			s.agent = (s.agent + 1) % len(snippetAgents)
 			return s.load(m)
 		case "y":
-			if s.snip.Snippet == "" || m.opts.Clipboard == nil {
+			// Copy exactly what is displayed, and only once the selected
+			// agent's snippet has loaded.
+			text := sanitizeBlock(s.snip.Snippet)
+			if s.loading || s.err != "" || text == "" || m.opts.Clipboard == nil {
 				m.flash("Nothing to copy", true)
 				return nil
 			}
-			seq, w, mid := osc52(s.snip.Snippet, m.opts.Getenv), m.opts.Clipboard, s.mid
+			seq, w, mid := osc52(text, m.opts.Getenv), m.opts.Clipboard, s.mid
 			return func() tea.Msg {
 				_, err := w.Write([]byte(seq))
 				return snippetCopiedMsg{mid: mid, err: err}

@@ -32,12 +32,6 @@ func TestSanitizeStripsTerminalControl(t *testing.T) {
 	}
 }
 
-func TestRedactSecrets(t *testing.T) {
-	if got := redactSecrets("bad token ghp_123456 rejected", "ghp_123456", "x"); got != "bad token •••• rejected" {
-		t.Fatalf("redactSecrets = %q", got)
-	}
-}
-
 func TestOSC52(t *testing.T) {
 	env := map[string]string{}
 	get := func(k string) string { return env[k] }
