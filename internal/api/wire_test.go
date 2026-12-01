@@ -95,6 +95,8 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		{registry.Registry{}, apitypes.Registry{}, nil},
 		{routing.Capability{}, apitypes.Capability{}, nil},
 		{gateway.Catalog{}, apitypes.Catalog{}, nil},
+		{gateway.ServiceSummary{}, apitypes.ServiceSummary{}, nil},
+		{gateway.ServiceCatalog{}, apitypes.ServiceCatalog{}, nil},
 		{gateway.DiscoverRequest{}, apitypes.DiscoverRequest{}, []string{"sim_scope?"}},
 		{gateway.DiscoverResult{}, apitypes.DiscoverResult{}, nil},
 		{gateway.InvokeRequest{}, apitypes.InvokeRequest{}, []string{"sim_scope?"}},

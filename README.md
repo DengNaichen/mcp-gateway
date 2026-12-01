@@ -354,6 +354,7 @@ sqlite3 data/gateway.db 'SELECT time, kind, status, title FROM activity ORDER BY
 | POST | /api/invoke | 工具调用 |
 | GET | /api/events | 最近 100 条记录 |
 | GET | /api/catalog | 当前身份可见的能力摘要 |
+| GET | /api/catalog/services | 当前身份与仓库作用域可见的服务摘要（不含工具列表），附带用于变更检测的 `etag` |
 | GET | /api/tools/{id}/schema | 授权后的单个 schema |
 | POST | /api/model/ping | 测试模型连通性（不保存配置） |
 | PUT | /api/model-profiles | 保存或更新模型档案（需先通过连通性测试） |

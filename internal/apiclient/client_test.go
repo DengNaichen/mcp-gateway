@@ -187,3 +187,82 @@ func TestUnauthorizedErrorFormatting(t *testing.T) {
 		t.Fatalf("expected error message to include ErrUnauthorized text, got %q", err.Error())
 	}
 }
+
+func TestCatalogServices(t *testing.T) {
+	const body = `{"repo_id":"repo-1","repo_key":"repo-1","repo_name":"Repo","scope_status":"verified","etag":"0123456789abcdef0123456789abcdef","services":[{"id":"github","name":"GitHub","description":"Pull requests","access_mode":"rw","tool_count":3}]}`
+	want := apitypes.ServiceCatalog{
+		RepoID: "repo-1", RepoKey: "repo-1", RepoName: "Repo", ScopeStatus: "verified", ETag: "0123456789abcdef0123456789abcdef",
+		Services: []apitypes.ServiceSummary{{ID: "github", Name: "GitHub", Description: "Pull requests", AccessMode: "rw", ToolCount: 3}},
+	}
+	var got *http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		if r.URL.Query().Get("agent") == "unknown" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":"scope_invalid: unknown agent","code":"scope_invalid"}`))
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	c := New(srv.URL, WithToken("bearer-123"))
+	ctx := t.Context()
+
+	for _, tc := range []struct {
+		name         string
+		call         func() (apitypes.ServiceCatalog, error)
+		query, scope string
+	}{
+		{"defaults", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, "", false) }, "", ""},
+		{"actor and demo", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, "developer", true) }, "actor=developer&include_demo=true", ""},
+		{"scope token", func() (apitypes.ServiceCatalog, error) {
+			return c.CatalogServicesWithScope(ctx, "codex", "signed-token", false)
+		}, "agent=codex", "signed-token"},
+		{"scope token with demo", func() (apitypes.ServiceCatalog, error) {
+			return c.CatalogServicesWithScope(ctx, "codex", "signed-token", true)
+		}, "agent=codex&include_demo=true", "signed-token"},
+		{"scope token without agent", func() (apitypes.ServiceCatalog, error) {
+			return c.CatalogServicesWithScope(ctx, "", "signed-token", false)
+		}, "", "signed-token"},
+		{"no scope token", func() (apitypes.ServiceCatalog, error) { return c.CatalogServicesWithScope(ctx, "codex", "", false) }, "agent=codex", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.call()
+			if err != nil || out.ETag != want.ETag || out.RepoKey != want.RepoKey || out.ScopeStatus != want.ScopeStatus || len(out.Services) != 1 || out.Services[0] != want.Services[0] {
+				t.Fatalf("result: %+v, %v", out, err)
+			}
+			if got.Method != http.MethodGet || got.URL.Path != "/api/catalog/services" || got.URL.RawQuery != tc.query {
+				t.Fatalf("request: %s %s", got.Method, got.URL)
+			}
+			if _, sent := got.Header["X-Gateway-Scope"]; got.Header.Get("X-Gateway-Scope") != tc.scope || sent != (tc.scope != "") {
+				t.Fatalf("X-Gateway-Scope: %q", got.Header["X-Gateway-Scope"])
+			}
+			if got.Header.Get("Authorization") != "Bearer bearer-123" {
+				t.Fatal("missing bearer token")
+			}
+		})
+	}
+
+	_, err := c.CatalogServicesWithScope(ctx, "unknown", "signed-token", false)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusForbidden || apiErr.Code != "scope_invalid" {
+		t.Fatalf("expected scope_invalid, got %v", err)
+	}
+}
+
+func TestCatalogServicesScopeTokenStaysAtGateway(t *testing.T) {
+	redirected := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("scoped request followed an HTTP redirect")
+	}))
+	t.Cleanup(redirected.Close)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, redirected.URL, http.StatusFound)
+	}))
+	t.Cleanup(gateway.Close)
+
+	_, err := New(gateway.URL).CatalogServicesWithScope(t.Context(), "codex", "signed-token", false)
+	var redirect *APIError
+	if !errors.As(err, &redirect) || redirect.Status != http.StatusFound {
+		t.Fatalf("expected redirect response at original gateway, got %v", err)
+	}
+}

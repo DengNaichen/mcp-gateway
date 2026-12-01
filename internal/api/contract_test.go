@@ -384,12 +384,13 @@ func TestResponsesMatchSchema(t *testing.T) {
 	check("PUT", "/api/servers", "/api/servers", apitypes.Server{ID: "docs", Name: "Docs", Kind: "http", Endpoint: "https://docs.example.com", Enabled: true})
 	check("PUT", "/api/scopes/mode", "/api/scopes/mode", apitypes.ScopeModeRequest{Enforce: false})
 	check("PUT", "/api/scopes/repositories", "/api/scopes/repositories", apitypes.SaveRepositoryRequest{Name: "repo", RootPaths: []string{t.TempDir()}})
-	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/auth/me", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog"} {
+	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/auth/me", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog", "/api/catalog/services"} {
 		check("GET", path, path, nil)
 	}
 	check("GET", "/api/tools/ci.logs/schema", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/tools/ci.logs/schema?sim_scope=", "/api/tools/{id}/schema", nil)
 	check("GET", "/api/catalog?sim_scope=", "/api/catalog", nil)
+	check("GET", "/api/catalog/services?sim_scope=", "/api/catalog/services", nil)
 	check("GET", "/api/maintenance/sources/ci/acceptance", "/api/maintenance/sources/{id}/acceptance", nil)
 	check("GET", "/api/maintenance/runs/missing", "/api/maintenance/runs/{id}", nil)
 	check("POST", "/api/servers/openapi", "/api/servers/openapi", apitypes.ImportOpenAPIRequest{Server: server})

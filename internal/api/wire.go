@@ -113,6 +113,17 @@ func wireCatalog(c gateway.Catalog) apitypes.Catalog {
 	return apitypes.Catalog{Servers: mapSlice(c.Servers, wireCatalogServer), Tools: mapSlice(c.Tools, wireCapability)}
 }
 
+func wireServiceSummary(s gateway.ServiceSummary) apitypes.ServiceSummary {
+	return apitypes.ServiceSummary(s)
+}
+
+func wireServiceCatalog(c gateway.ServiceCatalog) apitypes.ServiceCatalog {
+	return apitypes.ServiceCatalog{
+		RepoID: c.RepoID, RepoKey: c.RepoKey, RepoName: c.RepoName, ScopeStatus: c.ScopeStatus,
+		ETag: c.ETag, Services: mapSlice(c.Services, wireServiceSummary),
+	}
+}
+
 // --- discovery and invocation ---
 
 func domainDiscoverRequest(in apitypes.DiscoverRequest) gateway.DiscoverRequest {

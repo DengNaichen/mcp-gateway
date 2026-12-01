@@ -27,6 +27,14 @@ func (g *server) registerCapabilities(mux *http.ServeMux) {
 		}
 		respond(w, 200, wireCatalog(g.gw.Catalog(ctx, r.URL.Query().Get("actor"), r.URL.Query().Get("include_demo") == "true")))
 	})
+	mux.HandleFunc("GET /api/catalog/services", func(w http.ResponseWriter, r *http.Request) {
+		ctx, err := g.resolveReadScope(r, "catalog_services")
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, wireServiceCatalog(g.gw.ServiceCatalog(ctx, r.URL.Query().Get("actor"), r.URL.Query().Get("include_demo") == "true")))
+	})
 	mux.HandleFunc("GET /api/tools/{id}/schema", func(w http.ResponseWriter, r *http.Request) {
 		ctx, err := g.resolveReadScope(r, "get_tool_schema")
 		if err != nil {
