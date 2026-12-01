@@ -16,3 +16,4 @@
 | 仓库绑定矩阵对齐对比 | [repo-matrix-alignment.html](repo-matrix-alignment/repo-matrix-alignment.html) | 已实现 | 对照原生桌面端仓库绑定矩阵视图的表头/复选框错位与右侧「详情」按钮裁切问题，支持切换当前现状、统一居中（推荐）、统一左对齐，含对齐参考线、4/7 服务滚动切换与浅/深色主题 |
 | 桌面凭据持久化 | [credentials.html](credentials/credentials.html) | 已实现 | 模型与服务凭据的保存、恢复和清除，以及 OAuth 回调反馈；规范见 [credentials_design.md](credentials/credentials_design.md) |
 | OAuth 浏览器回调页 | [oauth-callback.html](oauth-callback/oauth-callback.html) | 已实现 | 浏览器完成 OAuth 授权后跳转回 `127.0.0.1/callback` 的落地页，覆盖授权完成 / 授权未完成 / 链接无效三态、服务上下文、内联 Favicon 与浅/深色主题；规范见 [oauth_callback_design.md](oauth-callback/oauth_callback_design.md) |
+| gatewayctl 终端控制面 | [cli_tui_design.md](cli-tui/cli_tui_design.md) | 已实现 | SSH 场景下的 `gatewayctl tui`：七个一级视图（概览 / 上游服务 / 工具 / 仓库授权 / 调用追踪 / 审计 / 模型）、Sail 自适应配色与不阻塞的主题判定、三层输入路由、掩码凭据与两步无头 OAuth、审批倒计时与冲突对账、调用追踪 ↔ 审计往返跳转、包边界与无 PTY 测试；无 HTML 原型，界面以真实终端渲染为准 |
