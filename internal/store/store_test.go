@@ -404,7 +404,7 @@ PRAGMA user_version=8;
 	}
 }
 
-func TestActivityLookupFiltersAndForwardCursor(t *testing.T) {
+func TestActivityLookupAndFilters(t *testing.T) {
 	repo := Activity(openTestStore(t).DB)
 	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	// b and c share a timestamp, so only the (time, id) cursor separates them.
@@ -453,15 +453,109 @@ func TestActivityLookupFiltersAndForwardCursor(t *testing.T) {
 		"approval":             {ActivityFilter{ApprovalID: "apv_1"}, "cb"},
 		"kind and approval":    {ActivityFilter{Kind: "approval", ApprovalID: "apv_1"}, "c"},
 		"newest first":         {ActivityFilter{}, "dcba"},
-		"oldest first":         {ActivityFilter{Ascending: true}, "abcd"},
-		"after cursor in tie":  {ActivityFilter{After: &tied, AfterID: "b", Ascending: true}, "cd"},
-		"after time skips tie": {ActivityFilter{After: &tied, Ascending: true}, "d"},
-		"after newest":         {ActivityFilter{After: &tied, AfterID: "c", Ascending: true, Limit: 1}, "d"},
-		"after and before":     {ActivityFilter{After: &at, Before: &tied, BeforeID: "c", Ascending: true}, "b"},
-		"after limit":          {ActivityFilter{After: &at, AfterID: "a", Ascending: true, Limit: 2}, "bc"},
+		"before cursor in tie": {ActivityFilter{Before: &tied, BeforeID: "c"}, "ba"},
+		"before time":          {ActivityFilter{Before: &tied}, "a"},
 	} {
 		if got := ids(tc.filter); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+// Follow pages by commit order. A row's recorded time is taken before its
+// insert, so a row can commit after one that carries a later time; a reader
+// paging by time would be past it already and never see it.
+func TestActivityFollowIsCommitOrdered(t *testing.T) {
+	repo := Activity(openTestStore(t).DB)
+	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	insert := func(id string, offset time.Duration, actor string) {
+		t.Helper()
+		row := ActivityRow{ID: id, Time: at.Add(offset), Kind: "invoke", Actor: actor, Status: "success", Title: "event " + id, Detail: []byte(`{}`)}
+		if err := repo.Insert(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	follow := func(f ActivityFilter) (string, ActivityTail) {
+		t.Helper()
+		if f.Limit == 0 {
+			f.Limit = 10
+		}
+		tail, err := repo.Follow(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := ""
+		for _, row := range tail.Rows {
+			ids += row.ID
+		}
+		return ids, tail
+	}
+
+	// An empty log starts at position 0, whatever the starting time.
+	if ids, tail := follow(ActivityFilter{After: &at}); ids != "" || tail.More || tail.Next != 0 || tail.Rows == nil {
+		t.Fatalf("empty log: %q %+v", ids, tail)
+	}
+
+	// "late" is recorded first and committed last: commit order is b, c, late, d.
+	insert("b", 2*time.Second, "developer")
+	insert("c", 3*time.Second, "observer")
+	ids, tail := follow(ActivityFilter{})
+	if ids != "bc" || tail.More || tail.Next != 2 {
+		t.Fatalf("first read: %q %+v", ids, tail)
+	}
+	insert("late", time.Second, "developer")
+	insert("d", 4*time.Second, "developer")
+	if ids, tail = follow(ActivityFilter{AfterSeq: tail.Next}); ids != "lated" || tail.More || tail.Next != 4 {
+		t.Fatalf("a row committed after a later-timed row was skipped: %q %+v", ids, tail)
+	}
+	if ids, tail = follow(ActivityFilter{AfterSeq: tail.Next}); ids != "" || tail.More || tail.Next != 4 {
+		t.Fatalf("drained: %q %+v", ids, tail)
+	}
+
+	// A page smaller than the burst continues from its last row, not from head.
+	if ids, tail = follow(ActivityFilter{Limit: 3}); ids != "bclate" || !tail.More || tail.Next != 3 {
+		t.Fatalf("full page: %q %+v", ids, tail)
+	}
+	if ids, tail = follow(ActivityFilter{AfterSeq: tail.Next, Limit: 3}); ids != "d" || tail.More || tail.Next != 4 {
+		t.Fatalf("rest: %q %+v", ids, tail)
+	}
+	if ids, tail = follow(ActivityFilter{Limit: 4}); ids != "bclated" || tail.More || tail.Next != 4 {
+		t.Fatalf("exact page: %q %+v", ids, tail)
+	}
+
+	// A filtered follow advances past rows it rejects, and stops at its own
+	// last row while more remain.
+	if ids, tail = follow(ActivityFilter{Actor: "observer"}); ids != "c" || tail.More || tail.Next != 4 {
+		t.Fatalf("filtered: %q %+v", ids, tail)
+	}
+	if ids, tail = follow(ActivityFilter{Actor: "developer", Limit: 1}); ids != "b" || !tail.More || tail.Next != 1 {
+		t.Fatalf("filtered full page: %q %+v", ids, tail)
+	}
+	if ids, tail = follow(ActivityFilter{Actor: "nobody", AfterSeq: 1}); ids != "" || tail.More || tail.Next != 4 {
+		t.Fatalf("filtered empty: %q %+v", ids, tail)
+	}
+
+	// A time cursor starts just before the first-committed row newer than it,
+	// and from there the order is the commit order.
+	c, d, between := at.Add(3*time.Second), at.Add(4*time.Second), at.Add(1500*time.Millisecond)
+	for name, tc := range map[string]struct {
+		filter ActivityFilter
+		want   string
+		next   int64
+	}{
+		"after a time":           {ActivityFilter{After: &between}, "bclated", 4},
+		"after the start":        {ActivityFilter{After: &at}, "bclated", 4},
+		"after a cursor":         {ActivityFilter{After: &c, AfterID: "c"}, "d", 4},
+		"after a tied time":      {ActivityFilter{After: &c}, "d", 4},
+		"after a cursor in tie":  {ActivityFilter{After: &c, AfterID: "b"}, "clated", 4},
+		"after the newest":       {ActivityFilter{After: &d, AfterID: "d"}, "", 4},
+		"after and before":       {ActivityFilter{After: &at, Before: &d}, "bclate", 4},
+		"after a time, filtered": {ActivityFilter{After: &between, Actor: "observer"}, "c", 4},
+		"after a time, limited":  {ActivityFilter{After: &between, Limit: 2}, "bc", 2},
+		"a position past head":   {ActivityFilter{AfterSeq: 9}, "", 9},
+	} {
+		if ids, tail := follow(tc.filter); ids != tc.want || tail.Next != tc.next {
+			t.Errorf("%s: got %q next=%d, want %q next=%d", name, ids, tail.Next, tc.want, tc.next)
 		}
 	}
 }

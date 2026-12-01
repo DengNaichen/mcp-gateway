@@ -25,8 +25,8 @@ var apiRoutes = []route{
 		{"approval_id", "string", "Approval ID"},
 		{"rule_id", "string", "Policy rule ID"},
 		{"limit", "integer", "Page size. Default 100, maximum 500"},
-		{"before", "string", "Cursor from the preceding page or an RFC3339Nano timestamp. Returns older events, newest first"},
-		{"after", "string", "Cursor or RFC3339Nano timestamp. Returns only newer events, oldest first, and always sets next_cursor so it can be passed back as the next after"},
+		{"before", "string", "next_cursor of the preceding page, an RFC3339Nano timestamp or a time|id cursor. Returns older events, newest first"},
+		{"after", "string", "Follows the log: returns events in the order they were committed and always sets next_cursor. Pass that next_cursor back to read each event committed since exactly once. Also takes an RFC3339Nano timestamp or a time|id cursor as a starting point"},
 	}, Responses: ok(apitypes.EventPage{})},
 	{Method: "GET", Path: "/api/events/{id}", Summary: "One audit event with its full detail", Authenticated: true, LocalAdminOnly: true, Responses: ok(apitypes.Event{})},
 

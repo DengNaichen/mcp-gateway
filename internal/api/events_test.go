@@ -3,6 +3,7 @@ package api
 import (
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,18 +113,60 @@ func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 		t.Fatalf("drained follower saw %v again", titles(rest))
 	}
 
-	// A plain timestamp starts a follower that has shown nothing yet.
+	// A plain timestamp starts a follower that has shown nothing yet. The
+	// cursor it gets back is a commit position, not the timestamp.
 	started := time.Now().UTC().Format(time.RFC3339Nano)
 	page := queryEvents(t, f, "", url.Values{"after": {started}})
-	if len(page.Items) != 0 || page.NextCursor != started {
+	if len(page.Items) != 0 || !strings.HasPrefix(page.NextCursor, "seq:") {
 		t.Fatalf("timestamp start: %+v", page)
 	}
 	record("six")
 	if page = queryEvents(t, f, "", url.Values{"after": {page.NextCursor}}); !slices.Equal(titles(page), []string{"six"}) {
 		t.Fatalf("timestamp follower: %v", titles(page))
 	}
-	for _, after := range []string{"invalid", "2026-01-01T00:00:00Z|", "2026-01-01T00:00:00Z|a|b"} {
-		decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/query?after="+url.QueryEscape(after), "", ""), 400)
+	// A follow position continues a follow and nothing else.
+	for _, query := range []url.Values{
+		{"after": {"invalid"}}, {"after": {"2026-01-01T00:00:00Z|"}}, {"after": {"2026-01-01T00:00:00Z|a|b"}},
+		{"after": {"seq:"}}, {"after": {"seq:-1"}}, {"after": {"seq:x"}}, {"before": {page.NextCursor}},
+	} {
+		decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/query?"+query.Encode(), "", ""), 400)
+	}
+}
+
+// A non-admin follower receives its own events and nothing else, also when the
+// cursor it follows with was advanced past other actors' events.
+func TestEventQueryAfterHonorsActorRestriction(t *testing.T) {
+	f := newActorFixture(t, true)
+	record := func(actor, title string) {
+		f.svcs.Activity.RecordAudit("invoke", actor, "success", title, time.Now(), activity.AuditMeta{ServiceID: "svc"}, nil)
+	}
+	titles := func(page apitypes.EventPage) []string {
+		out := []string{}
+		for _, e := range page.Items {
+			out = append(out, e.Title)
+		}
+		return out
+	}
+	record("watcher", "mine-1")
+	record("owner", "theirs-1")
+	page := queryEvents(t, f, observerTestToken, url.Values{"after": {"2000-01-01T00:00:00Z"}, "service_id": {"svc"}})
+	if got := titles(page); !slices.Equal(got, []string{"mine-1"}) {
+		t.Fatalf("restricted follow: %v", got)
+	}
+	record("owner", "theirs-2")
+	record("watcher", "mine-2")
+	record("owner", "theirs-3")
+	// actor is forced to the caller, whatever the query asks for.
+	page = queryEvents(t, f, observerTestToken, url.Values{"after": {page.NextCursor}, "service_id": {"svc"}, "actor": {"owner"}})
+	if got := titles(page); !slices.Equal(got, []string{"mine-2"}) {
+		t.Fatalf("restricted follow after other actors' events: %v", got)
+	}
+	if page = queryEvents(t, f, observerTestToken, url.Values{"after": {page.NextCursor}, "service_id": {"svc"}}); len(page.Items) != 0 {
+		t.Fatalf("restricted follow, drained: %v", titles(page))
+	}
+	all := queryEvents(t, f, adminTestToken, url.Values{"after": {"seq:0"}, "service_id": {"svc"}})
+	if got := titles(all); !slices.Equal(got, []string{"mine-1", "theirs-1", "theirs-2", "mine-2", "theirs-3"}) {
+		t.Fatalf("admin follow: %v", got)
 	}
 }
 
