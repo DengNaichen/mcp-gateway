@@ -605,8 +605,8 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	}
 
 	// 6. Verify ViewLogs detail.scope rendering (retains agent for audit), one-click 绑定此仓库, and repo-only 沙盒重放 handoff.
-	if err := tester.Click("请求日志"); err != nil {
-		t.Fatalf("nav 请求日志: %v", err)
+	if err := tester.Click("审计日志"); err != nil {
+		t.Fatalf("nav 审计日志: %v", err)
 	}
 	tester.Frame()
 	if !tester.HasText("仓库作用域") || !tester.HasText("/tmp/wt-unconfigured-svc") || !tester.HasText("Claude Code (claude)") || !tester.HasText("命中规则") {

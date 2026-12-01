@@ -183,6 +183,9 @@ func (u *DesktopUI) fetchLogsPage(st *logsPageState, filter apitypes.EventFilter
 }
 
 func logsMatchesFilters(ev apitypes.Event, st *logsPageState) bool {
+	if ev.Kind == "agent" && !st.showHandshakes {
+		return false
+	}
 	if p := logsIndexValue(logsProtocolValues, st.protocolIdx); p != "" && ev.Protocol != p {
 		return false
 	}
@@ -236,14 +239,6 @@ func logsRowDotColor(ev apitypes.Event) ui.Color {
 		return SailWarningInk
 	}
 	return logsStatusDotColor(ev.Status)
-}
-
-// logsRowKindLabel prefers the ledger protocol and falls back to the legacy kind.
-func logsRowKindLabel(ev apitypes.Event) string {
-	if ev.Protocol != "" {
-		return ev.Protocol
-	}
-	return logsKindBadgeLabel(ev.Kind)
 }
 
 func logsHasAuditMeta(ev apitypes.Event) bool {
@@ -361,6 +356,7 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 			})
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Checkbox(c.Key("logs-handshakes"), &st.showHandshakes, i18n.T("ops.show-handshakes"))
 				if loading {
 					ui.Spinner(c).Label(i18n.T("ops.loading"))
 				}

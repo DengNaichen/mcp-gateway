@@ -114,7 +114,8 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		{name: "catalog", title: "Tool catalog", build: func(u *DesktopUI) func(*ui.Context) { return u.renderCatalog }},
 		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.renderClients }},
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.renderRepos }},
-		{name: "logs", title: "Request logs", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
+		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
+		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.renderTraces }},
 		{name: "playground", title: "Routing sandbox", build: func(u *DesktopUI) func(*ui.Context) { return u.renderPlayground }},
 		{name: "settings", title: "Access & routing", build: func(u *DesktopUI) func(*ui.Context) { return u.renderSettings }},
 	}
@@ -155,7 +156,7 @@ func TestDesktopOpsEnglishSamples(t *testing.T) {
 		cases := []struct{ key, want string }{
 			{"ops.catalog-title", "Tool catalog"},
 			{"ops.clients-title", "Connected clients"},
-			{"ops.logs-title", "Request logs"},
+			{"ops.logs-title", "Audit log"},
 			{"approval.block-self", "Self-approval blocked: another admin must decide"},
 			{"approval.strip-title", "1 pending approvals"},
 			{"ops.repos-title", "Repository bindings"},

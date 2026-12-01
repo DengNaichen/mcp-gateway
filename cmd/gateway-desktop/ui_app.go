@@ -28,6 +28,7 @@ const (
 	ViewCatalog    ViewID = "catalog"
 	ViewRepos      ViewID = "repos"
 	ViewPlayground ViewID = "playground"
+	ViewTraces     ViewID = "traces"
 	ViewLogs       ViewID = "logs"
 	ViewSettings   ViewID = "settings"
 	ViewClients    ViewID = "clients"
@@ -45,6 +46,8 @@ func viewTitle(v ViewID) string {
 		return i18n.T("nav.repos")
 	case ViewPlayground:
 		return i18n.T("nav.playground")
+	case ViewTraces:
+		return i18n.T("nav.traces")
 	case ViewLogs:
 		return i18n.T("nav.logs")
 	case ViewClients:
@@ -83,6 +86,7 @@ type DesktopUI struct {
 	repos      *reposPageState
 	playground *playgroundState
 	logs       *logsPageState
+	traces     *tracePageState
 	settings   *settingsState
 	clientsPageState
 	hookModal *hookSnippetModalState
@@ -307,7 +311,7 @@ func (u *DesktopUI) pollOnce(ctx context.Context) {
 		u.updateUI(func() { u.refreshClientConfigs() })
 		return
 	}
-	if view != ViewOverview && view != ViewServices && view != ViewLogs && view != ViewRepos {
+	if view != ViewOverview && view != ViewServices && view != ViewTraces && view != ViewLogs && view != ViewRepos {
 		return
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -654,7 +658,8 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 					{id: ViewSettings, label: i18n.T("nav.settings"), icon: IconShield},
 				})
 				u.renderNavGroup(c, i18n.T("nav.group.observability"), []navItem{
-					logsNavItem(len(state.Events), state.PendingApprovals),
+					{id: ViewTraces, label: i18n.T("nav.traces"), icon: IconGantt},
+					logsNavItem(state.PendingApprovals),
 					{id: ViewPlayground, label: i18n.T("nav.playground"), icon: IconWaypoints},
 				})
 			})
@@ -685,9 +690,10 @@ func servicesNavItem(enabled, attention int) navItem {
 	return item
 }
 
-// logsNavItem surfaces pending approvals as a red count; otherwise the event count.
-func logsNavItem(events, pendingApprovals int) navItem {
-	item := navItem{id: ViewLogs, label: i18n.T("nav.logs"), icon: IconActivity, badge: countBadge(events)}
+// logsNavItem badges the audit log only with pending approvals, the one
+// count there that asks for action.
+func logsNavItem(pendingApprovals int) navItem {
+	item := navItem{id: ViewLogs, label: i18n.T("nav.logs"), icon: IconActivity}
 	if pendingApprovals > 0 {
 		item.badge = countBadge(pendingApprovals)
 		item.badgeDanger = true
@@ -924,6 +930,8 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 		u.renderRepos(c)
 	case ViewPlayground:
 		u.renderPlayground(c)
+	case ViewTraces:
+		u.renderTraces(c)
 	case ViewLogs:
 		u.renderLogs(c)
 	case ViewClients:

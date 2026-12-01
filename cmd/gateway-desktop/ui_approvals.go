@@ -177,7 +177,6 @@ func (u *DesktopUI) applyPendingApproval(st *logsPageState) {
 	if !ok {
 		return
 	}
-	st.view = 0
 	st.resetFilters()
 	st.decisionIdx = logsDecisionApproveIdx
 	st.approvals.selectedID = id

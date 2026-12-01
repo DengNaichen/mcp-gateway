@@ -23,9 +23,9 @@ MCP 入口为 `http://127.0.0.1:8789/mcp`，管理 API 位于 `/api/*`，`gatewa
 
 从源码构建需要 Go 1.27+；打包桌面端和发布脚本（`scripts/*.mjs`）需要 Node.js 22.12+。如果依赖下载受网络影响，可以使用 `GOPROXY=https://goproxy.cn,direct`。
 
-## 桌面控制台（9 个页面）
+## 桌面控制台（10 个页面）
 
-MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端通信，提供 9 个顶层功能页面：
+MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端通信，提供 10 个顶层功能页面：
 
 1. **运行大盘（`overview`）**：三步接入向导（接入服务、配置模型、连接 Agent）、近 12 小时运行脉冲（48 个 15 分钟请求/错误分桶）、运行健康度、最近 MCP 请求状态与快捷导航。
 2. **上游服务（`services`）**：管理 MCP stdio、MCP Streamable HTTP（支持浏览器 OAuth）、手动 HTTP REST 与 OpenAPI 导入服务；支持白名单勾选启用、工具编辑与自动维护配置。新导入工具默认禁用，需手动启用后才进入路由候选。
@@ -34,14 +34,15 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 5. **仓库绑定（`repos`）**：管理仓库锚点（Git `common_dir` / 非 Git `root_paths`）、仓库权限矩阵、复制 Hook 片段并开关 `enforce` 仓库隔离模式。
 6. **连接客户端（`clients`）**：一键向 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity 安装/更新/卸载官方插件（含 `gateway-hook` 集成）或写入用户级 MCP 配置。
 7. **访问与路由（`settings`）**：配置并测试 Decisions 模型、管理多组已保存的模型档案（`model_profiles`）、调整 `max_tools` / 超时与认证策略。
-8. **请求日志（`logs`）**：查看最近请求、作用域归因（`scope`）、耗时与脱敏详情，并在「调用追踪」中按 Agent 轮次查看工具发现与执行。
-9. **路由沙盒（`playground`）**：输入自然语言意图（及可选 `sim_scope` 模拟仓库视角）实时调试 Decisions 相关性概率、查看真实 Schema 并手动试调用工具（支持 `fields` 响应裁剪）。
+8. **调用追踪（`traces`）**：按 Agent 回合查看找工具、查看参数和执行的经过。瀑布图左侧是步骤树（路由阶段与上游调用为子步骤），右侧是对齐的时间条；默认压缩两次请求之间的「网关外」时间。每一步可跳到审计日志中的对应请求。
+9. **审计日志（`logs`）**：一次请求一行，置顶待审批请求，按协议、决策、仓库、服务筛选；连接握手默认隐藏，原始事件默认折叠。侧栏徽标只显示待审批数。
+10. **路由沙盒（`playground`）**：输入自然语言意图（及可选 `sim_scope` 模拟仓库视角）实时调试 Decisions 相关性概率、查看真实 Schema 并手动试调用工具（支持 `fields` 响应裁剪）。
 
 内置的 Service Catalog（HTTP API）与 Observability（Go SDK 原生 MCP）示例服务实际经过对应适配器运行，响应带有 `demo: true`；演示工具默认不参与发现，在沙盒勾选「包含演示工具」时启用。
 
 ## 调用追踪
 
-OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，以及实际执行的路由阶段和上游调用。关联的请求在桌面「请求日志 → 调用追踪」中共享同一时间轴。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
+OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，以及实际执行的路由阶段和上游调用。关联的请求在桌面「调用追踪」中按回合显示为同一张瀑布图。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
 
 插件 Hook 把宿主提供的会话、轮次和工具调用 ID 签入作用域凭证，网关只信任验签后的值。一个轮次指一条用户消息及回答它时的全部工具调用。各客户端的来源字段：
 
@@ -435,7 +436,7 @@ make build     # 构建后端与命令行工具
 
 ```text
 cmd/gateway           Go 网关入口（无界面）
-cmd/gateway-desktop   MyGo 原生桌面端（9 页控制台，仅通过 /api HTTP 通信）
+cmd/gateway-desktop   MyGo 原生桌面端（10 页控制台，仅通过 /api HTTP 通信）
 cmd/gatewayctl        CLI 与官方客户端插件管理（gatewayctl plugin）
 cmd/gateway-hook      本机 Coding Agent 工作区作用域 HMAC 签名 Hook
 cmd/routingeval       工具路由评测工具

@@ -142,7 +142,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	if !tester.HasText(buildinfo.Current().Name) {
 		t.Fatal("expected native UI sidebar to render MCP Gateway")
 	}
-	for _, navLabel := range []string{"服务", "工具目录", "访问与路由", "请求日志", "路由沙盒", "概览"} {
+	for _, navLabel := range []string{"服务", "工具目录", "访问与路由", "审计日志", "路由沙盒", "概览"} {
 		if err := tester.Click(navLabel); err != nil {
 			t.Fatalf("click nav %q: %v", navLabel, err)
 		}
@@ -635,7 +635,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}
 
 	// 5. Logs & Trace Detail Panel.
-	if err := tester.Click("请求日志"); err != nil {
+	if err := tester.Click("审计日志"); err != nil {
 		t.Fatalf("nav logs: %v", err)
 	}
 	if !tester.HasText("refund customer invoice") {
@@ -643,6 +643,12 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}
 	if err := tester.Click("refund customer invoice"); err != nil {
 		t.Fatalf("select log event: %v", err)
+	}
+	if tester.HasText("完整事件 JSON") {
+		t.Fatal("raw event payload should start collapsed")
+	}
+	if err := tester.Click("显示原始事件"); err != nil {
+		t.Fatalf("expand raw event: %v", err)
 	}
 	if !tester.HasText("完整事件 JSON") || !tester.HasText("Detail 详情载荷") {
 		t.Fatal("expected logs trace inspector payload tabs")

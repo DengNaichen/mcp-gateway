@@ -8,13 +8,20 @@ import (
 	"time"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
 
-type traceStep struct {
+// The call traces page groups gateway requests into agent turns and draws each
+// turn as a waterfall (prototypes/observability-split). It only shows what the
+// gateway records: activity events plus the spans stored in detail.trace.
+
+// traceSpan is one span recorded on an activity event.
+type traceSpan struct {
 	ID         string         `json:"span_id"`
+	ParentID   string         `json:"parent_span_id"`
 	Name       string         `json:"name"`
 	Start      time.Time      `json:"start"`
 	End        time.Time      `json:"end"`
@@ -22,13 +29,14 @@ type traceStep struct {
 	Attributes map[string]any `json:"attributes"`
 }
 
-type traceLog struct {
+// traceRequest is one gateway request (activity event) carrying a trace.
+type traceRequest struct {
 	Event apitypes.Event `json:"-"`
 	Trace struct {
 		ID    string      `json:"trace_id"`
 		Group string      `json:"group"`
-		Root  traceStep   `json:"root"`
-		Steps []traceStep `json:"steps"`
+		Root  traceSpan   `json:"root"`
+		Steps []traceSpan `json:"steps"`
 	} `json:"trace"`
 	Scope struct {
 		Agent string `json:"agent"`
@@ -36,134 +44,170 @@ type traceLog struct {
 	} `json:"scope"`
 	Error        string `json:"error"`
 	Question     string `json:"question"`
-	ToolID       string `json:"tool_id"`
 	Model        string `json:"model"`
-	Eligible     *int   `json:"eligible"`
 	PromptTokens int    `json:"prompt_tokens"`
-	OutputTokens int    `json:"output_tokens"`
 	Tools        []struct {
 		ID string `json:"id"`
 	} `json:"tools"`
 }
 
-type traceRun struct {
-	ID, Title, Agent, Repo, Status string
-	Requests                       []traceLog
-	Start, End, FirstSuccess       time.Time
-	Discover, Schema, Invoke       int
-}
-
-type tracePageState struct {
-	source   *apitypes.Bootstrap
-	runs     []traceRun
-	query    string
-	status   int
-	groupID  string
-	stepID   string
-	expanded map[string]bool
-	scroll   ui.ScrollState
-}
-
-func readTraceLog(event apitypes.Event) (traceLog, bool) {
-	var log traceLog
-	if err := json.Unmarshal(event.Detail, &log); err != nil || log.Trace.Group == "" ||
-		log.Trace.Root.ID == "" || log.Trace.Root.Start.IsZero() || log.Trace.Root.End.Before(log.Trace.Root.Start) {
-		return traceLog{}, false
+func readTraceRequest(event apitypes.Event) (traceRequest, bool) {
+	var req traceRequest
+	if err := json.Unmarshal(event.Detail, &req); err != nil || req.Trace.Root.ID == "" ||
+		req.Trace.Root.Start.IsZero() || req.Trace.Root.End.Before(req.Trace.Root.Start) {
+		return traceRequest{}, false
 	}
-	log.Event = event
-	return log, true
+	req.Event = event
+	return req, true
 }
 
-func buildTraceRuns(events []apitypes.Event) []traceRun {
-	groups := make(map[string][]traceLog)
+// agent prefers the client named by the verified scope token over the
+// observed scope, which may be empty for unsigned requests.
+func (r traceRequest) agent() string {
+	if agent, ok := r.Trace.Root.Attributes["gateway.agent"].(string); ok && agent != "" {
+		return agent
+	}
+	return r.Scope.Agent
+}
+
+func isMetaToolEvent(kind string) bool {
+	return kind == "discover" || kind == "schema" || kind == "invoke"
+}
+
+const (
+	turnDone    = "done"
+	turnFailed  = "failed"
+	turnNoTool  = "no_tool"
+	turnPending = "pending"
+	turnNotRun  = "not_run"
+)
+
+type traceTurn struct {
+	ID, Title, Agent, Repo   string
+	Requests                 []traceRequest
+	Start, End, FirstSuccess time.Time
+	Discover, Schema, Invoke int
+	Errors                   int
+	State                    string
+}
+
+// buildTraceTurns groups traced requests by turn and counts traced requests
+// whose client sent no turn ID, which the page links to the audit log instead
+// of inventing a turn for them.
+func buildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int) {
+	groups := make(map[string][]traceRequest)
 	for _, event := range events {
-		if log, ok := readTraceLog(event); ok {
-			groups[log.Trace.Group] = append(groups[log.Trace.Group], log)
+		req, ok := readTraceRequest(event)
+		if !ok || !isMetaToolEvent(event.Kind) {
+			continue
 		}
+		if req.Trace.Group == "" {
+			ungrouped++
+			continue
+		}
+		groups[req.Trace.Group] = append(groups[req.Trace.Group], req)
 	}
-	runs := make([]traceRun, 0, len(groups))
-	for id, group := range groups {
-		slices.SortStableFunc(group, func(a, b traceLog) int { return a.Trace.Root.Start.Compare(b.Trace.Root.Start) })
-		first := group[0]
-		run := traceRun{ID: id, Agent: first.Scope.Agent, Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: group}
-		for _, log := range group {
-			root := log.Trace.Root
-			if root.End.After(run.End) {
-				run.End = root.End
-			}
-			switch log.Event.Kind {
-			case "discover":
-				run.Discover++
-				if run.Title == "" {
-					run.Title = strings.TrimSpace(log.Event.Title)
-				}
-			case "schema":
-				run.Schema++
-			case "invoke":
-				run.Invoke++
-				if log.Event.Status == "success" && (run.FirstSuccess.IsZero() || root.End.Before(run.FirstSuccess)) {
-					run.FirstSuccess = root.End
-				}
-			}
-			if log.Event.Status == "error" {
-				run.Status = "error"
-			}
-		}
-		if run.Status == "" {
-			run.Status = "pending"
-			if !run.FirstSuccess.IsZero() {
-				run.Status = "success"
-			}
-		}
-		if run.Title == "" {
-			run.Title = first.Event.Title
-		}
-		if run.Title == "" {
-			run.Title = first.Trace.Root.Name
-		}
-		runs = append(runs, run)
+	for id, reqs := range groups {
+		slices.SortStableFunc(reqs, func(a, b traceRequest) int { return a.Trace.Root.Start.Compare(b.Trace.Root.Start) })
+		turns = append(turns, newTraceTurn(id, reqs))
 	}
-	slices.SortFunc(runs, func(a, b traceRun) int {
+	slices.SortFunc(turns, func(a, b traceTurn) int {
 		if order := b.End.Compare(a.End); order != 0 {
 			return order
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return runs
+	return turns, ungrouped
 }
 
-func (st *tracePageState) selectRun(run traceRun) {
-	st.groupID = run.ID
-	st.expanded = make(map[string]bool)
-	for _, log := range run.Requests {
-		for _, step := range log.Trace.Steps {
-			if step.Error {
-				st.expanded[log.Trace.Root.ID] = true
-				st.stepID = step.ID
-				return
+func newTraceTurn(id string, reqs []traceRequest) traceTurn {
+	first := reqs[0]
+	turn := traceTurn{ID: id, Agent: first.agent(), Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: reqs}
+	pending := false
+	for i, req := range reqs {
+		root := req.Trace.Root
+		if root.End.After(turn.End) {
+			turn.End = root.End
+		}
+		if logsIsErrorStatus(req.Event.Status) {
+			turn.Errors++
+		}
+		switch req.Event.Kind {
+		case "discover":
+			turn.Discover++
+			if turn.Title == "" {
+				turn.Title = strings.TrimSpace(req.Event.Title)
+			}
+		case "schema":
+			turn.Schema++
+		case "invoke":
+			turn.Invoke++
+			if req.Event.Status == "success" && (turn.FirstSuccess.IsZero() || root.End.Before(turn.FirstSuccess)) {
+				turn.FirstSuccess = root.End
+			}
+			if req.Event.Status == "pending" && !slices.ContainsFunc(reqs[i+1:], func(later traceRequest) bool {
+				return later.Event.Kind == "invoke" && later.Event.Title == req.Event.Title && later.Event.Status == "success"
+			}) {
+				pending = true
 			}
 		}
 	}
-	first := run.Requests[0].Trace.Root
-	st.stepID = first.ID
-	st.expanded[first.ID] = true
+	if turn.Title == "" {
+		turn.Title = traceVerb(first.Event.Kind) + " " + first.Event.Title
+	}
+	last := reqs[len(reqs)-1].Event
+	switch {
+	case !turn.FirstSuccess.IsZero():
+		turn.State = turnDone
+	case pending:
+		turn.State = turnPending
+	case turn.Discover == len(reqs) && logsIsUnmatchedStatus(last.Status):
+		turn.State = turnNoTool
+	case turn.Errors > 0:
+		turn.State = turnFailed
+	default:
+		turn.State = turnNotRun
+	}
+	return turn
 }
 
-func (st *tracePageState) matches(run traceRun) bool {
-	if st.status > 0 && []string{"", "success", "pending", "error"}[st.status] != run.Status {
-		return false
+func traceVerb(kind string) string {
+	switch kind {
+	case "discover":
+		return i18n.T("ops.verb-discover")
+	case "schema":
+		return i18n.T("ops.verb-schema")
+	case "invoke":
+		return i18n.T("ops.verb-invoke")
+	case "agent", "agent_tool":
+		return i18n.T("ops.verb-connect")
+	default:
+		return kind
 	}
-	query := strings.ToLower(strings.TrimSpace(st.query))
-	if query == "" || strings.Contains(strings.ToLower(run.Title+" "+run.Agent+" "+run.Repo+" "+run.ID), query) {
-		return true
-	}
-	return slices.ContainsFunc(run.Requests, func(log traceLog) bool {
-		return strings.Contains(strings.ToLower(log.Event.Title+" "+log.Trace.ID+" "+log.Trace.Root.Name+" "+string(log.Event.Detail)), query)
-	})
 }
 
-func traceDuration(d time.Duration) string {
-	return fmtDurationMS(d.Milliseconds())
+func traceStateLabel(state string) string {
+	return i18n.T("ops.trace-state-" + strings.ReplaceAll(state, "_", "-"))
+}
+
+func traceStateTone(state string) (ui.Color, BadgeTone) {
+	switch state {
+	case turnFailed:
+		return SailDangerInk, ToneDanger
+	case turnNoTool, turnPending:
+		return SailWarningInk, ToneWarning
+	case turnNotRun:
+		return SailInkFaint, ToneNeutral
+	default:
+		return SailSuccessInk, ToneSuccess
+	}
+}
+
+func traceClientName(agent string) string {
+	if agent == "" {
+		return ""
+	}
+	return clientconfig.ClientDisplayName(agent)
 }
 
 func fmtDurationMS(ms int64) string {
@@ -176,24 +220,21 @@ func fmtDurationMS(ms int64) string {
 	return fmt.Sprintf("%d ms", ms)
 }
 
-func traceStatusLabel(status string) string {
-	switch status {
-	case "success":
-		return i18n.T("ops.trace-executed")
-	case "error":
-		return i18n.T("ops.status-error")
-	case "needs_context":
-		return i18n.T("ops.needs-context")
-	case "no_match":
-		return i18n.T("ops.status-miss")
-	case "selected":
-		return i18n.T("ops.routing-result")
-	default:
-		return i18n.T("ops.trace-not-executed")
+func traceDuration(d time.Duration) string { return fmtDurationMS(d.Milliseconds()) }
+
+// traceTick labels ruler ticks; sub-10 ms turns keep a decimal so the ticks
+// stay distinct instead of all reading "<1 ms".
+func traceTick(d time.Duration) string {
+	if d == 0 {
+		return "0"
 	}
+	if d < 10*time.Millisecond {
+		return fmt.Sprintf("%.1f ms", float64(d)/float64(time.Millisecond))
+	}
+	return traceDuration(d)
 }
 
-func traceStepName(name string) string {
+func traceSpanName(name string) string {
 	switch name {
 	case "routing.select_services":
 		return i18n.T("ops.trace-service-selection")
@@ -208,303 +249,592 @@ func traceStepName(name string) string {
 	}
 }
 
-func (u *DesktopUI) renderCallTraces(c *ui.Context, logs *logsPageState) {
-	st := &logs.trace
+func (r traceRequest) upstream() (traceSpan, bool) {
+	i := slices.IndexFunc(r.Trace.Steps, func(s traceSpan) bool { return s.Name == "upstream.call" })
+	if i < 0 {
+		return traceSpan{}, false
+	}
+	return r.Trace.Steps[i], true
+}
+
+// result describes what the gateway saw for one request, never more.
+func (r traceRequest) result() (string, BadgeTone) {
+	ev := r.Event
+	switch {
+	case ev.Decision == "deny":
+		return i18n.T("ops.trace-result-denied", ev.RuleID), ToneDanger
+	case ev.Status == "pending":
+		return i18n.T("ops.trace-result-pending", ev.RuleID), ToneWarning
+	case logsIsErrorStatus(ev.Status):
+		msg := r.Error
+		if msg == "" {
+			msg = i18n.T("ops.status-error")
+		}
+		if _, sent := r.upstream(); ev.Kind == "invoke" && !sent {
+			msg += i18n.T("ops.trace-result-not-sent")
+		}
+		return msg, ToneDanger
+	case ev.Status == "needs_context":
+		return i18n.T("ops.trace-result-needs-context", r.Question), ToneWarning
+	case ev.Status == "no_match":
+		return i18n.T("ops.trace-result-no-match"), ToneWarning
+	case ev.Kind == "discover":
+		ids := make([]string, 0, len(r.Tools))
+		for _, tool := range r.Tools {
+			ids = append(ids, tool.ID)
+		}
+		return i18n.T("ops.trace-result-selected", len(ids), strings.Join(ids, ", ")), ToneSuccess
+	default:
+		return i18n.T("ops.trace-result-ok"), ToneSuccess
+	}
+}
+
+type tracePageState struct {
+	source    *apitypes.Bootstrap
+	turns     []traceTurn
+	ungrouped int
+	query     string
+	clientIdx int
+	turnID    string
+	spanID    string
+	collapsed map[string]bool
+	compress  bool
+	scroll    ui.ScrollState
+}
+
+func (u *DesktopUI) tracesState() *tracePageState {
+	if u.traces == nil {
+		u.traces = &tracePageState{compress: true, collapsed: map[string]bool{}}
+	}
+	return u.traces
+}
+
+// OpenTrace shows the turn containing a request and selects its step.
+func (u *DesktopUI) OpenTrace(group, spanID string) {
+	st := u.tracesState()
+	st.query, st.clientIdx = "", 0
+	st.turnID, st.spanID = group, spanID
+	u.Navigate(ViewTraces)
+}
+
+func (st *tracePageState) selectTurn(turn traceTurn) {
+	st.turnID = turn.ID
+	st.spanID = turn.Requests[0].Trace.Root.ID
+	for _, req := range turn.Requests {
+		if logsIsErrorStatus(req.Event.Status) || logsIsUnmatchedStatus(req.Event.Status) {
+			st.spanID = req.Trace.Root.ID
+			return
+		}
+	}
+}
+
+func (st *tracePageState) matches(turn traceTurn, client string) bool {
+	if client != "" && turn.Agent != client {
+		return false
+	}
+	query := strings.ToLower(strings.TrimSpace(st.query))
+	if query == "" || strings.Contains(strings.ToLower(turn.Title+" "+traceClientName(turn.Agent)+" "+turn.Repo), query) {
+		return true
+	}
+	return slices.ContainsFunc(turn.Requests, func(req traceRequest) bool {
+		return strings.Contains(strings.ToLower(req.Event.Title), query)
+	})
+}
+
+func traceClients(turns []traceTurn) []string {
+	var clients []string
+	for _, turn := range turns {
+		if turn.Agent != "" && !slices.Contains(clients, turn.Agent) {
+			clients = append(clients, turn.Agent)
+		}
+	}
+	slices.Sort(clients)
+	return clients
+}
+
+func (u *DesktopUI) renderTraces(c *ui.Context) {
+	if u.State == nil {
+		return
+	}
+	st := u.tracesState()
 	if st.source != u.State {
 		st.source = u.State
-		st.runs = buildTraceRuns(u.State.Events)
+		st.turns, st.ungrouped = buildTraceTurns(u.State.Events)
 	}
-	filtered := make([]traceRun, 0, len(st.runs))
-	for _, run := range st.runs {
-		if st.matches(run) {
-			filtered = append(filtered, run)
+	clients := traceClients(st.turns)
+	labels := []string{i18n.T("ops.filter-all")}
+	for _, id := range clients {
+		labels = append(labels, traceClientName(id))
+	}
+	if st.clientIdx >= len(labels) {
+		st.clientIdx = 0
+	}
+	client := ""
+	if st.clientIdx > 0 {
+		client = clients[st.clientIdx-1]
+	}
+	filtered := make([]traceTurn, 0, len(st.turns))
+	for _, turn := range st.turns {
+		if st.matches(turn, client) {
+			filtered = append(filtered, turn)
 		}
 	}
-	SailCard(c.Key("trace-filters"), func() {
-		ui.Row(c).FillWidth().Wrap().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-				label := i18n.T("ops.trace-search")
-				SailSearchField(c.Key("trace-search"), &st.query).Placeholder(label).Label(label).Width(236)
-				SailSegmented(c.Key("trace-status"), &st.status, i18n.T("ops.filter-all"), traceStatusLabel("success"),
-					traceStatusLabel("pending"), traceStatusLabel("error")).Label(i18n.T("ops.event-status-filter"))
-			})
-			ui.Text(c, i18n.T("ops.entries-count", len(filtered))).FontSize(12).TextColor(SailInkMuted)
+
+	SailSectionHeader(c, i18n.T("nav.traces"), "", func() {
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			label := i18n.T("ops.trace-search")
+			SailSearchField(c.Key("trace-search"), &st.query).Placeholder(label).Label(label).Width(236)
+			if len(labels) > 2 {
+				SailSegmented(c.Key("trace-client"), &st.clientIdx, labels...).Label(i18n.T("ops.trace-client-filter"))
+			}
 		})
 	})
-	if len(filtered) == 0 {
-		if len(st.runs) == 0 {
-			SailEmptyState(c, i18n.T("ops.trace-empty"), i18n.T("ops.trace-empty-detail"), "", nil)
-		} else {
-			SailEmptyState(c, i18n.T("ops.trace-no-match"), "", i18n.T("ops.clear-filters"), func() {
-				st.query, st.status = "", 0
-			})
+
+	if len(st.turns) == 0 {
+		action, open := "", func() {}
+		if st.ungrouped > 0 {
+			action, open = i18n.T("ops.trace-ungrouped-open"), func() { u.Navigate(ViewLogs) }
 		}
+		SailEmptyState(c, i18n.T("ops.trace-empty"), i18n.T("ops.trace-empty-detail"), action, open)
+		return
+	}
+	if len(filtered) == 0 {
+		SailEmptyState(c, i18n.T("ops.trace-no-match"), "", i18n.T("ops.clear-filters"), func() {
+			st.query, st.clientIdx = "", 0
+		})
 		return
 	}
 	active := filtered[0]
-	for _, run := range filtered {
-		if run.ID == st.groupID {
-			active = run
+	for _, turn := range filtered {
+		if turn.ID == st.turnID {
+			active = turn
 			break
 		}
 	}
-	if st.groupID != active.ID {
-		st.selectRun(active)
+	if st.turnID != active.ID || !slices.ContainsFunc(active.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.spanID }) {
+		st.selectTurn(active)
 	}
 	ui.Row(c).FillWidth().Gap(22).AlignItems(ui.Start).Children(func() {
-		renderTraceList(c, st, filtered, active.ID)
-		u.renderTraceInspector(c, logs, active)
+		u.renderTraceList(c, st, filtered, active.ID)
+		u.renderTraceDetail(c, st, active)
 	})
 }
 
-func renderTraceList(c *ui.Context, st *tracePageState, runs []traceRun, activeID string) {
+func (u *DesktopUI) renderTraceList(c *ui.Context, st *tracePageState, turns []traceTurn, activeID string) {
 	applyCardElevation(ui.Column(c.Key("trace-list")).Width(376).Shrink(0).Radius(10).Background(SailBgSurface)).Clip().Children(func() {
-		SailListCardHeader(c, i18n.T("ops.trace-turns"), i18n.T("ops.entries-count", len(runs)), nil)
+		SailListCardHeader(c, i18n.T("ops.trace-turns"), fmt.Sprint(len(turns)), nil)
 		ui.Scroll(c.Key("trace-list-scroll")).TrackScroll(&st.scroll).FillWidth().MaxHeight(660).Children(func() {
-			for _, run := range runs {
-				selected := run.ID == activeID
-				bg := SailBgSurface
-				if selected {
-					bg = SailAccentSoft
-				}
-				button := ui.ButtonBase(c.Key("trace-run-"+run.ID)).Column().FillWidth().Padding(12, 18).Gap(5).
-					AlignItems(ui.Stretch).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Cursor(ui.CursorPointer)
-				if button.Hovered() && !selected {
-					button.Background(SailBgHover)
-				}
-				button.Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-						SailQuietStatus(c, traceStatusLabel(run.Status), traceStatusColor(run.Status), SailInkMuted)
-						ui.Text(c, traceDuration(run.End.Sub(run.Start))+" · "+FormatTime(run.Start)).Font("monospace").FontSize(11).TextColor(SailInkMuted).SingleLine()
+			for _, turn := range turns {
+				renderTraceTurnRow(c, st, turn, turn.ID == activeID)
+			}
+			if st.ungrouped > 0 {
+				ui.Column(c).FillWidth().Padding(12, 18).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(SailDivider).Children(func() {
+					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
+						ui.Text(c, i18n.T("ops.trace-ungrouped")).FontSize(11.5).FontWeight(600).TextColor(SailInkFaint)
+						ui.Textf(c, "%d", st.ungrouped).FontSize(11.5).TextColor(SailInkFaint).FontFeatures("tnum")
 					})
-					ui.Text(c, run.Title).FontSize(13).FontWeight(500).TextColor(SailInkStrong).SingleLine()
-					if context := traceClientRepo(run); context != "" {
-						ui.Text(c, context).FontSize(12).TextColor(SailInkMuted).SingleLine()
+					ui.Text(c, i18n.T("ops.trace-ungrouped-detail")).FontSize(12).TextColor(SailInkMuted)
+					if SailSmallButton(c.Key("trace-ungrouped-open"), i18n.T("ops.trace-ungrouped-open")).Clicked() {
+						u.Navigate(ViewLogs)
 					}
 				})
-				if button.Clicked() {
-					st.selectRun(run)
-				}
 			}
 		})
 	})
 }
 
-func traceStatusColor(status string) ui.Color {
-	if status == "pending" {
-		return SailWarningInk
+func renderTraceTurnRow(c *ui.Context, st *tracePageState, turn traceTurn, selected bool) {
+	bg := SailBgSurface
+	if selected {
+		bg = SailAccentSoft
 	}
-	return logsStatusDotColor(status)
-}
-
-func traceClientRepo(run traceRun) string {
-	parts := []string{}
-	if run.Agent != "" {
-		parts = append(parts, run.Agent)
+	button := ui.ButtonBase(c.Key("trace-turn-"+turn.ID)).Column().FillWidth().Padding(11, 16).Gap(4).
+		AlignItems(ui.Stretch).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Cursor(ui.CursorPointer)
+	if button.Hovered() && !selected {
+		button.Background(SailBgHover)
 	}
-	if run.Repo != "" {
-		parts = append(parts, run.Repo)
-	}
-	return strings.Join(parts, " · ")
-}
-
-func (u *DesktopUI) renderTraceInspector(c *ui.Context, logs *logsPageState, run traceRun) {
-	st := &logs.trace
-	activeLog, activeStep := run.Requests[0], run.Requests[0].Trace.Root
-	for _, log := range run.Requests {
-		if log.Trace.Root.ID == st.stepID {
-			activeLog, activeStep = log, log.Trace.Root
-			break
-		}
-		if i := slices.IndexFunc(log.Trace.Steps, func(step traceStep) bool { return step.ID == st.stepID }); i >= 0 {
-			activeLog, activeStep = log, log.Trace.Steps[i]
-			break
-		}
-	}
-	applyCardElevation(ui.Column(c.Key("trace-inspector")).Grow(1).MinWidth(0).Padding(20, 22).Gap(16).
-		Radius(10).Background(SailBgSurface)).Children(func() {
-		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Start).Justify(ui.SpaceBetween).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				ui.Text(c, run.Title).FontSize(15.5).FontWeight(600).TextColor(SailInkStrong).Selectable()
-				if context := traceClientRepo(run); context != "" {
-					ui.Text(c, context).FontSize(12).TextColor(SailInkMuted).SingleLine()
-				}
-			})
-			if SailSmallButton(c.Key("trace-copy-id"), i18n.T("ops.trace-copy-id")).Clicked() {
-				c.WriteClipboard(activeLog.Trace.ID)
-				u.Notify(i18n.T("ops.trace-id-copied"))
+	dot, tone := traceStateTone(turn.State)
+	button.Children(func() {
+		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+			SailStatusDot(c, dot)
+			ui.Text(c, turn.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(550).TextColor(SailInkStrong).SingleLine().Tooltip(turn.Title)
+			ui.Text(c, FormatTime(turn.Start)).Shrink(0).FontSize(11.5).TextColor(SailInkFaint).FontFeatures("tnum").SingleLine()
+		})
+		ui.Row(c).FillWidth().Gap(6).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 14).Children(func() {
+			parts := []string{}
+			if name := traceClientName(turn.Agent); name != "" {
+				parts = append(parts, name)
 			}
+			parts = append(parts, i18n.T("ops.trace-steps-count", len(turn.Requests)), traceDuration(turn.End.Sub(turn.Start)))
+			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).TextColor(SailInkMuted).SingleLine()
+			if turn.Errors > 0 && turn.State == turnDone {
+				ui.Text(c, i18n.T("ops.trace-errors-count", turn.Errors)).FontSize(12).TextColor(SailDangerInk).SingleLine()
+			}
+			if turn.State != turnDone && turn.State != turnNotRun {
+				SailBadge(c, traceStateLabel(turn.State), tone)
+			}
+		})
+	})
+	if button.Clicked() {
+		st.selectTurn(turn)
+	}
+}
+
+func (u *DesktopUI) renderTraceDetail(c *ui.Context, st *tracePageState, turn traceTurn) {
+	applyCardElevation(ui.Column(c.Key("trace-detail")).Grow(1).MinWidth(0).Padding(20, 22).Gap(16).
+		Radius(10).Background(SailBgSurface)).Children(func() {
+		ui.Column(c).FillWidth().Gap(5).Children(func() {
+			ui.Text(c, turn.Title).FontSize(16).FontWeight(650).TextColor(SailInkStrong).Selectable()
+			meta := []string{}
+			for _, part := range []string{traceClientName(turn.Agent), turn.Repo, FormatTime(turn.Start)} {
+				if part != "" {
+					meta = append(meta, part)
+				}
+			}
+			ui.Text(c, strings.Join(meta, " · ")).FontSize(12.5).TextColor(SailInkMuted).SingleLine()
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
 			first := "—"
-			if !run.FirstSuccess.IsZero() {
-				first = traceDuration(run.FirstSuccess.Sub(run.Start))
+			if !turn.FirstSuccess.IsZero() {
+				first = traceDuration(turn.FirstSuccess.Sub(turn.Start))
 			}
-			logsMetricTile(c, i18n.T("ops.trace-visible-time"), traceDuration(run.End.Sub(run.Start)), "", true)
-			logsMetricTile(c, i18n.T("ops.trace-first-success"), first, "", true)
-			logsMetricTile(c, i18n.T("ops.trace-attempt-counts"), fmt.Sprintf("%d / %d / %d", run.Discover, run.Schema, run.Invoke), "", true)
+			errors := i18n.T("ops.trace-no-errors")
+			if turn.Errors > 0 {
+				errors = i18n.T("ops.trace-errors-count", turn.Errors)
+			}
+			logsMetricTile(c, i18n.T("ops.trace-result-label"), traceStateLabel(turn.State), i18n.T("ops.trace-steps-count", len(turn.Requests)), false)
+			logsMetricTile(c, i18n.T("ops.trace-first-success"), first, i18n.T("ops.trace-total", traceDuration(turn.End.Sub(turn.Start))), true)
+			logsMetricTile(c, i18n.T("ops.trace-attempt-counts"), fmt.Sprintf("%d / %d / %d", turn.Discover, turn.Schema, turn.Invoke), errors, true)
 		})
-		ui.Column(c).FillWidth().Gap(4).Children(func() {
+		ui.Column(c).FillWidth().Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Text(c, i18n.T("ops.trace-timeline")).FontSize(13).FontWeight(600).TextColor(SailInkStrong)
 				ui.Text(c, i18n.T("ops.trace-visible-window")).FontSize(11).TextColor(SailInkMuted)
 			})
-			renderTraceRuler(c, run.End.Sub(run.Start))
-			for _, log := range run.Requests {
-				root := log.Trace.Root
-				renderTraceStep(c, st, run, log, root, false)
-				if st.expanded[root.ID] {
-					for _, step := range log.Trace.Steps {
-						renderTraceStep(c, st, run, log, step, true)
+			ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+					for _, item := range []struct {
+						color ui.Color
+						label string
+					}{
+						{traceOpColor("discover"), i18n.T("ops.verb-discover")},
+						{traceOpColor("schema"), i18n.T("ops.verb-schema")},
+						{traceOpColor("invoke"), i18n.T("ops.verb-invoke")},
+						{SailDangerInk, i18n.T("ops.status-error")},
+					} {
+						ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+							ui.Box(c).Width(8).Height(8).Radius(2).Background(item.color)
+							ui.Text(c, item.label).FontSize(11.5).TextColor(SailInkMuted).SingleLine()
+						})
 					}
-				}
-			}
-		})
-		u.renderTraceStepDetail(c, logs, run, activeLog, activeStep)
-	})
-}
-
-const traceStepLabelWidth = 166
-
-func renderTraceRuler(c *ui.Context, total time.Duration) {
-	ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(SailControlHeightSm + traceStepLabelWidth).Shrink(0)
-		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, "0").Font("monospace").FontSize(10).TextColor(SailInkMuted).SingleLine()
-			ui.Text(c, traceDuration(total/2)).Font("monospace").FontSize(10).TextColor(SailInkMuted).SingleLine()
-			ui.Text(c, traceDuration(total)).Font("monospace").FontSize(10).TextColor(SailInkMuted).SingleLine()
-		})
-		ui.Text(c, i18n.T("ops.duration")).Width(62).FontSize(11).TextColor(SailInkMuted).SingleLine()
-	})
-}
-
-func renderTraceStep(c *ui.Context, st *tracePageState, run traceRun, log traceLog, step traceStep, child bool) {
-	rootID := log.Trace.Root.ID
-	ui.Row(c.Key("trace-step-row-"+step.ID)).FillWidth().AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(SailDivider).Children(func() {
-		if !child && len(log.Trace.Steps) != 0 {
-			label := "▸"
-			if st.expanded[rootID] {
-				label = "▾"
-			}
-			disclosure := ui.ButtonBase(c.Key("trace-expand-" + rootID)).Width(SailControlHeightSm).Height(SailControlHeightSm).
-				Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Radius(5).Cursor(ui.CursorPointer).Label(i18n.T("ops.trace-expand"))
-			if disclosure.Hovered() {
-				disclosure.Background(SailBgHover)
-			}
-			disclosure.Children(func() { ui.Text(c, label).FontSize(13).TextColor(SailInkMuted) })
-			if disclosure.Clicked() {
-				st.expanded[rootID] = !st.expanded[rootID]
-				if !st.expanded[rootID] && slices.ContainsFunc(log.Trace.Steps, func(s traceStep) bool { return s.ID == st.stepID }) {
-					st.stepID = rootID
-				}
-			}
-		} else {
-			ui.Box(c).Width(SailControlHeightSm).Shrink(0)
-		}
-		bg, bar := SailBgSurface, SailAccent
-		if st.stepID == step.ID {
-			bg = SailAccentSoft
-		}
-		if child {
-			bar = SailAccentBorder
-		}
-		if step.Error {
-			bar = SailDangerInk
-		} else if !child && (log.Event.Status == "needs_context" || log.Event.Status == "no_match") {
-			bar = SailWarningInk
-		}
-		button := ui.ButtonBase(c.Key("trace-step-" + step.ID)).Grow(1).MinWidth(0).Height(31).Gap(6).
-			AlignItems(ui.Center).Background(bg).Radius(4).Cursor(ui.CursorPointer)
-		if button.Hovered() && st.stepID != step.ID {
-			button.Background(SailBgHover)
-		}
-		button.Children(func() {
-			label := traceStepName(step.Name)
-			if !child && (log.Event.Status == "needs_context" || log.Event.Status == "no_match" || step.Error) {
-				label += " · " + traceStatusLabel(log.Event.Status)
-			}
-			name := ui.Text(c, label).Width(traceStepLabelWidth).Shrink(0).FontSize(12).TextColor(SailInkStrong).SingleLine().Tooltip(label)
-			if child {
-				name.Padding(0, 0, 0, 12)
-			}
-			ui.Row(c).Grow(1).MinWidth(0).Height(8).Radius(2).Clip().Background(SailBgSubtle).Children(func() {
-				total := float64(max(time.Nanosecond, run.End.Sub(run.Start)))
-				offset := float32(100 * float64(step.Start.Sub(run.Start)) / total)
-				width := float32(100 * float64(step.End.Sub(step.Start)) / total)
-				ui.Box(c).WidthPercent(offset).Shrink(0)
-				ui.Box(c).WidthPercent(width).MinWidth(2).FillHeight().Radius(2).Background(bar)
+				})
+				ui.Checkbox(c.Key("trace-compress"), &st.compress, i18n.T("ops.trace-compress"))
 			})
-			ui.Text(c, traceDuration(step.End.Sub(step.Start))).Width(62).Shrink(0).Font("monospace").FontSize(11).TextColor(SailInkMuted).SingleLine()
+			renderTraceWaterfall(c, st, turn)
 		})
-		if button.Clicked() {
-			st.stepID = step.ID
+		u.renderTraceStepDrawer(c, st, turn)
+		renderTraceEnding(c, turn)
+	})
+}
+
+func traceOpColor(op string) ui.Color {
+	switch op {
+	case "discover":
+		return SailAccent
+	case "schema":
+		return SailInkFaint
+	case "invoke":
+		return SailSuccessInk
+	case "upstream.call":
+		return SailSuccessBorder
+	default:
+		return SailAccentBorder
+	}
+}
+
+// traceRow is one waterfall line: a request, one of its child spans, or the
+// time outside the gateway between two requests.
+type traceRow struct {
+	req        *traceRequest
+	span       traceSpan
+	depth      int
+	gap        bool
+	start, end time.Time
+	children   int
+}
+
+const traceGapThreshold = 300 * time.Millisecond
+
+func traceRows(st *tracePageState, turn traceTurn) []traceRow {
+	var rows []traceRow
+	for i := range turn.Requests {
+		req := &turn.Requests[i]
+		root := req.Trace.Root
+		if i > 0 {
+			prevEnd := turn.Requests[i-1].Trace.Root.End
+			if root.Start.Sub(prevEnd) >= traceGapThreshold {
+				rows = append(rows, traceRow{gap: true, start: prevEnd, end: root.Start})
+			}
+		}
+		children := slices.Clone(req.Trace.Steps)
+		slices.SortStableFunc(children, func(a, b traceSpan) int { return a.Start.Compare(b.Start) })
+		rows = append(rows, traceRow{req: req, span: root, start: root.Start, end: root.End, children: len(children)})
+		if !st.collapsed[root.ID] {
+			for _, child := range children {
+				rows = append(rows, traceRow{req: req, span: child, depth: 1, start: child.Start, end: child.End})
+			}
+		}
+	}
+	return rows
+}
+
+// traceScale maps times to percent of the waterfall width. With compression
+// each gap outside the gateway shrinks to 30% of the gateway's own working
+// time, so short gateway steps stay readable next to long agent pauses.
+type traceScale struct {
+	start      time.Time
+	shown      time.Duration
+	gaps       []traceRow
+	saved      []time.Duration
+	compressed bool
+}
+
+func newTraceScale(turn traceTurn, rows []traceRow, compress bool) traceScale {
+	sc := traceScale{start: turn.Start, shown: max(turn.End.Sub(turn.Start), time.Millisecond)}
+	if !compress {
+		return sc
+	}
+	var active time.Duration
+	for _, req := range turn.Requests {
+		active += req.Trace.Root.End.Sub(req.Trace.Root.Start)
+	}
+	limit := max(active*3/10, time.Millisecond)
+	for _, row := range rows {
+		if row.gap && row.end.Sub(row.start) > limit {
+			saved := row.end.Sub(row.start) - limit
+			sc.gaps, sc.saved = append(sc.gaps, row), append(sc.saved, saved)
+			sc.shown -= saved
+			sc.compressed = true
+		}
+	}
+	sc.shown = max(sc.shown, time.Millisecond)
+	return sc
+}
+
+func (sc traceScale) x(t time.Time) float32 {
+	d := t.Sub(sc.start)
+	for i, gap := range sc.gaps {
+		length := gap.end.Sub(gap.start)
+		switch {
+		case !t.Before(gap.end):
+			d -= sc.saved[i]
+		case t.After(gap.start):
+			d -= time.Duration(float64(sc.saved[i]) * float64(t.Sub(gap.start)) / float64(length))
+		}
+	}
+	return float32(100 * float64(d) / float64(sc.shown))
+}
+
+const traceLabelPercent = 46
+
+func renderTraceWaterfall(c *ui.Context, st *tracePageState, turn traceTurn) {
+	rows := traceRows(st, turn)
+	sc := newTraceScale(turn, rows, st.compress)
+	ui.Column(c.Key("trace-waterfall")).FillWidth().Radius(8).BorderWidth(1).BorderColor(SailDivider).Clip().Children(func() {
+		ui.Row(c).FillWidth().Height(26).AlignItems(ui.Center).Background(SailBgSubtle).Children(func() {
+			ui.Text(c, i18n.T("ops.trace-steps-column")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10).FontSize(10.5).TextColor(SailInkFaint).SingleLine()
+			ui.Row(c).Grow(1).MinWidth(0).Padding(0, 8).Justify(ui.SpaceBetween).Children(func() {
+				total := turn.End.Sub(turn.Start)
+				if sc.compressed {
+					ui.Text(c, "0").FontSize(10.5).TextColor(SailInkFaint).SingleLine()
+					ui.Text(c, i18n.T("ops.trace-compressed")).FontSize(10.5).TextColor(SailInkFaint).SingleLine()
+					ui.Text(c, traceDuration(total)).FontSize(10.5).TextColor(SailInkFaint).SingleLine()
+					return
+				}
+				for _, f := range []int64{0, 1, 2, 3, 4} {
+					ui.Text(c, traceTick(total*time.Duration(f)/4)).FontSize(10.5).TextColor(SailInkFaint).FontFeatures("tnum").SingleLine()
+				}
+			})
+			ui.Box(c).Width(64).Shrink(0)
+		})
+		for _, row := range rows {
+			renderTraceRow(c, st, sc, row)
 		}
 	})
 }
 
-func (u *DesktopUI) renderTraceStepDetail(c *ui.Context, logs *logsPageState, run traceRun, log traceLog, step traceStep) {
-	SailSubtleCard(c.Key("trace-step-detail"), func() {
-		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, traceStepName(step.Name)).FontSize(13).FontWeight(600).TextColor(SailInkStrong)
-			if SailSmallButton(c.Key("trace-open-event"), i18n.T("ops.trace-open-event")).Clicked() {
-				logsApplyPendingEvent(u.State.Events, logs, log.Event.ID)
+func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceRow) {
+	left := sc.x(row.start)
+	width := max(sc.x(row.end)-left, 0.4)
+	track := func(color ui.Color, height float32) {
+		ui.Row(c).Grow(1).MinWidth(0).Height(height).Padding(0, 8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).WidthPercent(left).Shrink(0)
+			ui.Box(c).WidthPercent(width).MinWidth(3).FillHeight().Radius(3).Background(color)
+		})
+		ui.Text(c, traceDuration(row.end.Sub(row.start))).Width(64).Shrink(0).Padding(0, 10, 0, 0).
+			FontSize(11).TextColor(SailInkMuted).FontFeatures("tnum").SingleLine()
+	}
+	line := ui.Row(c).FillWidth().Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(SailDivider)
+	if row.gap {
+		line.Children(func() {
+			ui.Text(c, i18n.T("ops.trace-outside")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10, 0, 34).
+				FontSize(11.5).TextColor(SailInkFaint).SingleLine()
+			track(SailBorderStrong, 4)
+		})
+		return
+	}
+	root := row.req.Trace.Root
+	if row.depth == 0 && st.spanID == root.ID {
+		line.Background(SailAccentSoft)
+	}
+	line.Children(func() {
+		ui.Row(c).WidthPercent(traceLabelPercent).Shrink(0).Height(30).Gap(6).AlignItems(ui.Center).
+			Padding(0, 10, 0, float32(8+row.depth*18)).Children(func() {
+			if row.depth == 0 && row.children > 0 {
+				label := "▾"
+				if st.collapsed[root.ID] {
+					label = "▸"
+				}
+				toggle := ui.ButtonBase(c.Key("trace-toggle-" + root.ID)).Width(16).Height(16).Shrink(0).
+					AlignItems(ui.Center).Justify(ui.Center).Radius(4).Cursor(ui.CursorPointer).Label(i18n.T("ops.trace-expand"))
+				if toggle.Hovered() {
+					toggle.Background(SailBgMuted)
+				}
+				toggle.Children(func() { ui.Text(c, label).FontSize(10).TextColor(SailInkMuted) })
+				if toggle.Clicked() {
+					st.collapsed[root.ID] = !st.collapsed[root.ID]
+				}
+			} else {
+				ui.Box(c).Width(16).Shrink(0)
+			}
+			pick := ui.ButtonBase(c.Key("trace-step-" + row.span.ID)).Grow(1).MinWidth(0).Height(30).Gap(6).
+				AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			pick.Children(func() { renderTraceRowLabel(c, st, row) })
+			if pick.Clicked() {
+				st.spanID = root.ID
 			}
 		})
-		offset := "0 ms"
-		if step.Start.After(run.Start) {
-			offset = "+" + traceDuration(step.Start.Sub(run.Start))
+		color := traceOpColor(row.req.Event.Kind)
+		height := float32(12)
+		if row.depth > 0 {
+			color, height = traceOpColor(row.span.Name), 8
 		}
-		SailKeyValueRow(c, i18n.T("ops.trace-offset"), offset, true)
-		SailKeyValueRow(c, i18n.T("ops.duration"), traceDuration(step.End.Sub(step.Start)), true)
-		if step.ID == log.Trace.Root.ID {
-			SailKeyValueRow(c, i18n.T("ops.trace-id"), log.Trace.ID, true)
-			if log.Eligible != nil {
-				SailKeyValueRow(c, i18n.T("ops.candidate-narrowing"), fmt.Sprintf("%d → %d", *log.Eligible, len(log.Tools)), true)
-			}
-			if len(log.Tools) != 0 {
-				ids := make([]string, 0, len(log.Tools))
-				for _, tool := range log.Tools {
-					ids = append(ids, tool.ID)
-				}
-				SailKeyValueRow(c, i18n.T("ops.trace-returned-tools"), strings.Join(ids, ", "), true)
-			}
-			if log.ToolID != "" {
-				SailKeyValueRow(c, i18n.T("ops.trace-tool-id"), log.ToolID, true)
-			}
-			if log.Model != "" {
-				SailKeyValueRow(c, i18n.T("ops.routing-model"), log.Model, true)
-				SailKeyValueRow(c, i18n.T("ops.trace-input-tokens"), fmt.Sprint(log.PromptTokens), true)
-				SailKeyValueRow(c, i18n.T("ops.trace-output-tokens"), fmt.Sprint(log.OutputTokens), true)
-			}
+		if row.span.Error || (row.depth == 0 && logsIsErrorStatus(row.req.Event.Status)) {
+			color = SailDangerInk
+		} else if row.depth == 0 && (logsIsUnmatchedStatus(row.req.Event.Status) || row.req.Event.Status == "pending") {
+			color = SailWarningInk
 		}
-		if candidates, ok := step.Attributes["gateway.candidates"]; ok {
+		track(color, height)
+	})
+}
+
+func renderTraceRowLabel(c *ui.Context, st *tracePageState, row traceRow) {
+	if row.depth > 0 {
+		ui.Text(c, traceSpanName(row.span.Name)).Shrink(0).FontSize(12).TextColor(SailInkMuted).SingleLine()
+		if candidates, ok := row.span.Attributes["gateway.candidates"]; ok {
 			value := fmt.Sprint(candidates)
-			if selected, ok := step.Attributes["gateway.selected"]; ok {
+			if selected, ok := row.span.Attributes["gateway.selected"]; ok {
 				value += " → " + fmt.Sprint(selected)
 			}
-			SailKeyValueRow(c, i18n.T("ops.trace-candidates"), value, true)
+			ui.Text(c, value).MinWidth(0).FontSize(11.5).TextColor(SailInkMuted).FontFeatures("tnum").SingleLine()
+		} else if service, ok := row.span.Attributes["gateway.service"]; ok {
+			ui.Text(c, fmt.Sprintf("%v · %v", service, row.span.Attributes["gateway.protocol"])).MinWidth(0).FontSize(11.5).TextColor(SailInkMuted).SingleLine()
 		}
-		for _, attr := range []struct{ key, label string }{
-			{"gen_ai.request.model", "ops.routing-model"},
-			{"gen_ai.tool.name", "ops.meta-tool"},
-			{"gateway.service", "ops.trace-service"},
-			{"gateway.protocol", "ops.protocol-method"},
-			{"gen_ai.usage.input_tokens", "ops.trace-input-tokens"},
-			{"gen_ai.usage.output_tokens", "ops.trace-output-tokens"},
-		} {
-			if value, ok := step.Attributes[attr.key]; ok {
-				label := attr.label
-				if attr.key == "gen_ai.tool.name" && step.ID != log.Trace.Root.ID {
-					label = "ops.trace-tool-id"
-				}
-				SailKeyValueRow(c, i18n.T(label), fmt.Sprint(value), true)
+		return
+	}
+	ev := row.req.Event
+	ui.Text(c, traceVerb(ev.Kind)).Shrink(0).FontSize(12).FontWeight(600).TextColor(SailInkStrong).SingleLine()
+	desc, tone := row.req.result()
+	color, mono := SailInkMuted, false
+	switch tone {
+	case ToneDanger:
+		color = SailDangerInk
+	case ToneWarning:
+		color = SailWarningInk
+	default:
+		desc, mono = ev.Title, ev.Kind != "discover"
+	}
+	text := ui.Text(c, desc).Grow(1).MinWidth(0).FontSize(11.5).TextColor(color).SingleLine().Tooltip(desc)
+	if mono {
+		text.Font("monospace")
+	}
+	if st.collapsed[row.req.Trace.Root.ID] && row.children > 0 {
+		ui.Textf(c, "%d", row.children).Shrink(0).Padding(0, 6).Radius(999).Background(SailBgMuted).
+			FontSize(10.5).TextColor(SailInkFaint).SingleLine()
+	}
+}
+
+func (u *DesktopUI) renderTraceStepDrawer(c *ui.Context, st *tracePageState, turn traceTurn) {
+	i := slices.IndexFunc(turn.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.spanID })
+	if i < 0 {
+		ui.Text(c, i18n.T("ops.trace-select-step")).FontSize(12).TextColor(SailInkFaint)
+		return
+	}
+	req := turn.Requests[i]
+	root, ev := req.Trace.Root, req.Event
+	SailSubtleCard(c.Key("trace-step-drawer"), func() {
+		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+			ui.Text(c, traceVerb(ev.Kind)+" · "+ev.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(600).TextColor(SailInkStrong).Selectable()
+			ui.Text(c, i18n.T("ops.trace-started-at", traceDuration(root.End.Sub(root.Start)), traceDuration(root.Start.Sub(turn.Start)))).
+				Shrink(0).FontSize(11.5).TextColor(SailInkFaint).FontFeatures("tnum").SingleLine()
+		})
+		result, tone := req.result()
+		color := SailInkBody
+		switch tone {
+		case ToneDanger:
+			color = SailDangerInk
+		case ToneWarning:
+			color = SailWarningInk
+		}
+		ui.Text(c, result).FontSize(12.5).TextColor(color).Selectable()
+		for _, span := range req.Trace.Steps {
+			if strings.HasPrefix(span.Name, "routing.") {
+				value := fmt.Sprintf("%v → %v · %s", span.Attributes["gateway.candidates"], span.Attributes["gateway.selected"], traceDuration(span.End.Sub(span.Start)))
+				SailKeyValueRow(c, traceSpanName(span.Name), value, true)
 			}
 		}
-		if log.Error != "" && (step.ID == log.Trace.Root.ID || step.Error) {
-			SailAlertBox(c, ToneDanger, i18n.T("ops.execution-error"), log.Error)
-		} else if log.Question != "" && step.ID == log.Trace.Root.ID {
-			SailAlertBox(c, ToneWarning, i18n.T("ops.needs-context"), log.Question)
+		if req.Model != "" {
+			SailKeyValueRow(c, i18n.T("ops.routing-model"), req.Model, true)
+		}
+		if req.PromptTokens > 0 {
+			SailKeyValueRow(c, i18n.T("ops.trace-input-tokens"), fmt.Sprint(req.PromptTokens), true)
+		}
+		if ev.ServiceID != "" {
+			SailKeyValueRow(c, i18n.T("ops.trace-service"), strings.TrimSpace(ev.ServiceID+" · "+ev.Protocol), true)
+		}
+		if ev.Decision != "" {
+			SailKeyValueRow(c, i18n.T("ops.trace-decision"), i18n.T("ops.decision-"+ev.Decision), false)
+		}
+		if ev.RuleID != "" {
+			SailKeyValueRow(c, i18n.T("ops.trace-rule"), ev.RuleID, true)
+		}
+		if ev.ApprovalID != "" {
+			SailKeyValueRow(c, i18n.T("ops.trace-approval"), ev.ApprovalID, true)
+		}
+		if up, ok := req.upstream(); ok {
+			SailKeyValueRow(c, i18n.T("ops.trace-upstream"), traceDuration(up.End.Sub(up.Start)), true)
+		}
+		if id, ok := root.Attributes["gen_ai.tool.call.id"]; ok {
+			SailKeyValueRow(c, i18n.T("ops.trace-call-id"), fmt.Sprint(id), true)
+		}
+		if SailSmallButton(c.Key("trace-open-event"), i18n.T("ops.trace-open-event")).Clicked() {
+			u.OpenLogsEvent(ev.ID)
 		}
 	})
+}
+
+// renderTraceEnding states only what the gateway saw at the end of the turn.
+func renderTraceEnding(c *ui.Context, turn traceTurn) {
+	switch turn.State {
+	case turnPending:
+		approval := ""
+		for _, req := range turn.Requests {
+			if req.Event.Status == "pending" {
+				approval = req.Event.ApprovalID
+			}
+		}
+		SailAlertBox(c, ToneWarning, "", i18n.T("ops.trace-ending-pending", approval))
+	case turnFailed:
+		SailAlertBox(c, ToneDanger, "", i18n.T("ops.trace-ending-failed"))
+	}
 }

@@ -158,7 +158,7 @@ macOS 更新等原生辅助窗口沿用内容区背景：标题栏透明，不�
 
 ## 7. 零信任能力控制平面增量（M1–M3 原型基线）
 
-在既有 9 页内增量演进，**不新增一级侧栏菜单**。裁决顺序固定为 `身份上限 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
+在既有 9 页内增量演进，**不新增一级侧栏菜单**。（后续修订：「调用追踪」拆为独立一级入口，「请求日志」改名「审计日志」，见 [observability_split_design.md](../observability-split/observability_split_design.md)。）裁决顺序固定为 `身份上限 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
 
 | 交互面 | 页面 | 要点 |
 | --- | --- | --- |

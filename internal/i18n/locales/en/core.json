@@ -10,7 +10,7 @@
   "nav.repos": "Repositories",
   "nav.clients": "Clients",
   "nav.settings": "Access & Routing",
-  "nav.logs": "Request Logs",
+  "nav.logs": "Audit Log",
   "nav.playground": "Routing Sandbox",
   "menu.file": "File",
   "menu.view": "View",
@@ -18,5 +18,6 @@
   "menu.refresh_data": "Refresh Control Plane",
   "menu.copy_mcp_url": "Copy MCP Endpoint",
   "menu.quit": "Quit %s",
-  "tray.status.starting": "Status: Starting gateway…"
+  "tray.status.starting": "Status: Starting gateway…",
+  "nav.traces": "Call Traces"
 }
