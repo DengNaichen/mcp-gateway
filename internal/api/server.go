@@ -66,11 +66,13 @@ type Instance struct {
 	handler     http.Handler
 }
 
-// Options configures the backend host credential policy.
+// Options configures credentials and interactive OAuth for the backend host.
 type Options struct {
 	PersistCredentials bool
 	LocalAdminToken    string
 	LookupAccessToken  func(string) string
+	// OpenBrowser opens the authorization URL during interactive OAuth sign-in.
+	OpenBrowser func(string) error
 }
 
 // Open opens the Gateway data in dataDir. baseURL is the externally visible
@@ -80,6 +82,7 @@ func Open(dataDir, baseURL string, opts Options) (*Instance, error) {
 		PersistCredentials: opts.PersistCredentials,
 		LocalAdminToken:    opts.LocalAdminToken,
 		LookupAccessToken:  opts.LookupAccessToken,
+		OpenBrowser:        opts.OpenBrowser,
 	})
 	if err != nil {
 		return nil, err
