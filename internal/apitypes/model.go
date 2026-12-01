@@ -47,7 +47,9 @@ type SaveSettingsRequest struct {
 	KeyUpdate
 }
 
-// SaveModelProfileRequest is sent to PUT /api/model-profiles.
+// SaveModelProfileRequest is sent to PUT /api/model-profiles. An ID saves
+// the profile that has it, or creates one under it. Without an ID the save
+// updates the profile with the same base URL and model, or creates one.
 type SaveModelProfileRequest struct {
 	ModelProfile
 	KeyUpdate
