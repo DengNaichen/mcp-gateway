@@ -1,3 +1,5 @@
+//go:build ignore
+
 // Run with go run ./scripts/client-config-check.go. Used for explicit isolated
 // integration verification of the same configuration manager as the desktop.
 package main

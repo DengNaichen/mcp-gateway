@@ -159,3 +159,4 @@ while output.strip():
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
 print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop uses the HTTP contract; sandbox is independent of upstream")
 subprocess.run(["go", "run", "scripts/check-api-boundaries.go"], cwd=root, check=True)
+subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go"], cwd=root, check=True)
