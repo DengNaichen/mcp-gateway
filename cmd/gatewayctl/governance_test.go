@@ -9,16 +9,20 @@ import (
 func TestScopeEdits(t *testing.T) {
 	sibling := `{"server_id":"a","access":"rw","tool_ids":["a.read"]}`
 	b := `{"server_id":"b","access":"ro","tool_ids":[]}`
-	for _, tc := range []struct{ args, rules, want string }{
-		{"grant r b", `[{"repo_key":"*","grants":[` + sibling + `]}]`, "[" + sibling + "," + b + "]"},
-		{"grant r b", `[{"repo_key":"r","grants":[]},{"repo_key":"*","grants":[` + sibling + `]}]`, "[" + b + "]"},
-		{"revoke r a", `[{"repo_key":"*","grants":[` + sibling + `]}]`, "[]"},
-		{"grant r a --access ro", `[{"repo_key":"r","grants":[` + sibling + `]}]`, `[{"server_id":"a","access":"ro","tool_ids":["a.read"]}]`},
+	for _, tc := range []struct{ args, rules, want, note string }{
+		{"grant r b", `[{"repo_key":"*","grants":[` + sibling + `]}]`, "[" + sibling + "," + b + "]", "no longer inherits"},
+		{"grant r b", `[{"repo_key":"r","grants":[]},{"repo_key":"*","grants":[` + sibling + `]}]`, "[" + b + "]", ""},
+		{"revoke r a", `[{"repo_key":"*","grants":[` + sibling + `]}]`, "[]", "explicit empty"},
+		{"grant r a --access ro", `[{"repo_key":"r","grants":[` + sibling + `]}]`, `[{"server_id":"a","access":"ro","tool_ids":["a.read"]}]`, ""},
 	} {
-		_, _, err := runHTTP(t, t.Context(), append([]string{"scope"}, strings.Fields(tc.args)...), "", get("/scopes", `{"rules":`+tc.rules+"}"), send("PUT", "/scopes/rules", `{"repo_key":"r","updated_at":"","grants":`+tc.want+"}", "{}"))
-		if err != nil {
-			t.Fatal(err)
+		_, note, err := runHTTP(t, t.Context(), append([]string{"scope"}, strings.Fields(tc.args)...), "", get("/scopes", `{"rules":`+tc.rules+"}"), send("PUT", "/scopes/rules", `{"repo_key":"r","updated_at":"","grants":`+tc.want+"}", "{}"))
+		if err != nil || (tc.note == "") != (note == "") || !strings.Contains(note, tc.note) || tc.note != "" && !strings.Contains(note, "scope rule rm") {
+			t.Fatalf("%s: note %q, err %v", tc.args, note, err)
 		}
+	}
+	out, note, err := runHTTP(t, t.Context(), strings.Fields("scope revoke r missing"), "", get("/scopes", `{"rules":[{"repo_key":"*","grants":[`+sibling+`]}]}`))
+	if err != nil || note != "" || !strings.Contains(out, `"changed": false`) {
+		t.Fatalf("no-op revoke: %s %s %v", out, note, err)
 	}
 }
 func TestGovernance(t *testing.T) {

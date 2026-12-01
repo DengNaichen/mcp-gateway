@@ -22,7 +22,7 @@ func (c *command) scope(a *action) (any, error) {
 		}
 		effective := map[string][]apitypes.ServiceGrant{}
 		for _, repo := range scopes.Repositories {
-			effective[repo.ID] = grantsFor(scopes.Rules, repo.ID)
+			effective[repo.ID], _ = grantsFor(scopes.Rules, repo.ID)
 		}
 		return struct {
 			apitypes.ScopeOverview
@@ -82,17 +82,17 @@ func (c *command) scope(a *action) (any, error) {
 }
 
 // An explicit rule, including one with no grants, shadows the default.
-func grantsFor(rules []apitypes.ScopeRule, key string) []apitypes.ServiceGrant {
+func grantsFor(rules []apitypes.ScopeRule, key string) ([]apitypes.ServiceGrant, bool) {
 	fallback := []apitypes.ServiceGrant{}
 	for _, rule := range rules {
 		if rule.RepoKey == key {
-			return slices.Clone(rule.Grants)
+			return slices.Clone(rule.Grants), true
 		}
 		if rule.RepoKey == "*" {
 			fallback = rule.Grants
 		}
 	}
-	return slices.Clone(fallback)
+	return slices.Clone(fallback), false
 }
 func (c *command) editGrants(a *action) (any, error) {
 	var access, tools string
@@ -112,13 +112,14 @@ func (c *command) editGrants(a *action) (any, error) {
 		return nil, err
 	}
 	key, id := a.Arg(0), a.Arg(1)
-	items := grantsFor(scopes.Rules, key)
+	items, explicit := grantsFor(scopes.Rules, key)
 	idx := slices.IndexFunc(items, func(g apitypes.ServiceGrant) bool { return g.ServerID == id })
 	switch {
 	case !grant:
-		if idx >= 0 {
-			items = slices.Delete(items, idx, idx+1)
+		if idx < 0 {
+			return result{"changed": false}, nil
 		}
+		items = slices.Delete(items, idx, idx+1)
 	case idx < 0:
 		items = append(items, apitypes.ServiceGrant{ServerID: id, Access: access, ToolIDs: csv(tools)})
 	default:
@@ -129,5 +130,14 @@ func (c *command) editGrants(a *action) (any, error) {
 			items[idx].ToolIDs = csv(tools)
 		}
 	}
-	return c.client.SaveScopeRule(c.ctx, apitypes.ScopeRule{RepoKey: key, Grants: items})
+	saved, err := c.client.SaveScopeRule(c.ctx, apitypes.ScopeRule{RepoKey: key, Grants: items})
+	if err == nil && key != "*" {
+		switch {
+		case len(items) == 0:
+			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit empty rule granting no access. Use gatewayctl scope rule rm %q to restore inheritance.\n", key, key)
+		case !explicit:
+			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit rule and no longer inherits changes to *. Use gatewayctl scope rule rm %q to restore inheritance.\n", key, key)
+		}
+	}
+	return saved, err
 }
