@@ -2,76 +2,18 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
+	"gatewaylab/internal/contracttest"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/market"
 )
 
 func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
-
-	mcpSrv := mcp.NewServer(&mcp.Implementation{Name: "saas-oauth-mcp", Version: "1.0.0"}, nil)
-	mcp.AddTool(mcpSrv, &mcp.Tool{
-		Name:        "search_pages",
-		Description: "Search workspace pages.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct{}) (*mcp.CallToolResult, any, error) {
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil, nil
-	})
-	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return mcpSrv }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-
-	var authSrv *httptest.Server
-	authSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource":
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"resource":              authSrv.URL + "/mcp",
-				"authorization_servers": []string{authSrv.URL},
-			})
-		case "/.well-known/oauth-authorization-server":
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"issuer":                                authSrv.URL,
-				"authorization_endpoint":                authSrv.URL + "/authorize",
-				"token_endpoint":                        authSrv.URL + "/token",
-				"registration_endpoint":                 authSrv.URL + "/register",
-				"code_challenge_methods_supported":      []string{"S256"},
-				"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-				"response_types_supported":              []string{"code"},
-				"token_endpoint_auth_methods_supported": []string{"none"},
-			})
-		case "/register":
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"client_id":                  "dcr-client-1",
-				"token_endpoint_auth_method": "none",
-			})
-		case "/token":
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"access_token": "oauth-access-token-123",
-				"token_type":   "Bearer",
-				"expires_in":   3600,
-			})
-		case "/mcp":
-			if r.Header.Get("Authorization") != "Bearer oauth-access-token-123" {
-				w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s/.well-known/oauth-protected-resource/mcp"`, authSrv.URL))
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			mcpHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+	authSrv := contracttest.OAuthMCP()
 	defer authSrv.Close()
 
 	// Simulate user completing browser login on the redirect callback.

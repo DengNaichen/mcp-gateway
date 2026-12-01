@@ -1,15 +1,18 @@
 package gateway
 
 import (
+	"context"
 	"os"
 	"slices"
 	"sort"
 	"strings"
 
 	"gatewaylab/internal/cliexec"
+	"gatewaylab/internal/fault"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/secrets"
+	"gatewaylab/internal/upstream"
 )
 
 func credentialPrefix(id string) string { return "server/" + id + "/" }
@@ -186,7 +189,35 @@ func (g *Gateway) ServerOAuthInfo(id string) (*OAuthStatus, *market.OAuthRemoteT
 	return nil, nil, invalid("未找到指定的上游服务")
 }
 
+func (g *Gateway) oauthServer(id string) (registry.Server, error) {
+	for _, s := range g.registry.Servers() {
+		if s.ID == id {
+			return s, nil
+		}
+	}
+	return registry.Server{}, fault.New(fault.NotFound, "未找到指定的上游服务", nil)
+}
+
+func (g *Gateway) StartServerOAuth(ctx context.Context, id string) (upstream.OAuthStartResult, error) {
+	g.publicationConfigMu.RLock()
+	defer g.publicationConfigMu.RUnlock()
+	s, err := g.oauthServer(id)
+	if err != nil {
+		return upstream.OAuthStartResult{}, err
+	}
+	return g.upstream.StartOAuth(ctx, s)
+}
+
+func (g *Gateway) CompleteServerOAuth(ctx context.Context, id, sessionID string, input upstream.OAuthCompleteInput) error {
+	if _, err := g.oauthServer(id); err != nil {
+		return err
+	}
+	return g.upstream.CompleteOAuth(ctx, id, sessionID, input)
+}
+
 func (g *Gateway) ClearServerOAuth(id string) error {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
 	servers := g.registry.Servers()
 	i := slices.IndexFunc(servers, func(s registry.Server) bool { return s.ID == id })
 	if i < 0 {
@@ -199,6 +230,7 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 	default:
 		return invalid("未知服务协议")
 	}
+	g.upstream.CancelOAuth(id)
 	changes := map[string]string{}
 	for _, key := range g.credentials.Prefix("oauth/" + id + "/") {
 		changes[key] = ""
@@ -217,6 +249,7 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 func (g *Gateway) DeleteServer(id string) error {
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
+	g.upstream.CancelOAuth(id)
 	changes := map[string]string{}
 	for _, key := range g.credentials.Prefix(credentialPrefix(id)) {
 		changes[key] = ""
