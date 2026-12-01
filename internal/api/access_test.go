@@ -145,16 +145,23 @@ func TestMCPUsesAuthenticatedPrincipal(t *testing.T) {
 	host := httptest.NewServer(Handler(g, svcs))
 	defer host.Close()
 	client := mcp.NewClient(&mcp.Implementation{Name: "auth-test", Version: "1"}, nil)
-	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{"Authorization": "Bearer " + readerTestToken}, base: http.DefaultTransport}}}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{
+		"Authorization":   "Bearer " + readerTestToken,
+		"X-Gateway-Actor": "owner",
+	}, base: http.DefaultTransport}}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer closeSession(session)
-	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "service.write", "actor": "owner", "arguments": map[string]any{}}})
+	result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "service.write", "arguments": map[string]any{}}})
 	if err == nil && !result.IsError {
-		t.Fatal("MCP request actor bypassed write policy")
+		t.Fatal("MCP request actor header bypassed write policy")
 	}
 	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: map[string]any{"tool_id": "service.read", "actor": "owner"}})
+	if err == nil && !result.IsError {
+		t.Fatal("MCP request accepted removed actor parameter")
+	}
+	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: map[string]any{"tool_id": "service.read"}})
 	if err != nil || result.IsError {
 		t.Fatalf("authorized MCP schema access failed: %v %+v", err, result)
 	}
