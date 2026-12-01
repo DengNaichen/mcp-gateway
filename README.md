@@ -49,9 +49,11 @@ OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_t
 | --- | --- | --- |
 | Codex | `turn_id` | `tool_use_id` |
 | Claude Code | `prompt_id` | `tool_use_id` |
-| Cursor | `generation_id` | `tool_use_id` |
+| Cursor | `generation_id`（与 `conversation_id` 相同时不作为轮次，见下文） | `tool_use_id` |
 | OpenCode、Pi | `gateway-hook sign --turn --call`（插件尚未传入） | 同左 |
 | Antigravity | 暂无文档化的轮次 ID | — |
+
+实测 `cursor-agent` 2026.11.22 每个轮次都发送与 `conversation_id` 相同的 `generation_id`，且不触发 `beforeSubmitPrompt`，因此 Cursor CLI 的调用目前不归组。
 
 归组键由身份、客户端、会话和轮次 ID 共同决定，不同会话中相同的轮次 ID 不会被合并。没有轮次 ID 时，客户端可通过 MCP `params._meta.traceparent` 或 HTTP `traceparent` 传递 W3C 追踪上下文。两者都没有的请求仍可在「请求事件」中查看。
 

@@ -499,6 +499,12 @@ func TestHostTraceIDs(t *testing.T) {
 			t.Errorf("%s: got turn=%q call=%q, want turn=%q call=%q", tc.platform, turn, call, tc.turn, tc.call)
 		}
 	}
+	// cursor-agent reuses the conversation ID as generation_id on every turn.
+	if turn, call := hostTraceIDs("cursor", map[string]any{
+		"conversation_id": "c-1", "generation_id": "c-1", "tool_use_id": "call-2",
+	}); turn != "" || call != "call-2" {
+		t.Fatalf("cursor conversation ID used as turn: turn=%q call=%q", turn, call)
+	}
 	long := strings.Repeat("x", workspace.MaxHostIDLength+10)
 	if turn, _ := hostTraceIDs("claude", map[string]any{"prompt_id": long}); len(turn) != workspace.MaxHostIDLength {
 		t.Fatalf("host turn ID not bounded: %d", len(turn))
