@@ -3601,7 +3601,7 @@
   "paths": {
     "/api/approvals": {
       "get": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires the X-Gateway-Admin-Token header and a configured local admin token.",
+        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
         "operationId": "get_approvals",
         "parameters": [
           {
@@ -3657,7 +3657,7 @@
     },
     "/api/approvals/{id}/approve": {
       "post": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires the X-Gateway-Admin-Token header and a configured local admin token.",
+        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
         "operationId": "post_approvals_by_id_approve",
         "parameters": [
           {
@@ -3709,7 +3709,7 @@
     },
     "/api/approvals/{id}/deny": {
       "post": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires the X-Gateway-Admin-Token header and a configured local admin token.",
+        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
         "operationId": "post_approvals_by_id_deny",
         "parameters": [
           {

@@ -16,7 +16,9 @@ func (g *server) approvalAdmin(r *http.Request) bool {
 		p, ok := access.PrincipalFrom(r.Context())
 		return ok && p.Admin
 	}
-	return g.localAdmin != nil && g.localAdmin.Authenticate(r.Header.Get("X-Gateway-Admin-Token"))
+	// protectAccess already verified the local admin token, sent either as
+	// X-Gateway-Admin-Token or as a bearer token.
+	return g.localAdmin != nil && access.IsLocalAdmin(r.Context())
 }
 
 func (g *server) registerApprovals(mux *http.ServeMux) {

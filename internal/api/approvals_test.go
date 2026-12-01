@@ -236,17 +236,47 @@ func TestApprovalAdminBoundaries(t *testing.T) {
 		}
 		decodeM1Response[apitypes.InvokeResult](t, f.call(t, "POST", "/api/invoke", observerTestToken, retryBody(id)), 200)
 	})
-	t.Run("local header required", func(t *testing.T) {
+	t.Run("local token required", func(t *testing.T) {
 		f := newApprovalFixture(t, false, adminTestToken)
 		id := requireChallenge(t, f.call(t, "POST", "/api/invoke", "", changeBody), "approval_required")
-		for _, token := range []string{"", adminTestToken} {
+		for _, token := range []string{"", "wrong-local-admin-token"} {
 			decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals", token, ""), 403)
 			for _, action := range []string{"approve", "deny"} {
 				decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/approvals/"+id+"/"+action, token, "{}"), 403)
 			}
+			boot := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/bootstrap", token, ""), 403)
+			if boot.Error == "" {
+				t.Fatal("bootstrap rejection carries no message")
+			}
 		}
 		decideLocal(t, f, id, "deny")
 		requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "approval_invalid")
+	})
+	// A bearer local admin token is the same management credential as the
+	// X-Gateway-Admin-Token header on every approval surface.
+	t.Run("local bearer token", func(t *testing.T) {
+		f := newApprovalFixture(t, false, adminTestToken)
+		request := func(value string) string {
+			body := fmt.Sprintf(`{"tool_id":"svc.change","arguments":{"value":%q}}`, value)
+			return requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required")
+		}
+		approved, denied := request("approve"), request("deny")
+		listed := decodeM1Response[[]apitypes.Approval](t, f.call(t, "GET", "/api/approvals?status=pending", adminTestToken, ""), 200)
+		if len(listed) != 2 {
+			t.Fatalf("bearer admin listed %d approvals, want 2: %+v", len(listed), listed)
+		}
+		boot := decodeM1Response[apitypes.Bootstrap](t, f.call(t, "GET", "/api/bootstrap", adminTestToken, ""), 200)
+		if boot.PendingApprovals != 2 || len(boot.Approvals) != 2 {
+			t.Fatalf("bearer admin bootstrap hides approvals: pending=%d %+v", boot.PendingApprovals, boot.Approvals)
+		}
+		a := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+approved+"/approve", adminTestToken, `{"note":"ok"}`), 200)
+		if a.Status != "approved" || a.DecidedBy != "local_admin" || a.DecisionNote != "ok" {
+			t.Fatalf("wrong approval: %+v", a)
+		}
+		d := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+denied+"/deny", adminTestToken, `{}`), 200)
+		if d.Status != "denied" || d.DecidedBy != "local_admin" {
+			t.Fatalf("wrong denial: %+v", d)
+		}
 	})
 	t.Run("tokenless compatibility", func(t *testing.T) {
 		f := newApprovalFixture(t, false, "")
