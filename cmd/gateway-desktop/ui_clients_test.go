@@ -126,7 +126,7 @@ func (r *desktopMockPluginRunner) LookPath(binary string) (string, error) {
 func (r *desktopMockPluginRunner) Run(_ context.Context, _ []string, _ string, binary string, args ...string) ([]byte, []byte, error) {
 	r.calls = append(r.calls, binary+" "+strings.Join(args, " "))
 	slug := buildinfo.Current().Slug
-	ver := buildinfo.Current().Version
+	ver := buildinfo.PluginVersion()
 	pluginID := slug + "@" + slug
 
 	switch binary {
