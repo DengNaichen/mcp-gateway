@@ -42,6 +42,13 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 	if len(spec) > maxOpenAPIDocument {
 		return 0, invalid("OpenAPI 文档超过 4 MB 上限")
 	}
+	if server.Endpoint == "" {
+		endpoint, err := openapi.DocumentEndpoint(spec, specURL)
+		if err != nil {
+			return 0, invalid(err.Error())
+		}
+		server.Endpoint = endpoint
+	}
 	if err := validateHTTPServer(server); err != nil {
 		return 0, err
 	}

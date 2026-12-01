@@ -147,3 +147,19 @@ func TestManagementHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenAPIImport(t *testing.T) {
+	missing := get("/servers/s", "{}")
+	missing.status = 404
+	out, _, err := runHTTP(t, t.Context(), []string{"server", "import-openapi", "--server-id", "s", "--spec", "-"}, "openapi: 3.1.0", missing,
+		send("POST", "/servers/openapi", `{"server":{"id":"s","name":"s","kind":"http","endpoint":"","description":"","enabled":true},"spec":"openapi: 3.1.0"}`, `{"imported":3}`))
+	if err != nil || !strings.Contains(out, `"imported": 3`) {
+		t.Fatalf("import %s %v", out, err)
+	}
+	server := `{"id":"s","name":"existing","kind":"http","endpoint":"http://test.invalid","description":"","enabled":false,"headers":{"Auth":"${TOKEN}"}}`
+	_, _, err = runHTTP(t, t.Context(), []string{"server", "import-openapi", "--server-id", "s", "--spec", "https://test.invalid/doc"}, "", get("/servers/s", server),
+		send("POST", "/servers/openapi", `{"server":`+server+`,"spec_url":"https://test.invalid/doc"}`, "{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
