@@ -27,7 +27,6 @@ var trayIconPNG []byte
 type desktopApp struct {
 	addr       string
 	addrCustom bool
-	cliPath    string
 	loginPath  string
 	dataDir    string
 
@@ -201,7 +200,6 @@ func (d *desktopApp) showMainWindow() {
 		uiApp := d.ui
 		if rt != nil && uiApp == nil {
 			uiApp = NewDesktopUI(rt)
-			uiApp.settingsState().cliPath = d.cliPath
 			uiApp.settingsState().loginPath = d.loginPath
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {
@@ -264,10 +262,6 @@ func (d *desktopApp) showMainWindow() {
 }
 
 func (d *desktopApp) startBackend() {
-	cliPath, err := clientplugin.SyncBundledTools("")
-	if err != nil {
-		slog.Warn("sync bundled tools", "error", err)
-	}
 	rt, conflict, err := startOrAttachGateway(d.appCtx, d.addr, d.dataDir)
 	if conflict != nil {
 		res, dlgErr := mygo.Dialog.Message(mygo.MessageOptions{
@@ -294,7 +288,6 @@ func (d *desktopApp) startBackend() {
 
 	d.mu.Lock()
 	d.runtime = rt
-	d.cliPath = cliPath
 	d.mu.Unlock()
 
 	d.updateTrayReady(rt)
@@ -448,6 +441,11 @@ func run() error {
 		}
 
 		d.setupTray()
+		go func() {
+			if err := clientplugin.SyncBundledTools(""); err != nil {
+				slog.Warn("sync bundled tools", "error", err)
+			}
+		}()
 		go d.startBackend()
 	})
 

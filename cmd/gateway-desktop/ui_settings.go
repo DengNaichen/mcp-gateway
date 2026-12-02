@@ -15,7 +15,6 @@ import (
 )
 
 type settingsState struct {
-	cliPath     string
 	loginPath   string
 	cliLinkBusy bool
 
@@ -176,12 +175,13 @@ func (u *DesktopUI) renderSettings(c *ui.Context) {
 	// Section 1: Actor & Read/Write Guardrail Matrix.
 	u.renderSettingsGuardrailSection(c, st, state)
 
+	u.renderCLISettings(c, st)
+
 	// Section 2: Unified Decisions Model & Collapsible Advanced Routing Policy.
 	u.renderSettingsModelSection(c, st, state, dirty)
 
 	// Section 3: Saved Model Profiles List.
 	u.renderSettingsProfilesSection(c, st, state)
-	u.renderCLISettings(c, st)
 }
 
 // renderSettingsTrustModeCard states the runtime trust boundary in one line;

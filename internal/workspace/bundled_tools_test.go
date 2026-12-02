@@ -12,30 +12,42 @@ func TestSyncBundledTools(t *testing.T) {
 	profile := buildinfo.Current()
 	home := t.TempDir()
 	t.Chdir(t.TempDir())
-	dir := filepath.Join("bin", profile.Channel)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir := t.TempDir()
+	dirs := []string{dir}
+	checkoutBin := filepath.Join("bin", profile.Channel)
+	if err := os.MkdirAll(checkoutBin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"gateway-hook", "gatewayctl"} {
+	names := []string{profile.Slug + "-hook", profile.CLI}
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(checkoutBin, name), []byte("stale"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("v1"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	tools, err := SyncBundledTools(home)
-	if err != nil {
+	if err := syncBundledTools(home, dirs); err != nil {
 		t.Fatal(err)
 	}
 	wantDir := filepath.Join(home, "."+profile.Slug, "bin")
-	if tools.CLI != filepath.Join(wantDir, profile.CLI) || tools.Hook != filepath.Join(wantDir, profile.Slug+"-hook") {
-		t.Fatalf("unexpected install paths: %+v", tools)
+	if err := SyncBundledTools(home); err != nil {
+		t.Fatal(err)
 	}
-	for name, path := range map[string]string{"gateway-hook": tools.Hook, "gatewayctl": tools.CLI} {
+	for _, name := range names {
+		path := filepath.Join(wantDir, name)
+		if got, err := os.ReadFile(path); err != nil || string(got) != "v1" {
+			t.Fatalf("source startup changed %s: got %q, %v", path, got, err)
+		}
+	}
+	for _, name := range names {
+		path := filepath.Join(wantDir, name)
 		// A hard link retains the old inode and bytes across an atomic replacement.
 		old := filepath.Join(home, name+".old")
 		if err := os.Link(path, old); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := SyncBundledTools(home); err != nil {
+		if err := syncBundledTools(home, dirs); err != nil {
 			t.Fatal(err)
 		}
 		before, err := os.Stat(old)
@@ -49,7 +61,7 @@ func TestSyncBundledTools(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("v2"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := SyncBundledTools(home); err != nil {
+		if err := syncBundledTools(home, dirs); err != nil {
 			t.Fatal(err)
 		}
 		for file, want := range map[string]string{path: "v2", old: "v1"} {

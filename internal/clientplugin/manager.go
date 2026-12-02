@@ -208,7 +208,6 @@ func (m *Manager) VerificationPrompt(id, endpoint string) string {
 }
 
 // SyncBundledTools refreshes the local executables used by plugins and shell clients.
-func SyncBundledTools(homeDir string) (cliPath string, err error) {
-	tools, err := workspace.SyncBundledTools(homeDir)
-	return tools.CLI, err
+func SyncBundledTools(homeDir string) error {
+	return workspace.SyncBundledTools(homeDir)
 }

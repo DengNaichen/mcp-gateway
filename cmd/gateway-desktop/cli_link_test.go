@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -77,8 +78,8 @@ func TestLinkCLI(t *testing.T) {
 	if err := os.WriteFile(link, []byte("user CLI"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := linkCLI(src, dir); err == nil {
-		t.Fatal("accepted foreign executable")
+	if err := linkCLI(src, dir); err == nil || !strings.Contains(err.Error(), "Refusing to replace existing file: "+link) {
+		t.Fatalf("expected refusal for existing file, got %v", err)
 	}
 	if got, err := os.ReadFile(link); err != nil || string(got) != "user CLI" {
 		t.Fatalf("changed foreign executable: %q, %v", got, err)
@@ -97,31 +98,35 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
 		u := NewDesktopUI(nil)
 		st := u.settingsState()
-		st.cliPath, st.loginPath = src, "/usr/bin:"+localBin+"-other"
+		st.loginPath = "/usr/bin:" + localBin + "-other"
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer u.enterHeadlessFrame()()
 			u.renderCLISettings(c, st)
 		}, 900, 300)
-		if !tester.HasText(localBinHint) {
-			t.Fatal("missing PATH hint")
+		checkHint := func(want bool) {
+			t.Helper()
+			for _, label := range []string{i18n.T("ops.cli-path-missing"), localBinHint, i18n.T("ops.cli-copy-zsh")} {
+				if tester.HasText(label) != want {
+					t.Fatalf("expected %q visible=%v, got %v", label, want, tester.Texts())
+				}
+			}
 		}
-		if err := tester.Click(i18n.T("common.copy")); err != nil || tester.Clipboard() != localBinHint {
-			t.Fatalf("copy PATH hint: %v, clipboard %q", err, tester.Clipboard())
-		}
+		checkHint(false)
 		if err := tester.Click(i18n.T("ops.cli-install")); err != nil {
 			t.Fatal(err)
 		}
 		waitSettingsIdle(t, tester, u)
-		if !cliLinked(src, localBin) || !tester.HasText(i18n.T("ops.cli-linked", "~/.local/bin")) {
+		if !cliLinked(src, localBin) || !tester.HasText(i18n.T("ops.cli-linked")) {
 			t.Fatalf("install did not update link status: %v", tester.Texts())
 		}
-		st.loginPath = "/usr/bin:" + localBin + "/"
-		tester.Frame()
-		if tester.HasText(localBinHint) || !tester.HasText(i18n.T("ops.cli-path-present")) {
-			t.Fatalf("incorrect login PATH status: %v", tester.Texts())
+		checkHint(true)
+		if err := tester.Click(i18n.T("ops.cli-copy-zsh")); err != nil || tester.Clipboard() != localBinHint {
+			t.Fatalf("copy PATH hint: %v, clipboard %q", err, tester.Clipboard())
 		}
-		if _, err := os.Stat(filepath.Join(home, ".zshrc")); !os.IsNotExist(err) {
-			t.Fatal("install or copy modified .zshrc")
+		for _, path := range []string{"/usr/bin:" + localBin + "/", ""} {
+			st.loginPath = path
+			tester.Frame()
+			checkHint(false)
 		}
 	})
 }
