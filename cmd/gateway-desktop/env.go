@@ -56,7 +56,8 @@ func resolveDataDir(explicit string) (string, error) {
 // .app launches on macOS/Linux where launchd provides a minimal environment
 // (/usr/bin:/bin:/usr/sbin:/sbin), allowing stdio MCP servers (npx, uvx, node,
 // python3, Homebrew tools, Docker) to resolve commands reliably.
-func enrichProcessEnvironment() {
+// It returns the login shell PATH before desktop-only directories are added.
+func enrichProcessEnvironment() string {
 	home, _ := os.UserHomeDir()
 	if os.Getenv("HOME") == "" && home != "" {
 		_ = os.Setenv("HOME", home)
@@ -65,13 +66,14 @@ func enrichProcessEnvironment() {
 		_ = os.Setenv("LANG", "en_US.UTF-8")
 	}
 	if runtime.GOOS == "windows" {
-		return
+		return ""
 	}
 	shellPath := readLoginShellPATH(1500 * time.Millisecond)
 	merged := mergePATH(os.Getenv("PATH"), shellPath, strings.Join(commonUnixBinDirs(home), string(os.PathListSeparator)))
 	if merged != "" {
 		_ = os.Setenv("PATH", merged)
 	}
+	return shellPath
 }
 
 func commonUnixBinDirs(home string) []string {

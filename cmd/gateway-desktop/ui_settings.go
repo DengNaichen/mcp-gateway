@@ -15,6 +15,10 @@ import (
 )
 
 type settingsState struct {
+	cliPath     string
+	loginPath   string
+	cliLinkBusy bool
+
 	initialized        bool
 	lastSyncedSettings apitypes.Settings
 
@@ -177,6 +181,7 @@ func (u *DesktopUI) renderSettings(c *ui.Context) {
 
 	// Section 3: Saved Model Profiles List.
 	u.renderSettingsProfilesSection(c, st, state)
+	u.renderCLISettings(c, st)
 }
 
 // renderSettingsTrustModeCard states the runtime trust boundary in one line;
