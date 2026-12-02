@@ -38,7 +38,7 @@ def main():
             else:
                 assert version.startswith(expected + "-dev."), f"Wrong Dev version: {app}"
             verify_binary(contents / "MacOS" / info["CFBundleExecutable"], arch)
-            for helper in (profile["slug"] + "-hook", profile["slug"] + "ctl"):
+            for helper in (profile["slug"] + "-hook", profile["cli"]):
                 verify_binary(contents / "Resources" / helper, arch)
             assert (contents / "Resources/AppIcon.icns").stat().st_size > 0, f"Missing icon: {app}"
             print(f"PASS: {channel} darwin/{arch} identity, version, icon and three Mach-O executables")

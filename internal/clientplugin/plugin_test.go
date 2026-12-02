@@ -922,3 +922,20 @@ func TestCodexTrustHintTracksInstallation(t *testing.T) {
 		t.Fatal("identity reused")
 	}
 }
+
+func TestRenderedSkillCLI(t *testing.T) {
+	profile := buildinfo.Current()
+	m := Manager{slug: profile.Slug}
+	raw, err := m.renderSkillMarkdown()
+	if err != nil {
+		t.Fatal(err)
+	}
+	skill := string(raw)
+	fallback := "~/." + profile.Slug + "/bin/" + profile.CLI
+	if strings.Count(skill, fallback) != 1 || !strings.Contains(skill, profile.CLI+" list") {
+		t.Fatalf("missing CLI example or fallback for %s", profile.CLI)
+	}
+	if profile.Channel == "dev" && strings.Contains(strings.ReplaceAll(skill, profile.CLI, ""), "gatewayctl") {
+		t.Fatal("Dev skill still references the Stable CLI")
+	}
+}

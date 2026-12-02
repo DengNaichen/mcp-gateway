@@ -29,7 +29,7 @@ function parsePlatforms(cliArgs) {
 }
 
 function buildBundledHelpers() {
- const slug = profiles[channel].slug;
+ const { slug, cli } = profiles[channel];
  const targets = parsePlatforms(args);
  const builtDirs = [];
  for (const target of targets) {
@@ -40,7 +40,7 @@ function buildBundledHelpers() {
    const outDir = path.join(root, 'resources', `${osName}-${archName}`);
    mkdirSync(outDir, { recursive: true });
    const ext = osName === 'windows' ? '.exe' : '';
-   for (const [pkg, binName] of [['./cmd/gateway-hook', `${slug}-hook${ext}`], ['./cmd/gatewayctl', `${slug}ctl${ext}`]]) {
+   for (const [pkg, binName] of [['./cmd/gateway-hook', `${slug}-hook${ext}`], ['./cmd/gatewayctl', `${cli}${ext}`]]) {
     const res = spawnSync('go', ['build', '-ldflags', ldflags, '-o', path.join(outDir, binName), pkg], {
      cwd: root,
      env: { ...env, GOOS: osName, GOARCH: archName },
