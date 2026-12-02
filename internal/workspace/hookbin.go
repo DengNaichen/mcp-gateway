@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -137,113 +136,6 @@ func PluginToolRegexLiteral(slug string) string {
 	return "/" + PluginToolMatcher(slug) + "/"
 }
 
-// DefaultHookBinPath returns ~/.<slug>/bin/<slug>-hook.
-func DefaultHookBinPath(homeDir string) string {
-	slug := buildinfo.Current().Slug
-	if strings.TrimSpace(homeDir) == "" {
-		if h, err := resolveHomeDir(); err == nil {
-			homeDir = h
-		}
-	}
-	if homeDir == "" {
-		return filepath.Join("bin", "gateway-hook")
-	}
-	return filepath.Join(homeDir, "."+slug, "bin", slug+"-hook")
-}
-
-// FindBuiltHookBinary locates a compiled gateway-hook binary next to the current
-// executable or in local workspace ./bin directories.
-func FindBuiltHookBinary() string {
-	slug := buildinfo.Current().Slug
-	ch := buildinfo.Current().Channel
-	var candidates []string
-
-	if exe, err := os.Executable(); err == nil && exe != "" {
-		exeDir := filepath.Dir(exe)
-		// If this process IS gateway-hook itself, prefer it directly.
-		base := filepath.Base(exe)
-		if base == "gateway-hook" || base == slug+"-hook" {
-			candidates = append(candidates, exe)
-		}
-		candidates = append(candidates,
-			filepath.Join(exeDir, slug+"-hook"),
-			filepath.Join(exeDir, "gateway-hook"),
-			filepath.Join(filepath.Dir(exeDir), "Resources", slug+"-hook"),
-			filepath.Join(filepath.Dir(exeDir), "Resources", "gateway-hook"),
-		)
-	}
-	if wd, err := os.Getwd(); err == nil && wd != "" {
-		candidates = append(candidates,
-			filepath.Join(wd, "bin", "gateway-hook"),
-			filepath.Join(wd, "bin", ch, "gateway-hook"),
-			filepath.Join(wd, "bin", slug+"-hook"),
-		)
-	}
-
-	for _, c := range candidates {
-		if isExecutableFile(c) {
-			if abs, err := filepath.Abs(c); err == nil {
-				return abs
-			}
-			return c
-		}
-	}
-	return ""
-}
-
-// SyncHookBinary copies the compiled gateway-hook binary to ~/.<slug>/bin/<slug>-hook
-// (0755) if a built binary is available and differs from the installed target.
-func SyncHookBinary(homeDir string) (string, error) {
-	if strings.TrimSpace(homeDir) == "" {
-		var err error
-		homeDir, err = resolveHomeDir()
-		if err != nil {
-			return "", err
-		}
-	}
-	target := DefaultHookBinPath(homeDir)
-	src := FindBuiltHookBinary()
-	if src == "" {
-		return target, nil
-	}
-	if SameFilePath(src, target) || filesHaveSameSHA256(src, target) {
-		_ = os.Chmod(target, 0755) //nolint:gosec // G302: installed hook binary must stay executable (0755)
-		return target, nil
-	}
-	data, err := os.ReadFile(src) //nolint:gosec // G304: path is built from the user's own local config/data directories, not from remote input
-	if err != nil {
-		return target, fmt.Errorf("read hook binary %s: %w", src, err)
-	}
-	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
-		return target, fmt.Errorf("create hook bin dir: %w", err)
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".gateway-hook-*")
-	if err != nil {
-		return target, fmt.Errorf("create temp hook binary: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if err := tmp.Chmod(0755); err != nil {
-		_ = tmp.Close()
-		return target, err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return target, err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return target, err
-	}
-	if err := tmp.Close(); err != nil {
-		return target, err
-	}
-	if err := os.Rename(tmpName, target); err != nil {
-		return target, fmt.Errorf("install hook binary: %w", err)
-	}
-	return target, nil
-}
-
 // ResolveHookBinary returns the best available hook binary path without mutating
 // the user's home directory. Callers that want to install or update the hook
 // binary in ~/.<slug>/bin must invoke SyncHookBinary explicitly.
@@ -279,18 +171,6 @@ func SameFilePath(a, b string) bool {
 		return filepath.Clean(ra) == filepath.Clean(rb)
 	}
 	return filepath.Clean(a) == filepath.Clean(b)
-}
-
-func filesHaveSameSHA256(a, b string) bool {
-	da, ea := os.ReadFile(a) //nolint:gosec // G304: path is built from the user's own local config/data directories, not from remote input
-	if ea != nil {
-		return false
-	}
-	db, eb := os.ReadFile(b) //nolint:gosec // G304: path is built from the user's own local config/data directories, not from remote input
-	if eb != nil || len(da) != len(db) {
-		return false
-	}
-	return sha256.Sum256(da) == sha256.Sum256(db)
 }
 
 // ShellQuote quotes s as a POSIX single-quoted literal safe for shell command lines.
