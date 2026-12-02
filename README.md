@@ -2,7 +2,27 @@
 
 一个可以直接运行的 MCP Gateway。Go 后端、MyGo 原生桌面端、SQLite 持久化；网关中的模型负责从可用工具里做选择，本地 Agent 继续负责规划和执行。支持仓库级工作区权限隔离（`gateway-hook`）、6 大主流客户端官方插件、MCP 市场、浏览器 OAuth 2.0、OpenAPI 原生 HTTP 参数映射与 Pi 后台自动维护。整体分层与运行时架构见 [`docs/architecture.md`](docs/architecture.md)。
 
-## 启动
+## 安装正式版
+
+在 macOS 或 Linux 上用当前用户运行，重复执行即可升级。
+
+```sh
+curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh
+```
+
+macOS 会启动桌面应用。Linux 会安装 `gatewayctl`、Hook 和无界面服务端。两个平台都将 `gatewayctl` 链接到 `~/.local/bin`。Linux 用户可用下面的命令安装并启动 systemd 用户服务，默认监听 `127.0.0.1:8788`。服务沿用本机模式，默认不设置管理令牌。
+
+```sh
+curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh -s -- --service
+```
+
+两种平台都可用 `--uninstall` 卸载。数据库和配置会保留。
+
+```sh
+curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+## 从源码启动
 
 管理界面只有原生桌面端（MyGo，`cmd/gateway-desktop`）。桌面端在进程内启动网关并连接其 HTTP API，默认监听 `127.0.0.1:8789`（Dev）。
 
@@ -507,4 +527,4 @@ make release  # 显式打包 Stable；不上传、不安装
 
 版本号统一维护在 `internal/buildinfo/profiles.json`；Dev 自动附加 Git 短 SHA 和 dirty 标记。身份编译进程序，Finder 启动不依赖渠道环境变量。Dev 使用 `GATEWAY_DEV_DATA_DIR` / `GATEWAY_DEV_PUBLIC_URL`，Stable 继续使用原来的 `GATEWAY_DATA_DIR` / `GATEWAY_PUBLIC_URL`；显式 `-data`、`-addr` 仍优先。
 
-正式上传通过 `.agents/skills/release/scripts/release-macos-local.sh --upload` 或 tag 发布工作流执行，要求干净工作区、HEAD 对应版本 tag，且该版本尚未正式发布。已发布版本必须升版，不能覆盖上传。日常 CI 全部在 Linux 执行，并交叉生成 macOS arm64/amd64 的 Dev 与 Stable `.app`；校验包身份、Mach-O 架构和配套 CLI 后，仅保留未签名 Dev `.tar.gz` 测试包（保留执行权限）。Developer ID 签名、Apple 公证、DMG 与正式发布仅在 Release 工作流的 macOS runner 上执行。
+正式上传通过 `.agents/skills/release/scripts/release-macos-local.sh --upload` 或 tag 发布工作流执行，要求干净工作区、HEAD 对应版本 tag，且该版本尚未正式发布。已发布版本必须升版，不能覆盖上传。日常 CI 全部在 Linux 执行，并交叉生成 macOS arm64/amd64 的 Dev 与 Stable `.app`；校验包身份、Mach-O 架构和配套 CLI 后，仅保留未签名 Dev `.tar.gz` 测试包（保留执行权限）。Release 工作流在 macOS 上完成 Developer ID 签名、Apple 公证和 DMG 打包，再在 Ubuntu 上构建 Linux CLI、验证安装脚本并合并发布文件的 SHA-256 校验和。
