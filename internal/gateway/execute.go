@@ -92,7 +92,7 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 }
 
 func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
-	req.Actor = access.RequestActor(ctx, req.Actor)
+	req.Actor = access.ActorName(req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
 	if req.SkillID != "" && !registry.ValidID(req.SkillID) {
@@ -145,9 +145,6 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		return result, fault.WithCode(fault.New(fault.Forbidden, "工具已禁用，或当前身份没有调用权限", nil), "policy_denied")
 	}
 	needsApproval := decision.Effect == policy.EffectApprove || req.ApprovalID != ""
-	if needsApproval && g.localAdmin == nil && g.access == nil {
-		return result, fault.WithCode(fault.New(fault.Forbidden, "此调用需要审批，当前网关尚未启用审批", nil), "approval_required_not_enabled")
-	}
 	s := r.Servers[j]
 	switch s.Kind {
 	case "cli", "mcp", "http":

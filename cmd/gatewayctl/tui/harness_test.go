@@ -35,7 +35,6 @@ type fakeGateway struct {
 	mu          sync.Mutex
 	now         time.Time
 	health      apitypes.Health
-	me          apitypes.AuthMe
 	servers     []apitypes.Server
 	tools       []apitypes.Tool
 	checks      map[string]apitypes.ConnectionCheck
@@ -84,7 +83,6 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 	g := &fakeGateway{
 		now:    now,
 		health: apitypes.Health{Status: "ok", Version: "0.9.0", Channel: "dev", InstanceID: "inst-1", DataIdentity: "data-1"},
-		me:     apitypes.AuthMe{Authenticated: true, SecurityMode: apitypes.SecurityModeLocalGuardrail, Admin: true, LocalAdminRequired: true},
 		servers: []apitypes.Server{
 			{ID: "github", Name: "GitHub", Kind: "mcp", Transport: "http", Endpoint: "https://api.githubcopilot.com/mcp/", Headers: map[string]string{"Authorization": "Bearer ${GITHUB_TOKEN}"}, Env: map[string]string{"GH_HOST": "${GITHUB_HOST}"}, Enabled: true},
 			{ID: "linear", Name: "Linear", Kind: "mcp", Transport: "http", Endpoint: "https://mcp.linear.app/mcp", OAuth: true, Enabled: true},
@@ -218,9 +216,8 @@ func (g *fakeGateway) routes() http.Handler {
 	}
 	decode := func(r *http.Request, v any) { _ = json.NewDecoder(r.Body).Decode(v) }
 	h("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, g.health) })
-	h("GET /api/auth/me", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, g.me) })
 	h("GET /api/bootstrap", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, 200, apitypes.Bootstrap{Pulse: g.pulse, Skills: g.skills, Access: apitypes.AccessInfo{SecurityMode: g.me.SecurityMode}, CredentialsPersistent: false})
+		writeJSON(w, 200, apitypes.Bootstrap{Pulse: g.pulse, Skills: g.skills, CredentialsPersistent: false})
 	})
 	h("GET /api/setup/status", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, apitypes.SetupStatus{SourceChecks: g.checks, ModelConfigured: true})
@@ -496,7 +493,7 @@ func newHarness(t *testing.T, g *fakeGateway, o harnessOpts) *harness {
 	r := lipgloss.NewRenderer(io.Discard)
 	r.SetColorProfile(termenv.TrueColor)
 	theme := NewTheme(r, o.dark || !o.mono, o.mono)
-	client := apiclient.New(g.srv.URL, apiclient.WithToken(o.token))
+	client := apiclient.New(g.srv.URL)
 	m := New(context.Background(), NewAPI(client, o.token), theme, Options{
 		DisplayURL: g.srv.URL,
 		Getenv:     func(k string) string { return hs.env[k] },

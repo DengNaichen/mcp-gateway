@@ -36,21 +36,13 @@ func OpenAPIDocument() ([]byte, error) {
 		"info": map[string]any{
 			"title":   "MCP Gateway control plane API",
 			"version": "1",
-			"description": "The HTTP contract between the gateway backend and its control-plane clients (desktop app, web console). " +
-				"In local_guardrail mode the backend listens on loopback. Management routes require the local admin token when configured. " +
-				"In shared_boundary mode, protected routes require a bearer access token or the session cookie from /api/auth/login. " +
-				"Management routes require an admin principal. Every error response has the Error body.",
+			"description": "The HTTP contract between the local gateway backend and its control-plane clients (desktop app, CLI, TUI). " +
+				"The backend listens on loopback only and rejects non-loopback Host headers. Every error response has the Error body.",
 		},
 		"paths": paths,
 		"components": map[string]any{
 			"schemas": g.schemas,
-			"securitySchemes": map[string]any{
-				"bearerAuth":    map[string]any{"type": "http", "scheme": "bearer"},
-				"sessionCookie": map[string]any{"type": "apiKey", "in": "cookie", "name": "gateway_session"},
-				"localAdmin":    map[string]any{"type": "apiKey", "in": "header", "name": "X-Gateway-Admin-Token"},
-			},
 		},
-		"security": []any{map[string]any{"bearerAuth": []any{}}, map[string]any{"sessionCookie": []any{}}, map[string]any{"localAdmin": []any{}}},
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -92,22 +84,12 @@ func (g docGenerator) operation(r route) (map[string]any, error) {
 
 func applyOperationSecurity(op map[string]any, r route) {
 	switch {
-	case strings.HasPrefix(r.Path, "/api/approvals"):
-		op["description"] = "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured."
 	case r.Public:
-		op["security"] = []any{}
+		return
 	case r.Invocation:
-		op["description"] = "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope."
-	case r.Authenticated && r.LocalAdminOnly:
-		op["description"] = "Shared mode requires an authenticated principal. Non-admin principals can query their own activity. Local mode requires the local admin token when configured."
-	case r.Authenticated:
-		op["description"] = "Open to any authenticated principal in shared mode and to loopback requests in local mode."
+		op["description"] = "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope."
 	default:
-		op["description"] = "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode."
-	}
-	if (r.Invocation || r.Authenticated) && !r.LocalAdminOnly {
-		// The empty alternative represents loopback requests in local mode.
-		op["security"] = []any{map[string]any{"bearerAuth": []any{}}, map[string]any{"sessionCookie": []any{}}, map[string]any{}}
+		op["description"] = "Local loopback management route."
 	}
 }
 

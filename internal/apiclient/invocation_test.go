@@ -57,7 +57,7 @@ func invocationServer(t *testing.T) (*Client, *[]recordedCall) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	return New(srv.URL, WithToken("bearer-1")), calls
+	return New(srv.URL), calls
 }
 
 func TestInvocationOptionsCarryScopeAgentAndSimulation(t *testing.T) {
@@ -91,12 +91,12 @@ func TestInvocationOptionsCarryScopeAgentAndSimulation(t *testing.T) {
 	}
 
 	want := []recordedCall{
-		{"GET", "/api/catalog", "actor=developer&agent=gatewayctl&include_demo=true", "signed-token", "Bearer bearer-1", ""},
-		{"GET", "/api/catalog/services", "agent=codex", "presigned", "Bearer bearer-1", ""},
-		{"GET", "/api/tools/svc.read/schema", "actor=developer&sim_scope=", "", "Bearer bearer-1", ""},
-		{"POST", "/api/discover", "", "signed-token", "Bearer bearer-1", `{"intent":"read status","actor":"developer"}`},
-		{"POST", "/api/discover", "", "", "Bearer bearer-1", `{"intent":"read status","summary_only":true,"sim_scope":{"repo_key":"repo-a"}}`},
-		{"POST", "/api/invoke", "agent=gatewayctl", "signed-token", "Bearer bearer-1", `{"tool_id":"svc.read","arguments":{"id":1},"actor":"developer"}`},
+		{"GET", "/api/catalog", "actor=developer&agent=gatewayctl&include_demo=true", "signed-token", "", ""},
+		{"GET", "/api/catalog/services", "agent=codex", "presigned", "", ""},
+		{"GET", "/api/tools/svc.read/schema", "actor=developer&sim_scope=", "", "", ""},
+		{"POST", "/api/discover", "", "signed-token", "", `{"intent":"read status","actor":"developer"}`},
+		{"POST", "/api/discover", "", "", "", `{"intent":"read status","summary_only":true,"sim_scope":{"repo_key":"repo-a"}}`},
+		{"POST", "/api/invoke", "agent=gatewayctl", "signed-token", "", `{"tool_id":"svc.read","arguments":{"id":1},"actor":"developer"}`},
 	}
 	if len(*calls) != len(want) {
 		t.Fatalf("recorded %d calls, want %d: %+v", len(*calls), len(want), *calls)

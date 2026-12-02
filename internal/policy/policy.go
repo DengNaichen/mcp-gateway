@@ -46,9 +46,6 @@ type SkillAdmission struct {
 type Input struct {
 	IdentityAllowed bool
 	IdentityReason  string
-	SharedMode      bool
-	PrincipalID     string
-	PrincipalGroups []string
 	ScopeMode       ScopeMode
 	InternalBypass  bool
 	RepoID          string
@@ -151,15 +148,7 @@ func matches(r Rule, in Input) bool {
 	if !(r.Access == "*" || r.Access == "ro" && in.ReadOnly || r.Access == "rw" && !in.ReadOnly) {
 		return false
 	}
-	if !in.SharedMode || r.Actor == "" || r.Actor == "*" || r.Actor == in.PrincipalID {
-		return true
-	}
-	for _, group := range in.PrincipalGroups {
-		if r.Actor == "group:"+group {
-			return true
-		}
-	}
-	return false
+	return true
 }
 
 func baselineAllows(in Input) bool {

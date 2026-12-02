@@ -11,8 +11,8 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/health", Summary: "Liveness and instance identity", Public: true, Responses: ok(apitypes.Health{})},
 	{Method: "GET", Path: "/api/bootstrap", Summary: "Everything the control plane needs for its first screen", Responses: ok(apitypes.Bootstrap{})},
 	{Method: "GET", Path: "/api/events", Summary: "Recent activity", Responses: ok([]apitypes.Event{})},
-	{Method: "GET", Path: "/api/events/query", Summary: "Query audit activity with cursor pagination", Authenticated: true, LocalAdminOnly: true, Query: []query{
-		{"actor", "string", "Actor ID. Shared non-admin callers are restricted to their own ID"},
+	{Method: "GET", Path: "/api/events/query", Summary: "Query audit activity with cursor pagination", Query: []query{
+		{"actor", "string", "Actor ID"},
 		{"repo_id", "string", "Repository ID"},
 		{"service_id", "string", "Service ID"},
 		{"protocol", "string", "Service protocol"},
@@ -28,7 +28,7 @@ var apiRoutes = []route{
 		{"before", "string", "next_cursor of the preceding page, an RFC3339Nano timestamp or a time|id cursor. Returns older events, newest first"},
 		{"after", "string", "Follows the log: returns events in the order they were committed and always sets next_cursor. Pass that next_cursor back to read each event committed since exactly once. Also takes an RFC3339Nano timestamp or a time|id cursor as a starting point"},
 	}, Responses: ok(apitypes.EventPage{})},
-	{Method: "GET", Path: "/api/events/{id}", Summary: "One audit event with its full detail", Authenticated: true, LocalAdminOnly: true, Responses: ok(apitypes.Event{})},
+	{Method: "GET", Path: "/api/events/{id}", Summary: "One audit event with its full detail", Responses: ok(apitypes.Event{})},
 
 	{Method: "GET", Path: "/api/approvals", Summary: "List recent approvals, pending first", Query: []query{{"status", "string", "Approval status"}, {"limit", "integer", "Page size. Default 100, maximum 500"}}, Responses: ok([]apitypes.Approval{})},
 	{Method: "GET", Path: "/api/approvals/{id}", Summary: "One approval", Responses: ok(apitypes.Approval{})},
@@ -43,10 +43,6 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/skills", Summary: "List caller-declared skill admission rules", Responses: ok([]apitypes.Skill{})},
 	{Method: "PUT", Path: "/api/skills", Summary: "Save a caller-declared skill allowlist", Request: apitypes.Skill{}, Responses: ok(apitypes.Skill{})},
 	{Method: "DELETE", Path: "/api/skills/{id}", Summary: "Delete a caller-declared skill allowlist", Responses: ok(apitypes.Deleted{})},
-
-	{Method: "GET", Path: "/api/auth/me", Summary: "The caller's identity", Authenticated: true, Responses: ok(apitypes.AuthMe{})},
-	{Method: "POST", Path: "/api/auth/login", Summary: "Exchange an access token for a session cookie (shared mode)", Public: true, Request: apitypes.LoginRequest{}, Responses: ok(apitypes.LoginResult{})},
-	{Method: "POST", Path: "/api/auth/logout", Summary: "End the session", Authenticated: true, Responses: ok(apitypes.SignedOut{})},
 
 	{Method: "GET", Path: "/api/catalog", Summary: "Authorized services and tool summaries", Invocation: true, Query: []query{actorQuery, simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.Catalog{})},
 	{Method: "GET", Path: "/api/catalog/services", Summary: "Authorized service summaries with a change-detection etag", Invocation: true, Query: []query{actorQuery, simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.ServiceCatalog{})},
@@ -113,14 +109,9 @@ var apiRoutes = []route{
 
 type route struct {
 	Method, Path, Summary string
-	// Public routes skip shared-mode authentication.
+	// Public marks endpoints without loopback-only management semantics (e.g. health, signed webhooks).
 	Public bool
-	// Authenticated routes are open to any authenticated principal (including non-admin) in shared mode.
-	Authenticated bool
-	// LocalAdminOnly also protects this route with the configured local admin token.
-	LocalAdminOnly bool
-	// Invocation routes are open to non-admin principals and honor repository
-	// scope (?agent= and X-Gateway-Scope).
+	// Invocation routes honor repository scope (?agent= and X-Gateway-Scope).
 	Invocation bool
 	Query      []query
 	// Request is the JSON body type; nil when the route reads no body.
@@ -132,9 +123,6 @@ type route struct {
 
 type query struct{ Name, Type, Description string }
 
-func (r route) requiresAdmin() bool      { return !r.Public && !r.Invocation && !r.Authenticated }
-func (r route) requiresLocalAdmin() bool { return r.LocalAdminOnly || r.requiresAdmin() }
-
 // oneOf documents a response whose shape depends on the request.
 type oneOf []any
 
@@ -144,7 +132,7 @@ type binary struct{ MediaType string }
 // rawBody documents a request body passed through unparsed (webhook payloads).
 type rawBody struct{ MediaType string }
 
-var actorQuery = query{"actor", "string", "Simulated identity in local mode; ignored when the caller is authenticated"}
-var simScopeQuery = query{"sim_scope", "string", "Administrator simulation repository key. An explicitly empty value selects the full repository view."}
+var actorQuery = query{"actor", "string", "Simulated actor identity"}
+var simScopeQuery = query{"sim_scope", "string", "Simulated repository key. An explicitly empty value selects the full repository view."}
 
 func ok(body any) map[int]any { return map[int]any{200: body} }

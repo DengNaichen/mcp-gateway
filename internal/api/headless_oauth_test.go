@@ -19,7 +19,6 @@ func TestHeadlessOAuthHTTP(t *testing.T) {
 	peer, _ := contracttest.OAuthMCP()
 	defer peer.Close()
 	g, services, err := gateway.NewWithOptions(t.TempDir(), "http://localhost", gateway.Options{
-		LocalAdminToken: admin,
 		OpenBrowser: func(string) error {
 			t.Error("headless login opened a browser")
 			return errors.New("unexpected browser")

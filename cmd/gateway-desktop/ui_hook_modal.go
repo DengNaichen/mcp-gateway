@@ -178,11 +178,9 @@ func (u *DesktopUI) renderHookMetaCard(c *ui.Context, snip apitypes.ScopeSnippet
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					SailKeyValueRow(c, i18n.T("ops.config-file"), snip.ConfigPath, true)
 				})
-				if u.State == nil || !u.State.Access.Shared {
-					if SailSmallButton(c.Key("hook-reveal-cfg"), i18n.T("ops.reveal")).Clicked() {
-						cfgPath := snip.ConfigPath
-						u.RunAsync(func() error { return revealClientConfig(cfgPath) })
-					}
+				if SailSmallButton(c.Key("hook-reveal-cfg"), i18n.T("ops.reveal")).Clicked() {
+					cfgPath := snip.ConfigPath
+					u.RunAsync(func() error { return revealClientConfig(cfgPath) })
 				}
 			})
 		}

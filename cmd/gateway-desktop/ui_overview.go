@@ -1203,13 +1203,8 @@ func (u *DesktopUI) bindRepoFromOverviewDrawer(ov *overviewLocalState, sc logsPa
 	if in.RemoteHint == "" && sc.RemoteHint != "" {
 		in.RemoteHint = sc.RemoteHint
 	}
-	shared := u.State != nil && u.State.Access.Shared
 	if len(in.GitCommonDirs) == 0 && sc.Root != "" {
-		if shared {
-			in.RootPaths = []string{sc.Root}
-		} else {
-			in.Path = sc.Root
-		}
+		in.Path = sc.Root
 	}
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

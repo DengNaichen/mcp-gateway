@@ -89,19 +89,12 @@ type playgroundViewModel struct {
 	eligibleCount  int
 }
 
-func pgResolveEffectiveActor(state *apitypes.Bootstrap, st *playgroundState) string {
+func pgResolveEffectiveActor(_ *apitypes.Bootstrap, st *playgroundState) string {
 	if !st.initialized {
 		st.initialized = true
-		if state.Access.Shared && state.Access.Actor != "" {
-			st.actor = state.Access.Actor
-		} else {
-			st.actor = "developer"
-		}
+		st.actor = "developer"
 	}
 	effective := st.actor
-	if state.Access.Shared && state.Access.Actor != "" {
-		effective = state.Access.Actor
-	}
 	if effective == "" {
 		effective = "developer"
 	}
@@ -254,11 +247,11 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 	})
 }
 
-func pgApplyReplayHandoff(st *playgroundState, state *apitypes.Bootstrap, replay playgroundReplayIntent) {
+func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay playgroundReplayIntent) {
 	if replay.intent != "" {
 		st.intent = replay.intent
 	}
-	if !state.Access.Shared && replay.actor != "" {
+	if replay.actor != "" {
 		st.actor = replay.actor
 	}
 	applyPlaygroundReplayScope(st, replay)
@@ -358,9 +351,7 @@ func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *a
 	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("ops.actor")).FontSize(12).TextColor(SailInkMuted).SingleLine()
-			if state.Access.Shared {
-				ui.Text(c, vm.effectiveActor).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(SailInkStrong).SingleLine()
-			} else if ui.Select(c.Key("pg-actor"), &st.actor, []string{"developer", "observer"}).MinWidth(116).Changed() {
+			if ui.Select(c.Key("pg-actor"), &st.actor, []string{"developer", "observer"}).MinWidth(116).Changed() {
 				st.clearSelection()
 			}
 		})

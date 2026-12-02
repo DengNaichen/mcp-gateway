@@ -128,15 +128,6 @@ func TestRouteTableMatchesMux(t *testing.T) {
 	}
 }
 
-func TestPolicyApprovalAndSkillRoutesRequireAdmin(t *testing.T) {
-	for _, route := range apiRoutes {
-		if (strings.HasPrefix(route.Path, "/api/policies") || strings.HasPrefix(route.Path, "/api/approvals") ||
-			strings.HasPrefix(route.Path, "/api/skills")) && (!route.requiresAdmin() || !route.requiresLocalAdmin()) {
-			t.Errorf("%s %s must be an admin-only route", route.Method, route.Path)
-		}
-	}
-}
-
 func typeName(v any) string {
 	t := reflect.TypeOf(v)
 	prefix := ""
@@ -384,7 +375,7 @@ func TestResponsesMatchSchema(t *testing.T) {
 	check("PUT", "/api/servers", "/api/servers", apitypes.Server{ID: "docs", Name: "Docs", Kind: "http", Endpoint: "https://docs.example.com", Enabled: true})
 	check("PUT", "/api/scopes/mode", "/api/scopes/mode", apitypes.ScopeModeRequest{Enforce: false})
 	check("PUT", "/api/scopes/repositories", "/api/scopes/repositories", apitypes.SaveRepositoryRequest{Name: "repo", RootPaths: []string{t.TempDir()}})
-	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/auth/me", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog", "/api/catalog/services"} {
+	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog", "/api/catalog/services"} {
 		check("GET", path, path, nil)
 	}
 	for _, path := range []string{"/api/servers", "/api/tools", "/api/tools?server_id=ci&enabled=false", "/api/settings", "/api/model-profiles"} {

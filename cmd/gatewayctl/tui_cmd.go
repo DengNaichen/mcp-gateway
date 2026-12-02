@@ -27,10 +27,8 @@ var errNotTerminal = errors.New("gatewayctl tui needs an interactive terminal on
 // tuiStreams are the terminal streams; tests replace them.
 var tuiStreams = func() (in, out *os.File) { return os.Stdin, os.Stdout }
 
-// tui runs the terminal control plane against c.endpoint. tokenSource is the
-// global -token flag; the token is resolved like a management command's, and
-// only after the terminal check so a pipe is never read.
-func (c *command) tui(args []string, tokenSource string) error {
+// tui runs the terminal control plane against c.endpoint.
+func (c *command) tui(args []string) error {
 	fs := flag.NewFlagSet("gatewayctl tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	theme := fs.String("theme", "auto", "Palette: auto, dark or light (or $GATEWAY_TUI_THEME)")
@@ -49,10 +47,6 @@ func (c *command) tui(args []string, tokenSource string) error {
 	in, out := tuiStreams()
 	if !terminal(in) || !terminal(out) {
 		return errNotTerminal
-	}
-	token, err := c.token("tui", tokenSource)
-	if err != nil {
-		return err
 	}
 
 	// One owner for SIGINT and SIGTERM from here on: the auto-theme probe
@@ -73,17 +67,16 @@ func (c *command) tui(args []string, tokenSource string) error {
 		lipgloss.SetColorProfile(termenv.Ascii)
 	}
 
-	client := apiclient.New(c.endpoint, apiclient.WithToken(token))
+	client := apiclient.New(c.endpoint)
 	// OSC 52 goes to stderr when it is the terminal, so it never interleaves
 	// with a frame being written to stdout.
 	var clipboard io.Writer = out
 	if terminal(os.Stderr) {
 		clipboard = os.Stderr
 	}
-	err = tui.Run(ctx, tui.NewAPI(client, token), in, out, tui.NewTheme(renderer, dark, mono), tui.Options{
+	return tui.Run(ctx, tui.NewAPI(client), in, out, tui.NewTheme(renderer, dark, mono), tui.Options{
 		DisplayURL: c.endpoint,
 		Getenv:     os.Getenv,
 		Clipboard:  clipboard,
 	})
-	return privateError(err, token)
 }

@@ -24,7 +24,6 @@ func (g *server) handler() http.Handler {
 	g.registerMaintenance(mux)
 	g.registerCapabilities(mux)
 	g.registerSourceEvents(mux)
-	g.registerAccess(mux)
 	g.registerScopes(mux)
 	g.registerPolicies(mux)
 	g.registerSkills(mux)

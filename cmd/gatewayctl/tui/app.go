@@ -152,7 +152,6 @@ func (m *Model) services() [bucketCount][]serviceRow {
 // the operator can keep reading.
 type snapshot struct {
 	health     apitypes.Health
-	me         apitypes.AuthMe
 	servers    []apitypes.Server
 	tools      []apitypes.Tool
 	setup      apitypes.SetupStatus
@@ -163,7 +162,6 @@ type snapshot struct {
 	eventsGen  int
 	cursor     string
 	pulse      []apitypes.PulseBucket
-	access     apitypes.AccessInfo
 	persistent *bool
 	scopes     apitypes.ScopeOverview
 	policies   apitypes.PolicyOverview
@@ -422,7 +420,6 @@ type slot string
 
 const (
 	slotHealth    slot = "health"
-	slotMe        slot = "me"
 	slotBootstrap slot = "bootstrap"
 	slotRegistry  slot = "registry"
 	slotCreds     slot = "creds"

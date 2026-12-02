@@ -220,7 +220,6 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	boot := apitypes.Bootstrap{
 		MCPURL:        "http://127.0.0.1:8788/mcp",
 		KeyConfigured: true,
-		Access:        apitypes.AccessInfo{Shared: false, Actor: "developer"},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{
 				{
@@ -658,7 +657,6 @@ func TestReposRuleEditingAndEnforceToggle(t *testing.T) {
 
 	boot := apitypes.Bootstrap{
 		MCPURL: "http://127.0.0.1:8788/mcp",
-		Access: apitypes.AccessInfo{Shared: false, Actor: "developer"},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{
 				{ID: "github", Name: "GitHub MCP", Enabled: true},
@@ -856,10 +854,9 @@ func slicesDeleteObserved(in []apitypes.ObservedRepo, name string) []apitypes.Ob
 	return out
 }
 
-func policyTestBootstrap(mode string) apitypes.Bootstrap {
+func policyTestBootstrap(_ string) apitypes.Bootstrap {
 	return apitypes.Bootstrap{
 		MCPURL: "http://127.0.0.1:8788/mcp",
-		Access: apitypes.AccessInfo{Shared: mode == apitypes.SecurityModeSharedBoundary, SecurityMode: mode, Actor: "developer"},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{{ID: "github", Name: "GitHub MCP", Enabled: true}},
 			Tools: []apitypes.Tool{
@@ -892,7 +889,7 @@ func TestSortPolicyRulesForDisplayPinsGlobal(t *testing.T) {
 }
 
 func TestBuildPolicyRuleFromDraft(t *testing.T) {
-	boot := policyTestBootstrap(apitypes.SecurityModeSharedBoundary)
+	boot := policyTestBootstrap("local")
 	opts := buildPolicyRuleOptions(&boot)
 	draft := policyRuleDraft{effectIdx: 1, accessIdx: 2, repoLabel: "alpha-repo", serviceLabel: "GitHub MCP", toolIDs: "github.merge_pr, github.merge_pr，github.list_prs", actor: " group:ops ", reason: " review "}
 	rule, err := buildPolicyRuleFromDraft(draft, opts, false)
@@ -918,7 +915,7 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 		saved   []apitypes.PolicyRule
 		deleted []string
 	)
-	boot := policyTestBootstrap(apitypes.SecurityModeSharedBoundary)
+	boot := policyTestBootstrap("local")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
@@ -977,9 +974,6 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 	if !okG || !okR || globalRect.Y >= repoRect.Y {
 		t.Fatalf("global rule must be pinned above repo rule: global=%v(%v) repo=%v(%v)", globalRect, okG, repoRect, okR)
 	}
-	if !tester.HasText("身份 · alice · merge needs review") {
-		t.Fatal("shared mode should show the rule actor")
-	}
 
 	// Create with defaults: deny · * · * · *.
 	if err := tester.Click("新增限制"); err != nil {
@@ -1024,7 +1018,7 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 }
 
 func TestReposPolicyRulesLocalGuardrailActor(t *testing.T) {
-	boot := policyTestBootstrap(apitypes.SecurityModeLocalGuardrail)
+	boot := policyTestBootstrap("local")
 	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
 	uiApp.State = &boot
 	uiApp.Loading = false

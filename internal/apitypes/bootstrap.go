@@ -77,18 +77,6 @@ type SetupStatus struct {
 	AgentLastRequest *Event                     `json:"agent_last_request"`
 }
 
-const (
-	SecurityModeSharedBoundary = "shared_boundary"
-	SecurityModeLocalGuardrail = "local_guardrail"
-)
-
-// AccessInfo describes how the caller reached the control plane.
-type AccessInfo struct {
-	Shared       bool   `json:"shared"`
-	SecurityMode string `json:"security_mode"`
-	Actor        string `json:"actor"`
-}
-
 // PulseBucket aggregates gateway requests over a 15-minute window.
 type PulseBucket struct {
 	Start time.Time `json:"start"`
@@ -113,44 +101,7 @@ type Bootstrap struct {
 	MCPURL                string         `json:"mcp_url"`
 	Setup                 SetupStatus    `json:"setup"`
 	Scopes                ScopeOverview  `json:"scopes"`
-	Access                AccessInfo     `json:"access"`
 	Policies              PolicyOverview `json:"policies"`
-}
-
-// Principal is an authenticated identity in shared mode.
-type Principal struct {
-	ID         string   `json:"id"`
-	Groups     []string `json:"groups"`
-	Servers    []string `json:"servers"`
-	Tools      []string `json:"tools,omitempty"`
-	AllowWrite bool     `json:"allow_write"`
-	Admin      bool     `json:"admin"`
-}
-
-// AuthMe is returned by GET /api/auth/me.
-type AuthMe struct {
-	Authenticated bool      `json:"authenticated"`
-	Shared        bool      `json:"shared"`
-	SecurityMode  string    `json:"security_mode"`
-	Principal     Principal `json:"principal"`
-	// Admin reports whether the caller may use management routes: an admin
-	// principal in shared mode; in local mode the local admin token, or any
-	// loopback caller when no token is configured.
-	Admin bool `json:"admin"`
-	// LocalAdminRequired reports a local-mode gateway that has a local admin
-	// token configured. When it is false in local mode, management routes are
-	// open to loopback callers and approvals are unavailable.
-	LocalAdminRequired bool `json:"local_admin_required"`
-}
-
-// LoginRequest is sent to POST /api/auth/login.
-type LoginRequest struct {
-	Token string `json:"token"`
-}
-
-// LoginResult is returned by POST /api/auth/login.
-type LoginResult struct {
-	Principal Principal `json:"principal"`
 }
 
 // Error is the body of every non-2xx /api response.
@@ -177,9 +128,6 @@ type (
 	}
 	RolledBack struct {
 		RolledBack bool `json:"rolled_back"`
-	}
-	SignedOut struct {
-		SignedOut bool `json:"signed_out"`
 	}
 )
 

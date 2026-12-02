@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
@@ -115,7 +114,6 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		{maintenance.Status{}, apitypes.MaintenanceStatus{}, nil},
 		{maintenance.RunDetails{}, apitypes.MaintenanceRunDetails{}, nil},
 		{maintenance.AcceptanceSuite{}, apitypes.AcceptanceSuite{}, nil},
-		{access.Principal{}, apitypes.Principal{}, nil},
 		{activity.Event{}, apitypes.Event{}, nil},
 		{activity.PulseBucket{}, apitypes.PulseBucket{}, nil},
 	} {

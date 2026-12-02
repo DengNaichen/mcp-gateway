@@ -440,13 +440,9 @@ func (m *Model) bindObserved(o apitypes.ObservedRepo) tea.Cmd {
 	if in.Name == "" && o.Root != "" {
 		in.Name = filepath.Base(o.Root)
 	}
-	shared := m.data.access.Shared || m.data.me.Shared
-	switch {
-	case o.GitCommonDir != "":
+	if o.GitCommonDir != "" {
 		in.GitCommonDirs = []string{o.GitCommonDir}
-	case shared:
-		in.RootPaths = []string{o.Root}
-	default:
+	} else {
 		in.Path = o.Root
 	}
 	return m.mutate("bind:"+o.Fingerprint, func(ctx context.Context, api GatewayAPI) (any, error) {

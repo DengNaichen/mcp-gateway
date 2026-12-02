@@ -244,11 +244,11 @@ func (g *Service) SaveRepository(ctx context.Context, in SaveRepositoryRequest) 
 		return Repository{}, err
 	}
 
-	commonDirs, err := cleanAndValidateAnchors(in.GitCommonDirs, anchorCleanOptions{ResolveLocalSymlinks: !g.shared, GitCommonDir: true})
+	commonDirs, err := cleanAndValidateAnchors(in.GitCommonDirs, anchorCleanOptions{ResolveLocalSymlinks: true, GitCommonDir: true})
 	if err != nil {
 		return Repository{}, invalid(err.Error())
 	}
-	rootPaths, err := cleanAndValidateAnchors(in.RootPaths, anchorCleanOptions{ResolveLocalSymlinks: !g.shared})
+	rootPaths, err := cleanAndValidateAnchors(in.RootPaths, anchorCleanOptions{ResolveLocalSymlinks: true})
 	if err != nil {
 		return Repository{}, invalid(err.Error())
 	}
@@ -326,9 +326,6 @@ func (g *Service) enrichSaveRepositoryFromPath(ctx context.Context, in SaveRepos
 	trimmedPath := strings.TrimSpace(in.Path)
 	if trimmedPath == "" {
 		return in, nil
-	}
-	if g.shared {
-		return in, domainError(ErrForbidden, "共享模式不支持服务端探测本地路径，请使用已观测仓库或显式提交锚点路径", nil)
 	}
 	info, err := workspace.Identify(ctx, trimmedPath)
 	if err != nil {

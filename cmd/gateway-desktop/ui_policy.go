@@ -16,38 +16,16 @@ import (
 
 // --- Trust mode helpers shared by Repos / Playground / Settings ---
 
-// policySecurityMode resolves the effective trust mode, falling back to the
-// access shape when an older backend omits security_mode.
-func policySecurityMode(state *apitypes.Bootstrap) string {
-	if state == nil {
-		return apitypes.SecurityModeLocalGuardrail
-	}
-	switch state.Access.SecurityMode {
-	case apitypes.SecurityModeLocalGuardrail, apitypes.SecurityModeSharedBoundary:
-		return state.Access.SecurityMode
-	}
-	if state.Access.Shared {
-		return apitypes.SecurityModeSharedBoundary
-	}
-	return apitypes.SecurityModeLocalGuardrail
+func policyIsLocalGuardrail(_ *apitypes.Bootstrap) bool {
+	return true
 }
 
-func policyIsLocalGuardrail(state *apitypes.Bootstrap) bool {
-	return policySecurityMode(state) == apitypes.SecurityModeLocalGuardrail
-}
-
-func policySecurityModeLabel(mode string) string {
-	if mode == apitypes.SecurityModeSharedBoundary {
-		return i18n.T("policy.mode-shared")
-	}
+func policySecurityModeLabel() string {
 	return i18n.T("policy.mode-local")
 }
 
-// policyExpectedTrust is the trust level identities carry in the given mode.
-func policyExpectedTrust(mode string) string {
-	if mode == apitypes.SecurityModeSharedBoundary {
-		return "authenticated"
-	}
+// policyExpectedTrust is the trust level identities carry in local mode.
+func policyExpectedTrust() string {
 	return "declared"
 }
 

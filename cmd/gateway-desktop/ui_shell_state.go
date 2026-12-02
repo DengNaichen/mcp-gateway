@@ -346,8 +346,3 @@ func (s *sessionState) prepareLogin(hasClient bool) (string, bool) {
 	s.LoginError = ""
 	return token, true
 }
-
-func (s *sessionState) failLogin(err error) {
-	s.LoggingIn = false
-	s.LoginError = err.Error()
-}

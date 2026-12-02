@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
 )
 
 func itemIDs[T any](items []T, id func(T) string) []string {
@@ -116,7 +115,6 @@ func TestManagementReadsOneApproval(t *testing.T) {
 	if e := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals/apv_missing", adminTestToken, ""), 404); e.Code != "approval_not_found" {
 		t.Fatalf("missing approval: %+v", e)
 	}
-	decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals/"+id, "", ""), 403)
 }
 
 // requireAdminRead accepts an administrator's read: found or not, and when it
@@ -131,25 +129,13 @@ func requireAdminRead(t *testing.T, got *httptest.ResponseRecorder, path string)
 	}
 }
 
-// TestManagementReadsRequireAdmin: the read endpoints expose configuration the
-// catalog hides, so they are management routes in both modes.
-func TestManagementReadsRequireAdmin(t *testing.T) {
+// TestManagementReadsNoStore verifies management reads set Cache-Control: no-store.
+func TestManagementReadsNoStore(t *testing.T) {
 	paths := []string{"/api/servers", "/api/servers/svc", "/api/servers/svc/tools", "/api/tools", "/api/settings", "/api/model-profiles", "/api/approvals/apv_missing"}
-	t.Run("shared", func(t *testing.T) {
-		f := newActorFixture(t, true)
-		for _, path := range paths {
-			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, "", ""), 401)
-			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, observerTestToken, ""), 403)
-			requireAdminRead(t, f.call(t, "GET", path, adminTestToken, ""), path)
-		}
-	})
-	t.Run("local token", func(t *testing.T) {
-		f := newActorFixtureWithOptions(t, false, gateway.Options{LocalAdminToken: adminTestToken})
-		for _, path := range paths {
-			decodeM1Response[apitypes.Error](t, f.call(t, "GET", path, "", ""), 403)
-			requireAdminRead(t, f.call(t, "GET", path, adminTestToken, ""), path)
-		}
-	})
+	f := newActorFixture(t, false)
+	for _, path := range paths {
+		requireAdminRead(t, f.call(t, "GET", path, "", ""), path)
+	}
 }
 
 // A catalog call never shows a disabled tool; the management view must.

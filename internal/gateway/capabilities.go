@@ -24,7 +24,7 @@ type ToolSchema struct {
 }
 
 func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (_ ToolSchema, retErr error) {
-	recordActor := access.RequestActor(ctx, actor)
+	recordActor := access.ActorName(actor)
 	started := time.Now()
 	ctx, request := g.startToolTrace(ctx, "get_tool_schema", started, recordActor)
 	defer func() {

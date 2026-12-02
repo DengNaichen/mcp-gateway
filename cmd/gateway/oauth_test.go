@@ -22,15 +22,14 @@ func TestHeadlessOAuthClient(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_FILE", "")
 	peer, accessToken := contracttest.OAuthMCP()
 	defer peer.Close()
-	const adminTestToken = "headless-oauth-test-admin-token-0123456789"
-	instance, err := api.Open(t.TempDir(), "http://localhost", api.Options{LocalAdminToken: adminTestToken})
+	instance, err := api.Open(t.TempDir(), "http://localhost", api.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer instance.Close()
 	host := httptest.NewServer(instance.Handler())
 	defer host.Close()
-	client := apiclient.New(host.URL, apiclient.WithAdminToken(adminTestToken))
+	client := apiclient.New(host.URL)
 	for _, s := range []apitypes.Server{
 		{ID: "remote", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
 		{ID: ".", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"},
@@ -220,10 +219,5 @@ func TestHeadlessOAuthClient(t *testing.T) {
 		checkError(t, err, 404)
 		_, err = client.CompleteServerOAuth(ctx, "remote", req)
 		checkError(t, err, 404)
-		unprivileged := apiclient.New(host.URL)
-		_, err = unprivileged.StartServerOAuth(ctx, "remote")
-		checkError(t, err, 403)
-		_, err = unprivileged.CompleteServerOAuth(ctx, "remote", req)
-		checkError(t, err, 403)
 	})
 }

@@ -12,9 +12,6 @@ import (
 
 func TestApprovalClient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Gateway-Admin-Token") != "local-token" {
-			t.Error("missing local credential")
-		}
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/approvals":
 			if r.URL.Query().Get("status") != "pending" || r.URL.Query().Get("limit") != "10" {
@@ -46,7 +43,7 @@ func TestApprovalClient(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, WithAdminToken("local-token"))
+	c := New(srv.URL)
 	req := apitypes.InvokeRequest{ToolID: "svc.change"}
 	r, err := c.Invoke(t.Context(), req)
 	if err != nil || r.Approval == nil || r.Status != "approval_required" {

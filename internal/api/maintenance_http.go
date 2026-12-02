@@ -79,14 +79,14 @@ func (g *server) registerMaintenance(mux *http.ServeMux) {
 		respond(w, 200, apitypes.Cancelled{Cancelled: true})
 	})
 	mux.HandleFunc("POST /api/maintenance/runs/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
-		if err := m.PublishAs(r.PathValue("id"), false, true, access.RequestActor(r.Context(), "")); err != nil {
+		if err := m.PublishAs(r.PathValue("id"), false, true, access.ActorName("")); err != nil {
 			fail(w, err)
 			return
 		}
 		respond(w, 200, apitypes.Published{Published: true})
 	})
 	mux.HandleFunc("POST /api/maintenance/runs/{id}/rollback", func(w http.ResponseWriter, r *http.Request) {
-		if err := m.PublishAs(r.PathValue("id"), true, true, access.RequestActor(r.Context(), "")); err != nil {
+		if err := m.PublishAs(r.PathValue("id"), true, true, access.ActorName("")); err != nil {
 			fail(w, err)
 			return
 		}

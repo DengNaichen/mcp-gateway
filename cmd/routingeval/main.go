@@ -123,7 +123,6 @@ func run() error {
 	}
 	client := apiclient.New(
 		*url,
-		apiclient.WithToken(os.Getenv("GATEWAY_TOKEN")),
 		apiclient.WithTimeout(90*time.Second),
 	)
 	var positives, positivePass, negatives, negativePass, clean, returned, relevant, tokens int

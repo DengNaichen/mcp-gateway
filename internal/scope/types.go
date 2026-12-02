@@ -106,7 +106,6 @@ type Service struct {
 	scopeKey                  []byte
 	jtiReplay                 *jtiCache
 	clock                     func() time.Time
-	shared                    bool
 	snapshot                  func() registry.Registry
 	adminCaller               func(context.Context) bool
 }
@@ -115,7 +114,6 @@ type Options struct {
 	Dir, BaseURL string
 	Key          []byte
 	Clock        func() time.Time
-	Shared       bool
 	Snapshot     func() registry.Registry
 	AdminCaller  func(context.Context) bool
 }
@@ -127,7 +125,6 @@ func New(o Options) (*Service, error) {
 		baseURL:     o.BaseURL,
 		scopeKey:    slices.Clone(o.Key),
 		clock:       o.Clock,
-		shared:      o.Shared,
 		snapshot:    o.Snapshot,
 		adminCaller: o.AdminCaller,
 		hookBinPath: workspace.ResolveHookBinary("", o.Dir),

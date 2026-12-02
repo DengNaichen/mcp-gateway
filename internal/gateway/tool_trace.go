@@ -24,7 +24,7 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	if name == "invoke_tool" {
 		kind = "invoke"
 	}
-	actor := access.RequestActor(ctx, "")
+	actor := access.ActorName("")
 	_, request := g.startToolTrace(ctx, name, started, actor)
 	detail := map[string]any{"error": g.ErrorDetail(err), "scope": evScope, "trace": request.Finish("error", time.Now())}
 	if kind == "invoke" {

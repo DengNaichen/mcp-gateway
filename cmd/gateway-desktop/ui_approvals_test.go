@@ -73,21 +73,13 @@ func TestApprovalHelpers(t *testing.T) {
 		t.Fatal("expected lapsed pending window to read as expired")
 	}
 
-	shared := apitypes.AccessInfo{Shared: true, Actor: "alice"}
-	local := apitypes.AccessInfo{Actor: "alice"}
-	if b := approvalBlock(older, shared, approvalTestNow); b != "禁止自批：须由其他管理员处理" {
-		t.Fatalf("shared self-approval block = %q", b)
+	if b := approvalBlock(older, approvalTestNow); b != "" {
+		t.Fatalf("local mode must not block pending approval, got %q", b)
 	}
-	if b := approvalBlock(newer, shared, approvalTestNow); b != "" {
-		t.Fatalf("other admin should be able to decide, got %q", b)
-	}
-	if b := approvalBlock(older, local, approvalTestNow); b != "" {
-		t.Fatalf("local guardrail mode must not apply self-approval block, got %q", b)
-	}
-	if b := approvalBlock(expired, shared, approvalTestNow); b == "" {
+	if b := approvalBlock(expired, approvalTestNow); b == "" {
 		t.Fatal("expired approval must be blocked")
 	}
-	if b := approvalBlock(decided, shared, approvalTestNow); b == "" {
+	if b := approvalBlock(decided, approvalTestNow); b == "" {
 		t.Fatal("decided approval must be blocked")
 	}
 }
@@ -214,43 +206,20 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 	}
 }
 
-func TestLogsApprovalBlocksSelfAndExpired(t *testing.T) {
-	cases := []struct {
-		name   string
-		access apitypes.AccessInfo
-		a      apitypes.Approval
-		hint   string
-	}{
-		{
-			name:   "sharedSelf",
-			access: apitypes.AccessInfo{Shared: true, SecurityMode: apitypes.SecurityModeSharedBoundary, Actor: "alice"},
-			a:      testPendingApproval("apv-1", "alice", -time.Minute, 5*time.Minute),
-			hint:   "禁止自批：须由其他管理员处理",
-		},
-		{
-			name:   "expired",
-			access: apitypes.AccessInfo{Actor: "developer"},
-			a:      testPendingApproval("apv-1", "alice", -10*time.Minute, -time.Second),
-			hint:   "审批单已过期，须由调用方重新发起。",
-		},
+func TestLogsApprovalBlocksExpired(t *testing.T) {
+	boot := approvalBootstrap(testPendingApproval("apv-1", "alice", -10*time.Minute, -time.Second))
+	u, backend, tester := newApprovalTestUI(t, boot)
+	hint := "审批单已过期，须由调用方重新发起。"
+	if !tester.HasText(hint) {
+		t.Fatalf("missing block hint %q: %v", hint, tester.Texts())
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			boot := approvalBootstrap(tc.a)
-			boot.Access = tc.access
-			u, backend, tester := newApprovalTestUI(t, boot)
-			if !tester.HasText(tc.hint) {
-				t.Fatalf("missing block hint %q: %v", tc.hint, tester.Texts())
-			}
-			_ = tester.Click("批准")
-			_ = tester.Click("拒绝")
-			tester.Frame()
-			time.Sleep(20 * time.Millisecond)
-			tester.Frame()
-			if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.logsState().approvals.deciding != "" {
-				t.Fatalf("blocked approval must not be decided, got %v", decisions)
-			}
-		})
+	_ = tester.Click("批准")
+	_ = tester.Click("拒绝")
+	tester.Frame()
+	time.Sleep(20 * time.Millisecond)
+	tester.Frame()
+	if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.logsState().approvals.deciding != "" {
+		t.Fatalf("blocked approval must not be decided, got %v", decisions)
 	}
 }
 

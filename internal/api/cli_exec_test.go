@@ -37,7 +37,7 @@ func TestCLIIsolationApprovalSkillsAndAudit(t *testing.T) {
 	t.Setenv("GIT_CONFIG_KEY_0", "gateway.fixture")
 	t.Setenv("GIT_CONFIG_VALUE_0", "host-git-config")
 
-	f := newActorFixtureWithOptions(t, false, gateway.Options{LocalAdminToken: adminTestToken})
+	f := newActorFixtureWithOptions(t, false, gateway.Options{})
 	if err := os.Chmod(f.svcs.DataDir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -273,15 +273,10 @@ func requireCLIError(t *testing.T, out *httptest.ResponseRecorder, status int, c
 }
 
 func TestSkillAdminAndMCPAdmission(t *testing.T) {
-	f := newActorFixture(t, true)
-	for _, route := range []struct{ method, path string }{
-		{"GET", "/api/skills"}, {"PUT", "/api/skills"}, {"DELETE", "/api/skills/doc"},
-	} {
-		decodeM1Response[apitypes.Error](t, f.call(t, route.method, route.path, observerTestToken, "{}"), 403)
-	}
-	decodeM1Response[apitypes.Error](t, f.call(t, "PUT", "/api/skills", adminTestToken, `{"id":"bad","allowed_repos":["*","other"]}`), 400)
+	f := newActorFixture(t, false)
+	decodeM1Response[apitypes.Error](t, f.call(t, "PUT", "/api/skills", "", `{"id":"bad","allowed_repos":["*","other"]}`), 400)
 	const skill = `{"id":"doc","enabled":true,"allowed_repos":["*"],"allowed_services":["svc"]}`
-	decodeM1Response[apitypes.Skill](t, f.call(t, "PUT", "/api/skills", adminTestToken, skill), 200)
+	decodeM1Response[apitypes.Skill](t, f.call(t, "PUT", "/api/skills", "", skill), 200)
 	host := httptest.NewServer(f.handler)
 	defer host.Close()
 	for _, tc := range []struct {
@@ -290,7 +285,7 @@ func TestSkillAdminAndMCPAdmission(t *testing.T) {
 	}{
 		{"doc", false}, {"unregistered", true}, {"bad/id", true}, {"", false},
 	} {
-		headers := map[string]string{"Authorization": "Bearer " + observerTestToken}
+		headers := map[string]string{}
 		if tc.id != "" {
 			headers["X-Gateway-Skill"] = tc.id
 		}
@@ -307,7 +302,7 @@ func TestSkillAdminAndMCPAdmission(t *testing.T) {
 		}
 	}
 	// Passing skill_id in MCP tool arguments is rejected; caller skill belongs on transport headers or REST /api/invoke.
-	transport := &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{"Authorization": "Bearer " + observerTestToken}, base: http.DefaultTransport}}}
+	transport := &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp", HTTPClient: &http.Client{Transport: headerTransport{headers: map[string]string{}, base: http.DefaultTransport}}}
 	client := mcp.NewClient(&mcp.Implementation{Name: "skill-arg-reject", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), transport, nil)
 	if err != nil {

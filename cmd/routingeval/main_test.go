@@ -49,10 +49,6 @@ func TestScore(t *testing.T) {
 func TestDiscoverWithRetry(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer eval-token" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
 		if calls.Add(1) == 1 {
 			w.Header().Set("Retry-After", "2")
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -65,7 +61,7 @@ func TestDiscoverWithRetry(t *testing.T) {
 	defer srv.Close()
 
 	var slept []time.Duration
-	client := apiclient.New(srv.URL, apiclient.WithToken("eval-token"))
+	client := apiclient.New(srv.URL)
 	res, err := discoverWithRetry(context.Background(), client, "list prs", func(d time.Duration) {
 		slept = append(slept, d)
 	})

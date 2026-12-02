@@ -240,9 +240,6 @@ func (u *DesktopUI) renderClients(c *ui.Context) {
 	u.renderClientVerifyModal(c, st)
 
 	note := ""
-	if u.State != nil && u.State.Access.Shared {
-		note = i18n.T("ops.shared-gateway-note")
-	}
 	installedCount := st.installedPluginCount()
 	busy := st.isBusy()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(16).Children(func() {

@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
@@ -39,9 +38,6 @@ func invalidApproval() error {
 }
 
 func (g *Gateway) Approvals(ctx context.Context, status string, limit int) ([]Approval, int, error) {
-	if (g.localAdmin == nil && g.access == nil) || !g.isAdminCaller(ctx) {
-		return nil, 0, forbiddenApproval("approval_admin_required", "查看审批单需要管理身份")
-	}
 	switch status {
 	case "", "pending", "approved", "executing", "consumed", "denied", "expired":
 	default:
@@ -53,11 +49,8 @@ func (g *Gateway) Approvals(ctx context.Context, status string, limit int) ([]Ap
 	return g.storage.ListApprovals(status, min(limit, 500), time.Now())
 }
 
-// Approval returns one approval to an administrator.
+// Approval returns one approval by ID.
 func (g *Gateway) Approval(ctx context.Context, id string) (Approval, error) {
-	if (g.localAdmin == nil && g.access == nil) || !g.isAdminCaller(ctx) {
-		return Approval{}, forbiddenApproval("approval_admin_required", "查看审批单需要管理身份")
-	}
 	a, err := g.storage.ApprovalByID(id, time.Now())
 	if errors.Is(err, store.ErrNotFound) {
 		return Approval{}, fault.WithCode(fault.New(fault.NotFound, "审批单不存在", nil), "approval_not_found")
@@ -69,9 +62,6 @@ func (g *Gateway) Approval(ctx context.Context, id string) (Approval, error) {
 }
 
 func (g *Gateway) DecideApproval(ctx context.Context, id, decision, note string) (Approval, error) {
-	if (g.localAdmin == nil && g.access == nil) || !g.isAdminCaller(ctx) {
-		return Approval{}, forbiddenApproval("approval_admin_required", "审批需要管理身份")
-	}
 	a, err := g.storage.ApprovalByID(id, time.Now())
 	if errors.Is(err, store.ErrNotFound) {
 		return Approval{}, invalidApproval()
@@ -79,14 +69,7 @@ func (g *Gateway) DecideApproval(ctx context.Context, id, decision, note string)
 	if err != nil {
 		return Approval{}, err
 	}
-	by := "local_admin"
-	if g.access != nil {
-		p, _ := access.PrincipalFrom(ctx)
-		by = p.ID
-		if by == a.Actor {
-			return Approval{}, forbiddenApproval("self_approval_forbidden", "不能裁决自己的审批请求")
-		}
-	}
+	by := "local"
 	// Notes can quote arguments or configured credentials.
 	raw, err := json.Marshal(note)
 	if err != nil {

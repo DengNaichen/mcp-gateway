@@ -265,10 +265,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	boot := apitypes.Bootstrap{
 		MCPURL:        "http://127.0.0.1:8788/mcp",
 		KeyConfigured: true,
-		Access: apitypes.AccessInfo{
-			Shared: false,
-			Actor:  "developer",
-		},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{
 				{
@@ -412,7 +408,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		case r.URL.Path == "/api/bootstrap":
 			_ = json.NewEncoder(w).Encode(boot)
 		case r.URL.Path == "/api/auth/me":
-			_ = json.NewEncoder(w).Encode(apitypes.AuthMe{Authenticated: true, Shared: false})
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		case r.URL.Path == "/api/market":
 			_ = json.NewEncoder(w).Encode(apitypes.MarketSearchResult{
 				Items: []apitypes.MarketServer{

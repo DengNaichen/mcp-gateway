@@ -45,8 +45,6 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	includeDemo := fs.Bool("demo", false, "Include built-in demo tools in discovery")
 	scopeMode := fs.String("scope", "auto", "Sign a scope automatically (auto) or turn signing off (off)")
 	agent := fs.String("agent", "gatewayctl", "Agent identity for scope signing")
-	tokenSource := fs.String("token", "", "Bearer token source: environment variable name or - for stdin")
-	fs.StringVar(tokenSource, "from-env", "", "Environment variable containing the bearer token")
 	var output string
 	fs.StringVar(&output, "o", "auto", "Output format: auto, table, json")
 	fs.StringVar(&output, "output", "auto", "Output format: auto, table, json")
@@ -76,13 +74,9 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	}
 	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
 	if group == "tui" {
-		return c.tui(argsLeft[1:], *tokenSource)
+		return c.tui(argsLeft[1:])
 	}
-	token, err := c.token(group, *tokenSource)
-	if err != nil {
-		return err
-	}
-	c.client = apiclient.New(*endpoint, apiclient.WithToken(token))
+	c.client = apiclient.New(*endpoint)
 	var runErr error
 	switch group {
 	case "exec", "list", "search", "schema", "call":
@@ -93,33 +87,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	if errors.Is(runErr, flag.ErrHelp) {
 		return nil
 	}
-	return privateError(runErr, token)
-}
-
-// token resolves the bearer token from an explicit -token source (an
-// environment variable name, or - for one line of stdin) or the group's
-// default variables.
-func (c *command) token(group, source string) (string, error) {
-	switch source {
-	case "":
-		return defaultToken(group), nil
-	case "-":
-		source = ""
-	}
-	return c.secret(source, false)
-}
-
-func defaultToken(group string) string {
-	switch group {
-	case "status", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance", "tui":
-	default:
-		return os.Getenv("GATEWAY_TOKEN")
-	}
-	dev := ""
-	if buildinfo.Current().Channel == "dev" {
-		dev = os.Getenv("GATEWAY_DEV_ADMIN_TOKEN")
-	}
-	return cmp.Or(os.Getenv("GATEWAY_TOKEN"), dev, os.Getenv("GATEWAY_ADMIN_TOKEN"))
+	return runErr
 }
 
 type gatewayCommandOptions struct {
