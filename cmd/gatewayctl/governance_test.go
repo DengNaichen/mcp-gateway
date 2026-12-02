@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -27,12 +28,16 @@ func TestScopeEdits(t *testing.T) {
 }
 func TestGovernance(t *testing.T) {
 	path := t.TempDir()
+	resolvedPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		args []string
 		in   string
 		step exchange
 	}{
-		{[]string{"scope", "repo", "add", path, "--name", "local"}, "", send("PUT", "/scopes/repositories", fmt.Sprintf(`{"root_paths":[%q],"name":"local"}`, path), "{}")},
+		{[]string{"scope", "repo", "add", path, "--name", "local"}, "", send("PUT", "/scopes/repositories", fmt.Sprintf(`{"root_paths":[%q],"name":"local"}`, resolvedPath), "{}")},
 		{[]string{"scope", "enforce", "off"}, "", send("PUT", "/scopes/mode", `{"enforce":false}`, "{}")},
 		{[]string{"scope", "rule", "rm", "r"}, "", send("DELETE", "/scopes/rules?repo_key=r", "", "{}")},
 		{[]string{"policy", "eval", "--tool", "svc.t", "--actor", "dev"}, "", send("POST", "/policies/evaluate", `{"tool_id":"svc.t","actor":"dev"}`, `{"effect":"approve"}`)},
