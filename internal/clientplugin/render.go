@@ -381,7 +381,7 @@ func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (rende
 		templateReplacement{old: `const DEFAULT_MCP_URL = "http://127.0.0.1:8788/mcp?agent=opencode";`, new: `const DEFAULT_MCP_URL = ` + string(urlJSON) + `;`},
 		templateReplacement{old: `const DEFAULT_HOOK_BIN = "";`, new: `const DEFAULT_HOOK_BIN = ` + string(binJSON) + `;`},
 		templateReplacement{old: `const DEFAULT_EXTRA_ARGS = [];`, new: `const DEFAULT_EXTRA_ARGS = ` + string(extraJSON) + `;`},
-		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
+		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
 	)
 	if err != nil {
 		return renderedBundle{}, err
@@ -424,7 +424,7 @@ func (m *Manager) renderPiPackage(endpoint, hookBin, dataDir string) (renderedBu
 		templateReplacement{old: `const DEFAULT_MCP_URL = "http://127.0.0.1:8788/mcp?agent=pi";`, new: `const DEFAULT_MCP_URL = ` + string(urlJSON) + `;`},
 		templateReplacement{old: `const DEFAULT_HOOK_BIN = "";`, new: `const DEFAULT_HOOK_BIN = ` + string(binJSON) + `;`},
 		templateReplacement{old: `const DEFAULT_EXTRA_ARGS: string[] = [];`, new: `const DEFAULT_EXTRA_ARGS: string[] = ` + string(extraJSON) + `;`},
-		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
+		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
 	)
 	if err != nil {
 		return renderedBundle{}, err

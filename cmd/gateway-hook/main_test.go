@@ -192,10 +192,10 @@ func TestCursorShapeGateAndWorkspaceResolution(t *testing.T) {
 
 	sameRepoEvent, _ := json.Marshal(map[string]any{
 		"hook_event_name": "preToolUse",
-		"tool_name":       "MCP:get_tool_schema",
+		"tool_name":       "MCP:invoke_tool",
 		"conversation_id": "conv-1",
 		"workspace_roots": []string{repoA, wtA},
-		"tool_input":      map[string]any{"tool_id": "roster.get_task"},
+		"tool_input":      map[string]any{"tool_id": "roster.get_task", "arguments": map[string]any{}},
 	})
 	out.Reset()
 	if code := runCLI([]string{"cursor", "--data", dataDir}, bytes.NewReader(sameRepoEvent), &out, &errBuf); code != 0 {
@@ -213,7 +213,7 @@ func TestCursorShapeGateAndWorkspaceResolution(t *testing.T) {
 	argsHash, _, _, _ := workspace.CanonicalArgsHashJSON(updatedRaw, ctxField)
 	claims, err := workspace.VerifyToken(key, tok, workspace.VerifyParams{
 		URLAgent:   "cursor",
-		AllowedOps: []string{"get_tool_schema"},
+		AllowedOps: []string{"invoke_tool"},
 		ArgsHash:   argsHash,
 	}, time.Now())
 	if err != nil || claims.Ambiguous || claims.Cwd != repoA || claims.SID != "conv-1" {
@@ -392,7 +392,7 @@ func TestAntigravityLazyHookContract(t *testing.T) {
 		{"direct", info.Slug, "invoke_tool", original, true},
 		{"namespaced", info.Slug + "_" + info.Slug, "invoke_tool", original, true},
 		{"discover", info.Slug, "discover_tools", `{"intent":"find users"}`, true},
-		{"schema", info.Slug, "get_tool_schema", `{"tool_id":"notion.notion-get-self"}`, true},
+		{"removed schema tool", info.Slug, "get_tool_schema", `{"tool_id":"notion.notion-get-self"}`, false},
 		{"third party", "linear", "invoke_tool", original, false},
 		{"foreign namespace", "linear_" + info.Slug, "invoke_tool", original, false},
 		{"non-exact slug", info.Slug + " ", "invoke_tool", original, false},

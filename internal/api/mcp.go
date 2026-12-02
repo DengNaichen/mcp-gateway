@@ -18,14 +18,9 @@ import (
 )
 
 type mcpDiscoverInput struct {
-	Intent      string   `json:"intent"`
-	Context     string   `json:"context"`
-	Services    []string `json:"services"`
-	SummaryOnly bool     `json:"summary_only"`
-}
-
-type mcpGetToolSchemaInput struct {
-	ToolID string `json:"tool_id"`
+	Intent   string   `json:"intent"`
+	Context  string   `json:"context"`
+	Services []string `json:"services"`
 }
 
 type mcpInvokeInput struct {
@@ -102,13 +97,12 @@ func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
-		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Returns tool IDs and input schemas for invoke_tool. Set summary_only=true for short summaries.",
+		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Returns tool IDs and full input schemas for invoke_tool.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
 		InputSchema: metaToolSchema(map[string]any{
-			"intent":       map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},
-			"context":      map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
-			"services":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "When you know the service, pass its ID from the repository's available services list, for example [\"github\"]. Omit to search all authorized services."},
-			"summary_only": map[string]any{"type": "boolean", "description": "If true, omit input_schema and return short summaries; fetch schemas via get_tool_schema."},
+			"intent":   map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},
+			"context":  map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
+			"services": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "When you know the service, pass its ID from the repository's available services list, for example [\"github\"]. Omit to search all authorized services."},
 		}, "intent"),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
@@ -121,39 +115,15 @@ func (g *server) mcpServer() *mcp.Server {
 			return g.rejectMCPTool(scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
 		}
 		out, err := g.gw.Discover(scopedCtx, gateway.DiscoverRequest{
-			Intent:      in.Intent,
-			Context:     in.Context,
-			Services:    in.Services,
-			Actor:       mcpHeader(req, "X-Gateway-Actor"),
-			SummaryOnly: in.SummaryOnly,
+			Intent:   in.Intent,
+			Context:  in.Context,
+			Services: in.Services,
+			Actor:    mcpHeader(req, "X-Gateway-Actor"),
 		})
 		if err != nil {
 			return g.toolError(err)
 		}
-		return mcputil.Result(mcpDiscoverPresentation(out, in.SummaryOnly))
-	})
-	s.AddTool(&mcp.Tool{
-		Name:        "get_tool_schema",
-		Description: "Fetch the full input_schema of an authorized tool returned by discover_tools.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
-		InputSchema: metaToolSchema(map[string]any{
-			"tool_id": map[string]any{"type": "string", "description": "Registered tool ID returned by discover_tools."},
-		}, "tool_id"),
-	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		started := time.Now()
-		scopedCtx, cleanArgs, scopeErr := g.ensureMCPCallScope(ctx, req, "get_tool_schema")
-		if scopeErr != nil {
-			return g.rejectMCPTool(ctx, "get_tool_schema", started, scopeErr)
-		}
-		var in mcpGetToolSchemaInput
-		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
-			return g.rejectMCPTool(scopedCtx, "get_tool_schema", started, invalid(fmt.Sprintf("get_tool_schema 参数无效: %v", err)))
-		}
-		tool, err := g.gw.ToolSchema(scopedCtx, in.ToolID, mcpHeader(req, "X-Gateway-Actor"))
-		if err != nil {
-			return g.toolError(err)
-		}
-		return mcputil.Result(mcpToolSchemaPresentation(tool))
+		return mcputil.Result(mcpDiscoverPresentation(out))
 	})
 	s.AddTool(&mcp.Tool{
 		Name:        "invoke_tool",

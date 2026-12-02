@@ -333,29 +333,29 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 		t.Fatalf("expected HTTP 403 on /mcp scope_invalid, got %d", httpResp.StatusCode)
 	}
 
-	// --- Check X-Gateway-Actor consistency on get_tool_schema ---
+	// --- Check X-Gateway-Actor consistency on invoke_tool ---
 	observerSess := connectAgent("codex", map[string]string{"X-Gateway-Actor": "observer"})
 	// github.get is developer-only; X-Gateway-Actor="observer" must deny with 403,
 	// and passing removed actor in MCP args must be rejected with 400.
 	denied, err := observerSess.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "get_tool_schema",
-		Arguments: map[string]any{"tool_id": "github.get"},
+		Name:      "invoke_tool",
+		Arguments: map[string]any{"tool_id": "github.get", "arguments": map[string]any{}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := denied.StructuredContent.(map[string]any); !denied.IsError || body["status"] != float64(http.StatusForbidden) {
-		t.Fatalf("get_tool_schema ignored X-Gateway-Actor header: %+v", denied)
+		t.Fatalf("invoke_tool ignored X-Gateway-Actor header: %+v", denied)
 	}
 	badActorArg, err := observerSess.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "get_tool_schema",
-		Arguments: map[string]any{"tool_id": "github.get", "actor": "developer"},
+		Name:      "invoke_tool",
+		Arguments: map[string]any{"tool_id": "github.get", "arguments": map[string]any{}, "actor": "developer"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := badActorArg.StructuredContent.(map[string]any); !badActorArg.IsError || body["status"] != float64(http.StatusBadRequest) {
-		t.Fatalf("get_tool_schema accepted removed actor arg: %+v", badActorArg)
+		t.Fatalf("invoke_tool accepted removed actor arg: %+v", badActorArg)
 	}
 
 	// --- Bind repositories & configure precedence rules ---
@@ -417,12 +417,12 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 	if res, err := codexSess.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: wtInvokeOK}); err != nil || res.IsError {
 		t.Fatalf("codex in linked worktree subdir failed authorized roster.mutate: %v %+v", err, res)
 	}
-	wtSubsetDenied := signMCPArgs(t, svcs.DataDir, "codex", repoWTSub, false, "get_tool_schema", map[string]any{"tool_id": "github.get"})
-	if err := toolCallErr(codexSess.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: wtSubsetDenied})); err == nil {
+	wtSubsetDenied := signMCPArgs(t, svcs.DataDir, "codex", repoWTSub, false, "invoke_tool", map[string]any{"tool_id": "github.get", "arguments": map[string]any{}})
+	if err := toolCallErr(codexSess.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: wtSubsetDenied})); err == nil {
 		t.Fatal("codex accessed github.get excluded by ToolIDs subset")
 	}
-	wtSubsetAllowed := signMCPArgs(t, svcs.DataDir, "codex", repoWTSub, false, "get_tool_schema", map[string]any{"tool_id": "github.list"})
-	if err := toolCallErr(codexSess.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: wtSubsetAllowed})); err != nil {
+	wtSubsetAllowed := signMCPArgs(t, svcs.DataDir, "codex", repoWTSub, false, "invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}})
+	if err := toolCallErr(codexSess.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: wtSubsetAllowed})); err != nil {
 		t.Fatalf("codex denied github.list included in ToolIDs subset: %v", err)
 	}
 

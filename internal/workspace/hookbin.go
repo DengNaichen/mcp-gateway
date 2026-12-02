@@ -15,7 +15,7 @@ import (
 	"gatewaylab/internal/buildinfo"
 )
 
-var MetaToolNames = []string{"discover_tools", "get_tool_schema", "invoke_tool"}
+var MetaToolNames = []string{"discover_tools", "invoke_tool"}
 
 func IsMetaTool(name string) bool {
 	return slices.Contains(MetaToolNames, name)
@@ -33,11 +33,7 @@ type MetaToolShape struct {
 var metaToolShapes = map[string]MetaToolShape{
 	"discover_tools": {
 		RequiredStrings: []string{"intent"},
-		AllowedFields:   []string{"intent", "context", "services", "summary_only"},
-	},
-	"get_tool_schema": {
-		RequiredStrings: []string{"tool_id"},
-		AllowedFields:   []string{"tool_id"},
+		AllowedFields:   []string{"intent", "context", "services"},
 	},
 	"invoke_tool": {
 		RequiredStrings: []string{"tool_id"},
@@ -102,12 +98,12 @@ func SlugRegex(slug string) string {
 // matching both direct MCP registrations (mcp__<slug>__<tool>) and Claude Code
 // plugin-namespaced registrations (mcp__plugin_<plugin>_<slug>__<tool>).
 func NativePreToolMatcher(slug string) string {
-	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?" + SlugRegex(slug) + "__(discover_tools|invoke_tool)$"
 }
 
 // CursorPreToolMatcher returns the preToolUse regex for Cursor.
 func CursorPreToolMatcher() string {
-	return "^MCP:(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^MCP:(discover_tools|invoke_tool)$"
 }
 
 const AntigravityLazyToolName = "call_mcp_tool"
@@ -121,13 +117,13 @@ func AntigravityPreToolMatcher(slug string) string {
 // or plugin-namespaced eager registration.
 func AntigravityEagerToolMatcher(slug string) string {
 	sr := SlugRegex(slug)
-	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?" + sr + "__|mcp_(?:" + sr + "_){1,2})(discover_tools|invoke_tool)$"
 }
 
 // PluginToolMatcher returns the regex string matching Gateway meta-tools in
 // OpenCode and Pi (including direct and plugin-namespaced forms).
 func PluginToolMatcher(slug string) string {
-	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(discover_tools|get_tool_schema|invoke_tool)$"
+	return "^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:" + SlugRegex(slug) + ")[-_]{1,2}(discover_tools|invoke_tool)$"
 }
 
 // PluginToolRegexLiteral returns the JS/TS regex literal matching Gateway

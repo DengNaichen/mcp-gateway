@@ -198,7 +198,7 @@ func (m *Manager) VerificationPrompt(id, endpoint string) string {
 	return fmt.Sprintf(
 		"Verify the %s (%s) official plugin connection at %s:\n"+
 			"1. Confirm the `%s` MCP server is connected and its plugin/skill instructions are loaded.\n"+
-			"2. Call `discover_tools` with `{\"intent\": \"list available gateway capabilities\", \"summary_only\": true}`.\n"+
+			"2. Call `discover_tools` with `{\"intent\": \"list available gateway capabilities\"}`.\n"+
 			"3. Report the discovered tool IDs and whether workspace scope signing succeeded, or stop and report any exact error (`scope_required`, auth, or connection failure).",
 		m.appName,
 		clientconfig.ClientDisplayName(id),

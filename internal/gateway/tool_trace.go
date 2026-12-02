@@ -21,10 +21,7 @@ func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.
 // Invocations keep only the stable audit code, as Invoke does.
 func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, started time.Time, evScope scope.EventScope, err error) {
 	kind := "discover"
-	switch name {
-	case "get_tool_schema":
-		kind = "schema"
-	case "invoke_tool":
+	if name == "invoke_tool" {
 		kind = "invoke"
 	}
 	actor := access.RequestActor(ctx, "")
