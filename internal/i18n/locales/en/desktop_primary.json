@@ -98,6 +98,7 @@
   "overview.banner.model_no_key": "No API key found for routing model %s",
   "overview.banner.model_unverified": "Routing model %s still needs a connectivity check",
   "overview.banner.no_model": "No routing model configured",
+  "overview.banner.await_client": "Waiting for the first client request",
   "overview.banner.no_tools": "No upstream tools are enabled yet",
   "overview.detail.bind_repo": "Bind this repository",
   "overview.detail.binding": "Binding…",

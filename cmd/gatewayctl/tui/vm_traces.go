@@ -365,7 +365,7 @@ func spanFill(row traceRow) string {
 }
 
 var spanLabels = map[string]string{
-	"routing.bm25":            "BM25 prefilter",
+	"routing.bm25":            "BM25F ranking",
 	"routing.select_services": "Select services",
 	"routing.score_tools":     "Score tools",
 	"routing.refine":          "Refine",

@@ -98,6 +98,7 @@
   "overview.banner.model_no_key": "路由模型 %s 未检测到 API Key",
   "overview.banner.model_unverified": "路由模型 %s 待完成连通性校验",
   "overview.banner.no_model": "尚未配置路由模型",
+  "overview.banner.await_client": "等待客户端首次请求",
   "overview.banner.no_tools": "尚未开放任何上游工具",
   "overview.detail.bind_repo": "绑定此仓库",
   "overview.detail.binding": "绑定中…",
