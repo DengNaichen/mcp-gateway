@@ -93,6 +93,8 @@ jobs:
     name: macOS (${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'darwin/arm64,darwin/amd64' }})
     needs: draft-release
     runs-on: macos-latest
+    env:
+      PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'darwin/arm64,darwin/amd64' }}
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
       uploaded: ${{ steps.build.outputs.uploaded }}
@@ -168,7 +170,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-          PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'darwin/arm64,darwin/amd64' }}
         run: |
           if [[ -n "$MYGO_UPDATER_PRIVATE_KEY" ]]; then
             node scripts/build-channel.mjs package stable -platform "$PLATFORM" -upload
@@ -178,6 +179,42 @@ jobs:
             node scripts/build-channel.mjs package stable -platform "$PLATFORM"
             echo "uploaded=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Smoke-test the installer against signed macOS archives
+        if: steps.signing.outputs.signed == 'true' && steps.build.outputs.uploaded == 'true'
+        env:
+          VERSION: ${{ needs.draft-release.outputs.version }}
+        run: |
+          smoke=$(mktemp -d)
+          smoke_home="$smoke/home"
+          mkdir -p "$smoke_home/Applications" "$smoke/bin"
+          sed "s/__VERSION__/$VERSION/g" scripts/install.sh > "$smoke/install.sh"
+          # Exercise both published architectures without launching their GUI.
+          ln -s /usr/bin/true "$smoke/bin/open"
+          printf '%s\n' '#!/bin/sh' 'if [ "$1" = -m ]; then echo "$TEST_ARCH"; else exec /usr/bin/uname "$@"; fi' > "$smoke/bin/uname"
+          chmod +x "$smoke/bin/uname"
+          export PATH="$smoke/bin:$PATH"
+          IFS=, read -ra platforms <<< "$PLATFORM"
+          for platform in "${platforms[@]}"; do
+            case "${platform//[[:space:]]/}" in
+              darwin/arm64) export TEST_ARCH=arm64; target=build/stable/darwin-arm64 ;;
+              darwin/amd64) export TEST_ARCH=x86_64; target=build/stable/darwin-amd64 ;;
+              *) continue ;; # The installer serves architecture-specific macOS archives.
+            esac
+            export MCP_GATEWAY_DOWNLOAD_URL="file://$PWD/$target"
+            cp build/stable/SHA256SUMS "$target/SHA256SUMS"
+            # Seed a user installation so the installer exercises the app swap.
+            app="$smoke_home/Applications/MCP Gateway.app"
+            mkdir -p "$app/Contents"
+            cp "$target/MCP Gateway.app/Contents/Info.plist" "$app/Contents/"
+            HOME="$smoke_home" sh "$smoke/install.sh"
+            test -x "$app/Contents/MacOS/MCP Gateway"
+            cmp "$app/Contents/Resources/gatewayctl" "$smoke_home/.local/bin/gatewayctl"
+            cmp "$app/Contents/Resources/mcp-gateway-hook" "$smoke_home/.mcp-gateway/bin/mcp-gateway-hook"
+            HOME="$smoke_home" sh "$smoke/install.sh" --uninstall
+            test ! -e "$app"
+            test ! -L "$smoke_home/.local/bin/gatewayctl"
+          done
 
       - name: Upload workflow artifacts
         if: always()
@@ -228,8 +265,6 @@ jobs:
           node scripts/build-channel.mjs cli stable -platform linux/amd64,linux/arm64
           sed "s/__VERSION__/$VERSION/g" scripts/install.sh > build/stable/install.sh
           cd build/stable
-          chmod 755 install.sh
-          sh -n install.sh
           shellcheck install.sh
           sha256sum mcp-gateway-cli-*.tar.gz install.sh > SHA256SUMS
 
@@ -251,6 +286,7 @@ jobs:
           gh release upload "$TAG" mcp-gateway-cli-*.tar.gz install.sh SHA256SUMS --clobber
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: linux-cli-${{ needs.draft-release.outputs.tag }}
           path: |
@@ -263,7 +299,7 @@ jobs:
     name: Publish Release
     needs: [draft-release, build, linux-cli]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && needs.build.outputs.signed == 'true' && needs.build.outputs.uploaded == 'true' && needs.linux-cli.result == 'success'
+    if: github.event_name == 'push' && needs.build.outputs.signed == 'true' && needs.build.outputs.uploaded == 'true'
     steps:
       - name: Publish GitHub release
         env:

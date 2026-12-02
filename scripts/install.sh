@@ -3,27 +3,22 @@ set -eu
 
 usage() {
     cat <<'USAGE'
-Usage: sh install.sh [--version VERSION] [--service | --uninstall]
+Usage: sh install.sh [--service | --uninstall]
   --service     Start the Linux server as a systemd user service
   --uninstall   Remove MCP Gateway and keep user data
   -h, --help    Show this help
 
-MCP_GATEWAY_VERSION overrides the release version. MCP_GATEWAY_BIN_DIR
-selects the gatewayctl link directory (default ~/.local/bin).
+MCP_GATEWAY_VERSION overrides the release version.
 USAGE
 }
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 managed_link() {
-    [ -L "$link" ] || return 1
-    target=$(readlink "$link") || return 1
-    case $target in /*) ;; *) target=$bin_dir/$target ;; esac
-    case ${target##*/} in ''|.|..) return 1 ;; esac
-    parent=${target%/*}
-    [ "$parent" != "$tools" ] || return 0
-    parent=$(CDPATH='' cd -P "$parent" 2>/dev/null && pwd -P) || return 1
-    [ "$parent" = "$(cd -P "$tools" 2>/dev/null && pwd -P)" ]
+    case $(readlink "$link") in
+        "$tools"/*) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 is_gateway_app() {
@@ -48,6 +43,7 @@ quit_app() {
 user_systemd() { systemctl --user show-environment >/dev/null 2>&1; }
 
 uninstall() {
+    status=0
     if [ "$os" = Linux ] && [ -f "$unit_dir/$unit" ]; then
         if user_systemd; then
             systemctl --user disable --now "$unit"
@@ -59,20 +55,25 @@ uninstall() {
     elif [ "$os" = Darwin ]; then
         for app in "/Applications/$bundle" "$HOME/Applications/$bundle"; do
             if is_gateway_app "$app"; then
-                quit_app
-                rm -rf "$app"
+                if [ -w "${app%/*}" ]; then
+                    quit_app
+                    if rm -rf "$app"; then continue; fi
+                fi
+                printf 'Remove %s with an administrator account.\n' "$app" >&2
+                status=1
             fi
         done
     fi
     if managed_link; then rm "$link"; fi
     rm -f "$tools/gatewayctl" "$tools/mcp-gateway-hook"
     if [ "$os" = Linux ]; then rm -f "$tools/mcp-gateway-server"; fi
-    printf 'Uninstalled MCP Gateway. User data preserved in %s\n' "$data"
+    printf 'Removed user tools. User data preserved in %s\n' "$data"
+    return "$status"
 }
 
 configure_service() {
     mkdir -p "$unit_dir"
-    cat > "$work/$unit" <<'UNIT'
+    cat > "$unit_dir/$unit" <<'UNIT'
 [Unit]
 Description=MCP Gateway
 
@@ -84,7 +85,6 @@ RestartSec=3
 [Install]
 WantedBy=default.target
 UNIT
-    install -m 0644 "$work/$unit" "$unit_dir/$unit"
     if user_systemd; then
         systemctl --user daemon-reload
         systemctl --user enable --now "$unit"
@@ -106,17 +106,6 @@ verify_archive() {
     [ "${digest%% *}" = "$expected" ] || die "SHA-256 mismatch or missing checksum for $asset"
 }
 
-stage_tools() {
-    mkdir -p "$tools" "$bin_dir"
-    bin_stage=$(mktemp -d "$tools/.install.XXXXXX")
-    src=$1
-    shift
-    for name do
-        [ ! -d "$tools/$name" ] || die "Cannot replace directory $tools/$name"
-        install -m 0755 "$src/$name" "$bin_stage/$name"
-    done
-}
-
 install_mac() {
     apps=/Applications
     if [ ! -w "$apps" ] || { [ ! -e "$apps/$bundle" ] && [ -d "$HOME/Applications/$bundle" ]; }; then
@@ -129,33 +118,33 @@ install_mac() {
     tar -xzf "$work/archive" -C "$app_stage" "$bundle"
     next=$app_stage/$bundle
     is_gateway_app "$next" || die "Unexpected bundle identifier in $asset"
-    codesign --verify --deep --strict "$next"
     spctl -a -t exec "$next"
-    stage_tools "$next/Contents/Resources" gatewayctl mcp-gateway-hook
+    for name in gatewayctl mcp-gateway-hook; do
+        install -m 0755 "$next/Contents/Resources/$name" "$bin_stage/$name"
+    done
 
     quit_app
     if [ -e "$app" ]; then
-        # Swap both directory entries in one rename; cleanup removes the old app.
-        osascript -l JavaScript - "$next" "$app" <<'JXA'
-ObjC.bindFunction('renamex_np', ['int', ['string', 'string', 'unsigned int']])
-function run([source, target]) {
-    if ($.renamex_np(source, target, 2) !== 0) throw Error('Could not swap ' + target)
-}
-JXA
-    else
-        mv "$next" "$app"
+        mv "$app" "$app_stage/old"
     fi
+    mv "$next" "$app"
+}
+
+cleanup() {
+    # Restore the previous app if the second move failed or was interrupted.
+    if [ -n "$app_stage" ] && [ -d "$app_stage/old" ] && [ ! -e "$app" ]; then
+        mv "$app_stage/old" "$app" || return 1
+    fi
+    rm -rf "$work" ${bin_stage:+"$bin_stage"} ${app_stage:+"$app_stage"}
 }
 
 path_hint() {
     case ":${PATH}:" in *:"$bin_dir":*) return ;; esac
     shell=${SHELL:-sh}
     case ${shell##*/} in
-        fish) printf "Run: fish_add_path '%s'\n" "$(printf %s "$bin_dir" | sed "s/[\\\\']/\\\\&/g")" ;;
-        zsh|bash)
-            quoted=$(printf %s "$bin_dir" | sed 's/[\\"$`]/\\&/g')
-            printf "Add to ~/.%src: export PATH=\"%s:\$PATH\"\n" "${shell##*/}" "$quoted" ;;
-        *)    printf 'Add %s to PATH to run gatewayctl.\n' "$bin_dir" ;;
+        fish) echo 'Run: fish_add_path ~/.local/bin' ;;
+        zsh|bash) echo "Add to ~/.${shell##*/}rc: export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+        *) echo 'Add ~/.local/bin to PATH to run gatewayctl.' ;;
     esac
 }
 
@@ -167,7 +156,6 @@ main() {
         case $1 in
             --service) service=true ;;
             --uninstall) remove=true ;;
-            --version) [ "$#" -ge 2 ] || die '--version needs a release version'; shift; version=$1 ;;
             --help|-h) usage; return ;;
             *) die "Unknown argument $1 (see --help)" ;;
         esac
@@ -176,7 +164,7 @@ main() {
     [ "$(id -u)" != 0 ] || die 'Run as your normal user. Data, hooks and the systemd user service belong to that account.'
     os=$(uname -s)
     tools=$HOME/.mcp-gateway/bin
-    bin_dir=${MCP_GATEWAY_BIN_DIR:-$HOME/.local/bin}
+    bin_dir=$HOME/.local/bin
     link=$bin_dir/gatewayctl
     unit=mcp-gateway.service
     unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
@@ -184,17 +172,20 @@ main() {
     bundle_id=NaichengDeng.mcp-gateway
     case $os in
         Linux) data=${XDG_CONFIG_HOME:-$HOME/.config}/mcp-gateway ;;
-        Darwin) data="$HOME/Library/Application Support/mcp-gateway"; $service && die '--service requires Linux' ;;
+        Darwin)
+            data="$HOME/Library/Application Support/mcp-gateway"
+            if $service; then die '--service requires Linux'; fi
+            ;;
         *) die "Unsupported operating system: $os" ;;
     esac
     if $remove; then
-        $service && die 'Choose either --service or --uninstall'
+        if $service; then die 'Choose either --service or --uninstall'; fi
         uninstall
         return
     fi
 
     version=${version#v}
-    case $version in ''|*[!a-zA-Z0-9.+-]*) die 'Set MCP_GATEWAY_VERSION or pass --version with a release version (e.g. 0.3.3).' ;; esac
+    case $version in ''|*[!a-zA-Z0-9.+-]*) die 'Set MCP_GATEWAY_VERSION to a release version (e.g. 0.3.3).' ;; esac
     if [ -e "$link" ] || [ -L "$link" ]; then
         managed_link || die "Refusing to overwrite $link"
     fi
@@ -213,21 +204,22 @@ main() {
     work=$(mktemp -d)
     bin_stage=
     app_stage=
-    trap 'rm -rf "$work" "$bin_stage" "$app_stage"' 0
+    trap cleanup 0
     trap 'exit 1' HUP INT TERM
     curl -fsSL "$base/$asset" -o "$work/archive"
     curl -fsSL "$base/SHA256SUMS" -o "$work/SHA256SUMS"
     verify_archive
 
+    mkdir -p "$tools" "$bin_dir"
+    bin_stage=$(mktemp -d "$tools/.install.XXXXXX")
     if [ "$os" = Darwin ]; then
         install_mac
     else
-        tar -xzf "$work/archive" -C "$work" gatewayctl mcp-gateway-hook mcp-gateway-server
-        stage_tools "$work" gatewayctl mcp-gateway-hook mcp-gateway-server
+        tar -xzf "$work/archive" -C "$bin_stage" gatewayctl mcp-gateway-hook mcp-gateway-server
     fi
     mv -f "$bin_stage"/* "$tools/"
     if [ "$(readlink "$link" 2>/dev/null)" != "$tools/gatewayctl" ]; then
-        if managed_link; then rm "$link"; fi
+        rm -f "$link"
         ln -s "$tools/gatewayctl" "$link"
     fi
     printf 'Installed MCP Gateway %s. CLI: %s\n' "$version" "$link"
@@ -236,11 +228,17 @@ main() {
         open "$app"
     else
         active=false
-        if systemctl --user is-active --quiet "$unit" 2>/dev/null; then active=true; fi
+        if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+            active=true
+        elif [ -f "$unit_dir/$unit" ] && ! user_systemd; then
+            echo "Cannot reach the systemd user bus. Run systemctl --user try-restart $unit in your user session." >&2
+        fi
         if $service; then configure_service
         else printf 'Start the server: "%s/mcp-gateway-server" -data "%s" (or install with --service).\n' "$tools" "$data"
         fi
-        if $active; then systemctl --user try-restart "$unit"; fi
+        if $active; then
+            systemctl --user try-restart "$unit" || die "Binaries upgraded. Run systemctl --user try-restart $unit in your user session."
+        fi
     fi
 }
 

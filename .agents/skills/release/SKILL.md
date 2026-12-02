@@ -44,7 +44,8 @@ gh release list -R DengNaichen/mcp-gateway --limit 10
 ```sh
 CGO_ENABLED=0 go test -count=1 ./...
 CGO_ENABLED=0 go test -ldflags='-X gatewaylab/internal/buildinfo.channel=stable' ./...
-node --test scripts/release-policy.test.mjs
+shellcheck scripts/install.sh
+node --test scripts/release-policy.test.mjs scripts/install.test.mjs
 python3 scripts/check-doc-links.py
 python3 scripts/check-foundation.py
 ```
@@ -73,10 +74,11 @@ gh run list -R DengNaichen/mcp-gateway --workflow release.yml --limit 3
 gh run watch <run-id> -R DengNaichen/mcp-gateway
 ```
 
-流水线包含三个 job：
+流水线包含四个 job：
 1. `draft-release`（`ubuntu-latest`）：核对 tag 与 `profiles.json` 版本一致，运行 `node scripts/release-policy.mjs`，创建 Draft Release（版本号含 `-` 时自动加 `--prerelease`）。
-2. `build`（`macos-latest`，默认 `darwin/arm64,darwin/amd64`）：运行 Go 测试；若配置全部签名/公证 Secrets（`MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_PASSWORD`）则导入临时 keychain 签名与公证，否则回退为 ad-hoc 未签名构建并保持 Draft；若配置 `MYGO_UPDATER_PRIVATE_KEY` 则传 `-upload` 生成并上传 `.dmg`、`.tar.gz`、`.delta`、`update-darwin-*.json`、`install.sh` 与 `SHA256SUMS`。
-3. `publish`（`ubuntu-latest`）：仅在 tag `push` 且 `signed == 'true' && uploaded == 'true'` 时执行，将 Draft Release 转为正式发布（`--draft=false`）。
+2. `build`（`macos-latest`，默认 `darwin/arm64,darwin/amd64`）：运行 Go 测试；若配置全部签名/公证 Secrets（`MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_PASSWORD`）则导入临时 keychain 签名与公证，否则回退为 ad-hoc 未签名构建并保持 Draft；配置 `MYGO_UPDATER_PRIVATE_KEY` 时，mygo 用 `-upload` 生成并上传更新归档、Ed25519 清单及校验和。签名且已上传时，使用临时 HOME 和本地归档实际运行该版本的安装脚本，验证应用替换、CLI、Hook 和卸载。
+3. `linux-cli`（`ubuntu-latest`）构建 amd64 和 arm64 的 Linux CLI 归档，并渲染统一的 `install.sh`。通过 ShellCheck 及本地归档安装、升级、卸载测试后，上传 Linux 归档，用统一安装脚本替换草稿中的 mygo 脚本，并合并两端产物的 `SHA256SUMS`。
+4. `publish`（`ubuntu-latest`）在 tag 推送、macOS 已签名并上传、`linux-cli` 成功后将草稿正式发布。
 
 若需对已存在的未发布 tag 手动补跑构建，可在 GitHub Actions 触发 `workflow_dispatch`（传入 `git_ref` 与可选 `platform`）；`workflow_dispatch` 不会自动运行 `publish`，构建完成后仍为 Draft，需人工核对产物后再发布。
 

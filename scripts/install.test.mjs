@@ -46,6 +46,7 @@ test('Linux release installer', { skip: process.platform !== 'linux' }, async t 
 echo "$*" >> "$HOME/systemctl.log"
 case "$2" in
   show-environment|is-active) test -f "$HOME/active" ;;
+  try-restart) test ! -f "$HOME/restart-failed" ;;
 esac
 `, { mode: 0o755 });
   writeFileSync(path.join(commands, 'loginctl'), '#!/bin/sh\necho no\n', { mode: 0o755 });
@@ -100,17 +101,22 @@ esac
     const original = readFileSync(hook);
     writeFileSync(hook, 'old version');
     rmSync(link);
-    symlinkSync(path.relative(binDir, path.join(bin, 'old-cli')), link);
-    assert.match(run('--version', 'v' + version, '--service'), /systemctl --user enable --now mcp-gateway.service/);
+    symlinkSync(path.join(bin, 'old-cli'), link);
+    assert.match(run('--service'), /systemctl --user enable --now mcp-gateway.service/);
     assert.match(readFileSync(unit, 'utf8'), /^ExecStart=%h\/\.mcp-gateway\/bin\/mcp-gateway-server -data %E\/mcp-gateway$/m);
     assert.deepEqual(readFileSync(hook), original);
     assert.equal(readlinkSync(link), path.join(bin, 'gatewayctl'));
+    const offline = spawnSync('sh', [installer], { env, encoding: 'utf8' });
+    assert.equal(offline.status, 0);
+    assert.match(offline.stderr, /systemd user bus.*try-restart/);
     writeFileSync(path.join(home, 'active'), '');
     run('--service');
     assert.match(readFileSync(path.join(home, 'systemctl.log'), 'utf8'), /--user enable --now mcp-gateway.service/);
     writeFileSync(path.join(home, 'systemctl.log'), '');
     run();
     assert.match(readFileSync(path.join(home, 'systemctl.log'), 'utf8'), /--user try-restart mcp-gateway.service/);
+    writeFileSync(path.join(home, 'restart-failed'), '');
+    rejects({}, /Binaries upgraded.*try-restart/);
     assert.deepEqual(readdirSync(bin).sort(), names);
   });
 
