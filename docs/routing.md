@@ -1,10 +1,10 @@
 # 工具路由策略
 
-默认启用方案 A：先按服务限定范围，大候选集用 BM25F 召回，再由 Decisions 逐工具判断并精选。策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
+默认启用方案 A：先按服务限定范围，大候选集用 BM25F 召回，再由 Decisions 逐工具判断并精选。策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端调用时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
 
 ## 1. 问题
 
-网关只向 Agent 暴露 `discover_tools`、`get_tool_schema`、`invoke_tool` 三个工具。`discover_tools` 收到一句自然语言意图，要从所有已启用的工具（目前 14 个服务、391 个只读工具）里挑出一小组真正需要的，返回它们的定义。挑选由 Decisions 模型完成：它不生成文本，只对给定输入回答一组问题，每题返回概率。
+网关只向 Agent 暴露 `discover_tools` 和 `invoke_tool` 两个 MCP 工具。`discover_tools` 收到一句自然语言意图，从所有已启用的工具（目前 14 个服务、391 个只读工具）里挑出一小组真正需要的，直接返回它们的完整定义与 `input_schema`。挑选由 Decisions 模型完成：它不生成文本，只对给定输入回答一组问题，每题返回概率。
 
 约束：
 

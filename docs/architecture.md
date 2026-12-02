@@ -1,12 +1,12 @@
 # 系统架构总览
 
-本文档描述 MCP Gateway 的运行时拓扑、包分层依赖、核心运行不变量与存储/渠道隔离模型。工具路由策略的实测原理与数据见 [tool-routing](routing.md)，控制面 HTTP API 契约见 [docs/api](api/README.md)。
+本文档描述 MCP Gateway 的运行时拓扑、包分层依赖、核心运行不变量与存储/渠道隔离模型。MCP 调用全链路时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，工具路由策略的实测原理与数据见 [tool-routing](routing.md)，控制面 HTTP API 契约见 [docs/api](api/README.md)。
 
 ---
 
 ## 1. 系统定位与三面拓扑（Overview & Runtime Planes）
 
-MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向 Agent 固定暴露三个 MCP 元工具——`discover_tools`、`get_tool_schema` 与 `invoke_tool`，在网关侧通过 Decisions 模型从已授权工具目录中按需筛选小集合工具，避免将全量上游 Schema 注入主模型上下文。
+MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向 Agent 固定暴露两个 MCP 元工具——`discover_tools` 与 `invoke_tool`，在网关侧通过 Decisions 模型从已授权工具目录中按需筛选小集合工具并直接返回完整 `input_schema`，避免将全量上游 Schema 注入主模型上下文。
 
 系统按职责划分为三个正交运行面：
 
@@ -110,7 +110,7 @@ flowchart TD
 
 ### 3.1 双重授权交集与工作区作用域（Dual Authorization & Workspace Scoping）
 
-网关在 `discover_tools`、`get_tool_schema`、`invoke_tool` 与 `/api/catalog` 等路径上对每个候选工具强制执行**双重授权交集**（`Gateway.authorizedTool`）：
+网关在 `discover_tools`、`invoke_tool`、`/api/tools/{id}/schema` 与 `/api/catalog` 等路径上对每个候选工具强制执行**双重授权交集**（`Gateway.authorizedTool`）：
 
 $$\text{Authorized}(t) = \text{Access.IdentityAllowsTool}(ctx, t, actor) \;\cap\; \text{Scope.AllowsTool}(ctx, t)$$
 
