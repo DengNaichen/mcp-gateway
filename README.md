@@ -62,7 +62,7 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 
 ## 调用追踪
 
-OpenTelemetry 记录网关的 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，以及实际执行的路由阶段和上游调用。关联的请求在桌面「调用追踪」中按回合显示为同一张瀑布图。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
+OpenTelemetry 记录网关的 `discover_tools` 和 `invoke_tool`（以及控制面 `/api/tools/{id}/schema`），连同实际执行的路由阶段和上游调用。关联的请求在桌面「调用追踪」中按回合显示为同一张瀑布图。调用数和首次成功执行耗时基于最近 100 条活动记录中可见的请求。请求详情保存在本地 SQLite 的活动日志中。
 
 插件 Hook 把宿主提供的会话、轮次和工具调用 ID 签入作用域凭证，网关只信任验签后的值。一个轮次指一条用户消息及回答它时的全部工具调用。各客户端的来源字段：
 
@@ -223,12 +223,12 @@ http://127.0.0.1:8789/mcp
 }
 ```
 
-网关固定暴露三个 MCP 工具：
+网关固定暴露两个 MCP 工具：
 
-- `discover_tools({intent, context?, actor?, summary_only?})`：根据当前任务返回小范围真实工具定义，由配置的模型从全部可用工具中选择。
-- `invoke_tool({tool_id, arguments, fields?, actor?})`：再次检查工具开关、真实身份权限及 JSON Schema，然后执行调用。
+- `discover_tools({intent, context?, services?})`：根据当前任务返回小范围真实工具定义（含完整 `input_schema`），由配置的模型从全部可用工具中选择。
+- `invoke_tool({tool_id, arguments, approval_id?})`：再次检查工具开关、真实身份权限及 JSON Schema，然后执行调用。
 
-- `get_tool_schema({tool_id, actor?})`：按权限获取单个工具完整 schema。`discover_tools` 传 `summary_only:true` 可先只拿摘要，降低上下文占用。
+控制面 CLI（`gatewayctl -summary search`、`gatewayctl schema`、`-fields`）仍通过 `/api/*` 提供摘要发现、单工具 Schema 查询与字段投影。
 
 给 Agent 的建议指引：需要外部能力时先描述当前任务调用 discover_tools，按返回的 input_schema 填参数，再用 invoke_tool 执行；任务变化时重新发现。工具定义作为发现结果返回，通过固定 invoke_tool 执行，不依赖客户端动态注入新工具。
 
@@ -501,7 +501,7 @@ internal/clientplugin 本机 6 大客户端官方插件生命周期管理（内�
 
 ## 原生桌面端：连接客户端与官方插件
 
-MyGo 桌面端侧栏「连接客户端」与 `./bin/dev/gatewayctl plugin` 共同管理 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 和 Antigravity 的官方插件安装与用户级 MCP 配置写入，并支持升级和撤回。客户端通过该入口发现 `discover_tools`、`get_tool_schema` 和 `invoke_tool`，并在启用官方插件后自动通过 `gateway-hook` 携带仓库作用域凭证。
+MyGo 桌面端侧栏「连接客户端」与 `./bin/dev/gatewayctl plugin` 共同管理 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 和 Antigravity 的官方插件安装与用户级 MCP 配置写入，并支持升级和撤回。客户端通过该入口发现 `discover_tools` 和 `invoke_tool`，并在启用官方插件后自动通过 `gateway-hook` 携带仓库作用域凭证。
 
 页面显示实际配置路径和文件状态。写入保留其他配置；同名冲突不会覆盖；撤回只移除本应用写入且未被外部修改的条目。配置后需重载客户端并保持 Gateway 运行，Pi 可使用 `/reload`。共享鉴权模式还需在客户端补充 Bearer Token。
 
