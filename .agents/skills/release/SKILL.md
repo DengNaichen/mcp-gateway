@@ -9,7 +9,7 @@ description: "管理 mcp-gateway 的版本升级、tag 打标、GitHub Actions �
 
 ## 共同版本源与发布规则
 
-- **共同版本与渠道定义**：[profiles.json](../../../internal/buildinfo/profiles.json) 定义 `version`、`stable`（`MCP Gateway` / `NaichengDeng.mcp-gateway` / 端口 `8788`）与 `dev`（`MCP Gateway Dev` / `NaichengDeng.mcp-gateway.dev` / 端口 `8789`），由 [mygo.config.ts](../../../mygo.config.ts) 与 `internal/buildinfo` 共用。
+- **共同版本与渠道定义**：[profiles.json](../../../internal/buildinfo/profiles.json) 定义 `version`、`pluginVersion`、`stable`（`MCP Gateway` / `NaichengDeng.mcp-gateway` / 端口 `8788`）与 `dev`（`MCP Gateway Dev` / `NaichengDeng.mcp-gateway.dev` / 端口 `8789`），由 [mygo.config.ts](../../../mygo.config.ts) 与 `internal/buildinfo` 共用。渠道隔离矩阵见 [architecture.md](../../../docs/design/architecture.md)。
 - **构建入口**：受控打包统一通过 [build-channel.mjs](../../../scripts/build-channel.mjs) 注入 `-ldflags` 固定编译期渠道与 Git revision；运行时设置 `GATEWAY_BUILD_CHANNEL` 不会改变应用身份。普通 `make dev` / `make package` 始终为 Dev 渠道且不含更新源、剥离签名与更新私钥环境变量。
 - **发布策略保护**（[release-policy.mjs](../../../scripts/release-policy.mjs)）：
   1. 版本号必须符合语义化版本（`X.Y.Z` 或 `X.Y.Z-prerelease`），且工作区干净。
@@ -105,3 +105,13 @@ make release
 node scripts/build-channel.mjs package stable -skip-dmg
 make package && python3 .agents/skills/desktop-dev/scripts/verify-build-channels.py
 ```
+
+## 独立插件发布（`plugin-vX.Y.Z`）
+
+客户端插件可脱离桌面 App 独立发版，使用 `plugin-vX.Y.Z` tag，由 [.github/workflows/plugin-release.yml](../../../.github/workflows/plugin-release.yml) 从已合入 `origin/main` 的提交构建：
+
+- **版本来源**：插件发布版本直接取自 tag（`X.Y.Z`）；[profiles.json](../../../internal/buildinfo/profiles.json) 的 `pluginVersion` 记录 App 随附的插件基线版本，`version` 记录 App 版本。
+- **签名产物与构建器**：工作流按 macOS 架构（`darwin-arm64`、`darwin-amd64`）和渠道（`stable`、`dev`）分别编译 `cmd/gateway-hook`，再通过 [cmd/gateway-plugin-release](../../../cmd/gateway-plugin-release/main.go) 生成签名清单 `plugin-<channel>-darwin-<arch>.json` 及对应的 `plugin-<channel>-darwin-<arch>-hook`。清单包含 6 个客户端的插件模板、版本、平台、渠道以及 Hook 的 SHA-256 和字节数。
+- **签名域与 Release 隔离**：签名复用 `MYGO_UPDATER_PRIVATE_KEY`（Ed25519），消息前缀使用专用插件签名域 `mcp-gateway/plugin-release/v1\n`（与桌面更新器归档摘要隔离）。发布时使用 `--latest=false` 保留独立 tag，不覆盖 GitHub 最新正式 App Release，桌面 App 更新器继续指向最新 App Release。
+- **后台检查与退避策略**：Gateway 启动后按上次成功检查时间决定是否拉取，此后每 6 小时检查一次；后台检查只获取并校验清单，不自动覆盖安装。网络错误按 15 分钟、1 小时、6 小时退避；若 GitHub 返回更长的重试等待时间，则采用服务端要求。用户可在桌面端「连接客户端」或运行 `gatewayctl plugin check` 立即检查。
+- **应用更新与收据追踪**：用户触发更新后，Gateway 校验 Hook 哈希与字节数，将清单和 Hook 缓存在版本目录，再由现有安装器写入本机 MCP 地址、Hook 参数与客户端配置。每个客户端的安装收据单独记录其实际使用的插件版本。Gateway 只更新自身管理的安装，宿主自行管理的插件由宿主更新。

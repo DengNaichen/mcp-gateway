@@ -5,7 +5,7 @@ description: "实验性（尚未完全跑通，谨慎使用）：管理 mcp-gate
 
 # Routing Eval（实验性 · 谨慎使用）
 
-> **⚠️ 状态提示：本流程尚未完全跑通，属于实验性工作流，请谨慎使用。**
+> **状态提示：本流程尚未完全跑通，属于实验性工作流，请谨慎使用。**
 >
 > 当前仓库缺少一键复现整套路由评测闭环的自动化环境/上游服务夹具，部分链路仍停留在手工实测阶段：
 > - **依赖外部真实环境与付费模型**：`cmd/routingeval` 需要指向已启动且已配置 Decisions 模型凭据的 Gateway 实例；每次跑全量评测会消耗数万至数十万 input token 并触发模型速率限制（如 Gemini Tier 1 的 `1,000,000 input tokens/min`）。
@@ -25,7 +25,7 @@ description: "实验性（尚未完全跑通，谨慎使用）：管理 mcp-gate
 ## 修改路由代码前必读基线
 
 改动 `internal/routing/`、`internal/gateway/routing_strategy.go`、`internal/gateway/decisions.go`、`internal/gateway/discovery.go` 前，先阅读：
-- 策略结论与三步流程：[docs/routing.md](../../../docs/routing.md)
+- 策略结论与三步流程：[docs/design/routing.md](../../../docs/design/routing.md)
 - 历史实验与踩坑记录：[evals/routing/NOTES.md](../../../evals/routing/NOTES.md)
 
 关键已验证约束（避免回退）：
@@ -67,16 +67,16 @@ go run ./cmd/routingeval -url http://127.0.0.1:8789 -cases evals/routing/vercel.
 go run ./cmd/routingeval -url http://127.0.0.1:8789 -cases evals/routing/multi.json
 ```
 
-若网关开启了访问鉴权，需在环境中提供 `GATEWAY_TOKEN`。
+`cmd/routingeval` 直接访问本机回环网关的 `/api/*` 接口，不需要认证令牌。
 
 ---
 
 ## 上下文 Token 测量（只读估算，不调用模型）
 
-通过 [measure-tool-context.py](../../../scripts/measure-tool-context.py) 统计当前注册表与 MCP `tools/list` 的 compact JSON token 估算（说明见 [tool-context-measurement.md](../../../docs/tool-context-measurement.md)）：
+通过 [measure-tool-context.py](../../../scripts/measure-tool-context.py) 统计当前注册表与 MCP `tools/list` 的 compact JSON token 估算（说明见 [tool-context-measurement.md](../../../evals/context/tool-context-measurement.md)）：
 
 ```sh
-uv run scripts/measure-tool-context.py --url http://127.0.0.1:8788 --output docs/tool-context-measurement.json
+uv run scripts/measure-tool-context.py --url http://127.0.0.1:8788 --output evals/context/tool-context-measurement.json
 ```
 
 Dev 渠道默认端口为 `8789`（次级 worktree 为 `8801–8899`），按实际运行实例传入 `--url` 与 `--db`。

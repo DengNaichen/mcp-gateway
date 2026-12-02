@@ -9,12 +9,7 @@ description: "管理 mcp-gateway 本地 Dev 桌面端的源码运行、macOS 本
 
 ## Dev 渠道与构建入口
 
-- **Dev 身份隔离**（定义见 [profiles.json](../../../internal/buildinfo/profiles.json) 与 [mygo.config.ts](../../../mygo.config.ts)）：
-  - 应用名：`MCP Gateway Dev`（橙色 DEV 角标图标 `icon-dev.png`）
-  - Bundle ID：`NaichengDeng.mcp-gateway.dev`
-  - 默认端口：`8789`；用户配置目录：`UserConfigDir/mcp-gateway-dev`
-  - 客户端 MCP server key：`mcp-gateway-dev`（写入记录 `~/.mcp-gateway-dev/client-config`）
-  - 签名与更新：ad-hoc 签名（`-`）、关闭自动更新、输出目录 `build/dev/`，可与正式版 `MCP Gateway`（Stable / `8788`）同时安装与运行。
+- **Dev 身份隔离**：Dev 与 Stable 的应用名、Bundle ID、默认端口（`8789` / `8788`）、配置目录与客户端 MCP key 隔离矩阵统一定义在 [profiles.json](../../../internal/buildinfo/profiles.json)、[mygo.config.ts](../../../mygo.config.ts) 与 [architecture.md](../../../docs/design/architecture.md)。Dev 构建使用 ad-hoc 签名（`-`）、关闭自动更新并输出至 `build/dev/`，可与正式版 `MCP Gateway` 同时安装运行。
 - **共享构建入口**：[build-channel.mjs](../../../scripts/build-channel.mjs) 留在根 `scripts/`（由 `Makefile`、`ci.yml`、`release.yml` 与 `worktree-runtime.mjs` 共用），负责注入 `-ldflags` 固化渠道和 Git revision，并在 Dev 渠道剥离签名与更新私钥环境变量。
 
 ## 本地运行（不打包）
@@ -78,7 +73,7 @@ make package
 python3 .agents/skills/desktop-dev/scripts/verify-desktop-theme.py
 ```
 
-脚本使用临时端口（`127.0.0.1:0`）、临时数据目录与 `GATEWAY_DESKTOP_CONTROL` socket 启动 `build/dev/*/MCP Gateway Dev.app`，依次切换 `light` / `dark` / `system` 主题并截取全部 10 个视图（`overview`、`services`、`market`、`catalog`、`repos`、`playground`、`traces`、`logs`、`settings`、`clients`）截图到 `/tmp/gateway-theme-*`，结束时自动退出所启动的进程。
+脚本使用临时端口（`127.0.0.1:0`）、临时数据目录与 `GATEWAY_DESKTOP_CONTROL` socket 启动 `build/dev/*/MCP Gateway Dev.app`，依次切换 `light` / `dark` / `system` 主题并遍历 9 个顶层导航页与 `services` 下的 `market` 视图（共 10 组截图：`overview`、`services`、`market`、`catalog`、`repos`、`playground`、`traces`、`logs`、`settings`、`clients`）输出到 `/tmp/gateway-theme-*`，结束时自动退出所启动的进程。
 
 矩阵视图可用隔离的仓库、默认授权及超长名称样例复验（不会修改用户配置）：
 
