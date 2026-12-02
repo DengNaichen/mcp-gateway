@@ -39,11 +39,7 @@ func (c *command) status() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	auth, err := c.client.AuthMe(c.ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := result{"endpoint": c.endpoint, "version": health.Version, "channel": health.Channel, "instance_id": health.InstanceID, "status": health.Status, "auth": auth, "model": nil, "servers": nil, "pending_approvals": nil}
+	out := result{"endpoint": c.endpoint, "version": health.Version, "channel": health.Channel, "instance_id": health.InstanceID, "status": health.Status, "model": nil, "servers": nil, "pending_approvals": nil}
 	settings, err := c.client.GetSettings(c.ctx)
 	if err == nil {
 		out["model"] = settings.Model
@@ -87,15 +83,12 @@ func (c *command) status() (any, error) {
 
 func (c *command) registry(a *action) (any, error) {
 	switch a.Name() {
-	case "status", "auth status", "server list":
+	case "status", "server list":
 		if err := a.parse(""); err != nil {
 			return nil, err
 		}
-		switch a.Name() {
-		case "status":
+		if a.Name() == "status" {
 			return c.status()
-		case "auth status":
-			return c.client.AuthMe(c.ctx)
 		}
 		servers, err := c.client.ListServers(c.ctx)
 		if err != nil {

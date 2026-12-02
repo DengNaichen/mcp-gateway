@@ -133,65 +133,22 @@ func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 	}
 }
 
-// A non-admin follower receives its own events and nothing else, also when the
-// cursor it follows with was advanced past other actors' events.
-func TestEventQueryAfterHonorsActorRestriction(t *testing.T) {
-	f := newActorFixture(t, true)
-	record := func(actor, title string) {
-		f.svcs.Activity.RecordAudit("invoke", actor, "success", title, time.Now(), activity.AuditMeta{ServiceID: "svc"}, nil)
-	}
-	titles := func(page apitypes.EventPage) []string {
-		out := []string{}
-		for _, e := range page.Items {
-			out = append(out, e.Title)
-		}
-		return out
-	}
-	record("watcher", "mine-1")
-	record("owner", "theirs-1")
-	page := queryEvents(t, f, observerTestToken, url.Values{"after": {"2000-01-01T00:00:00Z"}, "service_id": {"svc"}})
-	if got := titles(page); !slices.Equal(got, []string{"mine-1"}) {
-		t.Fatalf("restricted follow: %v", got)
-	}
-	record("owner", "theirs-2")
-	record("watcher", "mine-2")
-	record("owner", "theirs-3")
-	// actor is forced to the caller, whatever the query asks for.
-	page = queryEvents(t, f, observerTestToken, url.Values{"after": {page.NextCursor}, "service_id": {"svc"}, "actor": {"owner"}})
-	if got := titles(page); !slices.Equal(got, []string{"mine-2"}) {
-		t.Fatalf("restricted follow after other actors' events: %v", got)
-	}
-	if page = queryEvents(t, f, observerTestToken, url.Values{"after": {page.NextCursor}, "service_id": {"svc"}}); len(page.Items) != 0 {
-		t.Fatalf("restricted follow, drained: %v", titles(page))
-	}
-	all := queryEvents(t, f, adminTestToken, url.Values{"after": {"seq:0"}, "service_id": {"svc"}})
-	if got := titles(all); !slices.Equal(got, []string{"mine-1", "theirs-1", "theirs-2", "mine-2", "theirs-3"}) {
-		t.Fatalf("admin follow: %v", got)
-	}
-}
-
-func TestEventByIDReturnsDetailAndHonorsActorRestriction(t *testing.T) {
-	f := newActorFixture(t, true)
+func TestEventByIDReturnsDetail(t *testing.T) {
+	f := newActorFixture(t, false)
 	record := func(actor string) string {
 		f.svcs.Activity.RecordAudit("invoke", actor, "error", "Audit event", time.Now(), activity.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
 		return f.svcs.Activity.Recent()[0].ID
 	}
 	own, other := record("watcher"), record("owner")
 
-	got := decodeM1Response[apitypes.Event](t, f.call(t, "GET", "/api/events/"+own, adminTestToken, ""), 200)
+	got := decodeM1Response[apitypes.Event](t, f.call(t, "GET", "/api/events/"+own, "", ""), 200)
 	if got.ID != own || got.Actor != "watcher" || got.RuleID != "pol-1" || string(got.Detail) != `{"note":"full detail"}` {
 		t.Fatalf("event: %+v", got)
 	}
-	if mine := decodeM1Response[apitypes.Event](t, f.call(t, "GET", "/api/events/"+own, observerTestToken, ""), 200); mine.ID != own {
-		t.Fatalf("own event: %+v", mine)
+	if e := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/missing", "", ""), 404); e.Code != "event_not_found" {
+		t.Fatalf("GET missing: %+v", e)
 	}
-	for _, tc := range []struct{ id, token string }{{other, observerTestToken}, {"missing", observerTestToken}, {"missing", adminTestToken}} {
-		if e := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/"+tc.id, tc.token, ""), 404); e.Code != "event_not_found" {
-			t.Fatalf("GET %s: %+v", tc.id, e)
-		}
-	}
-	decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/"+own, "", ""), 401)
-	if ids := eventIDs(queryEvents(t, f, adminTestToken, url.Values{}).Items); !slices.Equal(ids, []string{other, own}) {
+	if ids := eventIDs(queryEvents(t, f, "", url.Values{}).Items); !slices.Equal(ids, []string{other, own}) {
 		t.Fatalf("reads recorded activity: %v", ids)
 	}
 }

@@ -129,7 +129,7 @@ func (c *command) manage(args []string) error {
 	var value any
 	var err error
 	switch group {
-	case "status", "auth", "server", "tool":
+	case "status", "server", "tool":
 		value, err = c.registry(a)
 	case "scope":
 		value, err = c.scope(a)

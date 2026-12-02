@@ -10,8 +10,8 @@ func TestEvaluate(t *testing.T) {
 	approve := Rule{ID: "app", Effect: EffectApprove, Enabled: true, RepoKey: "repo", ServiceID: "svc", Access: "ro", Actor: "group:ops"}
 	deny := Rule{ID: "block", Effect: EffectDeny, Enabled: true, RepoKey: "*", ServiceID: "*", Access: "rw", ToolIDs: []string{"svc.tool"}}
 	base := Input{
-		IdentityAllowed: true, SharedMode: true, PrincipalID: "owner", PrincipalGroups: []string{"ops"},
-		ScopeMode: ScopeEnforced, RepoID: "repo", BaselineRuleKey: "repo", ServiceID: "svc", ToolID: "svc.tool", ReadOnly: true,
+		IdentityAllowed: true,
+		ScopeMode:       ScopeEnforced, RepoID: "repo", BaselineRuleKey: "repo", ServiceID: "svc", ToolID: "svc.tool", ReadOnly: true,
 		BaselineGrants: []BaselineGrant{{ServerID: "svc", Access: "ro", ToolIDs: []string{"svc.tool"}}},
 	}
 	for _, tc := range []struct {
@@ -31,10 +31,8 @@ func TestEvaluate(t *testing.T) {
 		{"baseline excludes other services", func(in *Input) { in.ServiceID = "other" }, nil, EffectDeny, "scope:repo", "baseline"},
 		{"approval after granting baseline", nil, []Rule{approve}, EffectApprove, "policy:app", "approve"},
 		{"first rule of equal effect wins", nil, []Rule{approve, {ID: "app2", Effect: EffectApprove, Enabled: true, RepoKey: "*", ServiceID: "*", Access: "*"}}, EffectApprove, "policy:app", "approve"},
-		{"shared group selector must match", func(in *Input) { in.PrincipalGroups = []string{"ops-extra"} }, []Rule{approve}, EffectAllow, "scope:repo", "allow"},
-		{"shared principal selector matches", nil, []Rule{{ID: "owner", Effect: EffectDeny, Enabled: true, RepoKey: "*", ServiceID: "*", Access: "*", Actor: "owner"}}, EffectDeny, "policy:owner", "deny"},
-		{"local approval selector fails closed", func(in *Input) { in.SharedMode, in.PrincipalGroups = false, nil }, []Rule{approve}, EffectApprove, "policy:app", "approve"},
-		{"local deny selector fails closed", func(in *Input) { in.SharedMode, in.PrincipalID = false, "" }, []Rule{{ID: "local", Effect: EffectDeny, Enabled: true, RepoKey: "*", ServiceID: "*", Access: "*", Actor: "other"}}, EffectDeny, "policy:local", "deny"},
+		{"local approval selector fails closed", nil, []Rule{approve}, EffectApprove, "policy:app", "approve"},
+		{"local deny selector fails closed", nil, []Rule{{ID: "local", Effect: EffectDeny, Enabled: true, RepoKey: "*", ServiceID: "*", Access: "*", Actor: "other"}}, EffectDeny, "policy:local", "deny"},
 		{"disabled explicit rule ignored", nil, []Rule{{ID: "off", Effect: EffectDeny, RepoKey: "*", ServiceID: "*", Access: "*"}}, EffectAllow, "scope:repo", "allow"},
 		{"bypass skips empty baseline", func(in *Input) { in.ScopeMode, in.BaselineRuleKey, in.BaselineGrants = ScopeBypass, "", nil }, nil, EffectAllow, "default", "allow"},
 		{"compat unscoped approval still applies", func(in *Input) { in.ScopeMode, in.BaselineGrants = ScopeCompatUnscoped, nil }, []Rule{approve}, EffectApprove, "policy:app", "approve"},
@@ -93,8 +91,8 @@ func TestDenyAndUnscopedProperties(t *testing.T) {
 
 func BenchmarkEvaluate(b *testing.B) {
 	in := Input{
-		IdentityAllowed: true, SharedMode: true, PrincipalID: "owner", PrincipalGroups: []string{"developers"},
-		ScopeMode: ScopeEnforced, RepoID: "repo", BaselineRuleKey: "repo",
+		IdentityAllowed: true,
+		ScopeMode:       ScopeEnforced, RepoID: "repo", BaselineRuleKey: "repo",
 		BaselineGrants: []BaselineGrant{{ServerID: "svc", Access: "rw", ToolIDs: []string{"svc.edit"}}},
 		ServiceID:      "svc", ToolID: "svc.edit",
 	}

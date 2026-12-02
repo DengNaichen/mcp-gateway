@@ -145,24 +145,6 @@ func (m *Model) modelsDetail(w, h int) []string {
 		lines = append(lines, m.kv("Version", sanitizeLine(strings.Join(nonEmpty(h0.Version, h0.Channel), " · ")), w))
 		lines = append(lines, m.kv("Instance", sanitizeLine(h0.InstanceID), w))
 	}
-	me := m.data.me
-	mode := cmp(me.SecurityMode, m.data.access.SecurityMode)
-	lines = append(lines, m.kv("Security", sanitizeLine(cmp(mode, "—")), w))
-	ident := "local operator"
-	if me.Shared {
-		ident = cmp(me.Principal.ID, "not signed in")
-	}
-	admin := t.Success.Render("admin")
-	if !me.Admin {
-		admin = t.Warning.Render("not admin (approvals and management need the admin token)")
-	}
-	if !m.data.loaded[slotMe] {
-		admin = t.Faint.Render("checking")
-	}
-	lines = append(lines, m.kv("Identity", sanitizeLine(ident)+" · "+admin, w))
-	if me.LocalAdminRequired {
-		lines = append(lines, m.kv("Admin token", t.Muted.Render("required by this gateway"), w))
-	}
 	if p := m.data.persistent; p != nil {
 		storage := t.Success.Render("persistent (keychain)")
 		if !*p {

@@ -343,7 +343,6 @@ func waitForUI(t *testing.T, tester *ui.Tester, u *DesktopUI, cond func() bool) 
 func logsLedgerBootstrap() apitypes.Bootstrap {
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
 	return apitypes.Bootstrap{
-		Access: apitypes.AccessInfo{Actor: "developer", SecurityMode: apitypes.SecurityModeLocalGuardrail},
 		Registry: apitypes.Registry{Servers: []apitypes.Server{
 			{ID: "gh", Name: "gh CLI", Enabled: true},
 			{ID: "github", Name: "GitHub MCP", Enabled: true},

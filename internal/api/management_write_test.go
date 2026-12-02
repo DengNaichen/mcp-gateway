@@ -313,22 +313,11 @@ func TestControlledCLIToolsAllowOnlyEnablement(t *testing.T) {
 	}
 }
 
-func TestManagementWritesRequireAdmin(t *testing.T) {
-	f := newActorFixture(t, true)
-	for _, ep := range []struct{ method, path, body string }{
-		{"PATCH", "/api/servers/svc", `{"enabled":false}`},
-		{"PATCH", "/api/tools/svc.deploy", `{"enabled":false}`},
-		{"DELETE", "/api/tools/svc.deploy", ""},
-	} {
-		decodeM1Response[apitypes.Error](t, f.call(t, ep.method, ep.path, "", ep.body), 401)
-		decodeM1Response[apitypes.Error](t, f.call(t, ep.method, ep.path, observerTestToken, ep.body), 403)
-	}
-	if tool := decodeM1Response[apitypes.ToolList](t, f.call(t, "GET", "/api/tools?server_id=svc&enabled=true", adminTestToken, ""), 200); len(tool.Items) != 3 {
-		t.Fatalf("a non-admin write took effect: %+v", tool.Items)
-	}
-	decodeM1Response[apitypes.Tool](t, f.call(t, "PATCH", "/api/tools/svc.deploy", adminTestToken, `{"enabled":false}`), 200)
-	decodeM1Response[apitypes.Server](t, f.call(t, "PATCH", "/api/servers/svc", adminTestToken, `{"enabled":false}`), 200)
-	decodeM1Response[apitypes.Deleted](t, f.call(t, "DELETE", "/api/tools/svc.deploy", adminTestToken, ""), 200)
+func TestManagementWrites(t *testing.T) {
+	f := newActorFixture(t, false)
+	decodeM1Response[apitypes.Tool](t, f.call(t, "PATCH", "/api/tools/svc.deploy", "", `{"enabled":false}`), 200)
+	decodeM1Response[apitypes.Server](t, f.call(t, "PATCH", "/api/servers/svc", "", `{"enabled":false}`), 200)
+	decodeM1Response[apitypes.Deleted](t, f.call(t, "DELETE", "/api/tools/svc.deploy", "", ""), 200)
 }
 
 func TestModelProfileSaveFlags(t *testing.T) {

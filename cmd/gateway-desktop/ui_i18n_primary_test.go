@@ -20,7 +20,6 @@ func primaryI18nBootstrap(now time.Time) apitypes.Bootstrap {
 	return apitypes.Bootstrap{
 		MCPURL:        "http://127.0.0.1:8790/mcp",
 		KeyConfigured: true,
-		Access:        apitypes.AccessInfo{Actor: "developer"},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{
 				{
@@ -113,7 +112,7 @@ func newPrimaryI18nTester(t *testing.T) (*DesktopUI, *ui.Tester) {
 		case "/api/bootstrap":
 			_ = json.NewEncoder(w).Encode(boot)
 		case "/api/auth/me":
-			_ = json.NewEncoder(w).Encode(apitypes.AuthMe{Authenticated: true})
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		case "/api/market":
 			_ = json.NewEncoder(w).Encode(apitypes.MarketSearchResult{Items: []apitypes.MarketServer{
 				{

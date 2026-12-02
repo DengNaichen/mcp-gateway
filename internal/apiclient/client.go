@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"strconv"
 	"strings"
@@ -55,21 +54,6 @@ func IsUnauthorized(err error) bool {
 // Option configures a Client created by New.
 type Option func(*Client)
 
-// WithToken configures bearer token authentication for every /api request.
-func WithToken(token string) Option {
-	return func(c *Client) {
-		c.token = strings.TrimSpace(token)
-	}
-}
-
-// WithAdminToken configures local management authentication independently of
-// shared-mode bearer tokens and session cookies.
-func WithAdminToken(token string) Option {
-	return func(c *Client) {
-		c.adminToken = token
-	}
-}
-
 // WithTimeout overrides the underlying HTTP client timeout.
 func WithTimeout(d time.Duration) Option {
 	return func(c *Client) {
@@ -88,22 +72,17 @@ func WithHTTPClient(hc *http.Client) Option {
 	}
 }
 
-// Client is a strongly-typed HTTP client for the local or shared gateway control plane.
+// Client is a strongly-typed HTTP client for the local gateway control plane.
 type Client struct {
 	baseURL    string
 	httpClient *http.Client
-	token      string
-	adminToken string
 }
 
-// New creates a Client targeting baseURL with an in-memory cookie jar
-// so shared-mode /api/auth/login sessions persist across requests.
+// New creates a Client targeting baseURL.
 func New(baseURL string, opts ...Option) *Client {
-	jar, _ := cookiejar.New(nil)
 	c := &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		httpClient: &http.Client{
-			Jar:     jar,
 			Timeout: defaultTimeout,
 			Transport: &http.Transport{
 				Proxy: nil,
@@ -115,13 +94,6 @@ func New(baseURL string, opts ...Option) *Client {
 			opt(c)
 		}
 	}
-	if c.adminToken != "" {
-		// net/http forwards custom headers across redirects. Credentialed
-		// desktop requests target the gateway API directly.
-		hc := *c.httpClient
-		hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		c.httpClient = &hc
-	}
 	return c
 }
 
@@ -129,12 +101,6 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+"/api"+path, body)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
-	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
-	if c.adminToken != "" {
-		req.Header.Set("X-Gateway-Admin-Token", c.adminToken)
 	}
 	return req, nil
 }
@@ -263,22 +229,6 @@ func (c *Client) Health(ctx context.Context) (apitypes.Health, error) {
 	var out apitypes.Health
 	err := c.doJSON(ctx, http.MethodGet, "/health", nil, &out)
 	return out, err
-}
-
-func (c *Client) AuthMe(ctx context.Context) (apitypes.AuthMe, error) {
-	var out apitypes.AuthMe
-	err := c.doJSON(ctx, http.MethodGet, "/auth/me", nil, &out)
-	return out, err
-}
-
-func (c *Client) Login(ctx context.Context, token string) (apitypes.Principal, error) {
-	var resp apitypes.LoginResult
-	err := c.doJSON(ctx, http.MethodPost, "/auth/login", apitypes.LoginRequest{Token: token}, &resp)
-	return resp.Principal, err
-}
-
-func (c *Client) Logout(ctx context.Context) error {
-	return c.doJSON(ctx, http.MethodPost, "/auth/logout", struct{}{}, nil)
 }
 
 func (c *Client) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {

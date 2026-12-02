@@ -70,7 +70,6 @@ func opsI18nTestBootstrap() apitypes.Bootstrap {
 		{ID: "prof-1", BaseURL: "https://api.example.com/v1", Model: "test-model", MaxTools: 8, TimeoutSeconds: 30, Active: true, KeyConfigured: true},
 	}
 	boot.Setup = apitypes.SetupStatus{Sources: 1, EnabledTools: 2, ToolsReady: true, ModelConfigured: true, ModelReady: true}
-	boot.Access = apitypes.AccessInfo{Actor: "developer"}
 	boot.Scopes = apitypes.ScopeOverview{
 		Enforce: true,
 		Repositories: []apitypes.Repository{

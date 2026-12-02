@@ -20,9 +20,9 @@ import (
 	"gatewaylab/internal/scope"
 )
 
-func newApprovalFixture(t *testing.T, shared bool, localToken string) *actorFixture {
+func newApprovalFixture(t *testing.T, _ bool, _ string) *actorFixture {
 	t.Helper()
-	f := newActorFixtureWithOptions(t, shared, gateway.Options{LocalAdminToken: localToken})
+	f := newActorFixtureWithOptions(t, false, gateway.Options{})
 	tool := registry.Tool{ID: "svc.change", ServerID: "svc", Name: "change", Description: "Change status", Enabled: true, Actors: []string{"developer", "observer"},
 		Method: "POST", Path: "/change", InputSchema: objectSchema(map[string]any{"password": map[string]any{"type": "string"}, "value": map[string]any{"type": "string"}})}
 	if err := f.svcs.Registry.SaveTool(tool); err != nil {
@@ -97,7 +97,7 @@ func TestApprovalBindingsAndAudit(t *testing.T) {
 		t.Fatalf("bootstrap approvals: %+v", boot.Approvals)
 	}
 	a := decideLocal(t, f, id, "approve")
-	if a.Status != "approved" || a.DecidedBy != "local_admin" || a.Agent != "codex" || a.RequesterSession != "test-sid" || a.RuleID == "" {
+	if a.Status != "approved" || a.DecidedBy != "local" || a.Agent != "codex" || a.RequesterSession != "test-sid" || a.RuleID == "" {
 		t.Fatalf("wrong decision: %+v", a)
 	}
 	start, _ := time.Parse(time.RFC3339Nano, a.ApprovedAt)
@@ -217,80 +217,33 @@ func TestApprovalConcurrentSingleExecution(t *testing.T) {
 	}
 }
 
-func TestApprovalAdminBoundaries(t *testing.T) {
-	t.Run("shared", func(t *testing.T) {
-		f := newApprovalFixture(t, true, "")
-		request := func(token string) string {
-			return requireChallenge(t, f.call(t, "POST", "/api/invoke", token, changeBody), "approval_required")
-		}
-		own := request(adminTestToken)
-		requireApprovalError(t, f.call(t, "POST", "/api/approvals/"+own+"/approve", adminTestToken, "{}"), "self_approval_forbidden")
-		id := request(observerTestToken)
-		for _, method := range []string{"approve", "deny"} {
-			decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/approvals/"+id+"/"+method, observerTestToken, "{}"), 403)
-		}
-		decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals", observerTestToken, ""), 403)
-		a := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+id+"/approve", adminTestToken, "{}"), 200)
-		if a.DecidedBy != "owner" || a.Actor != "watcher" {
-			t.Fatalf("wrong identities: %+v", a)
-		}
-		decodeM1Response[apitypes.InvokeResult](t, f.call(t, "POST", "/api/invoke", observerTestToken, retryBody(id)), 200)
-	})
-	t.Run("local token required", func(t *testing.T) {
-		f := newApprovalFixture(t, false, adminTestToken)
-		id := requireChallenge(t, f.call(t, "POST", "/api/invoke", "", changeBody), "approval_required")
-		for _, token := range []string{"", "wrong-local-admin-token"} {
-			decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/approvals", token, ""), 403)
-			for _, action := range []string{"approve", "deny"} {
-				decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/approvals/"+id+"/"+action, token, "{}"), 403)
-			}
-			boot := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/bootstrap", token, ""), 403)
-			if boot.Error == "" {
-				t.Fatal("bootstrap rejection carries no message")
-			}
-		}
-		decideLocal(t, f, id, "deny")
-		requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "approval_invalid")
-	})
-	// A bearer local admin token is the same management credential as the
-	// X-Gateway-Admin-Token header on every approval surface.
-	t.Run("local bearer token", func(t *testing.T) {
-		f := newApprovalFixture(t, false, adminTestToken)
-		request := func(value string) string {
-			body := fmt.Sprintf(`{"tool_id":"svc.change","arguments":{"value":%q}}`, value)
-			return requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required")
-		}
-		approved, denied := request("approve"), request("deny")
-		listed := decodeM1Response[[]apitypes.Approval](t, f.call(t, "GET", "/api/approvals?status=pending", adminTestToken, ""), 200)
-		if len(listed) != 2 {
-			t.Fatalf("bearer admin listed %d approvals, want 2: %+v", len(listed), listed)
-		}
-		boot := decodeM1Response[apitypes.Bootstrap](t, f.call(t, "GET", "/api/bootstrap", adminTestToken, ""), 200)
-		if boot.PendingApprovals != 2 || len(boot.Approvals) != 2 {
-			t.Fatalf("bearer admin bootstrap hides approvals: pending=%d %+v", boot.PendingApprovals, boot.Approvals)
-		}
-		if got := decodeM1Response[apitypes.Approval](t, f.call(t, "GET", "/api/approvals/"+approved, adminTestToken, ""), 200); got.ID != approved || got.Status != "pending" {
-			t.Fatalf("bearer admin inspected %+v", got)
-		}
-		a := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+approved+"/approve", adminTestToken, `{"note":"ok"}`), 200)
-		if a.Status != "approved" || a.DecidedBy != "local_admin" || a.DecisionNote != "ok" {
-			t.Fatalf("wrong approval: %+v", a)
-		}
-		d := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+denied+"/deny", adminTestToken, `{}`), 200)
-		if d.Status != "denied" || d.DecidedBy != "local_admin" {
-			t.Fatalf("wrong denial: %+v", d)
-		}
-	})
-	t.Run("tokenless compatibility", func(t *testing.T) {
-		f := newApprovalFixture(t, false, "")
-		requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", changeBody), "approval_required_not_enabled")
-		for _, action := range []string{"approve", "deny"} {
-			decodeM1Response[apitypes.Error](t, localApprovalRequest(f, "POST", "/api/approvals/missing/"+action, "{}"), 403)
-		}
-		if f.developerCalls.Load() != 0 {
-			t.Fatal("tokenless invoke reached upstream")
-		}
-	})
+func TestApprovalLocalFlow(t *testing.T) {
+	f := newApprovalFixture(t, false, "")
+	request := func(value string) string {
+		body := fmt.Sprintf(`{"tool_id":"svc.change","arguments":{"value":%q}}`, value)
+		return requireChallenge(t, f.call(t, "POST", "/api/invoke", "", body), "approval_required")
+	}
+	approved, denied := request("approve"), request("deny")
+	listed := decodeM1Response[[]apitypes.Approval](t, f.call(t, "GET", "/api/approvals?status=pending", "", ""), 200)
+	if len(listed) != 2 {
+		t.Fatalf("listed %d approvals, want 2: %+v", len(listed), listed)
+	}
+	boot := decodeM1Response[apitypes.Bootstrap](t, f.call(t, "GET", "/api/bootstrap", "", ""), 200)
+	if boot.PendingApprovals != 2 || len(boot.Approvals) != 2 {
+		t.Fatalf("bootstrap hides approvals: pending=%d %+v", boot.PendingApprovals, boot.Approvals)
+	}
+	if got := decodeM1Response[apitypes.Approval](t, f.call(t, "GET", "/api/approvals/"+approved, "", ""), 200); got.ID != approved || got.Status != "pending" {
+		t.Fatalf("inspected %+v", got)
+	}
+	a := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+approved+"/approve", "", `{"note":"ok"}`), 200)
+	if a.Status != "approved" || a.DecidedBy != "local" || a.DecisionNote != "ok" {
+		t.Fatalf("wrong approval: %+v", a)
+	}
+	d := decodeM1Response[apitypes.Approval](t, f.call(t, "POST", "/api/approvals/"+denied+"/deny", "", `{}`), 200)
+	if d.Status != "denied" || d.DecidedBy != "local" {
+		t.Fatalf("wrong denial: %+v", d)
+	}
+	requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(denied)), "approval_invalid")
 }
 
 func TestApprovalPolicyTightened(t *testing.T) {

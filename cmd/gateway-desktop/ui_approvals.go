@@ -152,14 +152,12 @@ func approvalSourceLine(a apitypes.Approval) string {
 
 // approvalBlock explains why the current operator cannot decide an approval;
 // "" means the decision buttons are live.
-func approvalBlock(a apitypes.Approval, access apitypes.AccessInfo, now time.Time) string {
+func approvalBlock(a apitypes.Approval, now time.Time) string {
 	switch {
 	case a.Status != approvalStatusPending:
 		return i18n.T("approval.block-decided", a.Status)
 	case approvalExpired(a, now):
 		return i18n.T("approval.block-expired")
-	case access.Shared && a.Actor != "" && a.Actor == access.Actor:
-		return i18n.T("approval.block-self")
 	}
 	return ""
 }
@@ -351,8 +349,7 @@ func renderApprovalQueueRow(c *ui.Context, st *logsPageState, a apitypes.Approva
 }
 
 func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, a apitypes.Approval, now time.Time) {
-	access := u.State.Access
-	block := approvalBlock(a, access, now)
+	block := approvalBlock(a, now)
 	busy := st.approvals.deciding == a.ID
 
 	applyCardElevation(
@@ -410,15 +407,9 @@ func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, 
 			}
 		})
 
-		if access.Shared {
-			if block != "" {
-				ui.Text(c, block).FontSize(12.5).TextColor(SailInkMuted)
-			}
-		} else {
-			ui.Text(c, i18n.T("approval.local-mode-hint")).FontSize(12.5).TextColor(SailInkMuted)
-			if block != "" {
-				ui.Text(c, block).FontSize(12.5).TextColor(SailInkMuted)
-			}
+		ui.Text(c, i18n.T("approval.local-mode-hint")).FontSize(12.5).TextColor(SailInkMuted)
+		if block != "" {
+			ui.Text(c, block).FontSize(12.5).TextColor(SailInkMuted)
 		}
 
 		ui.Column(c).FillWidth().Gap(6).Children(func() {

@@ -72,8 +72,7 @@ func TestRegistryManagement(t *testing.T) {
 		input, want string
 		steps       []exchange
 	}{
-		{[]string{"status"}, "", `"unchecked": 1`, []exchange{get("/health", `{"version":"1"}`), get("/auth/me", `{"admin":true}`), get("/settings", `{"model":"router"}`), get("/servers", `{"items":[{"id":"s","enabled":true}]}`), get("/setup/status", `{"source_checks":{"s":{}}}`), get("/approvals?limit=500&status=pending", "[]")}},
-		{[]string{"auth", "status"}, "", `"local_admin_required": true`, []exchange{get("/auth/me", `{"local_admin_required":true}`)}},
+		{[]string{"status"}, "", `"unchecked": 1`, []exchange{get("/health", `{"version":"1"}`), get("/settings", `{"model":"router"}`), get("/servers", `{"items":[{"id":"s","enabled":true}]}`), get("/setup/status", `{"source_checks":{"s":{}}}`), get("/approvals?limit=500&status=pending", "[]")}},
 		{[]string{"-o", "table", "server", "list"}, "", "READY", []exchange{get("/servers", `{"items":[{"id":"ready","enabled":true}]}`), get("/setup/status", `{"source_checks":{"ready":{"status":"success"}}}`)}},
 		{[]string{"server", "disable", "s"}, "", "false", []exchange{send("PATCH", "/servers/s", `{"enabled":false}`, `{"id":"s","headers":{"Authorization":"secret-input"}}`)}},
 		{[]string{"server", "patch", "s", "--enabled", "false", "--name", "new"}, "", "new", []exchange{send("PATCH", "/servers/s", `{"enabled":false,"name":"new"}`, `{"name":"new"}`)}},
@@ -130,13 +129,13 @@ func TestUnauthorizedStatus(t *testing.T) {
 	deny := func(path string) exchange {
 		return exchange{method: "GET", path: path, reply: `{"error":"restricted"}`, status: 403}
 	}
-	out, _, err := runHTTP(t, t.Context(), []string{"status"}, "", get("/health", `{"version":"1.2.3"}`), get("/auth/me", "{}"), deny("/settings"), deny("/servers"), deny("/approvals?limit=500&status=pending"))
+	out, _, err := runHTTP(t, t.Context(), []string{"status"}, "", get("/health", `{"version":"1.2.3"}`), deny("/settings"), deny("/servers"), deny("/approvals?limit=500&status=pending"))
 	if err != nil || !strings.Contains(out, `"version": "1.2.3"`) || !strings.Contains(out, `"pending_approvals": null`) {
 		t.Fatalf("%s %v", out, err)
 	}
 }
 func TestManagementHelp(t *testing.T) {
-	for _, group := range []string{"", "auth", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance", "plugin"} {
+	for _, group := range []string{"", "server", "tool", "model", "scope", "policy", "skill", "approval", "events", "traces", "maintenance", "plugin"} {
 		args := []string{"--help"}
 		if group != "" {
 			args = append([]string{group}, args...)

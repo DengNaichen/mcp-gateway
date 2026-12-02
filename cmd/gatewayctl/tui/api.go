@@ -26,7 +26,6 @@ const (
 // package.
 type GatewayAPI interface {
 	Health(ctx context.Context) (apitypes.Health, error)
-	AuthMe(ctx context.Context) (apitypes.AuthMe, error)
 	Bootstrap(ctx context.Context) (apitypes.Bootstrap, error)
 	SetupStatus(ctx context.Context) (apitypes.SetupStatus, error)
 
@@ -114,9 +113,6 @@ func (b bounded) guard(err error) error {
 
 func (b bounded) Health(ctx context.Context) (apitypes.Health, error) {
 	return call(b, ctx, readTimeout, b.c.Health)
-}
-func (b bounded) AuthMe(ctx context.Context) (apitypes.AuthMe, error) {
-	return call(b, ctx, readTimeout, b.c.AuthMe)
 }
 func (b bounded) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
 	return call(b, ctx, readTimeout, b.c.Bootstrap)

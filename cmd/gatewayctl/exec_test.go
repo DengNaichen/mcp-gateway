@@ -47,7 +47,7 @@ func TestGatewayctlExecScopeAndApprovalExit(t *testing.T) {
 	var calls atomic.Int32
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.URL.Path != "/api/cli/exec" || r.Method != "POST" || r.Header.Get("Authorization") != "Bearer test-gateway-token" {
+		if r.URL.Path != "/api/cli/exec" || r.Method != "POST" {
 			t.Errorf("wrong exec request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(400)
 			return

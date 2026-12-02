@@ -112,9 +112,9 @@ flowchart TD
 
 网关在 `discover_tools`、`invoke_tool`、`/api/tools/{id}/schema` 与 `/api/catalog` 等路径上对每个候选工具强制执行**双重授权交集**（`Gateway.authorizedTool`）：
 
-$$\text{Authorized}(t) = \text{Access.IdentityAllowsTool}(ctx, t, actor) \;\cap\; \text{Scope.AllowsTool}(ctx, t)$$
+$$\text{Authorized}(t) = \text{Access.Allowed}(t, actor) \;\cap\; \text{Scope.AllowsTool}(ctx, t)$$
 
-- **Principal RBAC（[`internal/access`](../internal/access)）**：非 loopback 监听强制要求 `GATEWAY_AUTH_FILE`（示例见 [`examples/access.json`](../examples/access.json)）。认证后忽略请求参数/header 中的模拟 `actor`，严格校验主体的 `groups`、`servers`、`tools` 与 `allow_write`；**`admin` 也不绕过工具 ACL**，且非管理员禁止使用 `sim_scope` 模拟参数。
+- **本机访问边界（[`internal/access`](../internal/access)）**：网关仅监听本机回环地址，拒绝非回环 `Host` 请求；工具可见性按启用状态与 `actors` 过滤。
 - **Repository Scope（[`internal/scope`](../internal/scope) + [`internal/workspace`](../internal/workspace)）**：
   - 规则匹配采用**整条规则覆盖**的两层优先级：已绑定仓库 `R` 为 `R > *`；未绑定仓库直接匹配全局默认 `*`。每条授权指定 `ro`（仅允许 `read_only: true` 工具）或 `rw` 及可选 `tool_ids` 白名单。Hook 与审计日志仍保留客户端 `agent` 标识用于凭证校验与排查。
   - **`scope.key` 信任模型**：数据目录下的 `<data>/scope.key`（32 字节随机数，`0600` 权限）仅由网关进程与本机 `gateway-hook` 共享。`gateway-hook` 采集会话 `cwd`、绑定渠道与操作名（`op`）及规范化剥离保留字段后的请求体哈希（`args_hash`），以及可选的宿主会话、轮次和工具调用 ID（`sid`、`turn`、`call_id`，仅用于调用追踪归组，每项最长 256 字节），签发 `v1.<claims>.<hmac_sha256>`（`60s` TTL + 128-bit 随机 `jti`）。网关服务端通过 `workspace.Identify` 独立重算工作区锚点：Git 仓库严格匹配本地 `common_dir`，非 Git 目录匹配最长路径前缀 `root_paths`；**未绑定的 Git 仓库绝不回退继承父级非 Git `root_paths`**，`remote_hint` 仅作观测记录，永不作为授权依据。

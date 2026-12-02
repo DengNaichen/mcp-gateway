@@ -313,14 +313,12 @@ func (u *DesktopUI) renderRepos(c *ui.Context) {
 			u.OpenHookSnippetModal("claude")
 		}
 
-		if !state.Access.Shared {
-			addLbl := i18n.T("ops.add-local-repo")
-			if st.repoBusy {
-				addLbl = i18n.T("ops.adding")
-			}
-			if SailPrimaryButton(c.Key("repos-add-repo-btn"), addLbl).Disabled(st.repoBusy).Clicked() {
-				u.pickAndBindLocalRepo(st)
-			}
+		addLbl := i18n.T("ops.add-local-repo")
+		if st.repoBusy {
+			addLbl = i18n.T("ops.adding")
+		}
+		if SailPrimaryButton(c.Key("repos-add-repo-btn"), addLbl).Disabled(st.repoBusy).Clicked() {
+			u.pickAndBindLocalRepo(st)
 		}
 	})
 
@@ -454,10 +452,10 @@ func (u *DesktopUI) renderReposBoundRow(
 		}
 
 		repoPath := primaryRepoPath(repo)
-		if repoPath != "" && !state.Access.Shared {
+		if repoPath != "" {
 			u.renderRepoRevealButton(c, repo.ID, repo.Name, repoPath)
 		}
-		u.renderRepoMoreMenuButton(c, st, state.Access.Shared, repo, repoPath)
+		u.renderRepoMoreMenuButton(c, st, false, repo, repoPath)
 	})
 }
 
@@ -594,7 +592,7 @@ func (u *DesktopUI) renderRepoDetailHeaderCard(
 		repoPath := primaryRepoPath(repo)
 
 		SailCardTitle(c, repo.Name, repo.RemoteHint, func() {
-			if repoPath != "" && !state.Access.Shared {
+			if repoPath != "" {
 				if SailSmallButton(c.Key("detail-reveal-"+repo.ID), i18n.T("ops.reveal-in-finder-arrow")).Clicked() {
 					u.RunAsync(func() error { return revealClientConfig(repoPath) })
 				}
@@ -1000,15 +998,10 @@ func (u *DesktopUI) bindObservedRepo(st *reposPageState, obs apitypes.ObservedRe
 		Name:       name,
 		RemoteHint: obs.RemoteHint,
 	}
-	shared := u.State != nil && u.State.Access.Shared
 	if obs.GitCommonDir != "" {
 		in.GitCommonDirs = []string{obs.GitCommonDir}
 	} else if obs.Root != "" {
-		if !shared {
-			in.Path = obs.Root
-		} else {
-			in.RootPaths = []string{obs.Root}
-		}
+		in.Path = obs.Root
 	}
 
 	u.RunAsync(func() error {

@@ -102,26 +102,6 @@
         ],
         "type": "object"
       },
-      "AccessInfo": {
-        "additionalProperties": false,
-        "properties": {
-          "actor": {
-            "type": "string"
-          },
-          "security_mode": {
-            "type": "string"
-          },
-          "shared": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "actor",
-          "security_mode",
-          "shared"
-        ],
-        "type": "object"
-      },
       "Approval": {
         "additionalProperties": false,
         "properties": {
@@ -260,44 +240,9 @@
         "required": [],
         "type": "object"
       },
-      "AuthMe": {
-        "additionalProperties": false,
-        "properties": {
-          "admin": {
-            "type": "boolean"
-          },
-          "authenticated": {
-            "type": "boolean"
-          },
-          "local_admin_required": {
-            "type": "boolean"
-          },
-          "principal": {
-            "$ref": "#/components/schemas/Principal"
-          },
-          "security_mode": {
-            "type": "string"
-          },
-          "shared": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "admin",
-          "authenticated",
-          "local_admin_required",
-          "principal",
-          "security_mode",
-          "shared"
-        ],
-        "type": "object"
-      },
       "Bootstrap": {
         "additionalProperties": false,
         "properties": {
-          "access": {
-            "$ref": "#/components/schemas/AccessInfo"
-          },
           "approvals": {
             "items": {
               "$ref": "#/components/schemas/Approval"
@@ -372,7 +317,6 @@
           }
         },
         "required": [
-          "access",
           "approvals",
           "credentials_persistent",
           "events",
@@ -1341,30 +1285,6 @@
           "id",
           "protocol",
           "tool_id"
-        ],
-        "type": "object"
-      },
-      "LoginRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "token": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "type": "object"
-      },
-      "LoginResult": {
-        "additionalProperties": false,
-        "properties": {
-          "principal": {
-            "$ref": "#/components/schemas/Principal"
-          }
-        },
-        "required": [
-          "principal"
         ],
         "type": "object"
       },
@@ -2402,55 +2322,6 @@
         ],
         "type": "object"
       },
-      "Principal": {
-        "additionalProperties": false,
-        "properties": {
-          "admin": {
-            "type": "boolean"
-          },
-          "allow_write": {
-            "type": "boolean"
-          },
-          "groups": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "servers": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "tools": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "admin",
-          "allow_write",
-          "groups",
-          "id",
-          "servers"
-        ],
-        "type": "object"
-      },
       "PublicationReview": {
         "additionalProperties": false,
         "properties": {
@@ -3463,18 +3334,6 @@
         ],
         "type": "object"
       },
-      "SignedOut": {
-        "additionalProperties": false,
-        "properties": {
-          "signed_out": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "signed_out"
-        ],
-        "type": "object"
-      },
       "SimScope": {
         "additionalProperties": false,
         "properties": {
@@ -3834,26 +3693,10 @@
         "required": [],
         "type": "object"
       }
-    },
-    "securitySchemes": {
-      "bearerAuth": {
-        "scheme": "bearer",
-        "type": "http"
-      },
-      "localAdmin": {
-        "in": "header",
-        "name": "X-Gateway-Admin-Token",
-        "type": "apiKey"
-      },
-      "sessionCookie": {
-        "in": "cookie",
-        "name": "gateway_session",
-        "type": "apiKey"
-      }
     }
   },
   "info": {
-    "description": "The HTTP contract between the gateway backend and its control-plane clients (desktop app, web console). In local_guardrail mode the backend listens on loopback. Management routes require the local admin token when configured. In shared_boundary mode, protected routes require a bearer access token or the session cookie from /api/auth/login. Management routes require an admin principal. Every error response has the Error body.",
+    "description": "The HTTP contract between the local gateway backend and its control-plane clients (desktop app, CLI, TUI). The backend listens on loopback only and rejects non-loopback Host headers. Every error response has the Error body.",
     "title": "MCP Gateway control plane API",
     "version": "1"
   },
@@ -3861,7 +3704,7 @@
   "paths": {
     "/api/approvals": {
       "get": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
+        "description": "Local loopback management route.",
         "operationId": "get_approvals",
         "parameters": [
           {
@@ -3917,7 +3760,7 @@
     },
     "/api/approvals/{id}": {
       "get": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
+        "description": "Local loopback management route.",
         "operationId": "get_approvals_by_id",
         "parameters": [
           {
@@ -3959,7 +3802,7 @@
     },
     "/api/approvals/{id}/approve": {
       "post": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
+        "description": "Local loopback management route.",
         "operationId": "post_approvals_by_id_approve",
         "parameters": [
           {
@@ -4011,7 +3854,7 @@
     },
     "/api/approvals/{id}/deny": {
       "post": {
-        "description": "Approval management requires an admin principal in shared mode. Local mode requires a configured local admin token, sent as X-Gateway-Admin-Token or bearer; approvals stay unavailable when no token is configured.",
+        "description": "Local loopback management route.",
         "operationId": "post_approvals_by_id_deny",
         "parameters": [
           {
@@ -4061,133 +3904,9 @@
         ]
       }
     },
-    "/api/auth/login": {
-      "post": {
-        "operationId": "post_auth_login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [],
-        "summary": "Exchange an access token for a session cookie (shared mode)",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/api/auth/logout": {
-      "post": {
-        "description": "Open to any authenticated principal in shared mode and to loopback requests in local mode.",
-        "operationId": "post_auth_logout",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignedOut"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
-        "summary": "End the session",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/api/auth/me": {
-      "get": {
-        "description": "Open to any authenticated principal in shared mode and to loopback requests in local mode.",
-        "operationId": "get_auth_me",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthMe"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
-        "summary": "The caller's identity",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/api/bootstrap": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_bootstrap",
         "responses": {
           "200": {
@@ -4219,11 +3938,11 @@
     },
     "/api/catalog": {
       "get": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_catalog",
         "parameters": [
           {
-            "description": "Simulated identity in local mode; ignored when the caller is authenticated",
+            "description": "Simulated actor identity",
             "in": "query",
             "name": "actor",
             "schema": {
@@ -4231,7 +3950,7 @@
             }
           },
           {
-            "description": "Administrator simulation repository key. An explicitly empty value selects the full repository view.",
+            "description": "Simulated repository key. An explicitly empty value selects the full repository view.",
             "in": "query",
             "name": "sim_scope",
             "schema": {
@@ -4285,15 +4004,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Authorized services and tool summaries",
         "tags": [
           "catalog"
@@ -4302,11 +4012,11 @@
     },
     "/api/catalog/services": {
       "get": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_catalog_services",
         "parameters": [
           {
-            "description": "Simulated identity in local mode; ignored when the caller is authenticated",
+            "description": "Simulated actor identity",
             "in": "query",
             "name": "actor",
             "schema": {
@@ -4314,7 +4024,7 @@
             }
           },
           {
-            "description": "Administrator simulation repository key. An explicitly empty value selects the full repository view.",
+            "description": "Simulated repository key. An explicitly empty value selects the full repository view.",
             "in": "query",
             "name": "sim_scope",
             "schema": {
@@ -4368,15 +4078,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Authorized service summaries with a change-detection etag",
         "tags": [
           "catalog"
@@ -4385,7 +4086,7 @@
     },
     "/api/cli/exec": {
       "post": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "post_cli_exec",
         "parameters": [
           {
@@ -4447,15 +4148,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Invoke a controlled GitHub CLI tool",
         "tags": [
           "cli"
@@ -4464,7 +4156,7 @@
     },
     "/api/discover": {
       "post": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "post_discover",
         "parameters": [
           {
@@ -4523,15 +4215,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Route an intent to a small set of authorized tools",
         "tags": [
           "discover"
@@ -4540,7 +4223,7 @@
     },
     "/api/events": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_events",
         "responses": {
           "200": {
@@ -4578,11 +4261,11 @@
     },
     "/api/events/query": {
       "get": {
-        "description": "Shared mode requires an authenticated principal. Non-admin principals can query their own activity. Local mode requires the local admin token when configured.",
+        "description": "Local loopback management route.",
         "operationId": "get_events_query",
         "parameters": [
           {
-            "description": "Actor ID. Shared non-admin callers are restricted to their own ID",
+            "description": "Actor ID",
             "in": "query",
             "name": "actor",
             "schema": {
@@ -4732,7 +4415,7 @@
     },
     "/api/events/{id}": {
       "get": {
-        "description": "Shared mode requires an authenticated principal. Non-admin principals can query their own activity. Local mode requires the local admin token when configured.",
+        "description": "Local loopback management route.",
         "operationId": "get_events_by_id",
         "parameters": [
           {
@@ -4797,7 +4480,6 @@
             "description": "Error"
           }
         },
-        "security": [],
         "summary": "Liveness and instance identity",
         "tags": [
           "health"
@@ -4806,7 +4488,7 @@
     },
     "/api/invoke": {
       "post": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "post_invoke",
         "parameters": [
           {
@@ -4868,15 +4550,6 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Invoke a registered tool",
         "tags": [
           "invoke"
@@ -4885,7 +4558,7 @@
     },
     "/api/maintenance": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_maintenance",
         "responses": {
           "200": {
@@ -4917,7 +4590,7 @@
     },
     "/api/maintenance/runs/{id}": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_maintenance_runs_by_id",
         "parameters": [
           {
@@ -4959,7 +4632,7 @@
     },
     "/api/maintenance/runs/{id}/artifacts/{name}": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_maintenance_runs_by_id_artifacts_by_name",
         "parameters": [
           {
@@ -5009,7 +4682,7 @@
     },
     "/api/maintenance/runs/{id}/cancel": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_maintenance_runs_by_id_cancel",
         "parameters": [
           {
@@ -5051,7 +4724,7 @@
     },
     "/api/maintenance/runs/{id}/publish": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_maintenance_runs_by_id_publish",
         "parameters": [
           {
@@ -5093,7 +4766,7 @@
     },
     "/api/maintenance/runs/{id}/rollback": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_maintenance_runs_by_id_rollback",
         "parameters": [
           {
@@ -5135,7 +4808,7 @@
     },
     "/api/maintenance/sources": {
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_maintenance_sources",
         "requestBody": {
           "content": {
@@ -5177,7 +4850,7 @@
     },
     "/api/maintenance/sources/{id}/acceptance": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_maintenance_sources_by_id_acceptance",
         "parameters": [
           {
@@ -5217,7 +4890,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_maintenance_sources_by_id_acceptance",
         "parameters": [
           {
@@ -5269,7 +4942,7 @@
     },
     "/api/maintenance/sources/{id}/run": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_maintenance_sources_by_id_run",
         "parameters": [
           {
@@ -5380,7 +5053,6 @@
             "description": "Error"
           }
         },
-        "security": [],
         "summary": "Repository event webhook (authenticated by the provider signature)",
         "tags": [
           "maintenance"
@@ -5389,7 +5061,7 @@
     },
     "/api/market": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_market",
         "parameters": [
           {
@@ -5431,7 +5103,7 @@
     },
     "/api/market/icon": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_market_icon",
         "parameters": [
           {
@@ -5482,7 +5154,7 @@
     },
     "/api/market/install": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_market_install",
         "requestBody": {
           "content": {
@@ -5524,7 +5196,7 @@
     },
     "/api/model-profiles": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_model_profiles",
         "responses": {
           "200": {
@@ -5554,7 +5226,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_model_profiles",
         "requestBody": {
           "content": {
@@ -5596,7 +5268,7 @@
     },
     "/api/model-profiles/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_model_profiles_by_id",
         "parameters": [
           {
@@ -5638,7 +5310,7 @@
     },
     "/api/model-profiles/{id}/activate": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_model_profiles_by_id_activate",
         "parameters": [
           {
@@ -5680,7 +5352,7 @@
     },
     "/api/model/ping": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_model_ping",
         "requestBody": {
           "content": {
@@ -5722,7 +5394,7 @@
     },
     "/api/policies": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_policies",
         "responses": {
           "200": {
@@ -5754,7 +5426,7 @@
     },
     "/api/policies/evaluate": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_policies_evaluate",
         "requestBody": {
           "content": {
@@ -5796,7 +5468,7 @@
     },
     "/api/policies/rules": {
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_policies_rules",
         "requestBody": {
           "content": {
@@ -5838,7 +5510,7 @@
     },
     "/api/policies/rules/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_policies_rules_by_id",
         "parameters": [
           {
@@ -5880,7 +5552,7 @@
     },
     "/api/scopes": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_scopes",
         "responses": {
           "200": {
@@ -5912,7 +5584,7 @@
     },
     "/api/scopes/mode": {
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_scopes_mode",
         "requestBody": {
           "content": {
@@ -5954,7 +5626,7 @@
     },
     "/api/scopes/repositories": {
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_scopes_repositories",
         "requestBody": {
           "content": {
@@ -5996,7 +5668,7 @@
     },
     "/api/scopes/repositories/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_scopes_repositories_by_id",
         "parameters": [
           {
@@ -6038,7 +5710,7 @@
     },
     "/api/scopes/rules": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_scopes_rules",
         "parameters": [
           {
@@ -6078,7 +5750,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_scopes_rules",
         "requestBody": {
           "content": {
@@ -6120,7 +5792,7 @@
     },
     "/api/scopes/snippets": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_scopes_snippets",
         "parameters": [
           {
@@ -6162,7 +5834,7 @@
     },
     "/api/servers": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_servers",
         "responses": {
           "200": {
@@ -6192,7 +5864,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_servers",
         "requestBody": {
           "content": {
@@ -6234,7 +5906,7 @@
     },
     "/api/servers/openapi": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_servers_openapi",
         "requestBody": {
           "content": {
@@ -6276,7 +5948,7 @@
     },
     "/api/servers/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_servers_by_id",
         "parameters": [
           {
@@ -6316,7 +5988,7 @@
         ]
       },
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_servers_by_id",
         "parameters": [
           {
@@ -6356,7 +6028,7 @@
         ]
       },
       "patch": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "patch_servers_by_id",
         "parameters": [
           {
@@ -6408,7 +6080,7 @@
     },
     "/api/servers/{id}/credentials": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_servers_by_id_credentials",
         "parameters": [
           {
@@ -6448,7 +6120,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_servers_by_id_credentials",
         "parameters": [
           {
@@ -6500,7 +6172,7 @@
     },
     "/api/servers/{id}/oauth": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_servers_by_id_oauth",
         "parameters": [
           {
@@ -6542,7 +6214,7 @@
     },
     "/api/servers/{id}/oauth/complete": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_servers_by_id_oauth_complete",
         "parameters": [
           {
@@ -6594,7 +6266,7 @@
     },
     "/api/servers/{id}/oauth/start": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_servers_by_id_oauth_start",
         "parameters": [
           {
@@ -6646,7 +6318,7 @@
     },
     "/api/servers/{id}/sync": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_servers_by_id_sync",
         "parameters": [
           {
@@ -6688,7 +6360,7 @@
     },
     "/api/servers/{id}/tools": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_servers_by_id_tools",
         "parameters": [
           {
@@ -6728,7 +6400,7 @@
         ]
       },
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_servers_by_id_tools",
         "parameters": [
           {
@@ -6780,7 +6452,7 @@
     },
     "/api/settings": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_settings",
         "responses": {
           "200": {
@@ -6810,7 +6482,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_settings",
         "requestBody": {
           "content": {
@@ -6852,7 +6524,7 @@
     },
     "/api/setup/model": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_setup_model",
         "requestBody": {
           "content": {
@@ -6894,7 +6566,7 @@
     },
     "/api/setup/source": {
       "post": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "post_setup_source",
         "requestBody": {
           "content": {
@@ -6946,7 +6618,7 @@
     },
     "/api/setup/status": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_setup_status",
         "responses": {
           "200": {
@@ -6978,7 +6650,7 @@
     },
     "/api/skills": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_skills",
         "responses": {
           "200": {
@@ -7014,7 +6686,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_skills",
         "requestBody": {
           "content": {
@@ -7056,7 +6728,7 @@
     },
     "/api/skills/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_skills_by_id",
         "parameters": [
           {
@@ -7098,7 +6770,7 @@
     },
     "/api/tools": {
       "get": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "get_tools",
         "parameters": [
           {
@@ -7146,7 +6818,7 @@
         ]
       },
       "put": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "put_tools",
         "requestBody": {
           "content": {
@@ -7188,7 +6860,7 @@
     },
     "/api/tools/{id}": {
       "delete": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "delete_tools_by_id",
         "parameters": [
           {
@@ -7228,7 +6900,7 @@
         ]
       },
       "patch": {
-        "description": "Management route. Requires an admin principal in shared mode or the configured admin token (X-Gateway-Admin-Token or bearer) in local mode.",
+        "description": "Local loopback management route.",
         "operationId": "patch_tools_by_id",
         "parameters": [
           {
@@ -7280,7 +6952,7 @@
     },
     "/api/tools/{id}/schema": {
       "get": {
-        "description": "Invocation route. Shared mode requires an authenticated principal. When repository scope is enforced, callers need a signed scope token or an administrator's explicit sim_scope.",
+        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_tools_by_id_schema",
         "parameters": [
           {
@@ -7292,7 +6964,7 @@
             }
           },
           {
-            "description": "Simulated identity in local mode; ignored when the caller is authenticated",
+            "description": "Simulated actor identity",
             "in": "query",
             "name": "actor",
             "schema": {
@@ -7300,7 +6972,7 @@
             }
           },
           {
-            "description": "Administrator simulation repository key. An explicitly empty value selects the full repository view.",
+            "description": "Simulated repository key. An explicitly empty value selects the full repository view.",
             "in": "query",
             "name": "sim_scope",
             "schema": {
@@ -7346,31 +7018,11 @@
             "description": "Error"
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": []
-          },
-          {}
-        ],
         "summary": "Full definition of one authorized tool",
         "tags": [
           "tools"
         ]
       }
     }
-  },
-  "security": [
-    {
-      "bearerAuth": []
-    },
-    {
-      "sessionCookie": []
-    },
-    {
-      "localAdmin": []
-    }
-  ]
+  }
 }

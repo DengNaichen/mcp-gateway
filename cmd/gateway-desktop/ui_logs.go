@@ -1183,13 +1183,8 @@ func (u *DesktopUI) bindRepoFromLogScope(st *logsPageState, sc logsParsedScope) 
 	if in.RemoteHint == "" && sc.RemoteHint != "" {
 		in.RemoteHint = sc.RemoteHint
 	}
-	shared := u.State != nil && u.State.Access.Shared
 	if len(in.GitCommonDirs) == 0 && sc.Root != "" {
-		if shared {
-			in.RootPaths = []string{sc.Root}
-		} else {
-			in.Path = sc.Root
-		}
+		in.Path = sc.Root
 	}
 
 	u.RunAsync(func() error {

@@ -59,13 +59,16 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 	invoke := func(status int, code string) {
 		t.Helper()
 		out := f.call(t, "POST", "/api/invoke", "", `{"tool_id":"svc.develop","arguments":{}}`)
-		if status == 200 {
-			decodeM1Response[apitypes.InvokeResult](t, out, status)
+		if status == 200 || status == 202 {
+			res := decodeM1Response[apitypes.InvokeResult](t, out, status)
+			if status == 202 && (res.Status != code || res.Approval == nil || res.Approval.ApprovalID == "") {
+				t.Fatalf("invoke challenge = %+v, want %s", res, code)
+			}
 		} else if got := decodeM1Response[apitypes.Error](t, out, status); got.Code != code {
 			t.Fatalf("invoke error = %+v, want %s", got, code)
 		}
 	}
-	invoke(403, "approval_required_not_enabled")
+	invoke(202, "approval_required")
 	rule.Effect = "deny"
 	decodeM1Response[apitypes.PolicyRule](t, f.call(t, "PUT", "/api/policies/rules", "", string(mustJSON(t, rule))), 200)
 	denied := decodeM1Response[apitypes.Catalog](t, f.call(t, "GET", "/api/catalog", "", ""), 200)
@@ -82,7 +85,7 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 		t.Fatal("allowed invoke did not reach upstream")
 	}
 	for _, tc := range []struct{ effect, status, ruleID string }{
-		{"allow", "success", "default"}, {"deny", "error", "policy:" + rule.ID}, {"approve", "error", "policy:" + rule.ID},
+		{"allow", "success", "default"}, {"deny", "error", "policy:" + rule.ID}, {"approve", "pending", "policy:" + rule.ID},
 	} {
 		path := "/api/events/query?actor=developer&service_id=svc&protocol=http&q=DEVELOP&decision=" + tc.effect + "&status=" + tc.status
 		page := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", path, "", ""), 200)
@@ -90,88 +93,73 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 			t.Fatalf("%s query: %+v", tc.effect, page)
 		}
 		ev := page.Items[0]
-		if ev.Decision != tc.effect || ev.RuleID != tc.ruleID || ev.Action != "svc.develop" || ev.ApprovalID != "" || ev.SkillID != "" {
+		wantApproval := tc.effect == "approve"
+		if ev.Decision != tc.effect || ev.RuleID != tc.ruleID || ev.Action != "svc.develop" || (ev.ApprovalID != "") != wantApproval || ev.SkillID != "" {
 			t.Fatalf("structured audit: %+v", ev)
 		}
 	}
 }
 
 func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
-	t.Run("local admin token", func(t *testing.T) {
-		t.Setenv("GATEWAY_AUTH_FILE", "")
-		g, svcs, err := gateway.NewWithOptions(t.TempDir(), "http://localhost", gateway.Options{LocalAdminToken: adminTestToken})
+	t.Run("local query", func(t *testing.T) {
+		g, svcs, err := gateway.New(t.TempDir(), "http://localhost")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = g.Close() })
 		handler := Handler(g, svcs)
-		for _, token := range []string{"", "wrong", adminTestToken} {
-			req := httptest.NewRequest("GET", "http://localhost/api/events/query", nil)
-			req.Header.Set("X-Gateway-Admin-Token", token)
-			out := httptest.NewRecorder()
-			handler.ServeHTTP(out, req)
-			if token != adminTestToken {
-				decodeM1Response[apitypes.Error](t, out, 403)
-				continue
-			}
-			page := decodeM1Response[apitypes.EventPage](t, out, 200)
-			if page.Items == nil || len(page.Items) != 0 {
-				t.Fatalf("query with local token: %+v", page)
-			}
+		req := httptest.NewRequest("GET", "http://localhost/api/events/query", nil)
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		page := decodeM1Response[apitypes.EventPage](t, out, 200)
+		if page.Items == nil || len(page.Items) != 0 {
+			t.Fatalf("query: %+v", page)
 		}
 	})
 
-	t.Run("shared principals and page cursors", func(t *testing.T) {
-		f := newActorFixture(t, true)
+	t.Run("query filters and page cursors", func(t *testing.T) {
+		f := newActorFixture(t, false)
 		meta := activity.AuditMeta{RepoID: "repo", ServiceID: "svc", Protocol: "http", Action: "inspect-cases", Decision: "deny", RuleID: "policy:fixture"}
 		for _, actor := range []string{"watcher", "owner", "watcher"} {
 			f.svcs.Activity.RecordAudit("invoke", actor, "error", "Audit event", time.Now(), meta, map[string]string{"note": "detail-only"})
 		}
 		f.svcs.Activity.RecordAudit("invoke", "watcher", "error", "Audit event", time.Now(), activity.AuditMeta{RepoID: "elsewhere"}, nil)
 		base := "/api/events/query?repo_id=repo&service_id=svc&protocol=http&decision=deny&status=error&q=inspect"
-		decodeM1Response[apitypes.Error](t, f.call(t, "GET", base, "", ""), 401)
-		all := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", base, adminTestToken, ""), 200)
+		all := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", base, "", ""), 200)
 		if len(all.Items) != 3 || all.Items[1].Actor != "owner" {
-			t.Fatalf("admin page: %+v", all)
+			t.Fatalf("all page: %+v", all)
 		}
-		callerQuery := base + "&actor=owner&limit=1"
-		first := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", callerQuery, observerTestToken, ""), 200)
+		callerQuery := base + "&actor=watcher&limit=1"
+		first := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", callerQuery, "", ""), 200)
 		if !first.HasMore || first.NextCursor == "" || len(first.Items) != 1 || first.Items[0].ID != all.Items[0].ID {
-			t.Fatalf("first page with actor override: %+v", first)
+			t.Fatalf("first page: %+v", first)
 		}
 		follow := func(before string) apitypes.EventPage {
 			path := callerQuery + "&before=" + url.QueryEscape(before)
-			return decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", path, observerTestToken, ""), 200)
+			return decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", path, "", ""), 200)
 		}
 		last := follow(first.NextCursor)
 		if last.HasMore || last.NextCursor != "" || len(last.Items) != 1 || last.Items[0].ID != all.Items[2].ID {
-			t.Fatalf("last page with actor override: %+v", last)
+			t.Fatalf("last page: %+v", last)
 		}
 		byTime := follow(first.Items[0].Time.Format(time.RFC3339Nano))
 		if len(byTime.Items) != 1 || byTime.Items[0].ID != last.Items[0].ID {
 			t.Fatalf("legacy timestamp cursor: %+v", byTime)
 		}
-		excluded := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", "/api/events/query?q=detail-only", adminTestToken, ""), 200)
+		excluded := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", "/api/events/query?q=detail-only", "", ""), 200)
 		if len(excluded.Items) != 0 {
 			t.Fatalf("searched raw detail: %+v", excluded)
 		}
 		for _, query := range []string{"before=invalid", "limit=0", "limit=-1", "limit=invalid"} {
-			decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/query?"+query, adminTestToken, ""), 400)
-		}
-		decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events", observerTestToken, ""), 403)
-		for _, path := range []string{"/api/policies", "/api/policies/rules", "/api/policies/rules/rule", "/api/policies/evaluate"} {
-			method := map[string]string{
-				"/api/policies": "GET", "/api/policies/rules": "PUT", "/api/policies/rules/rule": "DELETE", "/api/policies/evaluate": "POST",
-			}[path]
-			decodeM1Response[apitypes.Error](t, f.call(t, method, path, observerTestToken, "{}"), 403)
+			decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/query?"+query, "", ""), 400)
 		}
 		for _, tc := range []struct{ body, trust, effect string }{
-			{`{"tool_id":"svc.develop"}`, "authenticated", "allow"},
+			{`{"tool_id":"svc.develop"}`, "declared", "allow"},
 			{`{"tool_id":"svc.develop","actor":"watcher"}`, "declared", "deny"},
 		} {
-			result := decodeM1Response[apitypes.PolicyEvaluateResult](t, f.call(t, "POST", "/api/policies/evaluate", adminTestToken, tc.body), 200)
+			result := decodeM1Response[apitypes.PolicyEvaluateResult](t, f.call(t, "POST", "/api/policies/evaluate", "", tc.body), 200)
 			if result.Trust != tc.trust || result.Effect != tc.effect {
-				t.Fatalf("shared dry run: %+v", result)
+				t.Fatalf("dry run: %+v", result)
 			}
 		}
 		if len(f.svcs.Activity.Recent()) != 4 {

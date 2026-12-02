@@ -10,7 +10,6 @@ package api
 // field cannot be dropped silently.
 
 import (
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
@@ -384,8 +383,6 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 		AgentLastRequest: mapPtr(s.AgentLastRequest, wireEvent),
 	}
 }
-
-func wirePrincipal(p access.Principal) apitypes.Principal { return apitypes.Principal(p) }
 
 func wireOAuthStart(result gateway.OAuthStartResult) apitypes.OAuthStartResponse {
 	return apitypes.OAuthStartResponse{

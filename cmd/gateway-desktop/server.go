@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,7 +43,6 @@ type gatewayRuntime struct {
 	UIURL      string
 	MCPURL     string
 	DataDir    string
-	AdminToken string `json:"-"`
 
 	shutdownOnce sync.Once
 	shutdownFn   func(context.Context) error
@@ -133,29 +130,7 @@ func probeGatewayHealth(ctx context.Context, baseURL, dataDir string) bool {
 	if payload.Status != "ok" || payload.Version != buildinfo.Current().Version || payload.Channel != buildinfo.Current().Channel || payload.Application != buildinfo.Current().Identifier || payload.InstanceID == "" || payload.DataIdentity != buildinfo.DataIdentity(dataDir) {
 		return false
 	}
-	// Also confirm /api/auth/me exists (200 in local mode or 401 Bearer in shared mode)
-	// so generic {"status":"ok","version":"..."} services are not misidentified.
-	authReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/api/auth/me", nil)
-	if err != nil {
-		return false
-	}
-	authResp, err := loopbackHTTPClient(1200 * time.Millisecond).Do(authReq)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = authResp.Body.Close() }()
-	if authResp.StatusCode == http.StatusUnauthorized {
-		return strings.Contains(authResp.Header.Get("WWW-Authenticate"), `realm="gateway"`)
-	}
-	if authResp.StatusCode != http.StatusOK {
-		return false
-	}
-	var authPayload map[string]any
-	if err := json.NewDecoder(authResp.Body).Decode(&authPayload); err != nil {
-		return false
-	}
-	_, hasShared := authPayload["shared"]
-	return hasShared
+	return true
 }
 
 func waitGatewayReady(ctx context.Context, baseURL, dataDir string) error {
@@ -214,13 +189,7 @@ func startOrAttachGateway(ctx context.Context, addr, dataDir string) (*gatewayRu
 		baseURL = strings.TrimRight(public, "/")
 	}
 
-	var random [32]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		_ = ln.Close()
-		return nil, nil, fmt.Errorf("generate local admin token: %w", err)
-	}
-	adminToken := hex.EncodeToString(random[:])
-	g, err := api.Open(dataDir, baseURL, api.Options{PersistCredentials: true, LocalAdminToken: adminToken})
+	g, err := api.Open(dataDir, baseURL, api.Options{PersistCredentials: true})
 	if err != nil {
 		_ = ln.Close()
 		return nil, nil, fmt.Errorf("initialize gateway: %w", err)
@@ -277,7 +246,6 @@ func startOrAttachGateway(ctx context.Context, addr, dataDir string) (*gatewayRu
 		UIURL:      uiURL,
 		MCPURL:     baseURL + "/mcp",
 		DataDir:    dataDir,
-		AdminToken: adminToken,
 		shutdownFn: shutdownFn,
 	}, nil, nil
 }

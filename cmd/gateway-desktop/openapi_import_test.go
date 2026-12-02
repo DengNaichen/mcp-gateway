@@ -47,28 +47,12 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	if err != nil || conflict != nil || attached.Mode != modeAttached {
 		t.Fatalf("attach: mode=%v conflict=%v err=%v", attached, conflict, err)
 	}
-	if len(owned.AdminToken) != 64 || attached.AdminToken != "" {
-		t.Fatal("only the owner should hold a 32-byte hex admin token")
-	}
 	specHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(desktopOpenAPIFixture))
 	}))
 	defer specHost.Close()
 
-	attachedClient := NewDesktopUI(attached).Client
-	if auth, err := attachedClient.AuthMe(ctx); err != nil || auth.Authenticated {
-		t.Fatalf("attached identity: authenticated=%v err=%v", auth.Authenticated, err)
-	}
-	_, err = attachedClient.Bootstrap(ctx)
-	var denied *apiclient.APIError
-	if !errors.As(err, &denied) || denied.Status != http.StatusForbidden {
-		t.Fatalf("attached client without credentials got management access: %v", err)
-	}
-
 	client := NewDesktopUI(owned).Client
-	if auth, err := client.AuthMe(ctx); err != nil || !auth.Authenticated {
-		t.Fatalf("owned desktop identity: authenticated=%v err=%v", auth.Authenticated, err)
-	}
 	server := func(id string) apitypes.Server {
 		return apitypes.Server{ID: id, Name: id, Kind: "http", Transport: "http", Endpoint: "https://status.example.com", Enabled: true}
 	}
@@ -105,6 +89,7 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	if err := client.SetScopeMode(ctx, true); err != nil {
 		t.Fatal(err)
 	}
+	var denied *apiclient.APIError
 	if _, err := client.ToolSchema(ctx, "pasted.get_status", ""); !errors.As(err, &denied) || denied.Code != "scope_required" {
 		t.Fatalf("schema request without an explicit scope: %v", err)
 	}

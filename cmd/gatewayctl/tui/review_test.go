@@ -181,21 +181,6 @@ func TestCredentialAndModelKeyErrorsShowNoEscapedValue(t *testing.T) {
 	assertNoSecret(t, hs, "sk%2Fkey")
 }
 
-func TestManagementTokenEchoedByTheGatewayIsNeverShown(t *testing.T) {
-	const token = "mgmt-T0KEN-9"
-	g := newFakeGateway(t)
-	g.override["GET /api/scopes"] = func(w http.ResponseWriter, r *http.Request) {
-		writeErr(w, 403, "token "+strings.ToLower(r.Header.Get("Authorization")), "")
-	}
-	hs := newHarness(t, g, harnessOpts{w: 100, h: 30, token: token})
-	hs.keys("4")
-	if v := stripANSI(hs.view()); !strings.Contains(v, "private input") {
-		t.Fatalf("scopes error not replaced:\n%s", v)
-	}
-	assertNoSecret(t, hs, strings.ToLower(token))
-	assertNoSecret(t, hs, token)
-}
-
 func TestSavedEndpointsAndArgumentsAreRedacted(t *testing.T) {
 	g := newFakeGateway(t)
 	g.set(func(g *fakeGateway) {

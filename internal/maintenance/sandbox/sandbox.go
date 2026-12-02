@@ -39,9 +39,6 @@ func LoadPolicy() (Policy, error) {
 	if p.Mode != "docker" && p.Mode != "local" {
 		return p, invalid("GATEWAY_EXECUTION_MODE 必须为 docker 或 local")
 	}
-	if p.Mode == "local" && os.Getenv("GATEWAY_AUTH_FILE") != "" {
-		return p, invalid("共享模式不允许 local 代码执行；请使用 Docker 隔离")
-	}
 	if p.Image == "" {
 		p.Image = DefaultImage
 	}

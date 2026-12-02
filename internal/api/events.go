@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/fault"
@@ -31,9 +30,6 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 			}
 			filter.Limit = limit
 		}
-		if p, ok := access.PrincipalFrom(r.Context()); ok && !p.Admin {
-			filter.Actor = p.ID
-		}
 		page, err := g.activity.Query(filter)
 		if errors.Is(err, activity.ErrInvalidQuery) {
 			fail(w, invalid("before 必须为 RFC3339Nano 时间戳或 time|id 游标；after 还可以是上一页返回的 next_cursor"))
@@ -50,11 +46,7 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/events/{id}", func(w http.ResponseWriter, r *http.Request) {
 		event, err := g.activity.Event(r.PathValue("id"))
-		// A non-admin principal reads only its own activity, as in the query;
-		// another actor's event looks absent.
-		p, restricted := access.PrincipalFrom(r.Context())
-		restricted = restricted && !p.Admin
-		if errors.Is(err, activity.ErrNotFound) || err == nil && restricted && event.Actor != p.ID {
+		if errors.Is(err, activity.ErrNotFound) {
 			err = fault.WithCode(fault.New(fault.NotFound, "事件不存在", nil), "event_not_found")
 		}
 		if err != nil {

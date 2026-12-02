@@ -105,14 +105,13 @@ type DesktopUI struct {
 
 // NewDesktopUI constructs a DesktopUI wired to the given gatewayRuntime.
 func NewDesktopUI(rt *gatewayRuntime) *DesktopUI {
-	var uiURL, adminToken string
+	var uiURL string
 	if rt != nil {
 		uiURL = rt.UIURL
-		adminToken = rt.AdminToken
 	}
 	d := &DesktopUI{
 		Runtime:      rt,
-		Client:       apiclient.New(uiURL, apiclient.WithAdminToken(adminToken)),
+		Client:       apiclient.New(uiURL),
 		ViewMode:     ViewOverview,
 		sessionState: sessionState{Loading: true},
 		scrollStates: make(map[ViewID]*ui.ScrollState),
@@ -434,46 +433,10 @@ func (u *DesktopUI) scrollState(view ViewID) *ui.ScrollState {
 }
 
 func (u *DesktopUI) submitLogin() {
-	token, ok := u.prepareLogin(u.Client != nil)
-	if !ok {
+	if _, ok := u.prepareLogin(u.Client != nil); !ok {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		_, err := u.Client.Login(ctx, token)
-		if err != nil {
-			u.updateUI(func() { u.failLogin(err) })
-			return
-		}
-		data, tel, creds, bootErr := u.fetchBootstrapSnapshot(ctx)
-		u.updateUI(func() {
-			u.LoggingIn = false
-			if bootErr != nil {
-				u.LoginError = bootErr.Error()
-				return
-			}
-			u.applyBootstrapSnapshot(data, tel, creds)
-		})
-	}()
-}
-
-func (u *DesktopUI) logout() {
-	if u.Client == nil {
-		return
-	}
-	u.RunAsync(func() error {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := u.Client.Logout(ctx); err != nil {
-			return err
-		}
-		u.updateUI(func() {
-			u.State = nil
-			u.NeedsLogin = true
-		})
-		return nil
-	})
+	u.Refresh()
 }
 
 // --- Root View ---
@@ -879,13 +842,6 @@ func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) 
 		})
 		if refreshBtn.Clicked() {
 			u.Refresh()
-		}
-
-		if state.Access.Shared {
-			ui.Text(c, state.Access.Actor).Font("monospace").FontSize(12).TextColor(SailInkMuted).SingleLine()
-			if SailSmallButton(c.Key("top-logout-btn"), i18n.T("app.topbar.logout")).Clicked() {
-				u.logout()
-			}
 		}
 	})
 }

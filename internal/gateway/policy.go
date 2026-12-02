@@ -47,13 +47,9 @@ func (g *Gateway) authorizeWithSkill(ctx context.Context, t registry.Tool, actor
 	if skillID == "" && scope.HasInternalBypass(ctx) {
 		return policy.Evaluate(policy.Input{InternalBypass: true}, nil)
 	}
-	principal, _ := access.PrincipalFrom(ctx)
 	resolved := g.scope.ExecutionScope(ctx)
 	in := policy.Input{
-		IdentityAllowed: g.access.IdentityAllowsTool(ctx, t, actor),
-		SharedMode:      g.access != nil,
-		PrincipalID:     principal.ID,
-		PrincipalGroups: principal.Groups,
+		IdentityAllowed: access.Allowed(t, actor),
 		ScopeMode:       policy.ScopeEnforced,
 		RepoID:          resolved.Event.RepoID,
 		BaselineRuleKey: resolved.Rule.RepoKey,
@@ -167,16 +163,6 @@ func (g *Gateway) DeletePolicyRule(id string) error {
 
 func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (PolicyEvalResult, error) {
 	trust := "declared"
-	if _, authenticated := access.PrincipalFrom(ctx); authenticated && req.Actor == "" {
-		trust = "authenticated"
-	}
-	if req.Actor != "" && g.access != nil {
-		var err error
-		ctx, err = g.access.WithDeclaredPrincipal(ctx, req.Actor)
-		if err != nil {
-			return PolicyEvalResult{}, err
-		}
-	}
 	if req.RepoID != "" {
 		resolved, err := g.scope.EvaluateSimulatedScope(scope.SimScope{RepoKey: req.RepoID})
 		if err != nil {

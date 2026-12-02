@@ -405,29 +405,15 @@ sqlite3 data/gateway.db 'SELECT time, kind, status, title FROM activity ORDER BY
 | PUT | /api/scopes/mode | 开关 `enforce` 仓库隔离拦截模式 |
 | PUT / DELETE | /api/scopes/repositories | 新增、更新或删除仓库锚点 |
 | PUT / DELETE | /api/scopes/rules | 新增、替换或删除仓库作用域规则（`repo_key`） |
-| POST | /api/auth/login | 管理令牌换取 HttpOnly 登录会话 |
-| POST | /api/auth/logout | 注销当前会话 |
-| GET | /api/auth/me | 当前身份 |
 | POST | /api/servers/openapi | 由服务端解析 OpenAPI 文档（内容或 URL），注册 HTTP 服务及其工具 |
 
-上表只列常用接口。完整契约（全部路由、请求/响应结构、错误格式、鉴权要求）见 [docs/api](docs/api/README.md) 下的 `openapi.json`，由契约测试守护。
+上表只列常用接口。完整契约（全部路由、请求/响应结构、错误格式）见 [docs/api](docs/api/README.md) 下的 `openapi.json`，由契约测试守护。
 
-## 安全模式与访问控制
+## 本机护栏与凭据脱敏
 
-默认仅监听 loopback，Developer / Observer 是本机模拟身份。内嵌桌面网关使用进程内管理令牌保护管理 API，无界面后端可通过 `GATEWAY_ADMIN_TOKEN` 启用同一机制。两种部署的信任边界见 [安全模型](docs/security-model.md)。
+网关仅监听本机回环地址（`localhost` / `127.0.0.1` / `::1`），并拒绝非回环 `Host` 请求头；通过仓库隔离（`ro` / `rw`）、静态策略（`deny` / `approve`）与审批队列保护工具调用。详见 [安全模型](docs/security-model.md)。
 
-非 loopback 监听必须配置 `GATEWAY_AUTH_FILE`。见 [访问配置示例](examples/access.json)。为每个主体配置 ID、groups、服务和工具范围、写权限、管理权限，并在 `token_env` 与令牌 SHA256 中选一种。令牌至少 24 字节，建议随机生成。
-
-```sh
-export GATEWAY_AUTH_FILE=/absolute/path/to/access.json
-# GATEWAY_ADMIN_TOKEN 和 GATEWAY_READER_TOKEN 由部署环境注入
-export GATEWAY_PUBLIC_URL=https://gateway.example.com
-./start.sh -addr 0.0.0.0:8788
-```
-
-在 HTTPS 反向代理后运行。管理 API 支持用管理员令牌调用 `/api/auth/login` 建立 8 小时 HttpOnly / SameSiteStrict 会话 Cookie。MCP / CLI 带 `Authorization: Bearer <token>`；CLI 可设置 `GATEWAY_TOKEN`。认证后忽略请求中的 actor，按主体 groups、servers、tools 和 allow_write 重新检查发现、schema 和执行；admin 也不绕过工具 ACL。管理 API 仅管理员可用。访问配置和令牌变更需要重启，会话随进程失效。
-
-服务 headers/env 只保存环境变量引用；stdio 子进程只继承最小运行环境和明确声明的 env。返回结果默认遮盖凭据字段、当前服务凭据值，还可设置 `redact_fields:["user.email","logs.customer_id"]` 与 `redact_emails:true`。脱敏先于字段投影。它不自动识别所有业务 PII；由服务负责人配置字段。调用日志不保存返回数据或请求参数。共享模式默认不信任开发服务器 Origin，确需跨来源调用管理 API 时显式设置 `GATEWAY_TRUSTED_ORIGINS`。
+服务 headers/env 只保存环境变量引用；stdio 子进程只继承最小运行环境和明确声明的 env。返回结果默认遮盖凭据字段、当前服务凭据值，还可设置 `redact_fields:["user.email","logs.customer_id"]` 与 `redact_emails:true`。脱敏先于字段投影。它不自动识别所有业务 PII；由服务负责人配置字段。调用日志不保存返回数据或请求参数。
 
 这是单机部署的最小共享认证层，尚未接入公司 SSO / OIDC、外部策略系统或多机任务调度。
 

@@ -47,13 +47,6 @@ fetch('https://example.com',{signal:AbortSignal.timeout(1500)}).then(()=>process
 		t.Fatalf("isolation: %s %v", out, err)
 	}
 }
-func TestSandboxPolicyRejectsSharedLocal(t *testing.T) {
-	t.Setenv("GATEWAY_EXECUTION_MODE", "local")
-	t.Setenv("GATEWAY_AUTH_FILE", "configured")
-	if _, err := LoadPolicy(); err == nil {
-		t.Fatal("shared mode permitted host execution")
-	}
-}
 
 func TestCallAdapterFileWithLookupUsesInjectedLookup(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {

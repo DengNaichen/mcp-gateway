@@ -26,8 +26,7 @@ func TestTUIRefusesPipesBeforeTouchingTheTerminal(t *testing.T) {
 	t.Cleanup(func() { tuiStreams = orig })
 
 	var stdout bytes.Buffer
-	// -token - would read stdin; the terminal check must come first.
-	err = runWithArgs([]string{"-url", "http://127.0.0.1:1", "-token", "-", "tui", "-theme", "dark"}, &stdout)
+	err = runWithArgs([]string{"-url", "http://127.0.0.1:1", "tui", "-theme", "dark"}, &stdout)
 	if !errors.Is(err, errNotTerminal) {
 		t.Fatalf("err = %v, want errNotTerminal", err)
 	}
@@ -56,23 +55,9 @@ func TestTUISubprocessExitsWithStatusOne(t *testing.T) {
 }
 
 func TestTUIFlagValidation(t *testing.T) {
-	// -url and -token are global flags; a subcommand -token never takes a raw secret.
-	for _, args := range [][]string{{"tui", "-theme", "neon"}, {"tui", "extra"}, {"tui", "-bogus"}, {"tui", "-token", "s3cret"}, {"tui", "-url", "http://127.0.0.1:1"}} {
+	for _, args := range [][]string{{"tui", "-theme", "neon"}, {"tui", "extra"}, {"tui", "-bogus"}, {"tui", "-url", "http://127.0.0.1:1"}} {
 		if err := runWithArgs(args, io.Discard); err == nil || errors.Is(err, errNotTerminal) {
 			t.Fatalf("%v: err = %v, want a usage error before the terminal check", args, err)
 		}
-	}
-}
-
-func TestTUIUsesManagementTokenDefaults(t *testing.T) {
-	t.Setenv("GATEWAY_TOKEN", "")
-	t.Setenv("GATEWAY_DEV_ADMIN_TOKEN", "")
-	t.Setenv("GATEWAY_ADMIN_TOKEN", "admin")
-	if got := defaultToken("tui"); got != "admin" {
-		t.Fatalf("defaultToken(tui) = %q, want the admin token", got)
-	}
-	t.Setenv("GATEWAY_TOKEN", "shared")
-	if got := defaultToken("tui"); got != "shared" {
-		t.Fatalf("defaultToken(tui) = %q, want GATEWAY_TOKEN first", got)
 	}
 }

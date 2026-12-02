@@ -86,7 +86,7 @@ func (g *server) observeMCPLifecycle(r *http.Request, agent string, input mcpRPC
 	if client == "" {
 		client = "MCP client"
 	}
-	g.activity.Record("agent", access.RequestActor(r.Context(), "developer"), "observed", input.Method, start, map[string]any{"client": client, "agent": agent, "method": input.Method})
+	g.activity.Record("agent", access.ActorName("developer"), "observed", input.Method, start, map[string]any{"client": client, "agent": agent, "method": input.Method})
 }
 
 // Observe only real requests arriving at the MCP endpoint. Browser status checks

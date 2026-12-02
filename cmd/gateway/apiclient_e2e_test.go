@@ -10,21 +10,15 @@ import (
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
 )
 
 // TestManagementClientAgainstRealBackend drives the management surface a CLI
-// uses through apiclient against the real backend, authenticated only by a
-// bearer local admin token. internal/api and internal/apiclient may not import
-// each other, so this is where their agreement on paths, bodies and response
-// types is checked end to end.
+// uses through apiclient against the real backend. internal/api and
+// internal/apiclient may not import each other, so this is where their
+// agreement on paths, bodies and response types is checked end to end.
 func TestManagementClientAgainstRealBackend(t *testing.T) {
-	const token = "e2e-local-admin-token"
-	t.Setenv("GATEWAY_AUTH_FILE", "")
 	t.Setenv("GATEWAY_CREDENTIAL_STORE", "memory")
 	t.Setenv("GATEWAY_EXECUTION_MODE", "")
-	t.Setenv(adminTokenEnv, token)
-	t.Setenv(buildinfo.EnvironmentKey(adminTokenEnv), token)
 	instance, err := openGateway(t.TempDir(), "http://localhost")
 	if err != nil {
 		t.Fatal(err)
@@ -33,8 +27,7 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 	srv := httptest.NewServer(instance.Handler())
 	t.Cleanup(srv.Close)
 	ctx := context.Background()
-	admin := apiclient.New(srv.URL, apiclient.WithToken(token))
-	anonymous := apiclient.New(srv.URL)
+	admin := apiclient.New(srv.URL)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -49,19 +42,10 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 		}
 	}
 
-	// Identity: health needs no credential; auth/me tells the two callers apart.
-	health, err := anonymous.Health(ctx)
+	health, err := admin.Health(ctx)
 	if err != nil || health.Status != "ok" || health.InstanceID == "" {
 		t.Fatalf("health: %+v %v", health, err)
 	}
-	if me, err := anonymous.AuthMe(ctx); err != nil || me.Admin || !me.LocalAdminRequired {
-		t.Fatalf("anonymous identity: %+v %v", me, err)
-	}
-	if me, err := admin.AuthMe(ctx); err != nil || !me.Admin || !me.Authenticated || !me.LocalAdminRequired {
-		t.Fatalf("admin identity: %+v %v", me, err)
-	}
-	_, err = anonymous.ListServers(ctx)
-	apiError(err, http.StatusForbidden, "")
 
 	// Servers: create, read, patch one field, and keep the saved credential.
 	source := apitypes.Server{ID: "api", Name: "API", Kind: "http", Endpoint: "http://127.0.0.1:1", Enabled: true,
@@ -137,7 +121,7 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 	_, err = admin.SavePolicyRule(ctx, apitypes.PolicyRule{Effect: "approve", Enabled: true, RepoKey: "*", ServiceID: "api", Access: "rw"})
 	must(err)
 	invoke := apitypes.InvokeRequest{ToolID: "api.write", Arguments: map[string]any{}, Actor: "developer"}
-	out, err := anonymous.InvokeWithOptions(ctx, invoke, apiclient.WithAgent("gatewayctl"))
+	out, err := admin.InvokeWithOptions(ctx, invoke, apiclient.WithAgent("gatewayctl"))
 	must(err)
 	challenge, pending := apiclient.PendingApproval(out)
 	if !pending || challenge.ApprovalID == "" || out.Status != "approval_required" {
@@ -173,7 +157,7 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 	if len(follow.Items) != 0 || follow.NextCursor == "" {
 		t.Fatalf("follow from the newest event: %+v", follow)
 	}
-	_, err = anonymous.InvokeWithOptions(ctx, apitypes.InvokeRequest{ToolID: "api.missing", Arguments: map[string]any{}})
+	_, err = admin.InvokeWithOptions(ctx, apitypes.InvokeRequest{ToolID: "api.missing", Arguments: map[string]any{}})
 	apiError(err, http.StatusNotFound, "")
 	follow, err = admin.QueryEvents(ctx, apitypes.EventFilter{After: follow.NextCursor})
 	must(err)

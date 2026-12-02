@@ -20,7 +20,7 @@ func (g *Gateway) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 }
 
 func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, catalog registry.Registry, record bool, opts routing.Options) (result DiscoverResult, retErr error) {
-	req.Actor = access.RequestActor(ctx, req.Actor)
+	req.Actor = access.ActorName(req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
 	var request *tooltrace.Request

@@ -4,29 +4,14 @@ import (
 	"net/http"
 	"strconv"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
 )
 
 func wireApproval(a gateway.Approval) apitypes.Approval { return apitypes.Approval(a) }
 
-func (g *server) approvalAdmin(r *http.Request) bool {
-	if g.access != nil {
-		p, ok := access.PrincipalFrom(r.Context())
-		return ok && p.Admin
-	}
-	// protectAccess already verified the local admin token, sent either as
-	// X-Gateway-Admin-Token or as a bearer token.
-	return g.localAdmin != nil && access.IsLocalAdmin(r.Context())
-}
-
 func (g *server) registerApprovals(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
-		if !g.approvalAdmin(r) {
-			fail(w, problem(403, "查看审批单需要管理身份", nil))
-			return
-		}
 		q := r.URL.Query()
 		limit := 100
 		if q.Has("limit") {
@@ -46,10 +31,6 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 		respond(w, 200, mapSlice(out, wireApproval))
 	})
 	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if !g.approvalAdmin(r) {
-			fail(w, problem(403, "查看审批单需要管理身份", nil))
-			return
-		}
 		out, err := g.gw.Approval(r.Context(), r.PathValue("id"))
 		if err != nil {
 			fail(w, err)
@@ -63,10 +44,6 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 }
 
 func (g *server) decideApproval(w http.ResponseWriter, r *http.Request, decision string) {
-	if !g.approvalAdmin(r) {
-		fail(w, problem(403, "审批需要管理身份", nil))
-		return
-	}
 	var in apitypes.ApprovalDecisionRequest
 	if err := decodeOptional(w, r, &in); err != nil {
 		fail(w, err)

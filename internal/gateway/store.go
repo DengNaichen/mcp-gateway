@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"runtime"
 	"sync"
@@ -49,8 +50,6 @@ type Gateway struct {
 	db                  *sql.DB
 	storage             *store.Store
 	upstream            *upstream.Service
-	access              *access.Policy
-	localAdmin          *access.LocalAdminAuth
 	execution           sandbox.Policy
 	routing             routing.Options
 	maintenance         *maintenance.Maintainer
@@ -61,8 +60,6 @@ type Gateway struct {
 type Options struct {
 	OpenBrowser        func(string) error
 	PersistCredentials bool
-	LocalAdminToken    string
-	LookupAccessToken  func(string) string
 	CredentialBackend  secrets.Backend
 }
 
@@ -74,9 +71,9 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	if err != nil {
 		return nil, Services{}, err
 	}
-	accessPolicy, err := access.LoadPolicy(baseURL, opts.LookupAccessToken)
-	if err != nil {
-		return nil, Services{}, err
+	u, err := url.Parse(baseURL)
+	if err != nil || !access.LoopbackHost(u.Hostname()) {
+		return nil, Services{}, invalid("仅支持本机回环地址监听")
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, Services{}, fmt.Errorf("create data directory: %w", err)
@@ -101,14 +98,10 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	g := &Gateway{
 		instanceID: uuid.NewString(),
 		execution:  execution,
-		access:     accessPolicy,
 		dir:        dir,
 		baseURL:    baseURL,
 		db:         db,
 		storage:    storage,
-	}
-	if accessPolicy == nil {
-		g.localAdmin = access.NewLocalAdminAuth(opts.LocalAdminToken)
 	}
 	g.credentials, err = openCredentialStore(dir, opts)
 	if err != nil {
@@ -133,8 +126,8 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	g.registry = registry.New(relocateDemoEndpoints(g.registry.Snapshot(), baseURL), store.Registry(db).Save)
 	g.scope, err = scope.New(scope.Options{
 		DB: db, Dir: dir, BaseURL: baseURL, Key: scopeKey,
-		Clock: time.Now, Shared: g.access != nil, Snapshot: g.registry.Snapshot,
-		AdminCaller: g.isAdminCaller,
+		Clock: time.Now, Snapshot: g.registry.Snapshot,
+		AdminCaller: func(context.Context) bool { return true },
 	})
 	if err != nil {
 		return nil, Services{}, err
@@ -220,14 +213,6 @@ func (g *Gateway) loadEvents() (err error) {
 }
 
 func invalid(message string) error { return fault.New(fault.Invalid, message, nil) }
-
-func (g *Gateway) isAdminCaller(ctx context.Context) bool {
-	if g.access == nil {
-		return g.localAdmin == nil || access.IsLocalAdmin(ctx)
-	}
-	p, ok := access.PrincipalFrom(ctx)
-	return ok && p.Admin
-}
 
 func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()) }
 

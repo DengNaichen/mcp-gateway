@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -18,29 +17,8 @@ import (
 	"gatewaylab/internal/buildinfo"
 )
 
-const adminTokenEnv = "GATEWAY_ADMIN_TOKEN"
-
 func openGateway(dataDir, baseURL string) (*api.Instance, error) {
-	channelKey := buildinfo.EnvironmentKey(adminTokenEnv)
-	adminTokens := map[string]string{
-		adminTokenEnv: os.Getenv(adminTokenEnv),
-		channelKey:    os.Getenv(channelKey),
-	}
-	for key := range adminTokens {
-		if err := os.Unsetenv(key); err != nil {
-			return nil, fmt.Errorf("clear %s from process environment: %w", key, err)
-		}
-	}
-	return api.Open(dataDir, baseURL, api.Options{
-		LocalAdminToken: cmp.Or(adminTokens[channelKey], adminTokens[adminTokenEnv]),
-		// Shared access files may reference either consumed value via token_env.
-		LookupAccessToken: func(key string) string {
-			if token, consumed := adminTokens[key]; consumed {
-				return token
-			}
-			return os.Getenv(key)
-		},
-	})
+	return api.Open(dataDir, baseURL, api.Options{})
 }
 
 func run() error {
@@ -58,8 +36,8 @@ func run() error {
 		return fmt.Errorf("invalid listen address: %w", err)
 	}
 	ip := net.ParseIP(host)
-	if host != "localhost" && (ip == nil || !ip.IsLoopback()) && os.Getenv("GATEWAY_AUTH_FILE") == "" {
-		return fmt.Errorf("non-loopback listener requires GATEWAY_AUTH_FILE")
+	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return fmt.Errorf("only loopback listen addresses are supported")
 	}
 	base := "http://" + *addr
 	if public := os.Getenv(buildinfo.EnvironmentKey("GATEWAY_PUBLIC_URL")); public != "" {

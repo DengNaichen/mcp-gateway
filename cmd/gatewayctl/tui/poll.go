@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )
 
@@ -35,8 +34,6 @@ func (m *Model) interval(s slot) time.Duration {
 	switch s {
 	case slotHealth:
 		return 5 * time.Second
-	case slotMe:
-		return time.Minute
 	case slotApprovals:
 		if v == viewAudit {
 			return 2 * time.Second
@@ -72,7 +69,7 @@ func (m *Model) interval(s slot) time.Duration {
 	return 0
 }
 
-var pollOrder = []slot{slotHealth, slotMe, slotApprovals, slotEvents, slotRegistry, slotBootstrap, slotSkills, slotScopes, slotModels}
+var pollOrder = []slot{slotHealth, slotApprovals, slotEvents, slotRegistry, slotBootstrap, slotSkills, slotScopes, slotModels}
 
 func viewSlots(v viewID) []slot {
 	switch v {
@@ -89,7 +86,7 @@ func viewSlots(v viewID) []slot {
 	case viewAudit:
 		return []slot{slotEvents, slotApprovals}
 	case viewModels:
-		return []slot{slotModels, slotMe}
+		return []slot{slotModels}
 	}
 	return nil
 }
@@ -120,7 +117,7 @@ func (m *Model) pollDue() tea.Cmd {
 // refreshAll loads every resource the console shows on its first screen and
 // those of the current view.
 func (m *Model) refreshAll() tea.Cmd {
-	slots := []slot{slotHealth, slotMe, slotBootstrap, slotRegistry, slotApprovals, slotEvents}
+	slots := []slot{slotHealth, slotBootstrap, slotRegistry, slotApprovals, slotEvents}
 	for _, s := range viewSlots(m.view) {
 		if !slices.Contains(slots, s) {
 			slots = append(slots, s)
@@ -211,8 +208,6 @@ func (m *Model) fetchSlot(s slot) tea.Cmd {
 	switch s {
 	case slotHealth:
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Health(ctx) })
-	case slotMe:
-		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.AuthMe(ctx) })
 	case slotBootstrap:
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Bootstrap(ctx) })
 	case slotRegistry:
@@ -337,9 +332,6 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 			return nil
 		}
 		m.errs[msg.slot] = msg.err
-		if apiclient.IsUnauthorized(msg.err) {
-			m.warning = "Unauthorized: pass -token or set GATEWAY_TOKEN to a management token"
-		}
 		if msg.slot == slotHealth {
 			// The gateway answered, so it is up even if health is odd.
 			m.conn.down = false
@@ -352,11 +344,9 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 	switch msg.slot {
 	case slotHealth:
 		return m.applyHealth(msg.val.(apitypes.Health))
-	case slotMe:
-		m.data.me = msg.val.(apitypes.AuthMe)
 	case slotBootstrap:
 		b := msg.val.(apitypes.Bootstrap)
-		m.data.pulse, m.data.access = b.Pulse, b.Access
+		m.data.pulse = b.Pulse
 		p := b.CredentialsPersistent
 		m.data.persistent = &p
 		if len(m.data.skills) == 0 {

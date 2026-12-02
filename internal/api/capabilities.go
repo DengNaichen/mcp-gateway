@@ -61,7 +61,7 @@ func (g *server) resolveReadScope(r *http.Request, op string) (context.Context, 
 	if err == nil && sim != nil {
 		event := scope.EventForContext(ctx)
 		if event.Status == "simulated" || event.Status == "bypass" {
-			g.activity.Record(op, access.RequestActor(ctx, query.Get("actor")), event.Status, r.PathValue("id"), started, map[string]any{"scope": event})
+			g.activity.Record(op, access.ActorName(query.Get("actor")), event.Status, r.PathValue("id"), started, map[string]any{"scope": event})
 		}
 	}
 	return ctx, err

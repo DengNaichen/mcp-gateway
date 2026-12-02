@@ -115,7 +115,6 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 	defer srv.Close()
 
 	boot := apitypes.Bootstrap{
-		Access: apitypes.AccessInfo{Actor: "developer", SecurityMode: apitypes.SecurityModeLocalGuardrail},
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{{ID: "gh", Name: "gh CLI", Enabled: true}, {ID: "demo", Name: "Demo", Enabled: true, Demo: true}},
 			Tools: []apitypes.Tool{
