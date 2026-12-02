@@ -5,12 +5,14 @@
     "name": "MCP Gateway",
     "identifier": "NaichengDeng.mcp-gateway",
     "slug": "mcp-gateway",
+    "cli": "gatewayctl",
     "port": 8788
   },
   "dev": {
     "name": "MCP Gateway Dev",
     "identifier": "NaichengDeng.mcp-gateway.dev",
     "slug": "mcp-gateway-dev",
+    "cli": "gatewayctl-dev",
     "port": 8789
   }
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/workspace"
 	pluginassets "gatewaylab/plugins"
@@ -65,7 +66,6 @@ func encodePrettyJSON(v any) []byte {
 type templateReplacement struct {
 	old string
 	new string
-	all bool
 }
 
 func renderTemplateAsset(rel string, replacements ...templateReplacement) ([]byte, error) {
@@ -74,25 +74,23 @@ func renderTemplateAsset(rel string, replacements ...templateReplacement) ([]byt
 		if !strings.Contains(src, rep.old) {
 			return nil, fmt.Errorf("plugin template %s missing placeholder %q", rel, rep.old)
 		}
-		if rep.all {
-			src = strings.ReplaceAll(src, rep.old, rep.new)
-		} else {
-			src = strings.Replace(src, rep.old, rep.new, 1)
-		}
+		src = strings.Replace(src, rep.old, rep.new, 1)
 	}
 	return []byte(src), nil
 }
 
 func (m *Manager) renderSkillMarkdown() ([]byte, error) {
-	if m.slug == "mcp-gateway" {
-		return mustReadAsset("mcp-gateway/skills/mcp-gateway/SKILL.md"), nil
+	skill, err := renderTemplateAsset("mcp-gateway/skills/mcp-gateway/SKILL.md",
+		templateReplacement{old: "name: mcp-gateway\n", new: "name: " + m.slug + "\n"})
+	if err != nil {
+		return nil, err
 	}
-	// Replace frontmatter skill name and CLI references cleanly for Dev isolation.
-	return renderTemplateAsset(
-		"mcp-gateway/skills/mcp-gateway/SKILL.md",
-		templateReplacement{old: "name: mcp-gateway\n", new: "name: " + m.slug + "\n"},
-		templateReplacement{old: "gatewayctl ", new: m.slug + "ctl ", all: true},
-	)
+	cli := buildinfo.Current().CLI
+	src := string(skill)
+	if cli != "gatewayctl" {
+		src = strings.ReplaceAll(src, "gatewayctl", cli)
+	}
+	return []byte(src + fmt.Sprintf("\nIf `%s` is missing from PATH, run `~/.%s/bin/%s`.\n", cli, m.slug, cli)), nil
 }
 
 // The checked-in hooks are also the install templates. Only the server name

@@ -22,6 +22,7 @@ type Profile struct {
 	Name       string `json:"name"`
 	Identifier string `json:"identifier"`
 	Slug       string `json:"slug"`
+	CLI        string `json:"cli"`
 	Port       int    `json:"port"`
 }
 type Identity struct {
