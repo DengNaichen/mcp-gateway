@@ -27,6 +27,8 @@ var trayIconPNG []byte
 type desktopApp struct {
 	addr       string
 	addrCustom bool
+	cliPath    string
+	loginPath  string
 	dataDir    string
 
 	appCtx    context.Context
@@ -199,6 +201,8 @@ func (d *desktopApp) showMainWindow() {
 		uiApp := d.ui
 		if rt != nil && uiApp == nil {
 			uiApp = NewDesktopUI(rt)
+			uiApp.settingsState().cliPath = d.cliPath
+			uiApp.settingsState().loginPath = d.loginPath
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {
 					d.refreshLocalizedMenus()
@@ -260,7 +264,8 @@ func (d *desktopApp) showMainWindow() {
 }
 
 func (d *desktopApp) startBackend() {
-	if err := clientplugin.SyncBundledTools(""); err != nil {
+	cliPath, err := clientplugin.SyncBundledTools("")
+	if err != nil {
 		slog.Warn("sync bundled tools", "error", err)
 	}
 	rt, conflict, err := startOrAttachGateway(d.appCtx, d.addr, d.dataDir)
@@ -289,6 +294,7 @@ func (d *desktopApp) startBackend() {
 
 	d.mu.Lock()
 	d.runtime = rt
+	d.cliPath = cliPath
 	d.mu.Unlock()
 
 	d.updateTrayReady(rt)
@@ -354,7 +360,7 @@ func parseDesktopFlags(rawArgs []string) (addr string, addrCustom bool, dataFlag
 }
 
 func run() error {
-	enrichProcessEnvironment()
+	loginPath := enrichProcessEnvironment()
 
 	addr, addrCustom, dataFlag, err := parseDesktopFlags(os.Args[1:])
 	if err != nil {
@@ -388,6 +394,7 @@ func run() error {
 	d := &desktopApp{
 		addr:       addr,
 		addrCustom: addrCustom,
+		loginPath:  loginPath,
 		dataDir:    dataDir,
 		appCtx:     appCtx,
 		appCancel:  appCancel,
