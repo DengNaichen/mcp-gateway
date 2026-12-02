@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"gatewaylab/internal/buildinfo"
+	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
 )
 
@@ -259,6 +260,9 @@ func (d *desktopApp) showMainWindow() {
 }
 
 func (d *desktopApp) startBackend() {
+	if err := clientplugin.SyncBundledTools(""); err != nil {
+		slog.Warn("sync bundled tools", "error", err)
+	}
 	rt, conflict, err := startOrAttachGateway(d.appCtx, d.addr, d.dataDir)
 	if conflict != nil {
 		res, dlgErr := mygo.Dialog.Message(mygo.MessageOptions{
