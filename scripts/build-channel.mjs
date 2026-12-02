@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkRelease } from './release-policy.mjs';
@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const profiles = JSON.parse(readFileSync(new URL('../internal/buildinfo/profiles.json', import.meta.url), 'utf8'));
 
 const [action = 'package', channel = 'dev', ...args] = process.argv.slice(2);
-if (!['dev', 'stable'].includes(channel) || !['package', 'run', 'binary'].includes(action)) throw Error('Usage: build-channel.mjs package|run|binary dev|stable [arguments]');
+if (!['dev', 'stable'].includes(channel) || !['package', 'run', 'binary', 'cli'].includes(action)) throw Error('Usage: build-channel.mjs package|run|binary|cli dev|stable [arguments]');
 const upload = args.some(arg => /^--?upload(?:=(?:1|t|true))?$/i.test(arg));
 if (channel === 'dev' && upload) throw Error('Dev builds cannot upload releases');
 if (upload) checkRelease();
@@ -28,8 +28,10 @@ function parsePlatforms(cliArgs) {
  return [`${process.platform === 'darwin' ? 'darwin' : process.platform}/${process.arch === 'x64' ? 'amd64' : process.arch}`];
 }
 
+const { slug, cli } = profiles[channel];
+const helpers = [['./cmd/gateway-hook', `${slug}-hook`], ['./cmd/gatewayctl', cli]];
+
 function buildBundledHelpers() {
- const { slug, cli } = profiles[channel];
  const targets = parsePlatforms(args);
  const builtDirs = [];
  for (const target of targets) {
@@ -40,8 +42,8 @@ function buildBundledHelpers() {
    const outDir = path.join(root, 'resources', `${osName}-${archName}`);
    mkdirSync(outDir, { recursive: true });
    const ext = osName === 'windows' ? '.exe' : '';
-   for (const [pkg, binName] of [['./cmd/gateway-hook', `${slug}-hook${ext}`], ['./cmd/gatewayctl', `${cli}${ext}`]]) {
-    const res = spawnSync('go', ['build', '-ldflags', ldflags, '-o', path.join(outDir, binName), pkg], {
+   for (const [pkg, binName] of helpers) {
+    const res = spawnSync('go', ['build', '-ldflags', ldflags, '-o', path.join(outDir, binName + ext), pkg], {
      cwd: root,
      env: { ...env, GOOS: osName, GOARCH: archName },
      stdio: 'inherit',
@@ -53,6 +55,36 @@ function buildBundledHelpers() {
   }
  }
  return builtDirs;
+}
+
+if (action === 'cli') {
+ const out = path.join(root, 'build', channel);
+ // bsdtar on macOS and GNU tar on Linux spell the owner overrides differently.
+ const owner = process.platform === 'darwin' ? ['--uid', '0', '--gid', '0'] : ['--owner=0', '--group=0'];
+ mkdirSync(out, { recursive: true });
+ for (const target of parsePlatforms(args)) {
+  if (!/^[a-z0-9]+\/[a-z0-9]+$/.test(target)) throw Error(`Invalid Go platform: ${target}`);
+  const [GOOS, GOARCH] = target.split('/');
+  const stage = mkdtempSync(path.join(out, '.cli-'));
+  try {
+   const names = [];
+   for (const [pkg, name] of [...helpers, ['./cmd/gateway', `${slug}-server`]]) {
+    const bin = path.join(stage, name);
+    execFileSync('go', ['build', '-trimpath', '-ldflags', `${ldflags} -s -w`, '-o', bin, pkg],
+     { cwd: root, env: { ...env, GOOS, GOARCH }, stdio: 'inherit' });
+    chmodSync(bin, 0o755);
+    utimesSync(bin, 0, 0);
+    names.push(name);
+   }
+   const archive = `${slug}-cli-${profiles.version}-${GOOS}-${GOARCH}.tar.gz`;
+   execFileSync('tar', ['--format=ustar', '--numeric-owner', ...owner, '-czf', archive, ...names],
+    { cwd: stage, stdio: 'inherit' });
+   renameSync(path.join(stage, archive), path.join(out, archive));
+  } finally {
+   rmSync(stage, { recursive: true, force: true });
+  }
+ }
+ process.exit(0);
 }
 
 let command;
