@@ -201,11 +201,69 @@ jobs:
             security delete-keychain "$NOTARY_KEYCHAIN" || true
           fi
 
-  publish:
-    name: Publish Release
+  linux-cli:
+    name: Linux CLI and installer
     needs: [draft-release, build]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && needs.build.outputs.signed == 'true' && needs.build.outputs.uploaded == 'true'
+    if: needs.build.outputs.uploaded == 'true' || github.event_name == 'workflow_dispatch'
+    env:
+      TAG: ${{ needs.draft-release.outputs.tag }}
+      VERSION: ${{ needs.draft-release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.draft-release.outputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Build Linux release and render installer
+        run: |
+          node scripts/build-channel.mjs cli stable -platform linux/amd64,linux/arm64
+          sed "s/__VERSION__/$VERSION/g" scripts/install.sh > build/stable/install.sh
+          cd build/stable
+          chmod 755 install.sh
+          sh -n install.sh
+          shellcheck install.sh
+          sha256sum mcp-gateway-cli-*.tar.gz install.sh > SHA256SUMS
+
+      - name: Install, upgrade and uninstall from local release assets
+        run: MCP_GATEWAY_DOWNLOAD_URL="file://$PWD/build/stable" node --test scripts/install.test.mjs
+
+      - name: Merge draft checksums and upload Linux release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_UPLOADED: ${{ needs.build.outputs.uploaded }}
+        run: |
+          node scripts/release-policy.mjs
+          cd build/stable
+          has_sums=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS")')
+          if [[ "$MACOS_UPLOADED" == true || "$has_sums" == true ]]; then
+            gh release download "$TAG" -p SHA256SUMS -O "$RUNNER_TEMP/draft.sums"
+            awk '$2 !~ /^\*?install\.sh$/ && $2 !~ /^\*?mcp-gateway-cli-/' "$RUNNER_TEMP/draft.sums" >> SHA256SUMS
+          fi
+          gh release upload "$TAG" mcp-gateway-cli-*.tar.gz install.sh SHA256SUMS --clobber
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-cli-${{ needs.draft-release.outputs.tag }}
+          path: |
+            build/stable/mcp-gateway-cli-*.tar.gz
+            build/stable/install.sh
+            build/stable/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    name: Publish Release
+    needs: [draft-release, build, linux-cli]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && needs.build.outputs.signed == 'true' && needs.build.outputs.uploaded == 'true' && needs.linux-cli.result == 'success'
     steps:
       - name: Publish GitHub release
         env:
