@@ -72,8 +72,8 @@ func TestMCPPresentationStripsControlPlaneFields(t *testing.T) {
 		Scope:        &scope.EventScope{Status: "verified", Agent: "codex", RepoID: "repo-1"},
 	}
 
-	full := decodeJSONMap(t, mcpDiscoverPresentation(discoverRes, false))
-	assertNoKeys(t, "discover_tools(full)", full, "id", "model", "summary", "message", "question", "servers", "eligible", "duration_ms", "prompt_tokens", "output_tokens", "scope")
+	full := decodeJSONMap(t, mcpDiscoverPresentation(discoverRes))
+	assertNoKeys(t, "discover_tools", full, "id", "model", "summary", "message", "question", "servers", "eligible", "duration_ms", "prompt_tokens", "output_tokens", "scope")
 	if full["status"] != "selected" {
 		t.Fatalf("unexpected status: %v", full["status"])
 	}
@@ -93,33 +93,17 @@ func TestMCPPresentationStripsControlPlaneFields(t *testing.T) {
 		t.Fatalf("missing example: %v", item)
 	}
 
-	summary := decodeJSONMap(t, mcpDiscoverPresentation(discoverRes, true))
-	summaryItem := summary["tools"].([]any)[0].(map[string]any)
-	assertNoKeys(t, "discover_tools(summary_only).tools[0]", summaryItem, "input_schema", "example", "output_schema", "http", "actors", "reason")
-	if summaryItem["tool_id"] != "sentry-prod.list_issues" || summaryItem["service"] != "sentry-prod" {
-		t.Fatalf("unexpected summary tool: %v", summaryItem)
-	}
-
 	needsCtx := decodeJSONMap(t, mcpDiscoverPresentation(gateway.DiscoverResult{
 		Status:   "needs_context",
 		Summary:  "Decisions 判断任务同时适用于多个服务",
 		Question: "请指定服务",
 		Tools:    []gateway.Selection{},
-	}, false))
+	}))
 	if needsCtx["status"] != "needs_context" || needsCtx["message"] != "Decisions 判断任务同时适用于多个服务" || needsCtx["question"] != "请指定服务" {
 		t.Fatalf("unexpected needs_context payload: %v", needsCtx)
 	}
 	if _, ok := needsCtx["tools"].([]any); !ok {
 		t.Fatalf("tools must encode as JSON array, got %T", needsCtx["tools"])
-	}
-
-	schema := decodeJSONMap(t, mcpToolSchemaPresentation(gateway.ToolSchema{Tool: tool, NeedsApproval: false}))
-	assertNoKeys(t, "get_tool_schema", schema, "id", "server_id", "name", "tags", "enabled", "actors", "method", "path", "adapter", "revision", "http", "output_schema", "needs_approval")
-	if schema["tool_id"] != "sentry-prod.list_issues" || schema["service"] != "sentry-prod" || schema["read_only"] != true {
-		t.Fatalf("unexpected schema view: %v", schema)
-	}
-	if _, ok := schema["input_schema"].(map[string]any); !ok {
-		t.Fatalf("missing input_schema in get_tool_schema: %v", schema)
 	}
 
 	invoked := decodeJSONMap(t, mcpInvokePresentation(gateway.InvokeResult{
@@ -222,19 +206,8 @@ func TestMCPToolOutputsStayDecoupledFromHTTPAPI(t *testing.T) {
 	if discTool["tool_id"] != "sentry.list_issues" || discTool["service"] != "sentry" {
 		t.Fatalf("unexpected MCP discover tool: %v", discTool)
 	}
-
-	discSummary := callMCP("discover_tools", map[string]any{"intent": "list sentry issues", "summary_only": true})
-	assertNoKeys(t, "MCP discover_tools(summary_only)", discSummary, "id", "model", "prompt_tokens", "output_tokens", "duration_ms", "eligible", "scope", "summary")
-	discSummaryTool := discSummary["tools"].([]any)[0].(map[string]any)
-	assertNoKeys(t, "MCP discover_tools(summary_only) tool", discSummaryTool, "input_schema", "example", "actors", "enabled", "http", "output_schema", "reason")
-	if discSummaryTool["tool_id"] != "sentry.list_issues" || discSummaryTool["service"] != "sentry" {
-		t.Fatalf("unexpected MCP summary tool: %v", discSummaryTool)
-	}
-
-	schema := callMCP("get_tool_schema", map[string]any{"tool_id": "sentry.list_issues"})
-	assertNoKeys(t, "MCP get_tool_schema", schema, "actors", "enabled", "http", "output_schema", "method", "path", "revision")
-	if schema["tool_id"] != "sentry.list_issues" {
-		t.Fatalf("unexpected MCP schema: %v", schema)
+	if _, ok := discTool["input_schema"].(map[string]any); !ok {
+		t.Fatalf("MCP discover_tools missing input_schema: %v", discTool)
 	}
 
 	inv := callMCP("invoke_tool", map[string]any{"tool_id": "sentry.list_issues", "arguments": map[string]any{}})

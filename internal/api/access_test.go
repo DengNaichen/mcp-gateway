@@ -157,13 +157,13 @@ func TestMCPUsesAuthenticatedPrincipal(t *testing.T) {
 	if err == nil && !result.IsError {
 		t.Fatal("MCP request actor header bypassed write policy")
 	}
-	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: map[string]any{"tool_id": "service.read", "actor": "owner"}})
+	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "service.read", "arguments": map[string]any{}, "actor": "owner"}})
 	if err == nil && !result.IsError {
 		t.Fatal("MCP request accepted removed actor parameter")
 	}
-	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: map[string]any{"tool_id": "service.read"}})
+	result, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "service.read", "arguments": map[string]any{}}})
 	if err != nil || result.IsError {
-		t.Fatalf("authorized MCP schema access failed: %v %+v", err, result)
+		t.Fatalf("authorized MCP tool invoke failed: %v %+v", err, result)
 	}
 }
 func TestPublicListenerRequiresAuthentication(t *testing.T) {

@@ -42,25 +42,22 @@ type mcpInvokeApprovalResult struct {
 	Approval mcpApprovalChallenge `json:"approval"`
 }
 
-func mcpToolFromRegistry(t registry.Tool, needsApproval, includeSchema bool) mcpToolView {
-	view := mcpToolView{
+func mcpToolFromRegistry(t registry.Tool, needsApproval bool) mcpToolView {
+	return mcpToolView{
 		ToolID:        t.ID,
 		Service:       t.ServerID,
 		Description:   t.Description,
 		ReadOnly:      t.ReadOnly,
 		NeedsApproval: needsApproval,
+		InputSchema:   t.InputSchema,
+		Example:       t.Example,
 	}
-	if includeSchema {
-		view.InputSchema = t.InputSchema
-		view.Example = t.Example
-	}
-	return view
 }
 
-func mcpDiscoverPresentation(result gateway.DiscoverResult, summaryOnly bool) mcpDiscoverResult {
+func mcpDiscoverPresentation(result gateway.DiscoverResult) mcpDiscoverResult {
 	tools := make([]mcpToolView, 0, len(result.Tools))
 	for _, selection := range result.Tools {
-		tools = append(tools, mcpToolFromRegistry(selection.Tool, selection.NeedsApproval, !summaryOnly))
+		tools = append(tools, mcpToolFromRegistry(selection.Tool, selection.NeedsApproval))
 	}
 	out := mcpDiscoverResult{
 		Status:   result.Status,
@@ -71,10 +68,6 @@ func mcpDiscoverPresentation(result gateway.DiscoverResult, summaryOnly bool) mc
 		out.Message = result.Summary
 	}
 	return out
-}
-
-func mcpToolSchemaPresentation(schema gateway.ToolSchema) mcpToolView {
-	return mcpToolFromRegistry(schema.Tool, schema.NeedsApproval, true)
 }
 
 func mcpInvokePresentation(result gateway.InvokeResult) any {

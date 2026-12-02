@@ -33,14 +33,12 @@ func TestMCPMetaToolSchemasAnnotationsAndHookAlignment(t *testing.T) {
 	}
 
 	wantProps := map[string][]string{
-		"discover_tools":  {"context", "intent", "services", "summary_only"},
-		"get_tool_schema": {"tool_id"},
-		"invoke_tool":     {"approval_id", "arguments", "tool_id"},
+		"discover_tools": {"context", "intent", "services"},
+		"invoke_tool":    {"approval_id", "arguments", "tool_id"},
 	}
 	wantReadOnly := map[string]bool{
-		"discover_tools":  true,
-		"get_tool_schema": true,
-		"invoke_tool":     false,
+		"discover_tools": true,
+		"invoke_tool":    false,
 	}
 
 	if len(list.Tools) != len(wantProps) {
@@ -137,9 +135,9 @@ func TestMCPMetaToolsRejectUnknownFields(t *testing.T) {
 		args map[string]any
 	}{
 		{"discover actor", "discover_tools", map[string]any{"intent": "ping", "actor": "developer"}},
+		{"discover summary_only", "discover_tools", map[string]any{"intent": "ping", "summary_only": true}},
 		{"discover include_demo", "discover_tools", map[string]any{"intent": "ping", "include_demo": true}},
 		{"discover typo", "discover_tools", map[string]any{"intent": "ping", "query": "ping"}},
-		{"schema actor", "get_tool_schema", map[string]any{"tool_id": "svc.ping", "actor": "developer"}},
 		{"invoke actor", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "actor": "developer"}},
 		{"invoke skill_id", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "skill_id": "doc"}},
 		{"invoke fields", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "fields": []string{"ok"}}},
@@ -161,4 +159,11 @@ func TestMCPMetaToolsRejectUnknownFields(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("removed get_tool_schema", func(t *testing.T) {
+		res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "get_tool_schema", Arguments: map[string]any{"tool_id": "svc.ping"}})
+		if err == nil && (res == nil || !res.IsError) {
+			t.Fatalf("expected removed tool get_tool_schema to fail, got %+v", res)
+		}
+	})
 }

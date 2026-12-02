@@ -444,20 +444,17 @@ func TestBuildSnippetAllHookAgents(t *testing.T) {
 }
 
 func TestMatchesMetaToolInputShape(t *testing.T) {
-	if !MatchesMetaToolInputShape("discover_tools", map[string]any{"intent": "search", "summary_only": true, "_gw_ctx": "tok"}) {
+	if !MatchesMetaToolInputShape("discover_tools", map[string]any{"intent": "search", "services": []any{"github"}, "_gw_ctx": "tok"}) {
 		t.Fatal("expected valid discover_tools shape to match")
+	}
+	if MatchesMetaToolInputShape("discover_tools", map[string]any{"intent": "search", "summary_only": true}) {
+		t.Fatal("expected removed field 'summary_only' to be rejected")
 	}
 	if MatchesMetaToolInputShape("discover_tools", map[string]any{"query": "search"}) {
 		t.Fatal("expected unknown field 'query' to be rejected")
 	}
-	if !MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues"}) {
-		t.Fatal("expected valid get_tool_schema shape to match")
-	}
-	if MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues", "actor": "developer"}) {
-		t.Fatal("expected removed field 'actor' to be rejected")
-	}
-	if MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": ""}) {
-		t.Fatal("expected empty tool_id to be rejected")
+	if MatchesMetaToolInputShape("get_tool_schema", map[string]any{"tool_id": "github.list_issues"}) {
+		t.Fatal("expected removed meta-tool 'get_tool_schema' to be rejected")
 	}
 	if !MatchesMetaToolInputShape("invoke_tool", map[string]any{"tool_id": "github.list_issues", "arguments": map[string]any{"limit": 5}, "approval_id": "apv_1", "_gw_ctx_mcp_gateway_dev": "tok"}) {
 		t.Fatal("expected valid invoke_tool shape to match")
@@ -520,7 +517,7 @@ func TestNativePreToolMatcherPluginNamespaces(t *testing.T) {
 		"mcp__mcp-gateway-dev__discover_tools",
 		"mcp__mcp_gateway_dev__invoke_tool",
 		"mcp__plugin_mcp-gateway-dev_mcp-gateway-dev__discover_tools",
-		"mcp__plugin_mcp_gateway_dev_mcp_gateway_dev__get_tool_schema",
+		"mcp__plugin_mcp_gateway_dev_mcp_gateway_dev__invoke_tool",
 	} {
 		if !re.MatchString(match) {
 			t.Fatalf("expected matcher to match %q", match)
@@ -530,6 +527,7 @@ func TestNativePreToolMatcherPluginNamespaces(t *testing.T) {
 		"mcp__other__discover_tools",
 		"mcp__plugin_other_other__discover_tools",
 		"mcp__mcp-gateway__discover_tools",
+		"mcp__plugin_mcp_gateway_dev_mcp_gateway_dev__get_tool_schema",
 	} {
 		if re.MatchString(miss) {
 			t.Fatalf("expected matcher NOT to match %q", miss)
@@ -544,7 +542,7 @@ func TestAntigravityPreToolMatcher(t *testing.T) {
 		"mcp_mcp-gateway-dev_discover_tools",
 		"mcp_mcp_gateway_dev_invoke_tool",
 		"mcp_mcp-gateway-dev_mcp-gateway-dev_discover_tools",
-		"mcp_mcp_gateway_dev_mcp_gateway_dev_get_tool_schema",
+		"mcp_mcp_gateway_dev_mcp_gateway_dev_invoke_tool",
 		"mcp__mcp-gateway-dev__discover_tools",
 		"mcp__plugin_mcp-gateway-dev_mcp-gateway-dev__invoke_tool",
 	} {
@@ -558,6 +556,7 @@ func TestAntigravityPreToolMatcher(t *testing.T) {
 		"run_command",
 		"mcp_github_discover_tools",
 		"mcp_mcp-gateway_discover_tools",
+		"mcp_mcp_gateway_dev_mcp_gateway_dev_get_tool_schema",
 		"mcp__other__discover_tools",
 	} {
 		if re.MatchString(miss) {

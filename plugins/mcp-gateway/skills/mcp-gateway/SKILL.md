@@ -1,25 +1,21 @@
 ---
 name: mcp-gateway
-description: Discover, inspect, and invoke external tools routed through MCP Gateway (`discover_tools`, `get_tool_schema`, `invoke_tool`) or `gatewayctl`. Use whenever the task needs external services, SaaS APIs, GitLab/GitHub/Observability tools, or Gateway-managed MCP integrations.
+description: Discover and invoke external tools routed through MCP Gateway (`discover_tools`, `invoke_tool`) or `gatewayctl`. Use whenever the task needs external services, SaaS APIs, GitLab/GitHub/Observability tools, or Gateway-managed MCP integrations.
 ---
 
 # MCP Gateway
 
-Use MCP Gateway as a three-step discovery-then-execution gateway rather than guessing tool names or invoking downstream APIs blindly.
+Use MCP Gateway as a two-step discovery-then-execution gateway rather than guessing tool names or invoking downstream APIs blindly.
 
 ## Standard Workflow
 
 1. **Discover tools for the current sub-task**:
-   Check the injected repository services list first when available. Call `discover_tools` with concise English keywords in `intent`, or Chinese keywords for tools described in Chinese.
+   Check the injected repository services list first when available. Call `discover_tools` with concise English keywords in `intent`, or Chinese keywords for tools described in Chinese. `discover_tools` returns matched tool IDs together with their full `input_schema`.
    - Pass `services: ["<service-id>"]` when a listed service matches the task or you already know the target service (for example `["github"]` or `["gitlab"]`).
    - Pass `context` with known identifiers or previous attempts when narrowing results.
-   - Pass `summary_only: true` first if you only want lightweight summaries and tool IDs.
    - Re-run `discover_tools` whenever your task shifts to a different capability.
 
-2. **Inspect schema when needed**:
-   If you used `summary_only: true` or need the full JSON Schema, call `get_tool_schema` with the exact `tool_id` returned by `discover_tools`.
-
-3. **Invoke with exact schema**:
+2. **Invoke with exact schema**:
    Call `invoke_tool` with:
    - `tool_id`: exact ID from `discover_tools`
    - `arguments`: JSON object strictly matching the tool's `input_schema`

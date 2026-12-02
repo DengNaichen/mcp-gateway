@@ -113,14 +113,13 @@ func TestMCPToolTraces(t *testing.T) {
 	}
 
 	call("discover_tools", map[string]any{"intent": "find github tool"}, "session-a", "first", nil)
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-a", "first", nil)
 	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "session-a", "first", nil)
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-a", "second", nil)
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "session-a", "second", nil)
 	// The same host turn ID in another session is a different turn.
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "session-b", "first", nil)
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "session-b", "first", nil)
 
 	parent := "00-123456789012345678901234567890ab-1234567890123456-01"
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", "", mcp.Meta{"traceparent": parent})
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "", "", mcp.Meta{"traceparent": parent})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/tools/github.list/schema", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +133,7 @@ func TestMCPToolTraces(t *testing.T) {
 	if direct.StatusCode != http.StatusOK {
 		t.Fatalf("REST schema returned %d", direct.StatusCode)
 	}
-	call("get_tool_schema", map[string]any{"tool_id": "github.list"}, "", "", nil)
+	call("invoke_tool", map[string]any{"tool_id": "github.list", "arguments": map[string]any{}}, "", "", nil)
 
 	req, err = http.NewRequestWithContext(ctx, http.MethodGet, host.URL+"/api/events", nil)
 	if err != nil {
@@ -178,11 +177,13 @@ func TestMCPToolTraces(t *testing.T) {
 		case "discover":
 			discovery = snapshot
 		case "invoke":
-			invocation = snapshot
+			if snapshot.Root.Attributes["gen_ai.tool.call.id"] == "invoke_tool@first" {
+				invocation = snapshot
+			}
 		}
 	}
-	if len(groups) != 5 || groups[""]["schema"] != 1 || discovery.Group == "" ||
-		discovery.Group != invocation.Group || groups[discovery.Group]["schema"] != 1 {
+	if len(groups) != 5 || groups[""]["invoke"] != 1 || discovery.Group == "" ||
+		discovery.Group != invocation.Group || groups[discovery.Group]["invoke"] != 1 {
 		t.Fatalf("incorrect request correlation: %v", groups)
 	}
 	if !slices.ContainsFunc(discovery.Steps, func(step tooltrace.Span) bool {
