@@ -85,13 +85,14 @@ gh run watch <run-id> -R DengNaichen/mcp-gateway
 运行 [release-macos-local.sh](scripts/release-macos-local.sh)：
 
 ```sh
-.agents/skills/release/scripts/release-macos-local.sh [--platform darwin/arm64,darwin/amd64] [--skip-notarize] [--upload]
+.agents/skills/release/scripts/release-macos-local.sh [--platform darwin/arm64,darwin/amd64] [--skip-notarize] [--upload] [--no-op] [--check-env]
 ```
 
-脚本行为与环境变量（自动读取仓库根目录 `.env.release`，不覆盖已导出变量）：
-- `MACOS_SIGNING_IDENTITY`：未设置时自动读取 Keychain 中第一个 `Developer ID Application:` 证书。
-- `MACOS_NOTARY_PROFILE`：未传 `--skip-notarize` 时默认为 `notary`（通过 `xcrun notarytool store-credentials` 预先存储）。
-- `MYGO_UPDATER_PRIVATE_KEY`：未设置时默认读取 `~/Library/Application Support/mygo/update-keys/mcp-gateway/mygo-update.key`；传入 `--upload` 时必须存在有效私钥。
+脚本行为与环境变量（优先在本机安装了 `op` 且无本地 `.env.release` 时，通过 `op run --env-file=.env.release.tpl` 将 1Password `Release` 库凭据纯内存注入子进程，落盘零明文；也可读取本地 `.env.release` 或加 `--no-op` 走本机回退，均不覆盖已导出变量）：
+- [`.env.release.tpl`](../../../.env.release.tpl)：记录 `op://Release/apple-signing/...` 与 `op://Release/mcp-gateway-release/updater_private_key` 引用；可用 `--check-env` 快速校验 1Password 注入结果而不触发完整编译。
+- `MACOS_SIGNING_IDENTITY`：未设置时默认由 `.env.release.tpl` 注入，或回退读取 Keychain 中第一个 `Developer ID Application:` 证书。
+- `MACOS_NOTARY_PROFILE`：未传 `--skip-notarize` 时由 `.env.release.tpl` 注入或默认为 `notary`（通过 `xcrun notarytool store-credentials` 预先存储）。
+- `MYGO_UPDATER_PRIVATE_KEY`：未设置时优先由 `.env.release.tpl` 内存注入，或回退读取 `~/Library/Application Support/mygo/update-keys/mcp-gateway/mygo-update.key`；传入 `--upload` 时必须存在有效私钥。
 - 先执行 `CGO_ENABLED=0 go test -count=1 ./...`，再调用 `node scripts/build-channel.mjs package stable ...`；传入 `--upload` 时会经过 [release-policy.mjs](../../../scripts/release-policy.mjs) 检查。
 
 仅需本机验证 Stable 打包（不签名公证、不上传）时：

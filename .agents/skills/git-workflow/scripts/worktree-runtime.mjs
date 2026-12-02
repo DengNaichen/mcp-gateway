@@ -1,4 +1,4 @@
-// Worktree setup, port/data isolation, and cleanup for mcp-gateway.
+// Worktree setup, port/data isolation, secret materialization, and cleanup for mcp-gateway.
 //
 // The primary checkout keeps repository defaults (API/Desktop 127.0.0.1:8789,
 // data/dev). Secondary worktrees under .worktrees/ receive a stable
@@ -12,6 +12,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const MARKER = '# MCP_GATEWAY_MANAGED_WORKTREE_ENV_V1';
 export const ENV_FILE = '.env.worktree';
+export const SECRETS_MARKER = '# MCP_GATEWAY_MANAGED_SECRETS_ENV_V1';
+export const SECRETS_ENV_FILE = '.env';
+export const SECRETS_TPL_FILE = '.env.tpl';
 export const BASE_SLOT_API_PORT = 8800;
 export const MAX_SLOT = 99;
 
@@ -61,6 +64,20 @@ export function parseManagedEnv(content) {
     if (match) values.set(match[1], match[2]);
   }
   return { managed: true, values };
+}
+
+export function isManagedSecretsEnv(content) {
+  return content.startsWith(`${SECRETS_MARKER}\n`);
+}
+
+function stripManagedSecretsHeader(content) {
+  if (!isManagedSecretsEnv(content)) return content;
+  const lines = content.split('\n');
+  let idx = 1;
+  if (lines[idx]?.startsWith('# Generated from ') || lines[idx]?.startsWith('# Synced from ')) {
+    idx += 1;
+  }
+  return lines.slice(idx).join('\n');
 }
 
 export function formatManagedEnv({ id, root, slot }) {
@@ -121,6 +138,19 @@ function readManagedEnv(root) {
   return parseManagedEnv(fs.readFileSync(envPath, 'utf8'));
 }
 
+function readSecretsEnv(root) {
+  const envPath = path.join(root, SECRETS_ENV_FILE);
+  let info;
+  try {
+    info = fs.lstatSync(envPath);
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return null;
+    throw error;
+  }
+  if (!info.isFile()) fail(`${envPath} must be a regular file`);
+  return { managed: isManagedSecretsEnv(fs.readFileSync(envPath, 'utf8')) };
+}
+
 function occupiedSlots(currentRoot, cwd) {
   const slots = new Set();
   for (const wtPath of worktrees(cwd)) {
@@ -156,7 +186,35 @@ function ensureManagedEnv(root) {
   };
 }
 
-export function setupWorktree(targetRoot = scriptRepoRoot) {
+export function injectSecrets(targetRoot = scriptRepoRoot, { opBin = 'op', force = false } = {}) {
+  const root = fs.realpathSync(targetRoot);
+  const tplPath = path.join(root, SECRETS_TPL_FILE);
+  if (!fs.existsSync(tplPath)) {
+    fail(`missing ${SECRETS_TPL_FILE} in ${root}`);
+  }
+  const existing = readSecretsEnv(root);
+  if (existing && !existing.managed && !force) {
+    fail(`${SECRETS_ENV_FILE} exists and is not managed; pass --force to overwrite`);
+  }
+  const rendered = execFileSync(opBin, ['inject', '-i', tplPath], {
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'inherit'],
+  });
+  const body = stripManagedSecretsHeader(rendered);
+  const finalContent = [
+    SECRETS_MARKER,
+    `# Generated from ${SECRETS_TPL_FILE} via 1Password CLI; do not commit.`,
+    body.endsWith('\n') ? body.slice(0, -1) : body,
+    '',
+  ].join('\n');
+  const envPath = path.join(root, SECRETS_ENV_FILE);
+  fs.writeFileSync(envPath, finalContent, { mode: 0o600 });
+  console.log(`injected ${SECRETS_ENV_FILE} from ${SECRETS_TPL_FILE} in ${root}`);
+  return { injected: true, envPath };
+}
+
+export function setupWorktree(targetRoot = scriptRepoRoot, options = {}) {
+  const { inject = false, force = false, opBin = 'op' } = options;
   const root = fs.realpathSync(targetRoot);
   const primary = primaryRoot(root);
   let runtime = null;
@@ -166,7 +224,36 @@ export function setupWorktree(targetRoot = scriptRepoRoot) {
       `worktree ${runtime.id}: api 127.0.0.1:${runtime.apiPort}, data ${runtime.dataDir}`,
     );
   }
-  return { root, primary, runtime };
+
+  let secrets = null;
+  const tplPath = path.join(root, SECRETS_TPL_FILE);
+  const envPath = path.join(root, SECRETS_ENV_FILE);
+  const primaryEnvPath = path.join(primary, SECRETS_ENV_FILE);
+
+  if (inject) {
+    injectSecrets(root, { opBin, force });
+    secrets = 'injected';
+  } else if (root !== primary && !fs.existsSync(envPath)) {
+    if (fs.existsSync(primaryEnvPath) && fs.lstatSync(primaryEnvPath).isFile()) {
+      const primaryBody = stripManagedSecretsHeader(fs.readFileSync(primaryEnvPath, 'utf8'));
+      const syncedContent = [
+        SECRETS_MARKER,
+        `# Synced from primary checkout ${SECRETS_ENV_FILE} by worktree-runtime.mjs; do not commit.`,
+        primaryBody.endsWith('\n') ? primaryBody.slice(0, -1) : primaryBody,
+        '',
+      ].join('\n');
+      fs.writeFileSync(envPath, syncedContent, { mode: 0o600 });
+      secrets = 'synced';
+      console.log(`synced ${SECRETS_ENV_FILE} from primary checkout`);
+    } else if (fs.existsSync(tplPath)) {
+      secrets = 'uninitialized';
+      console.log(
+        `hint: ${SECRETS_TPL_FILE} present; run '.agents/skills/git-workflow/scripts/setup-worktree --inject' to materialize ${SECRETS_ENV_FILE}`,
+      );
+    }
+  }
+
+  return { root, primary, runtime, secrets };
 }
 
 export function cleanWorktree(targetPath = scriptRepoRoot) {
@@ -181,18 +268,28 @@ export function cleanWorktree(targetPath = scriptRepoRoot) {
     fail('the primary checkout keeps repository defaults; nothing to clean');
   }
   const env = readManagedEnv(root);
-  if (!env) {
+  const secretsEnv = readSecretsEnv(root);
+  if (!env && !secretsEnv) {
     console.log('no managed runtime in this worktree; nothing to clean');
     return { cleaned: false };
   }
-  if (!env.managed) {
+  if (env && !env.managed) {
     fail(`${ENV_FILE} exists and is not managed; refusing to remove`);
+  }
+  if (secretsEnv && !secretsEnv.managed) {
+    fail(`${SECRETS_ENV_FILE} exists and is not managed; refusing to remove`);
   }
   if (git(['status', '--porcelain'], root)) {
     fail('worktree has uncommitted changes; commit, push, or discard them before cleanup');
   }
-  fs.rmSync(path.join(root, ENV_FILE));
-  console.log(`removed ${ENV_FILE} in ${root}`);
+  if (env?.managed) {
+    fs.rmSync(path.join(root, ENV_FILE));
+    console.log(`removed ${ENV_FILE} in ${root}`);
+  }
+  if (secretsEnv?.managed) {
+    fs.rmSync(path.join(root, SECRETS_ENV_FILE));
+    console.log(`removed ${SECRETS_ENV_FILE} in ${root}`);
+  }
   return { cleaned: true };
 }
 
@@ -248,14 +345,20 @@ function runTarget(part, extraArgs) {
 
 function main() {
   const [command = 'setup', ...rest] = process.argv.slice(2);
+  const inject = rest.includes('--inject');
+  const force = rest.includes('--force');
+  const target = rest.find((arg) => !arg.startsWith('--')) ?? process.cwd();
+
   switch (command) {
     case 'setup': {
-      const target = rest.find((arg) => !arg.startsWith('--')) ?? process.cwd();
-      setupWorktree(target);
+      setupWorktree(target, { inject, force });
+      break;
+    }
+    case 'inject': {
+      injectSecrets(target, { force });
       break;
     }
     case 'clean': {
-      const target = rest.find((arg) => !arg.startsWith('--')) ?? process.cwd();
       cleanWorktree(target);
       break;
     }
@@ -266,7 +369,7 @@ function main() {
     }
     default:
       fail(
-        'usage: worktree-runtime.mjs setup [path] | clean [path] | run api|desktop [args...]',
+        'usage: worktree-runtime.mjs setup [path] [--inject] [--force] | inject [path] [--force] | clean [path] | run api|desktop [args...]',
       );
   }
 }

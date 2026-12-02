@@ -64,7 +64,10 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 - **次级 worktree** 根据其 canonical 路径派生稳定 12 位 hex ID 与独占槽位 `1–99`，写入 Git 忽略的 `.env.worktree`（权限 `0600`）：
   - 后端地址 `GATEWAY_DEV_ADDR=127.0.0.1:<8800+slot>`（避开 Stable `8788` 与 Dev `8789`）
   - 本地数据目录 `GATEWAY_DEV_DATA_DIR=<worktree>/data/dev`
-- 若 `.env.worktree` 已存在且不含托管 marker（手工创建文件），脚本拒绝覆盖或删除。
+- **本地开发密钥同步（`.env.tpl` -> `.env`）**：
+  - 仓库通过 [`.env.tpl`](../../../.env.tpl) 记录 `op://Dev/...` 引用，不含明文密钥。首次初始化或轮换密钥时运行 `.agents/skills/git-workflow/scripts/setup-worktree --inject`（或 `node .agents/skills/git-workflow/scripts/worktree-runtime.mjs inject`）通过 1Password CLI 生成权限 `0600` 的受管 `.env`。
+  - 主 checkout 已存在 `.env` 时，次级 worktree 在运行 `setup-worktree` 时会自动同步生成受管 `.env`（无需重复触发 Touch ID），并在 `worktree-runtime.mjs clean` 时随 `.env.worktree` 一并回收，确保无 `--force` 的 `git worktree remove` 正常通过。
+- 若 `.env.worktree` 或 `.env` 已存在且不含托管 marker（手工创建文件），脚本拒绝覆盖或删除。
 - 需要多个 worktree 并行启动服务时使用：
   ```sh
   node .agents/skills/git-workflow/scripts/worktree-runtime.mjs run api

@@ -9,6 +9,7 @@
 # Secrets, certificates, keys & release artifacts
 .env*
 !.env.example
+!.env*.tpl
 *.p12
 *.cer
 *.pem
