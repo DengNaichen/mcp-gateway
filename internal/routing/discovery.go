@@ -2,6 +2,7 @@ package routing
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -19,6 +20,9 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 	if len(eligible) == 0 {
 		result.Summary = "当前身份下没有已启用的可用工具"
 		return result, nil
+	}
+	if opts.Local {
+		return selectLocal(ctx, req, eligible, maxTools, result), nil
 	}
 	var serviceUsage Usage
 	if opts.Hierarchical && len(req.Services) == 0 {
@@ -81,4 +85,30 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 	}
 
 	return result, nil
+}
+
+func selectLocal(ctx context.Context, req Request, eligible []Tool, maxTools int, result Result) Result {
+	finish := startBM25Stage(ctx, len(eligible), maxTools)
+	hits := RecallBM25(req, eligible, maxTools)
+	seen := make(map[string]bool, len(hits))
+	for _, tool := range hits {
+		seen[tool.ID] = true
+		result.Tools = append(result.Tools, Selection{Tool: tool, Reason: "BM25F 关键词匹配"})
+	}
+	fallback := len(eligible) <= maxTools && len(hits) < len(eligible)
+	if fallback {
+		for _, tool := range eligible {
+			if !seen[tool.ID] {
+				result.Tools = append(result.Tools, Selection{Tool: tool, Reason: "候选工具数在返回上限内"})
+			}
+		}
+	}
+	finish(len(result.Tools), fallback)
+	if len(result.Tools) == 0 {
+		result.Summary = "未匹配到工具。请使用简短的英文关键词，或通过 services 指定服务后重试。"
+	} else {
+		result.Status = "selected"
+		result.Summary = fmt.Sprintf("本地路由返回 %d 个工具", len(result.Tools))
+	}
+	return result
 }

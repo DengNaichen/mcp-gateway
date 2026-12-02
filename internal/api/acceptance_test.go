@@ -131,6 +131,7 @@ func TestAcceptanceChangeInvalidatesDraft(t *testing.T) {
 }
 
 func TestMaintenancePublicationRejectsChangedModelConfiguration(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "hierarchical,bm25,refine")
 	g, svcs, _ := testGateway(t)
 	svcs.Maintenance.Start(context.Background())
 	run := waitRun(t, svcs.Maintenance, enqueueTest(t, svcs.Maintenance, false).ID, "ready")
@@ -149,5 +150,28 @@ func TestMaintenancePublicationRejectsChangedModelConfiguration(t *testing.T) {
 	persisted, err := svcs.Maintenance.GetRun(run.ID)
 	if err != nil || persisted.Status != "ready" {
 		t.Fatalf("rejected publication changed draft: %+v %v", persisted, err)
+	}
+}
+
+func TestLocalMaintenancePublicationWithoutModel(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "")
+	g, svcs, _ := testGateway(t)
+	settings, _ := svcs.Model.Config()
+	settings.Model = ""
+	if err := g.SaveSettings(settings, "", true); err != nil {
+		t.Fatal(err)
+	}
+	svcs.Maintenance.Start(t.Context())
+	run := waitRun(t, svcs.Maintenance, enqueueTest(t, svcs.Maintenance, false).ID, "ready")
+	settings.BaseURL = "http://127.0.0.1:1"
+	if err := g.SaveSettings(settings, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := svcs.Maintenance.Publish(run.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	setup, err := g.Setup()
+	if err != nil || !setup.ToolsReady || !setup.ModelReady || setup.ModelConfigured {
+		t.Fatalf("local setup: %+v, %v", setup, err)
 	}
 }

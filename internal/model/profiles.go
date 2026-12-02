@@ -53,7 +53,7 @@ type Service struct {
 }
 
 func New(db *sql.DB, credentials *secrets.Store) (*Service, error) {
-	g := &Service{db: db, profileKeys: credentials, settings: Settings{BaseURL: "https://api.openai.com/v1", Model: "gpt-6-luna", MaxTools: 4, TimeoutSeconds: 45}}
+	g := &Service{db: db, profileKeys: credentials, settings: Settings{BaseURL: "https://api.openai.com/v1", Model: "gpt-6-luna", MaxTools: 6, TimeoutSeconds: 45}}
 	count, err := store.Settings[Settings](db).Count()
 	if err != nil {
 		return nil, fmt.Errorf("read settings count: %w", err)

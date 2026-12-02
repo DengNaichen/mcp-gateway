@@ -68,7 +68,8 @@ func TestRoutingCandidatesCarryParameterNamesOnlyWhenEnabled(t *testing.T) {
 
 func TestLoadRoutingOptions(t *testing.T) {
 	for value, want := range map[string]Options{
-		"":                         {Hierarchical: true, BM25: true, Refine: true},
+		"":                         {Local: true},
+		"local":                    {Local: true},
 		"flat":                     {},
 		"hierarchical, params":     {Hierarchical: true, Params: true},
 		"hierarchical,refine":      {Hierarchical: true, Refine: true},

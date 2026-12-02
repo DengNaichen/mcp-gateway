@@ -97,7 +97,7 @@ func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
-		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Returns tool IDs and full input schemas for invoke_tool.",
+		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Request related lookup and action tools together. Returns tool IDs and full input schemas for invoke_tool.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
 		InputSchema: metaToolSchema(map[string]any{
 			"intent":   map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},

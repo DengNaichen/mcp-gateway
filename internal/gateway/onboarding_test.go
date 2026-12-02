@@ -14,6 +14,7 @@ import (
 )
 
 func TestModelVerificationPersistenceAndReset(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "flat")
 	t.Setenv("GATEWAY_CREDENTIAL_STORE", "")
 	t.Setenv("GATEWAY_MODEL_API_KEY", "")
 
@@ -190,6 +191,7 @@ func TestModelVerificationPersistenceAndReset(t *testing.T) {
 }
 
 func TestLegacySingletonModelCheckCompatibility(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "flat")
 	t.Setenv("GATEWAY_CREDENTIAL_STORE", "")
 	t.Setenv("GATEWAY_MODEL_API_KEY", "")
 

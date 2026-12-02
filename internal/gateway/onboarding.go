@@ -18,6 +18,7 @@ import (
 	"gatewaylab/internal/jsonutil"
 	"gatewaylab/internal/model"
 	"gatewaylab/internal/registry"
+	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/store"
 	"gatewaylab/internal/upstream"
@@ -148,15 +149,19 @@ func (g *Gateway) Setup() (SetupStatus, error) {
 	}
 	settings, _ := g.model.Config()
 	out.ModelConfigured = strings.TrimSpace(settings.Model) != ""
-	fingerprint, err := g.modelFingerprint()
-	if err != nil {
-		return out, err
+	if g.routing.Local {
+		out.ModelReady = out.ToolsReady
+	} else {
+		fingerprint, err := g.modelFingerprint()
+		if err != nil {
+			return out, err
+		}
+		out.ModelCheck, err = g.loadModelCheck(fingerprint)
+		if err != nil {
+			return out, err
+		}
+		out.ModelReady = out.ModelCheck != nil && out.ModelCheck.Status == "success" && !out.ModelCheck.Stale && out.ToolsReady
 	}
-	out.ModelCheck, err = g.loadModelCheck(fingerprint)
-	if err != nil {
-		return out, err
-	}
-	out.ModelReady = out.ModelCheck != nil && out.ModelCheck.Status == "success" && !out.ModelCheck.Stale && out.ToolsReady
 	latest, err := store.Activity(g.db).LatestAgent()
 	if err != nil {
 		return out, err
@@ -337,7 +342,11 @@ func (g *Gateway) TestModel(ctx context.Context, intent string) (DiscoverResult,
 	if err != nil {
 		return DiscoverResult{}, err
 	}
-	result, routeErr := g.Discover(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: intent, Actor: "developer"})
+	opts := g.routing
+	if opts.Local {
+		opts = routing.Options{Hierarchical: true, BM25: true, Refine: true}
+	}
+	result, routeErr := g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: intent, Actor: "developer"}, g.registry.Snapshot(), true, opts)
 	check := ConnectionCheck{Status: "success", Message: "Decisions 已响应，回答格式、概率和候选映射校验通过", CheckedAt: time.Now()}
 	if routeErr != nil {
 		check.Status = "error"
