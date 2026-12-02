@@ -234,24 +234,13 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 
 	vm := buildPlaygroundViewModel(state, st)
 
-	modelDisplay := state.Settings.Model
-	if modelDisplay == "" {
-		modelDisplay = i18n.T("ops.no-model-configured")
-	}
 	SailSectionHeader(c, i18n.T("ops.playground"), "", func() {
-		ui.Text(c, i18n.T("ops.model-with-candidates", modelDisplay, vm.eligibleCount)).
+		ui.Text(c, i18n.T("ops.candidates", vm.eligibleCount)).
 			FontSize(12.5).
 			FontFeatures("tnum").
 			TextColor(SailInkMuted).
 			SingleLine()
-		if SailSmallButton(c.Key("pg-settings-btn"), i18n.T("ops.routing-params")).Clicked() {
-			u.Navigate(ViewSettings)
-		}
 	})
-
-	if strings.TrimSpace(state.Settings.Model) == "" {
-		SailAlertBox(c, ToneWarning, i18n.T("ops.routing-model-missing"), i18n.T("ops.routing-model-missing-detail"))
-	}
 
 	ui.Row(c).FillWidth().Gap(24).AlignItems(ui.Start).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(24).Children(func() {
@@ -428,7 +417,7 @@ func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, 
 		}
 		if st.routing {
 			ui.Column(c).FillWidth().Padding(32, 20).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c).Label(i18n.T("ops.requesting-routing-model"))
+				ui.Spinner(c).Label(i18n.T("ops.discovering-tools"))
 				ui.Text(c, i18n.T("ops.evaluating-candidates")).FontSize(13).TextColor(SailInkMuted)
 			})
 			return

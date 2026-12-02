@@ -21,16 +21,6 @@ func (m *Model) attentionCount() int {
 	return len(m.services()[bucketAttention])
 }
 
-func (m *Model) modelNeedsAttention() bool {
-	if !m.data.loaded[slotModels] && !m.data.loaded[slotBootstrap] {
-		return false
-	}
-	if m.data.loaded[slotModels] {
-		return m.data.profiles.ActiveID == "" || m.data.settings.Model == "" || m.md.pingFailed
-	}
-	return !m.data.setup.ModelConfigured && m.data.loaded[slotRegistry]
-}
-
 // recentActivity lists request-level events, handshakes hidden.
 func (m *Model) recentActivity() []apitypes.Event {
 	var out []apitypes.Event

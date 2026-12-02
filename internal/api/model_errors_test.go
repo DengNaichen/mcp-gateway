@@ -41,6 +41,7 @@ func useRateLimitedModel(t *testing.T, g *gateway.Gateway, svcs gateway.Services
 }
 
 func TestUpstreamRateLimitSurfacesAs429(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "hierarchical,bm25,refine")
 	g, svcs, _ := testGateway(t)
 	registerMultiServiceUpstream(t, svcs.Registry)
 	calls := useRateLimitedModel(t, g, svcs)

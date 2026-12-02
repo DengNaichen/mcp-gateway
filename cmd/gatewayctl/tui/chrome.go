@@ -244,10 +244,6 @@ func (m *Model) renderTabs(w int) string {
 			if n := m.pendingCount(); n > 0 {
 				s += " " + m.theme.Danger.Render(fmt.Sprintf("●%d", n))
 			}
-		case viewModels:
-			if m.modelNeedsAttention() {
-				s += " " + m.theme.Warning.Render("◐")
-			}
 		}
 		parts = append(parts, s)
 	}

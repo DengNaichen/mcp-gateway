@@ -23,7 +23,7 @@ import (
 )
 
 func TestMCPToolTraces(t *testing.T) {
-	t.Setenv("GATEWAY_ROUTING", "")
+	t.Setenv("GATEWAY_ROUTING", "hierarchical,bm25,refine")
 	exported := make(chan *coltrace.ExportTraceServiceRequest, 8)
 	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)

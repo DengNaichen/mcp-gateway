@@ -16,10 +16,10 @@ import (
 )
 
 func (g *Gateway) Discover(ctx context.Context, req DiscoverRequest) (DiscoverResult, error) {
-	return g.discoverRegistry(ctx, req, g.registry.Snapshot(), true)
+	return g.discoverRegistry(ctx, req, g.registry.Snapshot(), true, g.routing)
 }
 
-func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, catalog registry.Registry, record bool) (result DiscoverResult, retErr error) {
+func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, catalog registry.Registry, record bool, opts routing.Options) (result DiscoverResult, retErr error) {
 	req.Actor = access.RequestActor(ctx, req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
@@ -53,17 +53,21 @@ func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, cat
 	if len(req.Intent)+len(req.Context) > 24000 {
 		return result, invalid("任务和上下文合计不能超过 24 KB")
 	}
-	s, key := g.model.RuntimeConfig()
 	servers, eligible, approval := g.eligibleTools(ctx, catalog, req)
 	result = DiscoverResult{ID: newID(), Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
 	if len(eligible) == 0 {
 		result.Summary = "当前身份下没有已启用的可用工具"
 		return result, nil
 	}
-	if strings.TrimSpace(s.Model) == "" {
-		return result, fault.New(fault.Conflict, "请先在模型设置中填写模型名称", nil)
+	s, key := g.model.RuntimeConfig()
+	var client routing.Client
+	if !opts.Local {
+		if strings.TrimSpace(s.Model) == "" {
+			return result, fault.New(fault.Conflict, "请先在模型设置中填写模型名称", nil)
+		}
+		client = routingModel{s, key}
 	}
-	matched, err := routing.Discover(ctx, routingModel{s, key}, routingRequest(req), servers, eligible, s.MaxTools, g.routing)
+	matched, err := routing.Discover(ctx, client, routingRequest(req), servers, eligible, s.MaxTools, opts)
 	result.Status, result.Summary, result.Question = matched.Status, matched.Summary, matched.Question
 	result.Servers = matched.Servers
 	result.PromptTokens, result.OutputTokens = matched.Usage.PromptTokens, matched.Usage.CompletionTokens

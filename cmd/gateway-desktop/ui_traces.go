@@ -240,6 +240,8 @@ func traceSpanName(name string) string {
 		return i18n.T("ops.trace-service-selection")
 	case "routing.score_tools":
 		return i18n.T("ops.trace-tool-scoring")
+	case "routing.bm25":
+		return i18n.T("ops.trace-bm25")
 	case "routing.refine":
 		return i18n.T("ops.trace-refine")
 	case "upstream.call":

@@ -38,7 +38,7 @@ func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
 	if len(snap.realServers) != 1 || len(snap.realTools) != 2 || len(snap.toolByID) != 3 {
 		t.Fatalf("unexpected real/all counts: %+v", snap)
 	}
-	if snap.readyServerCount != 1 || snap.enabledRealToolCount != 1 || !snap.modelReady || snap.maxTopHits != 7 {
+	if snap.readyServerCount != 1 || snap.enabledRealToolCount != 1 || snap.maxTopHits != 7 {
 		t.Fatalf("unexpected readiness/hits snapshot: %+v", snap)
 	}
 

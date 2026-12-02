@@ -30,14 +30,18 @@ sequenceDiagram
     Agent->>GW: MCP tools/call discover_tools
     GW->>GW: ensureMCPCallScope 验签剥离 _gw_ctx* + decodeMCPArgs 严格解码
     GW->>GW: CheckExecutionScope + Policy 过滤得到 eligible 工具集
-    alt 未传 services 且 eligible 跨 >=2 个服务
-        GW->>Route: [span: routing.select_services] 路由模型选服务 (<=3)
+    alt 默认本地路由
+        GW->>Route: [span: routing.bm25] BM25F 排序并最多返回 max_tools 个工具
+    else GATEWAY_ROUTING=hierarchical,bm25,refine
+        alt 未传 services 且 eligible 跨 >=2 个服务
+            GW->>Route: [span: routing.select_services] 路由模型选服务 (<=3)
+        end
+        alt len(eligible) > 30
+            GW->>Route: [span: routing.bm25] 本地 BM25F + Snowball 召回 Top 30（0 命中回退全量）
+        end
+        GW->>Route: [span: routing.score_tools] 路由模型逐工具打分 (>=0.5, Top 8)
+        GW->>Route: [span: routing.refine] 幸存工具与 none 竞争精选
     end
-    alt len(eligible) > 30
-        GW->>Route: [span: routing.bm25] 本地 BM25F + Snowball 召回 Top 30（0 命中回退全量）
-    end
-    GW->>Route: [span: routing.score_tools] 路由模型逐工具打分 (>=0.5, Top 8)
-    GW->>Route: [span: routing.refine] 幸存工具与 none 竞争精选
     GW-->>Agent: 精简 mcpDiscoverResult（含完整 input_schema；遥测与 trace 写入 SQLite）
     end
 
@@ -61,7 +65,7 @@ sequenceDiagram
 ### 各阶段说明
 
 1. **阶段 0：服务目录注入（[`cmd/gateway-hook/lifecycle.go`](../cmd/gateway-hook/lifecycle.go)）**。宿主在 `SessionStart`、Claude/Codex 的 `UserPromptSubmit` 或 Antigravity 的 `PreInvocation` 触发 Hook。`gateway-hook` 携带当前 `cwd` 请求 `GET /api/catalog/services`（带 ETag 缓存，超时 1200 ms），仅在内容变化时将当前仓库已授权的服务 ID 列表注入 Agent 上下文。主模型在 `discover_tools` 中直接传入 `services` 时，后续路由会跳过 `SelectServices`。
-2. **阶段 1：`discover_tools`（[`internal/api/mcp.go`](../internal/api/mcp.go)、[`internal/gateway/discovery.go`](../internal/gateway/discovery.go)、[`internal/routing/discovery.go`](../internal/routing/discovery.go)）**。默认路由配置为 `hierarchical,bm25,refine`：
+2. **阶段 1：`discover_tools`（[`internal/api/mcp.go`](../internal/api/mcp.go)、[`internal/gateway/discovery.go`](../internal/gateway/discovery.go)、[`internal/routing/discovery.go`](../internal/routing/discovery.go)）**。默认使用本地 BM25F。小候选集全部返回，词法命中排在前面。超过上限时只返回命中项，零命中返回 `no_match`。本地 `routing.bm25` 的 `gateway.bm25_top_k` 为 `max_tools`，`gateway.bm25_fallback` 表示补入了小候选集中的未命中项。显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 才执行以下模型流程：
    - 仅当调用方未传 `services` 且候选覆盖至少 2 个服务时，调用 `SelectServices`（最多保留 3 个服务）。
    - 当过滤后的 `eligible` 工具数大于 `30` 时，[`internal/routing/bm25.go`](../internal/routing/bm25.go) 按工具名/ID、标签、服务 ID、描述及两层 `InputSchema` 属性名本地召回 Top `30`（英文走 Snowball/Porter2 词干，中日韩走 unigram+bigram）；若无区分性命中则回退全量候选。
    - `SelectTools` 逐工具打分（阈值 `0.5`，最多取 `8` 个），再由 `refineSelection` 与 `none` 竞争概率分布产出最终列表，并直接附带每个命中工具的完整 `input_schema` 与 `example`。
@@ -78,7 +82,7 @@ sequenceDiagram
 
 关键约束：
 
-- 经过精选后 `discover_tools` 绝大多数情况下只返回 1 到 2 个工具（见 [工具上下文测量](tool-context-measurement.md)），直接附带完整 `input_schema` 比拆成 `summary_only` + `get_tool_schema` 多走一轮模型推理更快也更省总成本，因此 MCP 侧不再暴露 `summary_only` 参数与 `get_tool_schema` 工具。控制面仍保留 `POST /api/discover`（含 `summary_only`）和 `GET /api/tools/{id}/schema` 供桌面端、`gatewayctl` 与路由评测使用。
+- 在 Decisions 精选评测中 `discover_tools` 绝大多数情况下只返回 1 到 2 个工具（见 [工具上下文测量](tool-context-measurement.md)），直接附带完整 `input_schema` 比拆成 `summary_only` + `get_tool_schema` 多走一轮模型推理更快也更省总成本，因此 MCP 侧不再暴露 `summary_only` 参数与 `get_tool_schema` 工具。控制面仍保留 `POST /api/discover`（含 `summary_only`）和 `GET /api/tools/{id}/schema` 供桌面端、`gatewayctl` 与路由评测使用。
 - `actor`、`skill_id` 不出现在 MCP 工具 Schema 中，统一由 HTTP Header 传递；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
 - 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`，但 [`internal/api/mcp.go`](../internal/api/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，防止未知字段或错位参数被静默丢弃。
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。

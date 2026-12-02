@@ -105,7 +105,7 @@ func TestFlatSelectionPolicy(t *testing.T) {
 }
 
 func TestDiscoverBM25(t *testing.T) {
-	defaults, err := ParseOptions("")
+	defaults, err := ParseOptions("hierarchical,bm25,refine")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,5 +221,31 @@ func TestDiscoverBM25SchemaMatchStaysOutOfModelPrompts(t *testing.T) {
 	result, err := Discover(t.Context(), client, Request{Intent: "correlation"}, nil, tools, 1, Options{BM25: true, BM25Threshold: 1, Refine: true})
 	if err != nil || result.Status != "selected" || decisions != 1 || choices != 1 {
 		t.Fatalf("result=%+v decisions=%d choices=%d err=%v", result, decisions, choices, err)
+	}
+}
+
+func TestLocalDiscovery(t *testing.T) {
+	tools := []Tool{{ID: "svc.delete"}, {ID: "svc.list_labels"}, {ID: "svc.create_issue"}}
+	for _, tc := range []struct {
+		intent string
+		limit  int
+		want   []string
+	}{
+		{"create_issue", 3, []string{"svc.create_issue", "svc.delete", "svc.list_labels"}},
+		{"unrelated", 3, []string{"svc.delete", "svc.list_labels", "svc.create_issue"}},
+		{"labels issue", 2, []string{"svc.create_issue", "svc.list_labels"}},
+		{"unrelated", 2, nil},
+	} {
+		result, err := Discover(t.Context(), nil, Request{Intent: tc.intent}, nil, tools, tc.limit, Options{Local: true})
+		if err != nil || result.Decided || result.Usage != (Usage{}) {
+			t.Fatalf("local discovery: %+v, %v", result, err)
+		}
+		var ids []string
+		for _, tool := range result.Tools {
+			ids = append(ids, tool.ID)
+		}
+		if !slices.Equal(ids, tc.want) || (len(ids) > 0 && result.Status != "selected") || (len(ids) == 0 && (result.Status != "no_match" || !strings.Contains(result.Summary, "services"))) {
+			t.Errorf("%s limit %d: %+v", tc.intent, tc.limit, result)
+		}
 	}
 }

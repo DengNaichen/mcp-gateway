@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -18,9 +17,6 @@ import (
 // overviewLocalState holds UI-thread state local to the Overview page.
 type overviewLocalState struct {
 	bannerDismissed   bool
-	testingModel      bool
-	testErrTitle      string
-	testErrDetail     string
 	rightTab          int // 0: 服务, 1: 高频工具
 	hoveredPulseIdx   int
 	drawerOpen        bool
@@ -47,47 +43,6 @@ func (st *overviewLocalState) openDrawer(kind, id string) {
 	st.drawerOpen = true
 }
 
-func (u *DesktopUI) overviewQuickVerifyModel(ov *overviewLocalState) {
-	if ov.testingModel || u.Client == nil || u.State == nil {
-		return
-	}
-	settings := u.State.Settings
-	ov.testingModel = true
-	ov.testErrTitle = ""
-	ov.testErrDetail = ""
-
-	u.RunAsync(func() error {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		defer cancel()
-
-		_, err := u.Client.TestModel(ctx, settings, "", false, "")
-		if err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.updateUI(func() {
-					ov.testingModel = false
-				})
-				return err
-			}
-			title, detail := splitAPIError(err)
-			u.updateUI(func() {
-				ov.testingModel = false
-				ov.testErrTitle = title
-				ov.testErrDetail = detail
-			})
-			return nil
-		}
-
-		_ = u.RefreshSync()
-		u.updateUI(func() {
-			ov.testingModel = false
-			ov.testErrTitle = ""
-			ov.testErrDetail = ""
-		})
-		u.Notify(i18n.T("overview.toast.model_check_passed"))
-		return nil
-	})
-}
-
 type overviewSnapshot struct {
 	realServers          []apitypes.Server
 	realTools            []apitypes.Tool
@@ -97,7 +52,6 @@ type overviewSnapshot struct {
 	errServerCount       int
 	pendingServerCount   int
 	enabledRealToolCount int
-	modelReady           bool
 	maxTopHits           int
 }
 
@@ -146,7 +100,6 @@ func (u *DesktopUI) buildOverviewSnapshot(state *apitypes.Bootstrap, telemetry G
 		}
 	}
 
-	setup := state.Setup
 	maxTopHits := 1
 	if len(telemetry.TopTools) > 0 && telemetry.TopTools[0].Hits > 0 {
 		maxTopHits = telemetry.TopTools[0].Hits
@@ -161,7 +114,6 @@ func (u *DesktopUI) buildOverviewSnapshot(state *apitypes.Bootstrap, telemetry G
 		errServerCount:       errServerCount,
 		pendingServerCount:   pendingServerCount,
 		enabledRealToolCount: enabledRealToolCount,
-		modelReady:           setup.ModelReady && (setup.ModelCheck == nil || !setup.ModelCheck.Stale),
 		maxTopHits:           maxTopHits,
 	}
 }
@@ -204,11 +156,8 @@ func (u *DesktopUI) renderOverview(c *ui.Context) {
 	u.renderOverviewApprovalStrip(c)
 
 	// 3. Day-0 / Unverified Setup Banner (native safety guard).
-	if !ov.bannerDismissed && (!state.Setup.ToolsReady || !snap.modelReady) {
+	if !ov.bannerDismissed && (!state.Setup.ToolsReady || state.Setup.AgentLastRequest == nil) {
 		u.renderOverviewSetupBanner(c, ov, state, snap.realServers)
-	}
-	if ov.testErrTitle != "" || ov.testErrDetail != "" {
-		u.renderOverviewTestError(c, ov)
 	}
 
 	// 3. 4-Column Runtime Signal KPI Grid.
@@ -236,17 +185,9 @@ func (u *DesktopUI) renderOverviewSetupBanner(
 	realServers []apitypes.Server,
 ) {
 	setup := state.Setup
-	settings := state.Settings
-
-	var title string
-	if !setup.ToolsReady {
-		title = i18n.T("overview.banner.no_tools")
-	} else if !setup.ModelConfigured {
-		title = i18n.T("overview.banner.no_model")
-	} else if !state.KeyConfigured {
-		title = fmt.Sprintf(i18n.T("overview.banner.model_no_key"), settings.Model)
-	} else {
-		title = fmt.Sprintf(i18n.T("overview.banner.model_unverified"), settings.Model)
+	title := i18n.T("overview.banner.no_tools")
+	if setup.ToolsReady {
+		title = i18n.T("overview.banner.await_client")
 	}
 
 	ui.Row(c).
@@ -277,29 +218,8 @@ func (u *DesktopUI) renderOverviewSetupBanner(
 							u.Navigate(ViewServices)
 						}
 					}
-				} else if setup.ModelConfigured && state.KeyConfigured {
-					verifyBtn := SailButton(c.Key("ov-banner-verify-btn"), "").
-						Height(SailControlHeightSm).
-						Padding(0, 10).
-						FontSize(12).
-						Disabled(ov.testingModel)
-					verifyBtn.Children(func() {
-						if ov.testingModel {
-							ui.Spinner(c).Size(12, 12).Label(i18n.T("overview.banner.checking_label"))
-							ui.Text(c, i18n.T("overview.banner.checking")).SingleLine()
-						} else {
-							ui.Text(c, i18n.T("overview.banner.check_now")).SingleLine()
-						}
-					})
-					if verifyBtn.Clicked() {
-						u.overviewQuickVerifyModel(ov)
-					}
-				}
-
-				if setup.ToolsReady {
-					if SailSmallButton(c.Key("ov-banner-policy-btn"), i18n.T("overview.banner.configure_model")).Clicked() {
-						u.Navigate(ViewSettings)
-					}
+				} else if SailSmallButton(c.Key("ov-banner-clients"), i18n.T("nav.clients")).Clicked() {
+					u.Navigate(ViewClients)
 				}
 
 				dismissBtn := ui.ButtonBase(c.Key("ov-banner-dismiss-btn")).
@@ -318,46 +238,6 @@ func (u *DesktopUI) renderOverviewSetupBanner(
 					ov.bannerDismissed = true
 				}
 			})
-		})
-}
-
-func (u *DesktopUI) renderOverviewTestError(c *ui.Context, ov *overviewLocalState) {
-	ui.Row(c).
-		FillWidth().
-		Padding(12, 16).
-		Gap(12).
-		Radius(8).
-		Background(SailDangerBg).
-		Border(1, SailDangerBorder).
-		AlignItems(ui.Start).
-		Justify(ui.SpaceBetween).
-		Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				errTitle := ov.testErrTitle
-				if errTitle == "" {
-					errTitle = i18n.T("overview.banner.model_check_failed")
-				}
-				ui.Text(c, errTitle).FontSize(13).FontWeight(600).TextColor(SailDangerInk).Selectable()
-				if ov.testErrDetail != "" {
-					ui.Text(c, ov.testErrDetail).Font("monospace").FontSize(11.5).TextColor(SailDangerInk).Selectable()
-				}
-			})
-			closeBtn := ui.ButtonBase(c.Key("ov-testerr-close")).
-				Size(24, 24).
-				Radius(4).
-				Center().
-				Cursor(ui.CursorPointer).
-				Label(i18n.T("overview.banner.close_error"))
-			if closeBtn.Hovered() {
-				closeBtn.Background(ui.RGBA(185, 28, 28, 0.1))
-			}
-			closeBtn.Children(func() {
-				ui.Icon(c, ovIconClose).Size(13, 13).TextColor(SailDangerInk)
-			})
-			if closeBtn.Clicked() {
-				ov.testErrTitle = ""
-				ov.testErrDetail = ""
-			}
 		})
 }
 

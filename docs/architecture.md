@@ -6,12 +6,12 @@
 
 ## 1. 系统定位与三面拓扑（Overview & Runtime Planes）
 
-MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向 Agent 固定暴露两个 MCP 元工具——`discover_tools` 与 `invoke_tool`，在网关侧通过 Decisions 模型从已授权工具目录中按需筛选小集合工具并直接返回完整 `input_schema`，避免将全量上游 Schema 注入主模型上下文。
+MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向 Agent 固定暴露两个 MCP 元工具——`discover_tools` 与 `invoke_tool`，在网关侧默认通过进程内 BM25F从已授权工具目录中按需筛选小集合工具并直接返回完整 `input_schema`，避免将全量上游 Schema 注入主模型上下文。
 
 系统按职责划分为三个正交运行面：
 
 1. **Control Plane（控制面）**：围绕 `/api/*` REST 接口、[`internal/apitypes`](../internal/apitypes) 线缆契约与 OpenAPI 3.1 文档 [`docs/api/openapi.json`](api/openapi.json) 构建。MyGo 原生桌面端（[`cmd/gateway-desktop`](../cmd/gateway-desktop)，9 页控制台）、命令行工具（[`cmd/gatewayctl`](../cmd/gatewayctl)）及路由评测（[`cmd/routingeval`](../cmd/routingeval)）通过类型化 HTTP 客户端（`internal/apiclient`）访问后端；桌面端内嵌宿主仅经 `api.Open` / `api.Instance` 托管 listener，禁止绕过 HTTP 契约直接调用领域层。
-2. **Data Plane（数据面）**：本地 Coding Agent（Codex CLI / Claude Code / Cursor / OpenCode v2 / Pi / Antigravity）触发调用时，本机 [`cmd/gateway-hook`](../cmd/gateway-hook) 采集工作区与 Git 锚点并对请求参数规范化哈希，签发 `v1` HMAC-SHA256 上下文凭证注入 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）或 `X-Gateway-Scope`。网关在 `/mcp`（Streamable HTTP）或 `/api/discover`、`/api/invoke` 入口验签与防重放后，求取「主体 RBAC × 仓库作用域」双重授权交集，执行三步 Decisions 路由，校验入参 Schema，最后分发至上游（stdio / Streamable HTTP MCP、OpenAPI 映射 HTTP 或沙箱隔离 `.mjs` 适配器），并在字段投影之前完成响应脱敏。
+2. **Data Plane（数据面）**：本地 Coding Agent（Codex CLI / Claude Code / Cursor / OpenCode v2 / Pi / Antigravity）触发调用时，本机 [`cmd/gateway-hook`](../cmd/gateway-hook) 采集工作区与 Git 锚点并对请求参数规范化哈希，签发 `v1` HMAC-SHA256 上下文凭证注入 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）或 `X-Gateway-Scope`。网关在 `/mcp`（Streamable HTTP）或 `/api/discover`、`/api/invoke` 入口验签与防重放后，求取「主体 RBAC × 仓库作用域」双重授权交集，按策略过滤并用 BM25F 选择最多 `max_tools` 个工具（`GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions），校验入参 Schema，最后分发至上游（stdio / Streamable HTTP MCP、OpenAPI 映射 HTTP 或沙箱隔离 `.mjs` 适配器），并在字段投影之前完成响应脱敏。
 3. **Maintenance Plane（维护面）**：由仓库 Webhook（GitHub / GitLab / Generic 验签持久化队列）或 15 秒周期调度驱动，从本地文件、直连 URL（禁用重定向）或网关自有 bare Git 缓存拉取规格；按来源格式选择 OpenAPI 3.0/3.1 确定性导入、原生 MCP `tools/list` 同步，或由宿主 Pi RPC 驱动无网 Docker 编码沙箱（128 MiB tmpfs）生成适配器与 `verify.mjs`；随后运行独立负责人契约与路由验收（用例存储在独立表中，对 Pi 不可见），最终在指纹校验通过后经单一事务原子发布至工具注册表或执行版本回退。
 
 ```mermaid
@@ -28,7 +28,7 @@ flowchart LR
         Agent["Coding Agent (6 Hosts)"]
         Hook["gateway-hook (HMAC-SHA256 _gw_ctx)"]
         ScopeAuth["Scope 验签/JTI防重放 ∩ Access RBAC"]
-        Router["routing (3-step Decisions/Choice)"]
+        Router["routing (BM25F / optional Decisions)"]
         Upstream["upstream (MCP / Mapped HTTP / OAuth)"]
         Agent -->|"PreToolUse / Sign"| Hook
         Hook -->|"Streamable HTTP /mcp"| ScopeAuth

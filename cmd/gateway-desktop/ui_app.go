@@ -860,35 +860,7 @@ func (u *DesktopUI) renderBreadcrumbs(c *ui.Context, activeServerName string) {
 }
 
 func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) {
-	modelReady := state.Setup.ModelReady && (state.Setup.ModelCheck == nil || !state.Setup.ModelCheck.Stale)
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		modelChip := ui.ButtonBase(c.Key("top-model-chip")).
-			Height(SailControlHeightSm).
-			Padding(0, 10).
-			Radius(6).
-			Gap(6).
-			AlignItems(ui.Center).
-			Cursor(ui.CursorPointer).
-			Tooltip(i18n.T("app.topbar.routing_tooltip"))
-		if modelChip.Hovered() {
-			modelChip.Background(SailBgHover)
-		}
-		modelChip.Children(func() {
-			dotColor := SailWarningInk
-			if modelReady {
-				dotColor = SailSuccessInk
-			}
-			SailStatusDot(c, dotColor)
-			modelName := state.Settings.Model
-			if modelName == "" {
-				modelName = i18n.T("app.topbar.no_model")
-			}
-			ui.Text(c, modelName).Font("monospace").FontSize(12).TextColor(SailInkBody).SingleLine()
-		})
-		if modelChip.Clicked() {
-			u.Navigate(ViewSettings)
-		}
-
 		refreshBtn := SailButton(c.Key("top-refresh-btn"), "").
 			Height(SailControlHeightSm).
 			Padding(0, 10).

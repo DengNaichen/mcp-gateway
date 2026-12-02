@@ -30,6 +30,7 @@ const (
 
 // Options selects the optional stages around the per-tool Decisions call.
 type Options struct {
+	Local        bool
 	Hierarchical bool
 	BM25         bool
 	// Non-positive values use DefaultBM25Threshold and DefaultBM25TopK.
@@ -40,11 +41,11 @@ type Options struct {
 	Refine bool
 }
 
-// ParseOptions parses GATEWAY_ROUTING. An empty value enables all default stages.
+// ParseOptions parses GATEWAY_ROUTING. An empty value or "local" selects in-process BM25F.
 // An explicit list starts with flat routing and adds the named stages.
 func ParseOptions(value string) (Options, error) {
-	if strings.TrimSpace(value) == "" {
-		return Options{Hierarchical: true, BM25: true, Refine: true}, nil
+	if strings.TrimSpace(value) == "" || strings.TrimSpace(value) == "local" {
+		return Options{Local: true}, nil
 	}
 	var o Options
 	for _, name := range strings.Split(value, ",") {
@@ -59,7 +60,7 @@ func ParseOptions(value string) (Options, error) {
 		case "refine":
 			o.Refine = true
 		default:
-			return o, fmt.Errorf("unknown GATEWAY_ROUTING option %q (use flat, hierarchical, bm25, refine, params)", name)
+			return o, fmt.Errorf("unknown GATEWAY_ROUTING option %q (use local alone, or flat, hierarchical, bm25, refine, params)", name)
 		}
 	}
 	return o, nil

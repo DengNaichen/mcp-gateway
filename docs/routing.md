@@ -1,8 +1,10 @@
 # 工具路由策略
 
-默认启用方案 A：先按服务限定范围，大候选集用 BM25F 召回，再由 Decisions 逐工具判断并精选。策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端调用时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
+默认在进程内执行 BM25F。网关先按 `services`、身份、仓库授权及策略过滤。候选数不超过 `max_tools`（新安装默认 6）时返回全部，命中项排在前面。超过上限时最多返回 `max_tools` 个命中项。零命中返回 `no_match`，可改用简短英文关键词或指定服务后重试。一次发现可同时返回查找和执行工具，独立的调用可以并行。
 
-## 1. 问题
+显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 方案 A：先按服务限定范围，大候选集用 BM25F 召回，再由 Decisions 逐工具判断并精选。策略实现在 [`internal/routing/strategy.go`](../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 `capabilities.go` / `types.go`），OpenAI / Gemini / SystemOne Decisions 与 Choice 协议调用在 [`internal/model/`](../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、双重授权过滤与适配器在 [`internal/gateway/discovery.go`](../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端调用时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验记录在 [`evals/routing/NOTES.md`](../evals/routing/NOTES.md)，本文只写结论。
+
+## 1. Decisions 路由的设计背景
 
 网关只向 Agent 暴露 `discover_tools` 和 `invoke_tool` 两个 MCP 工具。`discover_tools` 收到一句自然语言意图，从所有已启用的工具（目前 14 个服务、391 个只读工具）里挑出一小组真正需要的，直接返回它们的完整定义与 `input_schema`。挑选由 Decisions 模型完成：它不生成文本，只对给定输入回答一组问题，每题返回概率。
 
@@ -88,7 +90,7 @@
 
 - 请求：`intent`、`context`、可选 `services`（服务 ID 列表，限定范围并跳过第一步）。
 - 响应：`status` 为 `selected` / `needs_context` / `no_match`；`servers` 是第一步选中的服务；每个工具的 `reason` 写明第二步概率和第三步占比；`prompt_tokens` 是三步之和。
-- 开关：`GATEWAY_ROUTING` 为空时默认启用 `hierarchical,bm25,refine`。显式列出需要的阶段即可组合或单开：`hierarchical,refine` 可用于关闭 BM25 的 A/B 对照，`bm25` 只在逐工具判断前做召回，`flat` 仅做逐工具判断。
+- 开关：`GATEWAY_ROUTING` 为空或 `local` 时使用本地 BM25F。显式列出需要的阶段即可组合或单开：`hierarchical,refine` 可用于关闭 BM25 的 A/B 对照，`bm25` 只在逐工具判断前做召回，`flat` 仅做逐工具判断。
 
 ## 6. 已知限制
 

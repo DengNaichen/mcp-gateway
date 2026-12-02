@@ -38,7 +38,11 @@ func (g *Gateway) routingFingerprintForRegistryLocked(serverID string, reg regis
 		principals = g.access.Principals()
 	}
 	settings, key := g.model.RuntimeConfig()
-	return jsonutil.MustDigest([]any{routingProtocol, settings, key, other, principals, g.execution, g.policyRules()})
+	var config any = settings.MaxTools
+	if !g.routing.Local {
+		config = []any{settings, key}
+	}
+	return jsonutil.MustDigest([]any{routingProtocol, g.routing, config, other, principals, g.execution, g.policyRules()})
 }
 
 // Focused port adapters keep maintenance independent of Gateway and its locks
@@ -91,7 +95,7 @@ func (r maintenanceRouter) Discover(ctx context.Context, c maintenance.RoutingCa
 	if err != nil {
 		return maintenance.RoutingResult{}, err
 	}
-	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: c.Intent, Context: c.Context, Actor: c.Actor}, reg, false)
+	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: c.Intent, Context: c.Context, Actor: c.Actor}, reg, false, r.g.routing)
 	out := maintenance.RoutingResult{Status: result.Status}
 	for _, tool := range result.Tools {
 		out.Tools = append(out.Tools, tool.ID)

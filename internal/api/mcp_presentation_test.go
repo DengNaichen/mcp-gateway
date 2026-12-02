@@ -141,6 +141,7 @@ func TestMCPPresentationStripsControlPlaneFields(t *testing.T) {
 }
 
 func TestMCPToolOutputsStayDecoupledFromHTTPAPI(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "hierarchical,bm25,refine")
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"items": []string{"PAY-41"}})
 	}))

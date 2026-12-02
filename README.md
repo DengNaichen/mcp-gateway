@@ -1,6 +1,6 @@
 # Gateway Lab
 
-一个可以直接运行的 MCP Gateway。Go 后端、MyGo 原生桌面端、SQLite 持久化；网关中的模型负责从可用工具里做选择，本地 Agent 继续负责规划和执行。支持仓库级工作区权限隔离（`gateway-hook`）、6 大主流客户端官方插件、MCP 市场、浏览器 OAuth 2.0、OpenAPI 原生 HTTP 参数映射与 Pi 后台自动维护。整体分层与运行时架构见 [`docs/architecture.md`](docs/architecture.md)。
+一个可以直接运行的 MCP Gateway。Go 后端、MyGo 原生桌面端、SQLite 持久化；网关默认在进程内用 BM25F 检索已授权工具，本地 Agent 继续负责规划和执行。支持仓库级工作区权限隔离（`gateway-hook`）、6 大主流客户端官方插件、MCP 市场、浏览器 OAuth 2.0、OpenAPI 原生 HTTP 参数映射与 Pi 后台自动维护。整体分层与运行时架构见 [`docs/architecture.md`](docs/architecture.md)。
 
 ## 安装正式版
 
@@ -47,16 +47,16 @@ MCP 入口为 `http://127.0.0.1:8789/mcp`，管理 API 位于 `/api/*`，`gatewa
 
 MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端通信，提供 10 个顶层功能页面：
 
-1. **运行大盘（`overview`）**：三步接入向导（接入服务、配置模型、连接 Agent）、近 12 小时运行脉冲（48 个 15 分钟请求/错误分桶）、运行健康度、最近 MCP 请求状态与快捷导航。
+1. **运行大盘（`overview`）**：两步接入向导（启用服务工具、连接客户端）、近 12 小时运行脉冲（48 个 15 分钟请求/错误分桶）、运行健康度、最近 MCP 请求状态与快捷导航。
 2. **上游服务（`services`）**：管理 MCP stdio、MCP Streamable HTTP（支持浏览器 OAuth）、手动 HTTP REST 与 OpenAPI 导入服务；支持白名单勾选启用、工具编辑与自动维护配置。新导入工具默认禁用，需手动启用后才进入路由候选。
 3. **MCP 市场（`market`）**：浏览内置精选与在线 MCP Registry（`GET /api/market`），一键安装（`POST /api/market/install`）并按服务保存 Header/Env 凭据（macOS 桌面端使用系统 Keychain）。
 4. **工具目录（`catalog`）**：按服务、只读/写属性跨服务浏览当前所有已启用工具的摘要与 Schema。
 5. **仓库绑定（`repos`）**：管理仓库锚点（Git `common_dir` / 非 Git `root_paths`）、仓库权限矩阵、复制 Hook 片段并开关 `enforce` 仓库隔离模式。
 6. **连接客户端（`clients`）**：一键向 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity 安装/更新/卸载官方插件（含 `gateway-hook` 集成）或写入用户级 MCP 配置。
-7. **访问与路由（`settings`）**：配置并测试 Decisions 模型、管理多组已保存的模型档案（`model_profiles`）、调整 `max_tools` / 超时与认证策略。
+7. **访问与路由（`settings`）**：查看身份权限、调整写操作护栏并安装 CLI。
 8. **调用追踪（`traces`）**：按 Agent 回合查看找工具、查看参数和执行的经过。瀑布图左侧是步骤树（路由阶段与上游调用为子步骤），右侧是对齐的时间条；默认压缩两次请求之间的「网关外」时间。每一步可跳到审计日志中的对应请求。
 9. **审计日志（`logs`）**：一次请求一行，置顶待审批请求，按协议、决策、仓库、服务筛选；连接握手默认隐藏，原始事件默认折叠。侧栏徽标只显示待审批数。
-10. **路由沙盒（`playground`）**：输入自然语言意图（及可选 `sim_scope` 模拟仓库视角）实时调试 Decisions 相关性概率、查看真实 Schema 并手动试调用工具（支持 `fields` 响应裁剪）。
+10. **路由沙盒（`playground`）**：输入自然语言意图（及可选 `sim_scope` 模拟仓库视角）查看匹配的工具及选择理由、查看真实 Schema 并手动试调用工具（支持 `fields` 响应裁剪）。
 
 内置的 Service Catalog（HTTP API）与 Observability（Go SDK 原生 MCP）示例服务实际经过对应适配器运行，响应带有 `demo: true`；演示工具默认不参与发现，在沙盒勾选「包含演示工具」时启用。
 
@@ -80,11 +80,14 @@ OpenTelemetry 记录网关的 `discover_tools` 和 `invoke_tool`（以及控制�
 
 设置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`（完整 traces 地址）或 `OTEL_EXPORTER_OTLP_ENDPOINT`（基址）可启用 OTLP/HTTP 导出。导出的 span 使用工具名、服务、模型、候选数量、状态、耗时和 Token 用量等结构化元数据。
 
-## 模型配置
+## 默认路由与 Decisions 配置
 
-可以在桌面端「访问与路由」页填写并管理多组已保存的模型档案（`model_profiles`），也可以用环境变量启动：
+默认在进程内运行 BM25F，无需模型或 API Key。授权候选数在 `max_tools`（新安装默认 6）以内时全部返回，词法命中排在前面。超过上限时只返回命中的工具。一次请求可以同时描述查找和写入能力，例如 `list teams list labels create issue`。
+
+使用 Decisions 时，在启动网关前显式配置路由模式和模型，例如：
 
 ```sh
+export GATEWAY_ROUTING=hierarchical,bm25,refine
 export GATEWAY_MODEL_BASE_URL='https://api.openai.com/v1'
 export GATEWAY_MODEL='gpt-6-luna'
 export GATEWAY_MODEL_API_KEY='你的 OpenAI API Key'
@@ -97,9 +100,9 @@ export GATEWAY_MODEL_API_KEY='你的 OpenAI API Key'
 - **Google Gemini Decisions**：模型 ID 以 `gemini-` 开头（如 `gemini-decision-1`），Base URL 自动补全 `/decisions`，通过 `x-goog-api-key` 认证。
 - **SystemOne**：模型 ID 为 `jev` / `jev-*` / `decision-model-*` 或 Base URL 以 `/systemone` 结尾（如 `.../v1` 自动补全或直填 `.../v1/systemone`），按单次最多 16 题自动分片评估 `"noul"` / `"choice"` 问题。
 
-桌面端「测试连通性」（`POST /api/model/ping`）校验通过后可将配置保存/切换为多组 `ModelProfile`（`PUT /api/model-profiles`、`POST /api/model-profiles/{id}/activate`）。macOS 桌面端将界面保存的 API Key 存入系统 Keychain，按模型档案隔离，重启后自动恢复；密钥不写入 SQLite。启动时的 `GATEWAY_MODEL_API_KEY` 临时覆盖当时激活的档案，界面显式更新或清除后以本次操作为准，该环境变量不会被自动持久化。路由只调用 Decisions/SystemOne 接口，不调用 Chat Completions 或 JSON Mode；更换配置、Key 或启用工具后，已有验证指纹会失效并提示重新测试。
+可通过 `gatewayctl` 或 `/api/model-profiles` 管理 Decisions 档案，使用 `POST /api/model/ping` 测试连接。
 
-路由分三步，默认全开；`GATEWAY_ROUTING=flat` 退回只有第二步的平铺路由，`GATEWAY_ROUTING=hierarchical` 或 `refine` 只开其中一步：
+启用 Decisions 后，`GATEWAY_ROUTING=flat` 退回只有第二步的平铺路由，`GATEWAY_ROUTING=hierarchical` 或 `refine` 只开其中一步：
 
 1. **按服务收窄**（`hierarchical`）：把每个服务的描述和工具名列表交给模型，按服务提问，只有被选中的服务（概率 ≥ 0.5，最多 3 个；都不够就取最高的一个）的工具进入下一步。单次请求的候选数由最大的服务决定，而不是全部工具之和；返回结果多一个 `servers` 字段。只有一个服务时不多发请求。
 2. **逐工具是非题**：每个候选一道独立的问题，概率 ≥ 0.5 的过线。
@@ -108,8 +111,6 @@ export GATEWAY_MODEL_API_KEY='你的 OpenAI API Key'
 `discover_tools` 的 `services` 参数可以限定在哪些服务里找；给了它就跳过第一步。策略全文见 `docs/routing.md`，评测数据见 `evals/routing/NOTES.md`。
 
 每次请求包含一个路由状态 choice 问题，以及每个可用工具一个相关性 predicate 问题。网关校验回答数量、名称、顺序、类型和概率范围；相关性概率至少 0.5 的工具按概率降序选取，最多返回配置数量。该阈值是当前固定策略，仍需用实际项目验收路由质量。路由状态问题不否决高相关性的工具：只要有工具过阈值就返回它们，状态仅在没有工具过阈值时区分 `no_match` 与 `needs_context`（后者使用网关提供的补充上下文提示）；推荐理由展示概率，不由模型生成自由文本。任一问题拒答或响应不完整均报错，不执行工具或退回其他模型接口。
-
-路由过程是：按启用状态和身份权限筛选 → 把所有可用工具的紧凑能力摘要连同任务意图发给 Decisions 模型 → 校验回答并映射为工具 ID → 从注册表按需返回真实 schema。没有本地预筛选，必须先配置模型和 Key。每个工具对应一个问题，成本和延迟随工具数量增长，工具很多时需要关注规模。
 
 模型可返回 `selected`、`no_match`、`needs_context`，不会自行执行工具。任务和工具描述作为不可信数据传入，模型不决定授权。
 
@@ -225,7 +226,7 @@ http://127.0.0.1:8789/mcp
 
 网关固定暴露两个 MCP 工具：
 
-- `discover_tools({intent, context?, services?})`：根据当前任务返回小范围真实工具定义（含完整 `input_schema`），由配置的模型从全部可用工具中选择。
+- `discover_tools({intent, context?, services?})`：根据当前任务返回小范围真实工具定义（含完整 `input_schema`），默认由本地 BM25F 在授权范围内选择。
 - `invoke_tool({tool_id, arguments, approval_id?})`：再次检查工具开关、真实身份权限及 JSON Schema，然后执行调用。
 
 控制面 CLI（`gatewayctl -summary search`、`gatewayctl schema`、`-fields`）仍通过 `/api/*` 提供摘要发现、单工具 Schema 查询与字段投影。
@@ -459,7 +460,7 @@ go run ./cmd/routingeval                      # 默认读 evals/routing/github.j
 go run ./cmd/routingeval -url http://127.0.0.1:8789 -cases evals/routing/github.json
 ```
 
-`evals/routing/vercel.json` 是只针对 Vercel 的另一组题，运行前先在网关里停用其他服务，让候选只有 Vercel 的工具（默认的按服务收窄开着时不必停用）。`evals/routing/multi.json` 是 14 个服务、61 题的跨服务题，含用词在多个服务间通用的 `cross` 题和写操作 `no_match` 题。题目可标 `needs_context: true`，表示意图在几个服务间同样成立，网关要求补充上下文也算对；`no_match` 题可带 `acceptable`，表示启用了某些工具（如网页搜索）时返回它们不算错。题目可带 `tag` 分组统计，`any_of` 表示返回其中任意一个即算对。每次调用约数万 input token，而模型服务按每分钟 token 限速（Gemini Tier 1 为 100 万/分钟），连续跑多组时评测脚本会在遇到错误后等待重试。
+`evals/routing/vercel.json` 是只针对 Vercel 的另一组题，运行前先在网关里停用其他服务，让候选只有 Vercel 的工具（启用 Decisions 按服务收窄时不必停用）。`evals/routing/multi.json` 是 14 个服务、61 题的跨服务题，含用词在多个服务间通用的 `cross` 题和写操作 `no_match` 题。题目可标 `needs_context: true`，表示意图在几个服务间同样成立，网关要求补充上下文也算对；`no_match` 题可带 `acceptable`，表示启用了某些工具（如网页搜索）时返回它们不算错。题目可带 `tag` 分组统计，`any_of` 表示返回其中任意一个即算对。每次调用约数万 input token，而模型服务按每分钟 token 限速（Gemini Tier 1 为 100 万/分钟），连续跑多组时评测脚本会在遇到错误后等待重试。
 
 输出逐题结果，以及召回、无噪声占比、负例正确率、精度和平均耗时/输入 token。它不是通过/失败的门槛，而是调阈值、改提示词或换模型前后用来对比的基线；题目由人标注，`acceptable` 的划分带主观性。
 
@@ -482,7 +483,7 @@ internal/api          HTTP / MCP / Webhook 传输适配、OpenAPI 生成与契�
 internal/apiclient    基于 apitypes 的类型化 /api HTTP 客户端
 internal/apitypes     控制面 /api 线缆契约 DTO
 internal/gateway      应用外观与跨域协调根（含 publicationConfigMu）
-internal/routing      纯零 I/O 三步路由策略引擎
+internal/routing      本地 BM25F 与可选 Decisions 路由策略
 internal/model        OpenAI / Gemini / SystemOne Decisions 客户端与模型档案
 internal/store        SQLite DDL/SQL 与迁移唯一拥有者（14 张表）
 internal/scope        仓库级工作区作用域评估与 JTI 防重放

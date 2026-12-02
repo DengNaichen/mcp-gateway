@@ -23,9 +23,8 @@ type pingResult struct {
 }
 
 type modelsState struct {
-	sel        string
-	pings      map[string]pingResult
-	pingFailed bool
+	sel   string
+	pings map[string]pingResult
 }
 
 func newModelsState() modelsState { return modelsState{pings: map[string]pingResult{}} }
@@ -247,9 +246,6 @@ func (m *Model) pingProfile(p apitypes.ModelProfile) tea.Cmd {
 			}
 		}
 		m.md.pings[id] = r
-		if id == m.data.profiles.ActiveID {
-			m.md.pingFailed = !r.ok
-		}
 		return nil
 	})
 	if cmd != nil {
