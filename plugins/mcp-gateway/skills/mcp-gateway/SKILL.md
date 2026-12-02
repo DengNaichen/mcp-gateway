@@ -41,3 +41,5 @@ gatewayctl -summary search "inspect recent error logs"
 gatewayctl schema observability.search_error_logs
 gatewayctl -args '{"service":"billing","minutes":10}' -fields 'logs.timestamp,logs.message' call observability.search_error_logs
 ```
+
+If your shell cannot find `gatewayctl`, run `~/.mcp-gateway/bin/gatewayctl`.

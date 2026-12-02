@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/workspace"
 	pluginassets "gatewaylab/plugins"
@@ -81,16 +80,12 @@ func renderTemplateAsset(rel string, replacements ...templateReplacement) ([]byt
 
 func (m *Manager) renderSkillMarkdown() ([]byte, error) {
 	skill, err := renderTemplateAsset("mcp-gateway/skills/mcp-gateway/SKILL.md",
-		templateReplacement{old: "name: mcp-gateway\n", new: "name: " + m.slug + "\n"})
+		templateReplacement{old: "name: mcp-gateway\n", new: "name: " + m.slug + "\n"},
+		templateReplacement{old: "~/.mcp-gateway/", new: "~/." + m.slug + "/"})
 	if err != nil {
 		return nil, err
 	}
-	cli := buildinfo.Current().CLI
-	src := string(skill)
-	if cli != "gatewayctl" {
-		src = strings.ReplaceAll(src, "gatewayctl", cli)
-	}
-	return []byte(src + fmt.Sprintf("\nIf `%s` is missing from PATH, run `~/.%s/bin/%s`.\n", cli, m.slug, cli)), nil
+	return bytes.ReplaceAll(skill, []byte("gatewayctl"), []byte(m.cli)), nil
 }
 
 // The checked-in hooks are also the install templates. Only the server name

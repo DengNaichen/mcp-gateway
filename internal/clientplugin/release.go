@@ -115,7 +115,7 @@ func BuildRelease(version, platform string, hook []byte, privateKey string) ([]b
 
 func buildRelease(version, platform string, hook []byte, key ed25519.PrivateKey) ([]byte, error) {
 	info := buildinfo.Current()
-	m := &Manager{version: version, slug: info.Slug, appName: info.Name}
+	m := &Manager{version: version, slug: info.Slug, cli: info.CLI, appName: info.Name}
 	templates, err := m.releaseTemplates()
 	if err != nil {
 		return nil, err

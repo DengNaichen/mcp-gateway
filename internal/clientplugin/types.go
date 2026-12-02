@@ -77,6 +77,7 @@ type Manager struct {
 	runner        CommandRunner
 	clientConfigs *clientconfig.Manager
 	slug          string
+	cli           string
 	version       string
 	appName       string
 	updates       *pluginUpdates
@@ -118,6 +119,7 @@ func New(opts Options) *Manager {
 		runner:        runner,
 		clientConfigs: cc,
 		slug:          info.Slug,
+		cli:           info.CLI,
 		version:       buildinfo.PluginVersion(),
 		updates:       newPluginUpdates(stateDir, info.Channel),
 		appName:       info.Name,

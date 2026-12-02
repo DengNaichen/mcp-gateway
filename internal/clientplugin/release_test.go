@@ -23,7 +23,7 @@ import (
 
 func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T) {
 	info := buildinfo.Current()
-	m := &Manager{slug: info.Slug, version: "1.2.3", appName: info.Name}
+	m := &Manager{slug: info.Slug, cli: info.CLI, version: "1.2.3", appName: info.Name}
 	files, err := m.releaseTemplates()
 	if err != nil {
 		t.Fatal(err)
