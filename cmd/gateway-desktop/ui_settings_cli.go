@@ -35,57 +35,43 @@ func (u *DesktopUI) renderCLISettings(c *ui.Context, st *settingsState) {
 	}
 	cli := buildinfo.Current()
 	localBin := filepath.Join(home, ".local", "bin")
-	info, err := os.Stat(st.cliPath)
+	rel := filepath.Join("."+cli.Slug, "bin", cli.CLI)
+	src := filepath.Join(home, rel)
+	info, err := os.Stat(src)
 	installed := err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
+	linked := installed && cliLinked(src, localBin)
 	inPath := slices.ContainsFunc(filepath.SplitList(st.loginPath), func(p string) bool {
 		return filepath.Clean(p) == localBin
 	})
 	SailFlushCard(c, func() {
-		SailListCardHeader(c, cli.CLI, "~/."+cli.Slug+"/bin/"+cli.CLI, func() {
+		SailListCardHeader(c, cli.CLI, "~/"+rel, func() {
 			if !installed {
 				SailQuietStatus(c, i18n.T("ops.cli-missing"), SailWarningInk, SailInkMuted)
 			}
-		})
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(10, 20).Children(func() {
-			pathLabel := "ops.cli-path-missing"
-			if st.loginPath == "" {
-				pathLabel = "ops.cli-path-unknown"
-			} else if inPath {
-				pathLabel = "ops.cli-path-present"
+			label := i18n.T("ops.cli-install")
+			if linked {
+				label = i18n.T("ops.cli-linked")
 			}
-			ui.Text(c, i18n.T(pathLabel)).Grow(1).FontSize(12).TextColor(SailInkMuted)
-			u.cliLinkButton(c, st, localBin, installed)
-			if runtime.GOOS == "darwin" {
-				u.cliLinkButton(c, st, systemBin, installed)
+			if SailSmallPrimaryButton(c.Key("cli-install"), label).Disabled(!installed || linked || st.cliLinkBusy).Clicked() {
+				st.cliLinkBusy = true
+				u.RunAsync(func() error {
+					err := linkCLI(src, localBin)
+					u.updateUI(func() { st.cliLinkBusy = false })
+					return err
+				})
 			}
 		})
-		if st.loginPath != "" && !inPath {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(8, 20).BorderWidth(1, 0, 0, 0).BorderColor(SailDivider).Children(func() {
-				ui.Text(c, localBinHint).Grow(1).Font("monospace").FontSize(12).Selectable().TextColor(SailInkBody)
-				if SailSmallButton(c.Key("cli-copy-path"), i18n.T("common.copy")).Clicked() {
+		if linked && st.loginPath != "" && !inPath {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(14, 20).Children(func() {
+				ui.Column(c).Grow(1).Gap(4).Children(func() {
+					ui.Text(c, i18n.T("ops.cli-path-missing")).FontSize(12).TextColor(SailInkMuted)
+					ui.Text(c, localBinHint).Font("monospace").FontSize(12).Selectable().TextColor(SailInkBody)
+				})
+				if SailSmallButton(c.Key("cli-copy-path"), i18n.T("ops.cli-copy-zsh")).Clicked() {
 					c.WriteClipboard(localBinHint)
 					c.Toast(i18n.T("theme.copied"))
 				}
 			})
 		}
 	})
-}
-
-func (u *DesktopUI) cliLinkButton(c *ui.Context, st *settingsState, dir string, installed bool) {
-	button, label, display := SailSmallPrimaryButton, i18n.T("ops.cli-install"), "~/.local/bin"
-	if dir == systemBin {
-		button, label, display = SailSmallButton, i18n.T("ops.cli-link-admin"), systemBin
-	}
-	linked := cliLinked(st.cliPath, dir)
-	if linked {
-		label = i18n.T("ops.cli-linked", display)
-	}
-	if button(c.Key(dir), label).Disabled(!installed || linked || st.cliLinkBusy).Clicked() {
-		st.cliLinkBusy = true
-		u.RunAsync(func() error {
-			err := linkCLI(st.cliPath, dir)
-			u.updateUI(func() { st.cliLinkBusy = false })
-			return err
-		})
-	}
 }

@@ -13,25 +13,15 @@ import (
 	"gatewaylab/internal/buildinfo"
 )
 
-type BundledTools struct {
-	Hook string
-	CLI  string
-}
-
 func DefaultHookBinPath(homeDir string) string {
-	return bundledToolPath(homeDir, buildinfo.Current().Slug+"-hook", "gateway-hook")
-}
-
-func DefaultCLIBinPath(homeDir string) string {
-	cli := buildinfo.Current().CLI
-	return bundledToolPath(homeDir, cli, cli)
-}
-
-func bundledToolPath(homeDir, name, fallback string) string {
 	homeDir, err := toolHome(homeDir)
 	if err != nil {
-		return filepath.Join("bin", fallback)
+		return filepath.Join("bin", "gateway-hook")
 	}
+	return bundledToolPath(homeDir, buildinfo.Current().Slug+"-hook")
+}
+
+func bundledToolPath(homeDir, name string) string {
 	return filepath.Join(homeDir, "."+buildinfo.Current().Slug, "bin", name)
 }
 
@@ -42,25 +32,30 @@ func toolHome(homeDir string) (string, error) {
 	return homeDir, nil
 }
 
-func FindBuiltHookBinary() string {
-	return findBuiltTool(buildinfo.Current().Slug+"-hook", "gateway-hook")
-}
-
-func FindBuiltCLIBinary() string {
-	return findBuiltTool(buildinfo.Current().CLI, "gatewayctl")
-}
-
-func findBuiltTool(name, localName string) string {
-	var dirs []string
-	if exe, err := os.Executable(); err == nil {
-		dir := filepath.Dir(exe)
-		dirs = append(dirs, dir, filepath.Join(dir, "..", "Resources"))
+func bundleDirs() []string {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
 	}
+	dir := filepath.Dir(exe)
+	return []string{dir, filepath.Join(dir, "..", "Resources")}
+}
+
+func FindBuiltHookBinary() string {
+	dirs := bundleDirs()
 	if wd, err := os.Getwd(); err == nil {
 		dirs = append(dirs, filepath.Join(wd, "bin", buildinfo.Current().Channel), filepath.Join(wd, "bin"))
 	}
+	return findBuiltTool(dirs, buildinfo.Current().Slug+"-hook", "gateway-hook")
+}
+
+func findBuiltTool(dirs []string, name, localName string) string {
+	names := []string{name}
+	if localName != name {
+		names = append(names, localName)
+	}
 	for _, dir := range dirs {
-		for _, file := range []string{name, localName} {
+		for _, file := range names {
 			p := filepath.Join(dir, file)
 			if isExecutableFile(p) {
 				return p
@@ -70,17 +65,22 @@ func findBuiltTool(name, localName string) string {
 	return ""
 }
 
-// SyncBundledTools updates each available binary independently. Source builds
-// can omit either helper and keep using its installed copy.
-func SyncBundledTools(homeDir string) (BundledTools, error) {
+// SyncBundledTools installs only helpers shipped alongside the running desktop.
+func SyncBundledTools(homeDir string) error {
+	return syncBundledTools(homeDir, bundleDirs())
+}
+
+func syncBundledTools(homeDir string, dirs []string) error {
 	homeDir, err := toolHome(homeDir)
 	if err != nil {
-		return BundledTools{}, err
+		return err
 	}
-	tools := BundledTools{Hook: DefaultHookBinPath(homeDir), CLI: DefaultCLIBinPath(homeDir)}
-	hookErr := syncBinary(FindBuiltHookBinary(), tools.Hook)
-	cliErr := syncBinary(FindBuiltCLIBinary(), tools.CLI)
-	return tools, errors.Join(hookErr, cliErr)
+	info := buildinfo.Current()
+	hook := info.Slug + "-hook"
+	return errors.Join(
+		syncBinary(findBuiltTool(dirs, hook, "gateway-hook"), bundledToolPath(homeDir, hook)),
+		syncBinary(findBuiltTool(dirs, info.CLI, "gatewayctl"), bundledToolPath(homeDir, info.CLI)),
+	)
 }
 
 func SyncHookBinary(homeDir string) (string, error) {
@@ -96,7 +96,11 @@ func syncBinary(src, target string) error {
 	if src == "" {
 		return nil
 	}
-	if info, err := os.Lstat(target); err == nil && info.Mode().IsRegular() && (SameFilePath(src, target) || sameDigest(src, target)) {
+	source, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Lstat(target); err == nil && info.Mode().IsRegular() && info.Size() == source.Size() && sameDigest(src, target) {
 		if info.Mode().Perm() != 0o755 {
 			return os.Chmod(target, 0o755) //nolint:gosec // installed tools must be executable
 		}
