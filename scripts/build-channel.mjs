@@ -59,11 +59,8 @@ function buildBundledHelpers() {
 
 if (action === 'cli') {
  const out = path.join(root, 'build', channel);
- // bsdtar on macOS and GNU tar on Linux spell the owner overrides differently.
- const owner = process.platform === 'darwin' ? ['--uid', '0', '--gid', '0'] : ['--owner=0', '--group=0'];
  mkdirSync(out, { recursive: true });
  for (const target of parsePlatforms(args)) {
-  if (!/^[a-z0-9]+\/[a-z0-9]+$/.test(target)) throw Error(`Invalid Go platform: ${target}`);
   const [GOOS, GOARCH] = target.split('/');
   const stage = mkdtempSync(path.join(out, '.cli-'));
   try {
@@ -77,7 +74,7 @@ if (action === 'cli') {
     names.push(name);
    }
    const archive = `${slug}-cli-${profiles.version}-${GOOS}-${GOARCH}.tar.gz`;
-   execFileSync('tar', ['--format=ustar', '--numeric-owner', ...owner, '-czf', archive, ...names],
+   execFileSync('tar', ['--format=ustar', '--numeric-owner', '--owner=0', '--group=0', '-czf', archive, ...names],
     { cwd: stage, stdio: 'inherit' });
    renameSync(path.join(stage, archive), path.join(out, archive));
   } finally {

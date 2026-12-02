@@ -85,6 +85,11 @@ jobs:
       - name: Test stable channel
         run: CGO_ENABLED=0 go test -ldflags="-X gatewaylab/internal/buildinfo.channel=stable" ./...
 
+      - name: Test Linux installer
+        run: |
+          shellcheck scripts/install.sh
+          node --test scripts/install.test.mjs
+
       - name: Test release policy and worktree runtime
         run: node --test scripts/release-policy.test.mjs .agents/skills/git-workflow/scripts/worktree-runtime.test.mjs
 
