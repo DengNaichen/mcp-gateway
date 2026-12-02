@@ -749,8 +749,9 @@ func TestEmbeddedAssetsHaveNoDeadFilesAndTemplatesRender(t *testing.T) {
 		t.Fatalf("embedded plugin assets mismatch:\ngot:  %v\nwant: %v", actual, expectedAssets)
 	}
 
-	for _, slug := range []string{"mcp-gateway", "mcp-gateway-dev"} {
-		mgr := &Manager{slug: slug, version: "0.0.4", appName: "MCP Gateway"}
+	for slug, cli := range map[string]string{"mcp-gateway": "gatewayctl", "mcp-gateway-dev": "gatewayctl-dev"} {
+		mgr := &Manager{slug: slug, cli: cli, version: "0.0.4", appName: "MCP Gateway"}
+		checkRenderedSkillCLI(t, mgr)
 		for _, fn := range []func() (renderedBundle, error){
 			func() (renderedBundle, error) {
 				return mgr.renderClaudeMarketplace("http://127.0.0.1:8788/mcp", "/bin/hook", "/data/dir")
@@ -923,19 +924,18 @@ func TestCodexTrustHintTracksInstallation(t *testing.T) {
 	}
 }
 
-func TestRenderedSkillCLI(t *testing.T) {
-	profile := buildinfo.Current()
-	m := Manager{slug: profile.Slug}
+func checkRenderedSkillCLI(t *testing.T, m *Manager) {
+	t.Helper()
 	raw, err := m.renderSkillMarkdown()
 	if err != nil {
 		t.Fatal(err)
 	}
 	skill := string(raw)
-	fallback := "~/." + profile.Slug + "/bin/" + profile.CLI
-	if strings.Count(skill, fallback) != 1 || !strings.Contains(skill, profile.CLI+" list") {
-		t.Fatalf("missing CLI example or fallback for %s", profile.CLI)
+	fallback := "~/." + m.slug + "/bin/" + m.cli
+	if strings.Count(skill, fallback) != 1 || !strings.Contains(skill, m.cli+" list") {
+		t.Fatalf("missing CLI example or fallback for %s", m.cli)
 	}
-	if profile.Channel == "dev" && strings.Contains(strings.ReplaceAll(skill, profile.CLI, ""), "gatewayctl") {
+	if m.slug == "mcp-gateway-dev" && strings.Contains(strings.ReplaceAll(skill, m.cli, ""), "gatewayctl") {
 		t.Fatal("Dev skill still references the Stable CLI")
 	}
 }
