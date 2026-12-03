@@ -346,3 +346,50 @@ func TestCatalogServicesAcceptsCatalogReadTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveRESTScopeRejectsSimScopeOnExecutionOps(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	key := []byte("01234567890123456789012345678901")
+	s, err := New(Options{
+		DB:          db.DB,
+		Dir:         dir,
+		BaseURL:     "http://localhost",
+		Key:         key,
+		Snapshot:    func() registry.Registry { return registry.Registry{} },
+		AdminCaller: func(context.Context) bool { return true },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetScopeMode(true); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, op := range []string{"invoke_tool", "cli_exec"} {
+		for _, repoKey := range []string{"", "*"} {
+			_, err := s.ResolveRESTScope(context.Background(), RESTRequest{}, op, nil, &SimScope{RepoKey: repoKey})
+			if !errors.Is(err, ErrForbidden) {
+				t.Fatalf("op=%s sim_scope=%q: err=%v, want ErrForbidden", op, repoKey, err)
+			}
+			var sp *Error
+			if !errors.As(err, &sp) || sp.Code != "scope_invalid" {
+				t.Fatalf("op=%s sim_scope=%q: got %v, want scope_invalid error", op, repoKey, err)
+			}
+		}
+	}
+
+	for _, op := range []string{"discover_tools", "catalog", "catalog_services", "get_tool_schema"} {
+		ctx, err := s.ResolveRESTScope(context.Background(), RESTRequest{}, op, nil, &SimScope{RepoKey: ""})
+		if err != nil {
+			t.Fatalf("read op=%s empty sim_scope unexpected error: %v", op, err)
+		}
+		if got, ok := RequestScopeFrom(ctx); !ok || got.Mode != ModeBypass {
+			t.Fatalf("read op=%s empty sim_scope mode=%v ok=%v, want ModeBypass", op, got.Mode, ok)
+		}
+	}
+}

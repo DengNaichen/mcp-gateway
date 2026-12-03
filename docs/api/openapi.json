@@ -3938,7 +3938,7 @@
     },
     "/api/catalog": {
       "get": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_catalog",
         "parameters": [
           {
@@ -4012,7 +4012,7 @@
     },
     "/api/catalog/services": {
       "get": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_catalog_services",
         "parameters": [
           {
@@ -4086,7 +4086,7 @@
     },
     "/api/cli/exec": {
       "post": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Execution route. When repository scope is enforced, callers must provide a signed X-Gateway-Scope token; sim_scope is not accepted on execution routes.",
         "operationId": "post_cli_exec",
         "parameters": [
           {
@@ -4156,7 +4156,7 @@
     },
     "/api/discover": {
       "post": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "post_discover",
         "parameters": [
           {
@@ -4488,7 +4488,7 @@
     },
     "/api/invoke": {
       "post": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Execution route. When repository scope is enforced, callers must provide a signed X-Gateway-Scope token; sim_scope is not accepted on execution routes.",
         "operationId": "post_invoke",
         "parameters": [
           {
@@ -6952,7 +6952,7 @@
     },
     "/api/tools/{id}/schema": {
       "get": {
-        "description": "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
+        "description": "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_tools_by_id_schema",
         "parameters": [
           {

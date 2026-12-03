@@ -87,7 +87,11 @@ func applyOperationSecurity(op map[string]any, r route) {
 	case r.Public:
 		return
 	case r.Invocation:
-		op["description"] = "Invocation route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope."
+		if r.Path == "/api/invoke" || r.Path == "/api/cli/exec" {
+			op["description"] = "Execution route. When repository scope is enforced, callers must provide a signed X-Gateway-Scope token; sim_scope is not accepted on execution routes."
+			return
+		}
+		op["description"] = "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope."
 	default:
 		op["description"] = "Local loopback management route."
 	}

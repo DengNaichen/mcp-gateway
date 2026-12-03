@@ -834,7 +834,6 @@ func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID, effectiveAc
 		Fields:    fields,
 		Actor:     effectiveActor,
 	}
-	simScope := activePlaygroundSimScope(st)
 
 	st.invoking = true
 	st.invokeError = ""
@@ -844,7 +843,7 @@ func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID, effectiveAc
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
-		res, err := u.Client.InvokeScoped(ctx, req, simScope)
+		res, err := u.Client.Invoke(ctx, req)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
 				u.updateUI(func() { st.invoking = false })
