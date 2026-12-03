@@ -230,8 +230,8 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		if err := tester.Click("← Back to services"); err != nil {
 			t.Fatalf("back from service detail: %v", err)
 		}
-		app.Services.ServicesState().Subtab = 1
-		mkt := app.Market.MarketState()
+		app.services.ServicesState().Subtab = 1
+		mkt := app.market.MarketState()
 		mkt.Loaded = true
 		mkt.Items = []apitypes.MarketServer{
 			{
@@ -370,7 +370,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 		app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 			Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Environment: true}},
 		}})
-		st := app.Services.ServicesState()
+		st := app.services.ServicesState()
 		assertEnglish := func(tester *ui.Tester, wants ...string) {
 			t.Helper()
 			for _, want := range wants {
@@ -388,7 +388,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 		st.Add.Open(0)
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer app.EnterHeadlessFrame()()
-			app.Services.RenderAddServiceModal(c, st)
+			app.services.RenderAddServiceModal(c, st)
 		}, 1200, 900)
 		assertEnglish(tester, "Use gh preset")
 		st.Add.ApplyGHPreset()
@@ -401,7 +401,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 		st.DetailSubtab = 1
 		tester = ui.NewTester(func(c *ui.Context) {
 			defer app.EnterHeadlessFrame()()
-			app.Services.RenderServiceDetail(c, st, server)
+			app.services.RenderServiceDetail(c, st, server)
 		}, 1400, 1400)
 		assertEnglish(tester, "CLI", "SHA-256", "0123456789ab", "Not stored (host environment ignored)",
 			"Controlled CLIs read credentials only from the gateway store (system keychain), never from host environment variables")

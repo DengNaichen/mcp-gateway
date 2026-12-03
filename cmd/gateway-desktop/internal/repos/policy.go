@@ -203,7 +203,7 @@ func (u *Page) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts po
 	ui.Column(c.Key("policy-form")).FillWidth().Padding(14, 20).Gap(12).Background(theme.SailBgSubtle).
 		BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			theme.SailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.EffectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
+			sailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.EffectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
 			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
 				theme.SailSelect(c.Key("policy-form-repo"), &ps.draft.RepoLabel, opts.repoOptions).MinWidth(150)
 			})
@@ -211,7 +211,7 @@ func (u *Page) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts po
 				theme.SailSelect(c.Key("policy-form-service"), &ps.draft.ServiceLabel, opts.serviceOptions).MinWidth(150)
 			})
 			theme.PolicyFormField(c, i18n.T("ops.access-mode"), func() {
-				theme.SailSmallSegmented(c.Key("policy-form-access"), &ps.draft.AccessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
+				sailSmallSegmented(c.Key("policy-form-access"), &ps.draft.AccessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
 			})
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {

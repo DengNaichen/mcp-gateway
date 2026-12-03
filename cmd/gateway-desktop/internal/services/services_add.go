@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -615,7 +614,7 @@ func (u *Page) handleAddServiceError(st *ServicesPageState, err error) error {
 	}
 	u.UpdateUI(func() {
 		st.Add.busy = false
-		st.Add.errMsg = telemetry.FormatAPIError(err)
+		st.Add.errMsg = formatAPIError(err)
 	})
 	return nil
 }

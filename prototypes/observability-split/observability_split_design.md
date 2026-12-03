@@ -1,6 +1,6 @@
 # 调用追踪与审计日志拆分
 
-状态：已实现（`cmd/gateway-desktop/internal/traces/traces.go`、`ui_logs.go`）。原型见 [observability-split.html](observability-split.html)。
+状态：已实现（`cmd/gateway-desktop/internal/traces/traces.go`、`internal/logs/logs.go`）。原型见 [observability-split.html](observability-split.html)。
 
 ## 要解决的问题
 

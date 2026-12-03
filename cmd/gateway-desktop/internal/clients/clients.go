@@ -20,7 +20,7 @@ type Page struct {
 	*appstate.Core
 }
 
-var OpenConfigLocation = appstate.RevealClientConfig
+var openConfigLocation = appstate.RevealClientConfig
 
 func (u *Page) checkClientPluginUpdates() {
 	u.RunClientAction(true, func(string) error {
@@ -179,7 +179,7 @@ func (u *Page) renderClientRowIdentity(c *ui.Context, id, name, path string, ext
 		}
 		reveal.Children(func() { ui.Icon(c, theme.ClientPathArrow).Size(17, 17).TextColor(theme.SailInkMuted) })
 		if reveal.Clicked() {
-			u.RunAsync(func() error { return OpenConfigLocation(path) })
+			u.RunAsync(func() error { return openConfigLocation(path) })
 		}
 		if extra != nil {
 			extra()
@@ -314,7 +314,7 @@ func (u *Page) renderPluginPrimaryAction(c *ui.Context, st *appstate.ClientsPage
 	default:
 		if theme.SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Label(i18n.T("ops.inspect-config-for", row.Name)).Tooltip(fullDetail).Disabled(busy).Clicked() {
 			u.PluginError = i18n.T("ops.client-error-detail", row.Name, row.Detail)
-			u.RunAsync(func() error { return OpenConfigLocation(row.Path) })
+			u.RunAsync(func() error { return openConfigLocation(row.Path) })
 		}
 	}
 }

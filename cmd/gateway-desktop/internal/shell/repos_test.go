@@ -391,7 +391,7 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	}
 
 	// Run discovery in Playground and verify repo-only sim_scope is transmitted.
-	pgSt := uiApp.Playground.PlaygroundState()
+	pgSt := uiApp.playground.PlaygroundState()
 	pgSt.Intent = "查看待合并 PR"
 	tester.Frame()
 	if err := tester.Click("发起路由发现"); err != nil {

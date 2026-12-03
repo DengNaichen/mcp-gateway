@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -607,7 +606,7 @@ func (u *Page) installFromMarket(st *MarketPageState, item apitypes.MarketServer
 				u.UpdateUI(func() { st.InstallingID = "" })
 				return err
 			}
-			title, detail := telemetry.SplitAPIError(err)
+			title, detail := splitAPIError(err)
 			msg := title
 			if detail != "" {
 				msg += i18n.T("market.modal.separator") + detail

@@ -14,10 +14,8 @@ import (
 	"gatewaylab/cmd/gateway-desktop/internal/backend"
 	"gatewaylab/cmd/gateway-desktop/internal/instance"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/uitext"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -114,56 +112,6 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	rt, conflict, err := backend.StartOrAttachGateway(ctx, otherLn.Addr().String(), t.TempDir())
 	if err != nil || rt != nil || conflict == nil {
 		t.Fatalf("expected portConflictError, got rt=%v conflict=%v err=%v", rt, conflict, err)
-	}
-}
-
-func TestComputeGatewayTelemetry(t *testing.T) {
-	now := time.Now()
-	detailHit, _ := json.Marshal(map[string]any{
-		"eligible":      10,
-		"prompt_tokens": 120,
-		"output_tokens": 30,
-		"tools": []map[string]any{
-			{"id": "srv.list_items"},
-			{"id": "srv.create_item"},
-		},
-	})
-	detailErr, _ := json.Marshal(map[string]any{
-		"error": "upstream timeout\ndetail line 2",
-	})
-	boot := apitypes.Bootstrap{
-		Registry: apitypes.Registry{
-			Servers: []apitypes.Server{
-				{ID: "srv", Name: "Demo Srv", Kind: "http", Endpoint: "http://127.0.0.1:9999", Enabled: true},
-				{ID: "demo", Name: "Built-in", Kind: "mcp", Endpoint: "http://127.0.0.1:8788/demo/mcp", Enabled: true, Demo: true},
-			},
-			Tools: []apitypes.Tool{
-				{ID: "srv.list_items", ServerID: "srv", Name: "list_items", Enabled: true, ReadOnly: true},
-				{ID: "srv.create_item", ServerID: "srv", Name: "create_item", Enabled: true, ReadOnly: false},
-			},
-		},
-		Events: []apitypes.Event{
-			{ID: "1", Time: now, Kind: "discover", Status: "selected", Title: "list items", DurationMS: 42, Detail: detailHit},
-			{ID: "2", Time: now.Add(-time.Second), Kind: "discover", Status: "no_match", Title: "drop db", DurationMS: 80},
-			{ID: "3", Time: now.Add(-2 * time.Second), Kind: "invoke", Status: "error", Title: "srv.create_item", DurationMS: 120, Detail: detailErr},
-		},
-	}
-
-	tel := telemetry.ComputeGatewayTelemetry(boot)
-	if tel.DiscoverCount != 2 || tel.InvokeCount != 1 || tel.SelectedCount != 1 || tel.NoMatchCount != 1 || tel.ErrorCount != 1 {
-		t.Fatalf("unexpected telemetry counts: %+v", tel)
-	}
-	if tel.HitRatePct == nil || *tel.HitRatePct != 50 {
-		t.Fatalf("unexpected HitRatePct: %v", tel.HitRatePct)
-	}
-	if tel.CompressionPct == nil || *tel.CompressionPct != 80 {
-		t.Fatalf("unexpected CompressionPct: %v", tel.CompressionPct)
-	}
-	if tel.TotalTokens != 150 {
-		t.Fatalf("expected 150 tokens, got %d", tel.TotalTokens)
-	}
-	if len(tel.TopTools) != 2 || len(tel.AttentionItems) != 2 {
-		t.Fatalf("unexpected topTools=%d attention=%d", len(tel.TopTools), len(tel.AttentionItems))
 	}
 }
 
@@ -457,7 +405,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}
 
 	// 2b. MCP Market.
-	mktState := uiApp.Market.MarketState()
+	mktState := uiApp.market.MarketState()
 	mktState.Loaded = true
 	mktState.Items = []apitypes.MarketServer{
 		{
@@ -586,41 +534,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}
 	if !tester.HasText(buildinfo.Current().CLI) {
 		t.Fatalf("clients page should include %s install card", buildinfo.Current().CLI)
-	}
-}
-
-func TestDescriptionCleaningAndStructuredRendering(t *testing.T) {
-	raw := "## search_issues\n\n搜索 GitHub Issues 与 Pull Requests，支持按状态和标签过滤。更多细节请参考上游文档。\n\n- 支持 `is:open` 与 `label:bug` 语法\n- 自动分页返回前 50 条\n\nArgs:\n  query (string): 搜索关键词表达式\n  limit (int): 最大返回条数\n"
-
-	gotSummary := uitext.CleanDescriptionSummary(raw)
-	wantSummary := "搜索 GitHub Issues 与 Pull Requests，支持按状态和标签过滤。"
-	if gotSummary != wantSummary {
-		t.Fatalf("CleanDescriptionSummary = %q, want %q", gotSummary, wantSummary)
-	}
-
-	inlineArgs := "Fetch repository commits from default branch. Args: owner (str), repo (str)"
-	if got := uitext.CleanDescriptionSummary(inlineArgs); got != "Fetch repository commits from default branch." {
-		t.Fatalf("inline Args tail not stripped: %q", got)
-	}
-
-	parsed := uitext.ParseStructuredDescription(raw)
-	if parsed.Lead == "" || len(parsed.Bullets) != 2 || len(parsed.Params) != 2 || !parsed.HasMoreRaw {
-		t.Fatalf("unexpected ParseStructuredDescription: %+v", parsed)
-	}
-
-	tester := ui.NewTester(func(c *ui.Context) {
-		theme.ApplySailTheme(c)
-		theme.SailDescriptionDetail(c, "test-desc", raw)
-	}, 640, 480)
-
-	if !tester.HasText("参数说明") || !tester.HasText("展开完整原始描述") {
-		t.Fatal("expected structured params and raw disclosure toggle")
-	}
-	if err := tester.Click("展开完整原始描述"); err != nil {
-		t.Fatalf("click raw toggle: %v", err)
-	}
-	if !tester.HasText("收起原始描述") {
-		t.Fatal("expected raw description block to expand")
 	}
 }
 

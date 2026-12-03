@@ -19,19 +19,19 @@ import (
 )
 
 type serviceMaintState struct {
-	MaintLoading          bool
+	maintLoading          bool
 	maintError            string
 	MaintBusy             bool
-	MaintOverview         *apitypes.MaintenanceStatus
+	maintOverview         *apitypes.MaintenanceStatus
 	maintHydratedServerID string
 	maintFormatIdx        int // 0=原生/OpenAPI, 1=Pi 编程适配
 	maintFilesText        string
-	MaintURLsText         string
+	maintURLsText         string
 	maintOpsText          string
 	maintInstructions     string
-	MaintIntervalStr      string
+	maintIntervalStr      string
 	maintTimeoutStr       string
-	MaintEnabled          bool
+	maintEnabled          bool
 	maintAutoPublish      bool
 	selectedRunID         string
 }
@@ -45,7 +45,7 @@ type maintRuntimeInfo struct {
 
 func defaultServiceMaintState() serviceMaintState {
 	return serviceMaintState{
-		MaintIntervalStr: "60",
+		maintIntervalStr: "60",
 		maintTimeoutStr:  "900",
 		maintAutoPublish: true,
 	}
@@ -123,12 +123,12 @@ func (st *serviceMaintState) hydrateMaintSource(ov apitypes.MaintenanceStatus, s
 	if found == nil {
 		st.maintFormatIdx = 0
 		st.maintFilesText = ""
-		st.MaintURLsText = ""
+		st.maintURLsText = ""
 		st.maintOpsText = ""
 		st.maintInstructions = ""
-		st.MaintIntervalStr = "60"
+		st.maintIntervalStr = "60"
 		st.maintTimeoutStr = "900"
-		st.MaintEnabled = false
+		st.maintEnabled = false
 		st.maintAutoPublish = true
 		return
 	}
@@ -138,25 +138,25 @@ func (st *serviceMaintState) hydrateMaintSource(ov apitypes.MaintenanceStatus, s
 		st.maintFormatIdx = 0
 	}
 	st.maintFilesText = strings.Join(found.Files, "\n")
-	st.MaintURLsText = strings.Join(found.URLs, "\n")
+	st.maintURLsText = strings.Join(found.URLs, "\n")
 	st.maintOpsText = strings.Join(found.OperationIDs, ", ")
 	st.maintInstructions = found.Instructions
 	if found.IntervalMinutes > 0 {
-		st.MaintIntervalStr = strconv.Itoa(found.IntervalMinutes)
+		st.maintIntervalStr = strconv.Itoa(found.IntervalMinutes)
 	} else {
-		st.MaintIntervalStr = "60"
+		st.maintIntervalStr = "60"
 	}
 	if found.TimeoutSeconds > 0 {
 		st.maintTimeoutStr = strconv.Itoa(found.TimeoutSeconds)
 	} else {
 		st.maintTimeoutStr = "900"
 	}
-	st.MaintEnabled = found.Enabled
+	st.maintEnabled = found.Enabled
 	st.maintAutoPublish = found.AutoPublish
 }
 
 func (st *serviceMaintState) buildMaintenanceSource(server apitypes.Server) apitypes.MaintenanceSource {
-	interval, err := strconv.Atoi(strings.TrimSpace(st.MaintIntervalStr))
+	interval, err := strconv.Atoi(strings.TrimSpace(st.maintIntervalStr))
 	if err != nil || interval < 1 {
 		interval = 60
 	}
@@ -173,10 +173,10 @@ func (st *serviceMaintState) buildMaintenanceSource(server apitypes.Server) apit
 	}
 
 	var src apitypes.MaintenanceSource
-	if st.MaintOverview != nil {
-		for i := range st.MaintOverview.Sources {
-			if st.MaintOverview.Sources[i].ServerID == server.ID {
-				src = st.MaintOverview.Sources[i]
+	if st.maintOverview != nil {
+		for i := range st.maintOverview.Sources {
+			if st.maintOverview.Sources[i].ServerID == server.ID {
+				src = st.maintOverview.Sources[i]
 				if src.Repository != nil {
 					repoCopy := *src.Repository
 					if src.Repository.Files != nil {
@@ -192,10 +192,10 @@ func (st *serviceMaintState) buildMaintenanceSource(server apitypes.Server) apit
 	src.ServerID = server.ID
 	src.Format = format
 	src.Files = splitLines(st.maintFilesText)
-	src.URLs = splitLines(st.MaintURLsText)
+	src.URLs = splitLines(st.maintURLsText)
 	src.OperationIDs = splitCommaOrLineList(st.maintOpsText)
 	src.Instructions = strings.TrimSpace(st.maintInstructions)
-	src.Enabled = st.MaintEnabled
+	src.Enabled = st.maintEnabled
 	src.AutoPublish = st.maintAutoPublish
 	src.IntervalMinutes = interval
 	src.TimeoutSeconds = timeout
@@ -203,11 +203,11 @@ func (st *serviceMaintState) buildMaintenanceSource(server apitypes.Server) apit
 }
 
 func (u *Page) renderServiceMaintenanceTab(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
-	if st.MaintOverview == nil && !st.MaintLoading && st.maintError == "" {
-		u.LoadMaintenanceOverview(st, server)
+	if st.maintOverview == nil && !st.maintLoading && st.maintError == "" {
+		u.loadMaintenanceOverview(st, server)
 	}
-	if st.MaintOverview != nil && st.maintHydratedServerID != server.ID {
-		st.hydrateMaintSource(*st.MaintOverview, server)
+	if st.maintOverview != nil && st.maintHydratedServerID != server.ID {
+		st.hydrateMaintSource(*st.maintOverview, server)
 	}
 
 	var srvTools []apitypes.Tool
@@ -238,13 +238,13 @@ func (u *Page) renderServiceHealthCard(
 			"",
 			func() {
 				refreshLabel := i18n.T("common.refresh")
-				if st.MaintLoading {
+				if st.maintLoading {
 					refreshLabel = i18n.T("common.loading")
 				}
 				if theme.SailSmallButton(c.Key("maint-refresh-"+server.ID), refreshLabel).
-					Disabled(st.MaintLoading).
+					Disabled(st.maintLoading).
 					Clicked() {
-					u.LoadMaintenanceOverview(st, server)
+					u.loadMaintenanceOverview(st, server)
 				}
 				if theme.SailSmallButton(c.Key("health-probe-"+server.ID), i18n.T("services.health.probe_now")).
 					Disabled(st.connBusy).
@@ -295,7 +295,7 @@ func renderServiceHealthStatusPanel(
 func renderMaintenanceRuntimePanel(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	subtlePanel(c, 220, 1, func() {
 		ui.Text(c, i18n.T("services.health.runtime")).FontSize(11.5).FontWeight(600).TextColor(theme.SailInkMuted)
-		rt := parseMaintenanceRuntimeInfo(st.MaintOverview)
+		rt := parseMaintenanceRuntimeInfo(st.maintOverview)
 		if !rt.ready {
 			ui.Text(c, i18n.T("common.reading")).FontSize(12).TextColor(theme.SailInkMuted)
 			return
@@ -344,7 +344,7 @@ func (u *Page) renderMaintenancePolicyCard(c *ui.Context, st *ServicesPageState,
 				})
 				ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 					ui.Text(c, i18n.T("services.maint.spec_url")).FontSize(12).FontWeight(600).TextColor(theme.SailInkBody)
-					ui.TextArea(c.Key("maint-urls-"+server.ID), &st.MaintURLsText).
+					ui.TextArea(c.Key("maint-urls-"+server.ID), &st.maintURLsText).
 						Font("monospace").
 						FontSize(12).
 						Height(72).
@@ -366,7 +366,7 @@ func (u *Page) renderMaintenancePolicyCard(c *ui.Context, st *ServicesPageState,
 		ui.Row(c).FillWidth().Gap(14).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				ui.Text(c, i18n.T("services.maint.period")).FontSize(12).FontWeight(600).TextColor(theme.SailInkBody)
-				ui.TextInput(c.Key("maint-interval-"+server.ID), &st.MaintIntervalStr).Font("monospace").FillWidth()
+				ui.TextInput(c.Key("maint-interval-"+server.ID), &st.maintIntervalStr).Font("monospace").FillWidth()
 			})
 			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				ui.Text(c, i18n.T("services.maint.timeout")).FontSize(12).FontWeight(600).TextColor(theme.SailInkBody)
@@ -375,7 +375,7 @@ func (u *Page) renderMaintenancePolicyCard(c *ui.Context, st *ServicesPageState,
 		})
 
 		ui.Row(c).FillWidth().Gap(16).Wrap().Children(func() {
-			ui.Checkbox(c.Key("maint-enabled-"+server.ID), &st.MaintEnabled, i18n.T("services.maint.schedule"))
+			ui.Checkbox(c.Key("maint-enabled-"+server.ID), &st.maintEnabled, i18n.T("services.maint.schedule"))
 			ui.Checkbox(c.Key("maint-autopub-"+server.ID), &st.maintAutoPublish, i18n.T("services.maint.auto_publish"))
 		})
 
@@ -406,7 +406,7 @@ func (u *Page) renderMaintenancePolicyActions(c *ui.Context, st *ServicesPageSta
 func (u *Page) renderMaintenanceRunsCard(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	// Maintenance runs list (hairline-divided FlushCard)
 	theme.SailFlushCard(c, func() {
-		runs := filterMaintenanceRunsForServer(st.MaintOverview, server.ID)
+		runs := filterMaintenanceRunsForServer(st.maintOverview, server.ID)
 		theme.SailListCardHeader(c, i18n.T("services.maint.runs_title"), fmt.Sprintf(i18n.T("services.maint.runs_count"), len(runs)), nil)
 
 		if len(runs) == 0 {
@@ -505,11 +505,11 @@ func (u *Page) renderMaintenanceRunRowActions(
 	})
 }
 
-func (u *Page) LoadMaintenanceOverview(st *ServicesPageState, server apitypes.Server) {
-	if u.Client == nil || st.MaintLoading {
+func (u *Page) loadMaintenanceOverview(st *ServicesPageState, server apitypes.Server) {
+	if u.Client == nil || st.maintLoading {
 		return
 	}
-	st.MaintLoading = true
+	st.maintLoading = true
 	st.maintError = ""
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -517,18 +517,18 @@ func (u *Page) LoadMaintenanceOverview(st *ServicesPageState, server apitypes.Se
 		ov, err := u.Client.Maintenance(ctx)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.MaintLoading = false })
+				u.UpdateUI(func() { st.maintLoading = false })
 				return err
 			}
 			u.UpdateUI(func() {
-				st.MaintLoading = false
-				st.maintError = telemetry.FormatAPIError(err)
+				st.maintLoading = false
+				st.maintError = formatAPIError(err)
 			})
 			return nil
 		}
 		u.UpdateUI(func() {
-			st.MaintLoading = false
-			st.MaintOverview = &ov
+			st.maintLoading = false
+			st.maintOverview = &ov
 			st.hydrateMaintSource(ov, server)
 		})
 		return nil
@@ -585,7 +585,7 @@ func (u *Page) handleMaintenanceError(st *ServicesPageState, err error) error {
 	}
 	u.UpdateUI(func() {
 		st.MaintBusy = false
-		st.maintError = telemetry.FormatAPIError(err)
+		st.maintError = formatAPIError(err)
 	})
 	return nil
 }
@@ -609,7 +609,7 @@ func (u *Page) refreshMaintenanceAfterAction(
 	u.UpdateUI(func() {
 		st.MaintBusy = false
 		if ovErr == nil {
-			st.MaintOverview = &ov
+			st.maintOverview = &ov
 			if hydrate {
 				st.hydrateMaintSource(ov, server)
 			}

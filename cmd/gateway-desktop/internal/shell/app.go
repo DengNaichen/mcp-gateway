@@ -46,40 +46,33 @@ func viewTitle(v appstate.ViewID) string {
 
 type DesktopUI struct {
 	*appstate.Core
-	// Per-page UI state owned directly by this DesktopUI instance.
-
-	Overview overview.Page
-
-	Services services.Page
-
-	Market market.Page
-
-	Catalog catalog.Page
-
-	Repos repos.Page
-
-	Playground playground.Page
-
-	Logs logs.Page
-
-	Traces  traces.Page
-	Clients clients.Page
+	overview   overview.Page
+	services   services.Page
+	market     market.Page
+	catalog    catalog.Page
+	repos      repos.Page
+	playground playground.Page
+	logs       logs.Page
+	traces     traces.Page
+	Clients    clients.Page
 }
 
 func NewDesktopUI(core *appstate.Core) *DesktopUI {
-	u := &DesktopUI{Core: core}
-	u.Catalog.Core = u.Core
-	u.Market.Core = u.Core
-	u.Traces.Core = u.Core
-	u.Clients.Core = u.Core
-	u.Playground.Core = u.Core
-	u.Repos.Core = u.Core
-	u.Repos.Market = &u.Market
-	u.Logs.Core = u.Core
-	u.Logs.Traces = &u.Traces
-	u.Overview.Core = u.Core
-	u.Services.Core = u.Core
-	u.Services.Market = &u.Market
+	u := &DesktopUI{
+		Core:       core,
+		overview:   overview.Page{Core: core},
+		services:   services.Page{Core: core},
+		market:     market.Page{Core: core},
+		catalog:    catalog.Page{Core: core},
+		repos:      repos.Page{Core: core},
+		playground: playground.Page{Core: core},
+		logs:       logs.Page{Core: core},
+		traces:     traces.Page{Core: core},
+		Clients:    clients.Page{Core: core},
+	}
+	u.services.Market = &u.market
+	u.repos.Market = &u.market
+	u.logs.Traces = &u.traces
 	return u
 }
 
@@ -433,22 +426,22 @@ func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) 
 func (u *DesktopUI) renderActivePage(c *ui.Context) {
 	switch u.ViewMode {
 	case appstate.ViewOverview:
-		u.Overview.RenderOverview(c)
+		u.overview.RenderOverview(c)
 	case appstate.ViewServices:
-		u.Services.RenderServices(c)
+		u.services.RenderServices(c)
 	case appstate.ViewCatalog:
-		u.Catalog.RenderCatalog(c)
+		u.catalog.RenderCatalog(c)
 	case appstate.ViewRepos:
-		u.Repos.RenderRepos(c)
+		u.repos.RenderRepos(c)
 	case appstate.ViewPlayground:
-		u.Playground.RenderPlayground(c)
+		u.playground.RenderPlayground(c)
 	case appstate.ViewTraces:
-		u.Traces.RenderTraces(c)
+		u.traces.RenderTraces(c)
 	case appstate.ViewLogs:
-		u.Logs.RenderLogs(c)
+		u.logs.RenderLogs(c)
 	case appstate.ViewClients:
 		u.Clients.RenderClients(c)
 	default:
-		u.Overview.RenderOverview(c)
+		u.overview.RenderOverview(c)
 	}
 }

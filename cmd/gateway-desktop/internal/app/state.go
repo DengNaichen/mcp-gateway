@@ -34,7 +34,7 @@ const (
 	ViewClients    ViewID = "clients"
 )
 
-// DesktopUI owns the native mygo/ui application state, API client, routing,
+// Core owns the native mygo/ui application state, API client, routing,
 // background polling, and thread-safe async updates for the desktop window.
 type Core struct {
 	ClientConfigs     *clientconfig.Manager
@@ -69,7 +69,7 @@ type Core struct {
 	headless headlessSync
 }
 
-// NewDesktopUI constructs a DesktopUI wired to the given gatewayRuntime.
+// NewCore initializes shared desktop state for a gateway connection.
 func NewCore(rt *instance.Connection) *Core {
 	var uiURL string
 	if rt != nil {

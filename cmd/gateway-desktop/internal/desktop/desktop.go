@@ -356,7 +356,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	shell.ApplyDesktopPrefs(dataDir)
+	appstate.ApplyDesktopPrefs(dataDir)
 
 	if mygo.App.IsPackaged() && mygo.App.Name() != buildinfo.Current().Name {
 		return fmt.Errorf("package identity %q does not match compiled channel %q; rebuild using scripts/build-channel.mjs", mygo.App.Name(), buildinfo.Current().Channel)

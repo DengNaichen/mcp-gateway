@@ -355,14 +355,14 @@ func TestMaintenanceHelpersAndStateMapping(t *testing.T) {
 
 	srv := apitypes.Server{ID: "svc-1", Kind: "http"}
 	st := defaultServiceMaintState()
-	st.MaintOverview = ov
+	st.maintOverview = ov
 	st.hydrateMaintSource(*ov, srv)
-	if st.maintFormatIdx != 1 || st.MaintIntervalStr != "15" || st.maintTimeoutStr != "120" || !st.MaintEnabled || st.maintAutoPublish {
+	if st.maintFormatIdx != 1 || st.maintIntervalStr != "15" || st.maintTimeoutStr != "120" || !st.maintEnabled || st.maintAutoPublish {
 		t.Fatalf("unexpected hydrated maint state: %+v", st)
 	}
 
 	// Verify invalid numeric inputs fall back to defaults and repository slice is cloned.
-	st.MaintIntervalStr = "0"
+	st.maintIntervalStr = "0"
 	st.maintTimeoutStr = "10"
 	st.maintFormatIdx = 0
 	built := st.buildMaintenanceSource(srv)
