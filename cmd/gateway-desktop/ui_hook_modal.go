@@ -98,11 +98,8 @@ func (u *DesktopUI) renderHookSnippetModal(c *ui.Context) {
 			MaxWidthPercent(92).
 			MaxHeightPercent(88).
 			Padding(22).
-			Gap(14).
-			Radius(10).
-			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 12, 36, 0, SailModalShadow)
+			Gap(14)
+		applyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, i18n.T("ops.manual-hook-config")).FontSize(17).Bold().TextColor(SailInkStrong)

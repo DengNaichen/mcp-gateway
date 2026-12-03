@@ -454,11 +454,8 @@ func (u *DesktopUI) renderMarketInstallModal(c *ui.Context, st *marketPageState,
 		panel.Width(500).
 			MaxWidthPercent(92).
 			Padding(22).
-			Gap(14).
-			Radius(10).
-			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 12, 36, 0, SailModalShadow)
+			Gap(14)
+		applyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(10).Grow(1).MinWidth(0).Children(func() {

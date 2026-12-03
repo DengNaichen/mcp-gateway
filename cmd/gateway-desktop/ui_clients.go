@@ -461,12 +461,8 @@ func (u *DesktopUI) renderClientVerifyModal(c *ui.Context, st *clientsPageState)
 	ui.DialogBase(c.Key("client-verify-dialog"), &st.showVerifyModal, func(backdrop, panel ui.Element) {
 		backdrop.Background(SailModalBackdrop).Padding(24)
 		panel.Width(560).
-			MaxWidthPercent(94).
-			Radius(10).
-			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 12, 36, 0, SailModalShadow).
-			Clip()
+			MaxWidthPercent(94)
+		applyModalSurface(panel).Clip()
 
 		ui.Row(c).
 			FillWidth().
