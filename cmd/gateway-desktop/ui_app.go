@@ -8,6 +8,7 @@ import (
 	"gatewaylab/cmd/gateway-desktop/internal/clients"
 	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/playground"
+	"gatewaylab/cmd/gateway-desktop/internal/repos"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/cmd/gateway-desktop/internal/traces"
 	"gatewaylab/internal/apitypes"
@@ -49,7 +50,8 @@ type DesktopUI struct {
 	Market market.Page
 
 	Catalog catalog.Page
-	repos   *reposPageState
+
+	Repos repos.Page
 
 	Playground playground.Page
 	logs       *logsPageState
@@ -65,6 +67,8 @@ func NewDesktopUI(core *appstate.Core) *DesktopUI {
 	u.Traces.Core = u.Core
 	u.Clients.Core = u.Core
 	u.Playground.Core = u.Core
+	u.Repos.Core = u.Core
+	u.Repos.Market = &u.Market
 	return u
 }
 
@@ -424,7 +428,7 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 	case appstate.ViewCatalog:
 		u.Catalog.RenderCatalog(c)
 	case appstate.ViewRepos:
-		u.renderRepos(c)
+		u.Repos.RenderRepos(c)
 	case appstate.ViewPlayground:
 		u.Playground.RenderPlayground(c)
 	case appstate.ViewTraces:

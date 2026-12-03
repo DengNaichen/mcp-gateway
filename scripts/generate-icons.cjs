@@ -6,7 +6,7 @@ const { Resvg } = require('@resvg/resvg-js');
 
 const root = resolve(__dirname, '..');
 const assets = resolve(root, 'cmd/gateway-desktop/assets');
-const source = readFileSync(resolve(assets, 'mcp.svg'), 'utf8');
+const source = readFileSync(resolve(assets, '../internal/theme/assets/mcp.svg'), 'utf8');
 const render = (svg, width) => new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
 
 writeFileSync(resolve(assets, 'icon.png'), render(source, 1024));

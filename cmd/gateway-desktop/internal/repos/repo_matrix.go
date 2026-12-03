@@ -1,4 +1,4 @@
-package main
+package repos
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 
 const (
 	repoMatrixRepoWidth       float32 = 216
-	repoMatrixMinServiceWidth float32 = 88
+	RepoMatrixMinServiceWidth float32 = 88
 	repoMatrixAddColWidth     float32 = 38
 	repoMatrixActionWidth     float32 = 104
 	repoMatrixDetailsWidth    float32 = 54
@@ -36,7 +36,7 @@ type matrixRepoDrag struct{ ID string }
 type matrixServiceDrag struct{ ID string }
 
 // Matrix cells resolve the effective repository rule (explicit repo rule or global default).
-func repoMatrixGrants(scopes apitypes.ScopeOverview, repoKey string) []apitypes.ServiceGrant {
+func RepoMatrixGrants(scopes apitypes.ScopeOverview, repoKey string) []apitypes.ServiceGrant {
 	grants, _, _ := appstate.ResolveEffectiveScopeRule(scopes, repoKey)
 	return grants
 }
@@ -137,7 +137,7 @@ func shiftID(order []string, id string, delta int) ([]string, bool) {
 	return next, true
 }
 
-func (u *DesktopUI) renderRepoMatrixToolbar(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
+func (u *Page) renderRepoMatrixToolbar(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
 	allOrdered, visible := orderedMatrixServers(state.Registry.Servers, state.Scopes.Matrix)
 	if len(allOrdered) == 0 {
 		return
@@ -173,7 +173,7 @@ func (u *DesktopUI) renderRepoMatrixToolbar(c *ui.Context, st *reposPageState, s
 	u.renderRepoMatrixColumnsPopover(c.Key("cols-popover"), st, state, btn, allOrdered)
 }
 
-func (u *DesktopUI) renderRepoMatrixColumnsPopover(
+func (u *Page) renderRepoMatrixColumnsPopover(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
@@ -333,7 +333,7 @@ func matrixTinyIconButton(c *ui.Context, glyph, label string, disabled bool) ui.
 	return btn
 }
 
-func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
+func (u *Page) RenderReposMatrix(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
 	allServers, servers := orderedMatrixServers(state.Registry.Servers, state.Scopes.Matrix)
 	hiddenCount := len(allServers) - len(servers)
 
@@ -367,7 +367,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 		if len(allServers) > 0 {
 			addColWidth = repoMatrixAddColWidth
 		}
-		serviceWidth := repoMatrixMinServiceWidth
+		serviceWidth := RepoMatrixMinServiceWidth
 		if len(servers) > 0 && viewportWidth > 0 {
 			avail := viewportWidth - repoMatrixRepoWidth - addColWidth - repoMatrixActionWidth
 			if perCol := avail / float32(len(servers)); perCol > serviceWidth {
@@ -522,8 +522,8 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 				repos := state.Scopes.Repositories
 				totalRows := 1 + len(repos)
 				renderRow := func(rowIndex int, repoIdx int, repo *apitypes.Repository, repoKey, name, hint string) {
-					draft := st.ensureDraft(state.Scopes.Rules, repoKey)
-					grants := repoMatrixGrants(state.Scopes, repoKey)
+					draft := st.EnsureDraft(state.Scopes.Rules, repoKey)
+					grants := RepoMatrixGrants(state.Scopes, repoKey)
 					pinned := repoKey == "*"
 
 					row := ui.Row(c.Key("row-" + repoKey)).FillWidth().Height(repoMatrixRowHeight).AlignItems(ui.Center)
@@ -600,12 +600,12 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 							checked := slices.ContainsFunc(grants, func(g apitypes.ServiceGrant) bool { return g.ServerID == s.ID })
 							ui.Row(c.Key("cell-" + s.ID)).Width(serviceWidth).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 								checkbox := ui.Checkbox(c, &checked, "").Label(name + " · " + s.Name).
-									Disabled(u.Client == nil || draft.saving || draft.dirty)
-								if draft.dirty {
+									Disabled(u.Client == nil || draft.Saving || draft.Dirty)
+								if draft.Dirty {
 									checkbox.Tooltip(i18n.T("ops.save-or-reset-pending"))
 								}
 								if checkbox.Changed() {
-									u.toggleRepoMatrixGrant(st, repoKey, s.ID, checked)
+									u.ToggleRepoMatrixGrant(st, repoKey, s.ID, checked)
 								}
 							})
 						}
@@ -644,8 +644,8 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 								ui.Text(c, i18n.T("ops.details")).FontSize(12).FontWeight(500).TextColor(theme.SailInkBody).SingleLine()
 							})
 							if detailBtn.Clicked() {
-								st.selectedRepoKey = repoKey
-								st.viewMode = 1
+								st.SelectedRepoKey = repoKey
+								st.ViewMode = 1
 							}
 
 							if pinned || repo == nil {
@@ -712,7 +712,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 	})
 }
 
-func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
+func (u *Page) renderRepoMatrixMoreMenuButton(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
@@ -732,7 +732,7 @@ func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
 	moreBtn.Children(func() {
 		ui.Text(c, "⋯").FontSize(15).TextColor(theme.SailInkMuted)
 	})
-	repoPath := primaryRepoPath(repo)
+	repoPath := PrimaryRepoPath(repo)
 	moreBtn.PopoverMenuButton(func(menu *ui.Menu) {
 		if repoIdx > 0 && u.Client != nil {
 			if menu.Item(i18n.T("ops.matrix-move-up")).Chosen() {
@@ -761,7 +761,7 @@ func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
 	})
 }
 
-func (u *DesktopUI) renderRepoMatrixServiceIcon(c *ui.Context, st *market.MarketPageState, server apitypes.Server) {
+func (u *Page) renderRepoMatrixServiceIcon(c *ui.Context, st *market.MarketPageState, server apitypes.Server) {
 	if icon, ok := serviceIcons[server.ID]; ok {
 		ui.Image(c, icon).Size(15, 15).Shrink(0)
 		return
@@ -784,7 +784,7 @@ func (u *DesktopUI) renderRepoMatrixServiceIcon(c *ui.Context, st *market.Market
 	ui.Icon(c, theme.IconServer).Size(15, 15).Shrink(0).TextColor(theme.SailInkMuted)
 }
 
-func (u *DesktopUI) hideMatrixService(st *reposPageState, state *apitypes.Bootstrap, allServers []apitypes.Server, serverID string) {
+func (u *Page) hideMatrixService(st *reposPageState, state *apitypes.Bootstrap, allServers []apitypes.Server, serverID string) {
 	nextHidden := slices.Clone(state.Scopes.Matrix.HiddenServiceIDs)
 	if !slices.Contains(nextHidden, serverID) {
 		nextHidden = append(nextHidden, serverID)
@@ -792,7 +792,7 @@ func (u *DesktopUI) hideMatrixService(st *reposPageState, state *apitypes.Bootst
 	u.updateMatrixLayout(st, state, nil, currentServerIDs(allServers), nextHidden, true)
 }
 
-func (u *DesktopUI) updateMatrixLayout(
+func (u *Page) updateMatrixLayout(
 	st *reposPageState,
 	state *apitypes.Bootstrap,
 	repoOrder []string,
@@ -840,22 +840,22 @@ func (u *DesktopUI) updateMatrixLayout(
 	})
 }
 
-func (u *DesktopUI) toggleRepoMatrixGrant(st *reposPageState, repoKey, serverID string, enabled bool) {
+func (u *Page) ToggleRepoMatrixGrant(st *reposPageState, repoKey, serverID string, enabled bool) {
 	if u.Client == nil || u.State == nil {
 		return
 	}
-	draft := st.ensureDraft(u.State.Scopes.Rules, repoKey)
-	if draft.saving || draft.dirty {
+	draft := st.EnsureDraft(u.State.Scopes.Rules, repoKey)
+	if draft.Saving || draft.Dirty {
 		return
 	}
 	// Materialize inherited defaults before editing a single cell. An empty rule
 	// must remain explicit so disabling the last service cannot restore inheritance.
-	grants := cloneGrants(repoMatrixGrants(u.State.Scopes, repoKey))
+	grants := cloneGrants(RepoMatrixGrants(u.State.Scopes, repoKey))
 	grants = slices.DeleteFunc(grants, func(g apitypes.ServiceGrant) bool { return g.ServerID == serverID })
 	if enabled {
 		grants = append(grants, apitypes.ServiceGrant{ServerID: serverID, Access: "ro"})
 	}
-	draft.saving = true
+	draft.Saving = true
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -863,7 +863,7 @@ func (u *DesktopUI) toggleRepoMatrixGrant(st *reposPageState, repoKey, serverID 
 		if err == nil {
 			err = u.RefreshSync()
 		}
-		u.UpdateUI(func() { draft.saving = false })
+		u.UpdateUI(func() { draft.Saving = false })
 		return err
 	})
 }

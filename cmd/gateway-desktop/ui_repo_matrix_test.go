@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/repos"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -101,10 +102,10 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 	fail = true
 	mu.Unlock()
 	click("project · GitHub")
-	if app.reposState().ensureDraft(app.State.Scopes.Rules, "repo").saving {
+	if app.Repos.ReposState().EnsureDraft(app.State.Scopes.Rules, "repo").Saving {
 		t.Fatal("failed save left row locked")
 	}
-	if len(repoMatrixGrants(app.State.Scopes, "repo")) != 0 {
+	if len(repos.RepoMatrixGrants(app.State.Scopes, "repo")) != 0 {
 		t.Fatal("failed save changed displayed grants")
 	}
 	mu.Lock()
@@ -117,27 +118,27 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 	}
 	mu.Unlock()
 	click("+ 绑定并加入矩阵")
-	if !tester.HasText("new-project") || tester.HasText("最近请求 · 未绑定") || app.reposState().viewMode != 0 {
+	if !tester.HasText("new-project") || tester.HasText("最近请求 · 未绑定") || app.Repos.ReposState().ViewMode != 0 {
 		t.Fatal("binding did not add observed repository to matrix")
 	}
 	click("全局默认 * · Linear")
-	if len(repoMatrixGrants(app.State.Scopes, "new")) != 2 || len(repoMatrixGrants(app.State.Scopes, "repo")) != 1 {
+	if len(repos.RepoMatrixGrants(app.State.Scopes, "new")) != 2 || len(repos.RepoMatrixGrants(app.State.Scopes, "repo")) != 1 {
 		t.Fatal("global change must update inherited rows and preserve explicit defaults")
 	}
 	click("project 详情")
-	if app.reposState().viewMode != 1 || app.reposState().selectedRepoKey != "repo" || !tester.HasText("仓库默认服务") {
+	if app.Repos.ReposState().ViewMode != 1 || app.Repos.ReposState().SelectedRepoKey != "repo" || !tester.HasText("仓库默认服务") {
 		t.Fatal("details did not open selected repository")
 	}
 	if tester.HasText("客户端例外") || tester.HasText("六端生效预览") {
 		t.Fatal("details should not render removed 客户端例外 or 六端生效预览")
 	}
 	// Uncommitted detail edits cannot be silently saved by a matrix click.
-	draft := app.reposState().ensureDraft(app.State.Scopes.Rules, "repo")
-	draft.dirty = true
+	draft := app.Repos.ReposState().EnsureDraft(app.State.Scopes.Rules, "repo")
+	draft.Dirty = true
 	click("矩阵视图")
 	tester.Frame()
-	app.toggleRepoMatrixGrant(app.reposState(), "repo", "linear", true)
-	if draft.saving {
+	app.Repos.ToggleRepoMatrixGrant(app.Repos.ReposState(), "repo", "linear", true)
+	if draft.Saving {
 		t.Fatal("matrix saved an unfinished detail draft")
 	}
 }
@@ -148,7 +149,7 @@ func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
 		app.State.Registry.Servers = append(app.State.Registry.Servers, apitypes.Server{ID: fmt.Sprint(i), Name: fmt.Sprintf("Service %d", i)})
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() { app.renderReposMatrix(c, app.reposState(), app.State) })
+		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() { app.Repos.RenderReposMatrix(c, app.Repos.ReposState(), app.State) })
 	}, 800, 600)
 	tester.Frame()
 	before, ok := tester.Find("Service 7")
@@ -163,7 +164,7 @@ func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
 		t.Fatalf("last column not reachable: header=%+v cell=%+v", after, cell)
 	}
 	first, _ := tester.Find("全局默认 * · Service 6")
-	if cell.X-first.X != repoMatrixMinServiceWidth {
+	if cell.X-first.X != repos.RepoMatrixMinServiceWidth {
 		t.Fatalf("checkbox columns changed width: %+v %+v", first, cell)
 	}
 	if cell.X < after.X-24 || cell.X > after.X+after.W {
@@ -180,7 +181,7 @@ func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
 		{ID: "notion", Name: "Notion"},
 	}
 	tester := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() { app.renderReposMatrix(c, app.reposState(), app.State) })
+		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() { app.Repos.RenderReposMatrix(c, app.Repos.ReposState(), app.State) })
 	}, 920, 600)
 	// First frame measures scroll viewport width; second frame lays out with adaptive columns.
 	tester.Frame()
@@ -222,7 +223,7 @@ func TestRepoMatrixActionColumnAlignmentAndNoRWBadges(t *testing.T) {
 
 	tester := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() {
-			app.renderReposMatrix(c, app.reposState(), app.State)
+			app.Repos.RenderReposMatrix(c, app.Repos.ReposState(), app.State)
 		})
 	}, 1020, 600)
 	tester.Frame()

@@ -1,4 +1,4 @@
-package main
+package repos
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -17,16 +18,22 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local  *reposPageState
+	Market *market.Page
+}
+
 type ruleDraft struct {
 	grants           []apitypes.ServiceGrant
-	dirty            bool
+	Dirty            bool
 	expandedServerID string
-	saving           bool
+	Saving           bool
 }
 
 type reposPageState struct {
-	viewMode        int    // 0: matrix (default), 1: single repository detail
-	selectedRepoKey string // "*" or ScopeRepository.ID
+	ViewMode        int    // 0: matrix (default), 1: single repository detail
+	SelectedRepoKey string // "*" or ScopeRepository.ID
 
 	modeBusy           bool
 	repoBusy           bool
@@ -42,14 +49,14 @@ type reposPageState struct {
 	policy *policyRulesState
 }
 
-func (u *DesktopUI) reposState() *reposPageState {
-	if u.repos == nil {
-		u.repos = &reposPageState{
-			selectedRepoKey: "*",
+func (u *Page) ReposState() *reposPageState {
+	if u.local == nil {
+		u.local = &reposPageState{
+			SelectedRepoKey: "*",
 			drafts:          make(map[string]*ruleDraft),
 		}
 	}
-	return u.repos
+	return u.local
 }
 
 func cloneGrants(in []apitypes.ServiceGrant) []apitypes.ServiceGrant {
@@ -75,7 +82,7 @@ func cloneGrants(in []apitypes.ServiceGrant) []apitypes.ServiceGrant {
 	return out
 }
 
-func (st *reposPageState) ensureDraft(rules []apitypes.ScopeRule, repoKey string) *ruleDraft {
+func (st *reposPageState) EnsureDraft(rules []apitypes.ScopeRule, repoKey string) *ruleDraft {
 	d, ok := st.drafts[repoKey]
 	saved, hasSaved := appstate.FindScopeRule(rules, repoKey)
 	if !ok {
@@ -91,7 +98,7 @@ func (st *reposPageState) ensureDraft(rules []apitypes.ScopeRule, repoKey string
 		st.drafts[repoKey] = d
 		return d
 	}
-	if !d.dirty && !d.saving {
+	if !d.Dirty && !d.Saving {
 		if hasSaved {
 			d.grants = cloneGrants(saved.Grants)
 		} else {
@@ -128,7 +135,7 @@ func shortRemoteHint(remote string) string {
 	return r
 }
 
-func primaryRepoPath(repo apitypes.Repository) string {
+func PrimaryRepoPath(repo apitypes.Repository) string {
 	for _, p := range repo.RootPaths {
 		if strings.TrimSpace(p) != "" {
 			return strings.TrimSpace(p)
@@ -165,33 +172,33 @@ func globalDefaultServiceSummary(rules []apitypes.ScopeRule) string {
 	return i18n.T("ops.no-default-service")
 }
 
-func (u *DesktopUI) renderRepos(c *ui.Context) {
+func (u *Page) RenderRepos(c *ui.Context) {
 	if u.State == nil {
 		return
 	}
 	state := u.State
-	st := u.reposState()
+	st := u.ReposState()
 
 	// Consume cross-page selection handoff.
 	if repoKey := u.ConsumePendingRepoKey(); repoKey != "" {
-		st.selectedRepoKey = repoKey
-		st.viewMode = 1
+		st.SelectedRepoKey = repoKey
+		st.ViewMode = 1
 	}
-	if st.selectedRepoKey == "" {
-		st.selectedRepoKey = "*"
+	if st.SelectedRepoKey == "" {
+		st.SelectedRepoKey = "*"
 	}
 
 	// Ensure selected repository still exists if not "*".
 	var selectedRepo *apitypes.Repository
-	if st.selectedRepoKey != "*" {
+	if st.SelectedRepoKey != "*" {
 		for i := range state.Scopes.Repositories {
-			if state.Scopes.Repositories[i].ID == st.selectedRepoKey {
+			if state.Scopes.Repositories[i].ID == st.SelectedRepoKey {
 				selectedRepo = &state.Scopes.Repositories[i]
 				break
 			}
 		}
 		if selectedRepo == nil {
-			st.selectedRepoKey = "*"
+			st.SelectedRepoKey = "*"
 		}
 	}
 
@@ -240,13 +247,13 @@ func (u *DesktopUI) renderRepos(c *ui.Context) {
 	})
 
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Children(func() {
-		ui.Segmented(c.Key("repos-view-mode"), &st.viewMode, i18n.T("ops.matrix-view"), i18n.T("ops.single-repo-detail")).Label(i18n.T("ops.repo-view"))
-		if st.viewMode == 0 {
+		ui.Segmented(c.Key("repos-view-mode"), &st.ViewMode, i18n.T("ops.matrix-view"), i18n.T("ops.single-repo-detail")).Label(i18n.T("ops.repo-view"))
+		if st.ViewMode == 0 {
 			u.renderRepoMatrixToolbar(c.Key("repos-matrix-toolbar"), st, state)
 		}
 	})
-	if st.viewMode == 0 {
-		u.renderReposMatrix(c.Key("repos-matrix"), st, state)
+	if st.ViewMode == 0 {
+		u.RenderReposMatrix(c.Key("repos-matrix"), st, state)
 		u.renderPolicyRulesSection(c.Key("repos-policy"), st, state)
 		return
 	}
@@ -258,7 +265,7 @@ func (u *DesktopUI) renderRepos(c *ui.Context) {
 	})
 }
 
-func (u *DesktopUI) renderReposLeftColumn(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
+func (u *Page) renderReposLeftColumn(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
 	theme.ApplyCardElevation(
 		ui.Column(c.Key("repos-left-col")).
 			Width(284).
@@ -289,7 +296,7 @@ func (u *DesktopUI) renderReposLeftColumn(c *ui.Context, st *reposPageState, sta
 }
 
 func renderReposGlobalRow(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
-	globalSelected := st.selectedRepoKey == "*"
+	globalSelected := st.SelectedRepoKey == "*"
 	globalBtn := ui.ButtonBase(c.Key("repos-sel-global")).
 		FillWidth().
 		Padding(13, 16).
@@ -319,18 +326,18 @@ func renderReposGlobalRow(c *ui.Context, st *reposPageState, state *apitypes.Boo
 		ui.Text(c, sum).FontSize(11.5).FontFeatures("tnum").TextColor(sumCol).Shrink(0).SingleLine()
 	})
 	if globalBtn.Clicked() {
-		st.selectedRepoKey = "*"
+		st.SelectedRepoKey = "*"
 	}
 }
 
-func (u *DesktopUI) renderReposBoundRow(
+func (u *Page) renderReposBoundRow(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
 	repo apitypes.Repository,
 	hasMoreBelow bool,
 ) {
-	selected := st.selectedRepoKey == repo.ID
+	selected := st.SelectedRepoKey == repo.ID
 	rowWrap := ui.Row(c.Key("repos-row-"+repo.ID)).
 		FillWidth().
 		Padding(10, 12, 10, 16).
@@ -370,10 +377,10 @@ func (u *DesktopUI) renderReposBoundRow(
 				SingleLine()
 		})
 		if selBtn.Clicked() {
-			st.selectedRepoKey = repo.ID
+			st.SelectedRepoKey = repo.ID
 		}
 
-		repoPath := primaryRepoPath(repo)
+		repoPath := PrimaryRepoPath(repo)
 		if repoPath != "" {
 			u.renderRepoRevealButton(c, repo.ID, repo.Name, repoPath)
 		}
@@ -381,7 +388,7 @@ func (u *DesktopUI) renderReposBoundRow(
 	})
 }
 
-func (u *DesktopUI) renderRepoRevealButton(c *ui.Context, repoID, repoName, repoPath string) {
+func (u *Page) renderRepoRevealButton(c *ui.Context, repoID, repoName, repoPath string) {
 	revBtn := ui.ButtonBase(c.Key("repos-reveal-"+repoID)).
 		Size(24, 24).
 		Radius(5).
@@ -400,7 +407,7 @@ func (u *DesktopUI) renderRepoRevealButton(c *ui.Context, repoID, repoName, repo
 	}
 }
 
-func (u *DesktopUI) renderRepoMoreMenuButton(
+func (u *Page) renderRepoMoreMenuButton(
 	c *ui.Context,
 	st *reposPageState,
 	sharedAccess bool,
@@ -433,7 +440,7 @@ func (u *DesktopUI) renderRepoMoreMenuButton(
 	})
 }
 
-func (u *DesktopUI) renderReposObservedRow(c *ui.Context, st *reposPageState, idx int, obs apitypes.ObservedRepo) {
+func (u *Page) renderReposObservedRow(c *ui.Context, st *reposPageState, idx int, obs apitypes.ObservedRepo) {
 	obsKey := obs.Fingerprint
 	if obsKey == "" {
 		obsKey = fmt.Sprintf("obs-%d", idx)
@@ -475,13 +482,13 @@ func (u *DesktopUI) renderReposObservedRow(c *ui.Context, st *reposPageState, id
 	})
 }
 
-func (u *DesktopUI) renderReposRightColumn(
+func (u *Page) renderReposRightColumn(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
 	selectedRepo *apitypes.Repository,
 ) {
-	repoKey := st.selectedRepoKey
+	repoKey := st.SelectedRepoKey
 
 	ui.Column(c.Key("repos-right-" + repoKey)).Grow(1).MinWidth(0).Gap(20).Children(func() {
 		// 1. Detail Header Card
@@ -492,7 +499,7 @@ func (u *DesktopUI) renderReposRightColumn(
 	})
 }
 
-func (u *DesktopUI) renderRepoDetailHeaderCard(
+func (u *Page) renderRepoDetailHeaderCard(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
@@ -511,7 +518,7 @@ func (u *DesktopUI) renderRepoDetailHeaderCard(
 		}
 
 		repo := *selectedRepo
-		repoPath := primaryRepoPath(repo)
+		repoPath := PrimaryRepoPath(repo)
 
 		theme.SailCardTitle(c, repo.Name, repo.RemoteHint, func() {
 			if repoPath != "" {
@@ -559,13 +566,13 @@ func enabledToolsByServer(state *apitypes.Bootstrap) map[string][]apitypes.Tool 
 	return m
 }
 
-func (u *DesktopUI) renderRepoDefaultServicesCard(
+func (u *Page) renderRepoDefaultServicesCard(
 	c *ui.Context,
 	st *reposPageState,
 	state *apitypes.Bootstrap,
 	repoKey string,
 ) {
-	draft := st.ensureDraft(state.Scopes.Rules, repoKey)
+	draft := st.EnsureDraft(state.Scopes.Rules, repoKey)
 	_, hasSavedRule := appstate.FindScopeRule(state.Scopes.Rules, repoKey)
 	servers := enabledRealServers(state)
 	toolsBySrv := enabledToolsByServer(state)
@@ -577,7 +584,7 @@ func (u *DesktopUI) renderRepoDefaultServicesCard(
 	note := i18n.T("ops.no-default-service")
 	if len(draft.grants) > 0 {
 		note = i18n.T("ops.services-count", len(draft.grants))
-	} else if repoKey != "*" && !hasSavedRule && !draft.dirty {
+	} else if repoKey != "*" && !hasSavedRule && !draft.Dirty {
 		note = i18n.T("ops.not-set-inherits-global")
 	}
 
@@ -585,22 +592,22 @@ func (u *DesktopUI) renderRepoDefaultServicesCard(
 		theme.SailListCardHeader(c, title, note, func() {
 			u.renderAddServiceToDraftMenu(c.Key("def-add-svc-"+repoKey), draft, servers)
 
-			if repoKey != "*" && hasSavedRule && !draft.dirty {
-				if theme.SailSmallButton(c.Key("def-inherit-"+repoKey), i18n.T("ops.restore-inherit-global")).Disabled(draft.saving).Clicked() {
+			if repoKey != "*" && hasSavedRule && !draft.Dirty {
+				if theme.SailSmallButton(c.Key("def-inherit-"+repoKey), i18n.T("ops.restore-inherit-global")).Disabled(draft.Saving).Clicked() {
 					u.deleteScopeRuleAsync(st, repoKey, i18n.T("ops.inherit-restored"))
 				}
 			}
-			if draft.dirty {
-				if theme.SailSmallButton(c.Key("def-reset-"+repoKey), i18n.T("ops.reset")).Disabled(draft.saving).Clicked() {
+			if draft.Dirty {
+				if theme.SailSmallButton(c.Key("def-reset-"+repoKey), i18n.T("ops.reset")).Disabled(draft.Saving).Clicked() {
 					u.resetDraft(state.Scopes.Rules, draft, repoKey)
 				}
 			}
 			saveLbl := i18n.T("ops.save")
-			if draft.saving {
+			if draft.Saving {
 				saveLbl = i18n.T("ops.saving")
 			}
-			canSave := draft.dirty || (repoKey != "*" && !hasSavedRule)
-			if theme.SailSmallPrimaryButton(c.Key("def-save-"+repoKey), saveLbl).Disabled(!canSave || draft.saving).Clicked() {
+			canSave := draft.Dirty || (repoKey != "*" && !hasSavedRule)
+			if theme.SailSmallPrimaryButton(c.Key("def-save-"+repoKey), saveLbl).Disabled(!canSave || draft.Saving).Clicked() {
 				u.saveDraftRuleAsync(st, draft, repoKey)
 			}
 		})
@@ -609,7 +616,7 @@ func (u *DesktopUI) renderRepoDefaultServicesCard(
 	})
 }
 
-func (u *DesktopUI) renderAddServiceToDraftMenu(
+func (u *Page) renderAddServiceToDraftMenu(
 	c *ui.Context,
 	draft *ruleDraft,
 	servers []apitypes.Server,
@@ -625,7 +632,7 @@ func (u *DesktopUI) renderAddServiceToDraftMenu(
 		}
 	}
 
-	addBtn := theme.SailSmallButton(c.Key("add-svc-menu"), i18n.T("ops.add-service")).Disabled(len(available) == 0 || draft.saving)
+	addBtn := theme.SailSmallButton(c.Key("add-svc-menu"), i18n.T("ops.add-service")).Disabled(len(available) == 0 || draft.Saving)
 	if len(available) > 0 {
 		addBtn.PopoverMenuButton(func(menu *ui.Menu) {
 			for _, srvItem := range available {
@@ -635,14 +642,14 @@ func (u *DesktopUI) renderAddServiceToDraftMenu(
 						ServerID: srv.ID,
 						Access:   "ro",
 					})
-					draft.dirty = true
+					draft.Dirty = true
 				}
 			}
 		})
 	}
 }
 
-func (u *DesktopUI) renderServiceGrantList(
+func (u *Page) renderServiceGrantList(
 	c *ui.Context,
 	draft *ruleDraft,
 	state *apitypes.Bootstrap,
@@ -727,10 +734,10 @@ func (u *DesktopUI) renderServiceGrantList(
 					} else {
 						draft.grants[i].Access = "ro"
 					}
-					draft.dirty = true
+					draft.Dirty = true
 				}
 
-				if theme.SailSmallButton(c.Key("rm-srv-"+g.ServerID), i18n.T("ops.remove")).Disabled(draft.saving).Clicked() {
+				if theme.SailSmallButton(c.Key("rm-srv-"+g.ServerID), i18n.T("ops.remove")).Disabled(draft.Saving).Clicked() {
 					removeClicked = true
 				}
 			})
@@ -741,7 +748,7 @@ func (u *DesktopUI) renderServiceGrantList(
 				draft.expandedServerID = ""
 			}
 			draft.grants = append(draft.grants[:i], draft.grants[i+1:]...)
-			draft.dirty = true
+			draft.Dirty = true
 			return
 		}
 
@@ -751,7 +758,7 @@ func (u *DesktopUI) renderServiceGrantList(
 	}
 }
 
-func (u *DesktopUI) renderGrantToolSubsetDrawer(
+func (u *Page) renderGrantToolSubsetDrawer(
 	c *ui.Context,
 	draft *ruleDraft,
 	grantIdx int,
@@ -780,7 +787,7 @@ func (u *DesktopUI) renderGrantToolSubsetDrawer(
 				if len(g.ToolIDs) > 0 {
 					if theme.SailSmallButton(c.Key("subset-all"), i18n.T("ops.restore-all-tools")).Clicked() {
 						g.ToolIDs = nil
-						draft.dirty = true
+						draft.Dirty = true
 					}
 				}
 				if len(srvTools) > 0 {
@@ -792,7 +799,7 @@ func (u *DesktopUI) renderGrantToolSubsetDrawer(
 							}
 						}
 						g.ToolIDs = roIDs
-						draft.dirty = true
+						draft.Dirty = true
 					}
 				}
 			})
@@ -834,7 +841,7 @@ func (u *DesktopUI) renderGrantToolSubsetDrawer(
 						} else {
 							g.ToolIDs = slices.DeleteFunc(g.ToolIDs, func(id string) bool { return id == t.ID })
 						}
-						draft.dirty = true
+						draft.Dirty = true
 					}
 					ui.Text(c, t.Name).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 					theme.SailDescSummary(c, t.Description, "", 1)
@@ -853,7 +860,7 @@ func (u *DesktopUI) renderGrantToolSubsetDrawer(
 	})
 }
 
-func (u *DesktopUI) toggleScopeEnforceMode(st *reposPageState, enforce bool) {
+func (u *Page) toggleScopeEnforceMode(st *reposPageState, enforce bool) {
 	if st.modeBusy || u.Client == nil {
 		return
 	}
@@ -878,7 +885,7 @@ func (u *DesktopUI) toggleScopeEnforceMode(st *reposPageState, enforce bool) {
 	})
 }
 
-func (u *DesktopUI) pickAndBindLocalRepo(st *reposPageState) {
+func (u *Page) pickAndBindLocalRepo(st *reposPageState) {
 	if st.repoBusy || u.Client == nil {
 		return
 	}
@@ -905,7 +912,7 @@ func (u *DesktopUI) pickAndBindLocalRepo(st *reposPageState) {
 	})
 }
 
-func (u *DesktopUI) bindObservedRepo(st *reposPageState, obs apitypes.ObservedRepo) {
+func (u *Page) bindObservedRepo(st *reposPageState, obs apitypes.ObservedRepo) {
 	if st.repoBusy || u.Client == nil {
 		return
 	}
@@ -929,7 +936,7 @@ func (u *DesktopUI) bindObservedRepo(st *reposPageState, obs apitypes.ObservedRe
 	})
 }
 
-func (u *DesktopUI) saveRepoInputAsync(st *reposPageState, in apitypes.SaveRepositoryRequest) error {
+func (u *Page) saveRepoInputAsync(st *reposPageState, in apitypes.SaveRepositoryRequest) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	saved, err := u.Client.SaveRepository(ctx, in)
@@ -941,14 +948,14 @@ func (u *DesktopUI) saveRepoInputAsync(st *reposPageState, in apitypes.SaveRepos
 	u.UpdateUI(func() {
 		st.repoBusy = false
 		if saved.ID != "" {
-			st.selectedRepoKey = saved.ID
+			st.SelectedRepoKey = saved.ID
 		}
 	})
 	u.Notify(i18n.T("ops.repo-bound-toast", saved.Name))
 	return nil
 }
 
-func (u *DesktopUI) deleteBoundRepository(st *reposPageState, repoID, repoName string) {
+func (u *Page) deleteBoundRepository(st *reposPageState, repoID, repoName string) {
 	if st.repoBusy || u.Client == nil || repoID == "" {
 		return
 	}
@@ -963,8 +970,8 @@ func (u *DesktopUI) deleteBoundRepository(st *reposPageState, repoID, repoName s
 		_ = u.RefreshSync()
 		u.UpdateUI(func() {
 			st.repoBusy = false
-			if st.selectedRepoKey == repoID {
-				st.selectedRepoKey = "*"
+			if st.SelectedRepoKey == repoID {
+				st.SelectedRepoKey = "*"
 			}
 			delete(st.drafts, repoID)
 		})
@@ -973,21 +980,21 @@ func (u *DesktopUI) deleteBoundRepository(st *reposPageState, repoID, repoName s
 	})
 }
 
-func (u *DesktopUI) resetDraft(rules []apitypes.ScopeRule, draft *ruleDraft, repoKey string) {
+func (u *Page) resetDraft(rules []apitypes.ScopeRule, draft *ruleDraft, repoKey string) {
 	if saved, ok := appstate.FindScopeRule(rules, repoKey); ok {
 		draft.grants = cloneGrants(saved.Grants)
 	} else {
 		draft.grants = []apitypes.ServiceGrant{}
 	}
-	draft.dirty = false
+	draft.Dirty = false
 	draft.expandedServerID = ""
 }
 
-func (u *DesktopUI) saveDraftRuleAsync(st *reposPageState, draft *ruleDraft, repoKey string) {
-	if draft.saving || u.Client == nil {
+func (u *Page) saveDraftRuleAsync(st *reposPageState, draft *ruleDraft, repoKey string) {
+	if draft.Saving || u.Client == nil {
 		return
 	}
-	draft.saving = true
+	draft.Saving = true
 	rule := apitypes.ScopeRule{
 		RepoKey: repoKey,
 		Grants:  cloneGrants(draft.grants),
@@ -997,13 +1004,13 @@ func (u *DesktopUI) saveDraftRuleAsync(st *reposPageState, draft *ruleDraft, rep
 		defer cancel()
 		saved, err := u.Client.SaveScopeRule(ctx, rule)
 		if err != nil {
-			u.UpdateUI(func() { draft.saving = false })
+			u.UpdateUI(func() { draft.Saving = false })
 			return err
 		}
 		_ = u.RefreshSync()
 		u.UpdateUI(func() {
-			draft.saving = false
-			draft.dirty = false
+			draft.Saving = false
+			draft.Dirty = false
 			draft.grants = cloneGrants(saved.Grants)
 		})
 		u.Notify(i18n.T("ops.scope-rules-saved"))
@@ -1011,12 +1018,12 @@ func (u *DesktopUI) saveDraftRuleAsync(st *reposPageState, draft *ruleDraft, rep
 	})
 }
 
-func (u *DesktopUI) deleteScopeRuleAsync(st *reposPageState, repoKey, toastMsg string) {
+func (u *Page) deleteScopeRuleAsync(st *reposPageState, repoKey, toastMsg string) {
 	if u.Client == nil {
 		return
 	}
 	if d, ok := st.drafts[repoKey]; ok {
-		d.saving = true
+		d.Saving = true
 	}
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -1024,7 +1031,7 @@ func (u *DesktopUI) deleteScopeRuleAsync(st *reposPageState, repoKey, toastMsg s
 		if err := u.Client.DeleteScopeRule(ctx, repoKey); err != nil {
 			u.UpdateUI(func() {
 				if d, ok := st.drafts[repoKey]; ok {
-					d.saving = false
+					d.Saving = false
 				}
 			})
 			return err

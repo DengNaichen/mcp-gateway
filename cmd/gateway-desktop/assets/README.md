@@ -1,6 +1,6 @@
 # Icon source
 
-`mcp.svg` is the unchanged official MCP favicon:
+[`mcp.svg`](../internal/theme/assets/mcp.svg) is the unchanged official MCP favicon:
 https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/favicon.svg
 
 Upstream Git blob: `a280d7fdb5bd14d93d1289838f0b23850f3f8d01`.
@@ -15,7 +15,7 @@ Run `scripts/generate-icons.cjs` from the repository root to regenerate `icon.pn
 
 The matrix embeds the same official organization avatars used by the MCP market for common services, so these headers also work offline:
 
-- [GitHub](services/github.png): https://github.com/github.png?size=96
-- [Linear](services/linear.png): https://github.com/linear.png?size=96
+- [GitHub](../internal/repos/assets/services/github.png): https://github.com/github.png?size=96
+- [Linear](../internal/repos/assets/services/linear.png): https://github.com/linear.png?size=96
 
 Other service brands use the shared market image cache; unknown services use the theme's server icon.
