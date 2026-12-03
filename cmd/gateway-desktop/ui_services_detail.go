@@ -764,7 +764,7 @@ func (u *DesktopUI) saveConnJSON(st *servicesPageState, orig apitypes.Server) {
 }
 
 func (u *DesktopUI) probeServerConnection(st *servicesPageState, server apitypes.Server) {
-	if u.Client == nil || st.connBusy || (u.market != nil && u.market.installingID == server.ID) {
+	if u.Client == nil || st.connBusy || (u.Market.Local != nil && u.Market.Local.InstallingID == server.ID) {
 		return
 	}
 	st.connBusy = true

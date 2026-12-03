@@ -190,7 +190,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	uiRepos.State = &boot
 	uiRepos.Loading = false
 	uiRepos.ViewMode = appstate.ViewRepos
-	uiRepos.marketState().loaded = true
+	uiRepos.Market.MarketState().Loaded = true
 
 	tester := ui.NewTester(uiRepos.View, 1280, 820)
 	if err := tester.Click("启用仓库隔离拦截"); err != nil {
@@ -352,7 +352,7 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
 	uiApp.ViewMode = appstate.ViewServices
-	uiApp.marketState().loaded = true
+	uiApp.Market.MarketState().Loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1200)
 	waitAsyncIdle(t, tester, uiApp)
 
@@ -452,7 +452,7 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app.State = &boot
 	app.Loading = false
 	app.ViewMode = appstate.ViewServices
-	app.marketState().loaded = true
+	app.Market.MarketState().Loaded = true
 	app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 		Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}},
 	}})

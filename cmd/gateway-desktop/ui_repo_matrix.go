@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -184,7 +185,7 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 	for _, id := range state.Scopes.Matrix.HiddenServiceIDs {
 		hidden[id] = true
 	}
-	market := u.marketState()
+	market := u.Market.MarketState()
 
 	ui.Popover(c, anchor, &st.columnsPopoverOpen, func() {
 		theme.ApplyShadow(ui.Column(c).
@@ -336,9 +337,9 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 	allServers, servers := orderedMatrixServers(state.Registry.Servers, state.Scopes.Matrix)
 	hiddenCount := len(allServers) - len(servers)
 
-	market := u.marketState()
-	if len(allServers) > 0 && !market.loaded && !market.loading && u.Client != nil {
-		u.fetchMarket(market, "")
+	market := u.Market.MarketState()
+	if len(allServers) > 0 && !market.Loaded && !market.Loading && u.Client != nil {
+		u.Market.FetchMarket(market, "")
 	}
 	for i, obs := range state.Scopes.Observed {
 		ui.Row(c.Key(fmt.Sprintf("observed-%d", i))).FillWidth().Padding(10, 16).Gap(12).
@@ -760,22 +761,22 @@ func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
 	})
 }
 
-func (u *DesktopUI) renderRepoMatrixServiceIcon(c *ui.Context, st *marketPageState, server apitypes.Server) {
+func (u *DesktopUI) renderRepoMatrixServiceIcon(c *ui.Context, st *market.MarketPageState, server apitypes.Server) {
 	if icon, ok := serviceIcons[server.ID]; ok {
 		ui.Image(c, icon).Size(15, 15).Shrink(0)
 		return
 	}
-	for _, item := range st.items {
+	for _, item := range st.Items {
 		if item.ServerID != server.ID {
 			continue
 		}
-		entry := u.marketIcon(st, item)
-		if entry != nil && entry.img != nil {
-			ui.Image(c, entry.img).Size(15, 15).Shrink(0)
+		entry := u.Market.MarketIcon(st, item)
+		if entry != nil && entry.Img != nil {
+			ui.Image(c, entry.Img).Size(15, 15).Shrink(0)
 			return
 		}
-		if entry != nil && entry.svg != nil {
-			ui.Icon(c, entry.svg).Size(15, 15).Shrink(0)
+		if entry != nil && entry.Svg != nil {
+			ui.Icon(c, entry.Svg).Size(15, 15).Shrink(0)
 			return
 		}
 		break

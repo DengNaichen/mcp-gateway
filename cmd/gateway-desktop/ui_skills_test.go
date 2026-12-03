@@ -114,7 +114,7 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
 	uiApp.ViewMode = appstate.ViewServices
-	uiApp.marketState().loaded = true
+	uiApp.Market.MarketState().Loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1600)
 	waitAsyncIdle(t, tester, uiApp)
 

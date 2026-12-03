@@ -1,4 +1,4 @@
-package main
+package market
 
 import (
 	"testing"
@@ -21,17 +21,17 @@ func TestBuildMarketViewModel(t *testing.T) {
 		{ID: "m-reg", ServerID: "demo", Title: "Remote Demo", Transport: "http", Featured: false},
 	}
 
-	vmAll := buildMarketViewModel(state, &marketPageState{filter: "all", items: items})
+	vmAll := buildMarketViewModel(state, &MarketPageState{filter: "all", Items: items})
 	if vmAll.installedCount != 1 || len(vmAll.featuredFiltered) != 2 || len(vmAll.registryFiltered) != 1 {
 		t.Fatalf("unexpected all vm: %+v", vmAll)
 	}
 
-	vmInstalled := buildMarketViewModel(state, &marketPageState{filter: "installed", items: items})
+	vmInstalled := buildMarketViewModel(state, &MarketPageState{filter: "installed", Items: items})
 	if len(vmInstalled.featuredFiltered) != 1 || vmInstalled.featuredFiltered[0].ID != "m-gh" || len(vmInstalled.registryFiltered) != 0 {
 		t.Fatalf("unexpected installed vm: %+v", vmInstalled)
 	}
 
-	vmQuery := buildMarketViewModel(state, &marketPageState{filter: "stdio", query: "postgres", items: items})
+	vmQuery := buildMarketViewModel(state, &MarketPageState{filter: "stdio", query: "postgres", Items: items})
 	if len(vmQuery.featuredFiltered) != 1 || vmQuery.featuredFiltered[0].ID != "m-pg" {
 		t.Fatalf("unexpected query vm: %+v", vmQuery)
 	}

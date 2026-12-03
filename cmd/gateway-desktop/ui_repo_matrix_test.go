@@ -69,7 +69,7 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 	app.State = &copyBoot
 	app.Loading = false
 	app.ViewMode = appstate.ViewRepos
-	app.marketState().loaded = true
+	app.Market.MarketState().Loaded = true
 	tester := ui.NewTester(app.View, 1400, 920)
 	waitAsyncIdle(t, tester, app)
 	if !tester.HasText("全局默认 *") || !tester.HasText("Linear") || tester.HasText("Demo") || tester.HasText("六端生效预览") {
@@ -322,7 +322,7 @@ func TestRepoMatrixLayoutOrderVisibilityAndRowActions(t *testing.T) {
 	app.State = &copyBoot
 	app.Loading = false
 	app.ViewMode = appstate.ViewRepos
-	app.marketState().loaded = true
+	app.Market.MarketState().Loaded = true
 
 	tester := ui.NewTester(app.View, 1280, 860)
 	waitAsyncIdle(t, tester, app)
