@@ -251,7 +251,7 @@ func TestLegacyMigrationRetainsRegistryAndScopeData(t *testing.T) {
 		t.Fatalf("migration reordered data: %+v %v", got, err)
 	}
 	var version int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 11 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 12 {
 		t.Fatalf("version=%d, %v", version, err)
 	}
 	rules, err := ScopeRules[map[string]any](db.DB).List()
@@ -414,7 +414,7 @@ func TestActivityLookupAndFilters(t *testing.T) {
 		{ID: "c", Time: at.Add(time.Second), Kind: "approval", ApprovalID: "apv_1"},
 		{ID: "d", Time: at.Add(2 * time.Second), Kind: "invoke", RuleID: "pol-2"},
 	} {
-		row.Actor, row.Status, row.Title, row.Detail = "developer", "success", "event "+row.ID, []byte(`{"id":"`+row.ID+`"}`)
+		row.Status, row.Title, row.Detail = "success", "event "+row.ID, []byte(`{"id":"`+row.ID+`"}`)
 		if err := repo.Insert(row); err != nil {
 			t.Fatal(err)
 		}
@@ -468,9 +468,9 @@ func TestActivityLookupAndFilters(t *testing.T) {
 func TestActivityFollowIsCommitOrdered(t *testing.T) {
 	repo := Activity(openTestStore(t).DB)
 	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
-	insert := func(id string, offset time.Duration, actor string) {
+	insert := func(id string, offset time.Duration, serviceID string) {
 		t.Helper()
-		row := ActivityRow{ID: id, Time: at.Add(offset), Kind: "invoke", Actor: actor, Status: "success", Title: "event " + id, Detail: []byte(`{}`)}
+		row := ActivityRow{ID: id, Time: at.Add(offset), Kind: "invoke", ServiceID: serviceID, Status: "success", Title: "event " + id, Detail: []byte(`{}`)}
 		if err := repo.Insert(row); err != nil {
 			t.Fatal(err)
 		}
@@ -497,14 +497,14 @@ func TestActivityFollowIsCommitOrdered(t *testing.T) {
 	}
 
 	// "late" is recorded first and committed last: commit order is b, c, late, d.
-	insert("b", 2*time.Second, "developer")
-	insert("c", 3*time.Second, "observer")
+	insert("b", 2*time.Second, "svc-a")
+	insert("c", 3*time.Second, "svc-b")
 	ids, tail := follow(ActivityFilter{})
 	if ids != "bc" || tail.More || tail.Next != 2 {
 		t.Fatalf("first read: %q %+v", ids, tail)
 	}
-	insert("late", time.Second, "developer")
-	insert("d", 4*time.Second, "developer")
+	insert("late", time.Second, "svc-a")
+	insert("d", 4*time.Second, "svc-a")
 	if ids, tail = follow(ActivityFilter{AfterSeq: tail.Next}); ids != "lated" || tail.More || tail.Next != 4 {
 		t.Fatalf("a row committed after a later-timed row was skipped: %q %+v", ids, tail)
 	}
@@ -525,13 +525,13 @@ func TestActivityFollowIsCommitOrdered(t *testing.T) {
 
 	// A filtered follow advances past rows it rejects, and stops at its own
 	// last row while more remain.
-	if ids, tail = follow(ActivityFilter{Actor: "observer"}); ids != "c" || tail.More || tail.Next != 4 {
+	if ids, tail = follow(ActivityFilter{ServiceID: "svc-b"}); ids != "c" || tail.More || tail.Next != 4 {
 		t.Fatalf("filtered: %q %+v", ids, tail)
 	}
-	if ids, tail = follow(ActivityFilter{Actor: "developer", Limit: 1}); ids != "b" || !tail.More || tail.Next != 1 {
+	if ids, tail = follow(ActivityFilter{ServiceID: "svc-a", Limit: 1}); ids != "b" || !tail.More || tail.Next != 1 {
 		t.Fatalf("filtered full page: %q %+v", ids, tail)
 	}
-	if ids, tail = follow(ActivityFilter{Actor: "nobody", AfterSeq: 1}); ids != "" || tail.More || tail.Next != 4 {
+	if ids, tail = follow(ActivityFilter{ServiceID: "missing", AfterSeq: 1}); ids != "" || tail.More || tail.Next != 4 {
 		t.Fatalf("filtered empty: %q %+v", ids, tail)
 	}
 
@@ -550,7 +550,7 @@ func TestActivityFollowIsCommitOrdered(t *testing.T) {
 		"after a cursor in tie":  {ActivityFilter{After: &c, AfterID: "b"}, "clated", 4},
 		"after the newest":       {ActivityFilter{After: &d, AfterID: "d"}, "", 4},
 		"after and before":       {ActivityFilter{After: &at, Before: &d}, "bclate", 4},
-		"after a time, filtered": {ActivityFilter{After: &between, Actor: "observer"}, "c", 4},
+		"after a time, filtered": {ActivityFilter{After: &between, ServiceID: "svc-b"}, "c", 4},
 		"after a time, limited":  {ActivityFilter{After: &between, Limit: 2}, "bc", 2},
 		"a position past head":   {ActivityFilter{AfterSeq: 9}, "", 9},
 	} {

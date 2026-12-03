@@ -13,7 +13,7 @@
 
 2. **去套娃与 Hairline Divider 列表**
    - **严禁卡片套小卡片**：容器内列表统一使用无外框的底部分割线行（`SailFlushCard` 内的细分割线行 / `SailDivider`，`1px solid #e3e8ee`），替代层层描边 + 圆角 + 阴影的小卡片堆叠。
-   - **单行最多 3 个信息锚点**：列表行聚焦「主标识（+ 弱化从属名） / 清洗后一句话摘要 / 状态或风险开关」，次要元数据（`Actors`、`Tags`、`Revision`、`Adapter`）全部收进右侧详情检视面板。
+   - **单行最多 3 个信息锚点**：列表行聚焦「主标识（+ 弱化从属名） / 清洗后一句话摘要 / 状态或风险开关」，次要元数据（`Tags`、`Revision`、`Adapter`）全部收进右侧详情检视面板。
 
 3. **徽标降噪（Badge De-noising）**
    - **常规/在线/只读状态降噪**：使用 `SailQuietStatus(c, label, dotColor, textColor)`（6–7px 状态圆点 + `12px` 柔和灰字 `#697386`），不再铺满高对比度绿/蓝彩色胶囊。
@@ -76,12 +76,12 @@
 | 概览 Overview | `ui_overview.go` | 页面命名由「运行大盘」精简为「概览」；纯运行时网关视角（不塞仓库绑定/客户端静态配置），去掉深色 `MCP ENDPOINT` 卡片与中间请求状态彩条；顶部 4 张 KPI 为纯展示信号（含「上下文节省」微对比条），中段为近 12h 每 15 分钟粒度的「请求脉冲」条（成功绿/失败顶红），下栏为 1 对 1 等高双栏（左「最近请求」，右「上游服务 / 高频工具」切换）；点击单行原地滑出悬浮圆角详情抽屉（`Radius(10)`），仅点击右上角 `↗` 链接切页 |
 | 上游服务 Services | `ui_services.go` | 列表按就绪度分诊（需处理 → 待验证 → 就绪 → 已停用 分组排序），状态筛选替代传输协议筛选；行内「状态词 + 变量/原因」单行表达并给出随状态变化的就地动作（`填写凭据` / `测试连接` / `开放只读`），去掉每行 `管理详情` 按钮改整行点击；启用开关改为小号（颜色沿用全局 accent）；`写 ×N` 胶囊降为右侧 `N 可写` 弱文本；添加入口合并为分体主按钮；工具编辑/详情调用 `SailDescriptionDetail`（详见 §6.3） |
 | MCP 市场 Market | `ui_market.go` | SaaS 优先精选与官方 Registry 搜索分栏；3 列简洁卡片展示图标、发布方、运行方式与 `需登录` / `需凭据` 标签，一键添加或打开凭据录入弹窗 |
-| 工具目录 Catalog | `ui_catalog.go` | 顶部 4 张可点击治理 KPI 卡 + 紧凑筛选排序栏；列表行精简为「工具名 + 弱化服务名 / `SailDescSummary` / 命中数 + 写操作告警胶囊 + 开关」（只读行默认隐藏 `RO` 文本）；`Actors`/`Tags` 收进右侧详情面板 3 个子 Tab（`属性与 Schema | 编辑契约 | 完整 JSON`），描述区调用 `SailDescriptionDetail` |
+| 工具目录 Catalog | `ui_catalog.go` | 顶部 4 张可点击治理 KPI 卡 + 紧凑筛选排序栏；列表行精简为「工具名 + 弱化服务名 / `SailDescSummary` / 命中数 + 写操作告警胶囊 + 开关」（只读行默认隐藏 `RO` 文本）；`Tags` 收进右侧详情面板 3 个子 Tab（`属性与 Schema | 编辑契约 | 完整 JSON`），描述区调用 `SailDescriptionDetail` |
 | 仓库绑定 Repos | `ui_repos.go` | 默认仓库 × MCP 矩阵视图，顶部可切到单仓库详情；矩阵行尾详情进入主从双栏：左栏固定 `全局默认`（开箱 0 服务）+ `已绑定仓库`（含 Finder 定位与 `⋯` 菜单）+ `最近请求 · 未绑定` 一键绑定；右栏聚焦 `仓库默认服务`（`RO`/`RW` 与工具子集含 `仅选只读工具`）+ `手动配置 Hook` 片段检视 |
 | 连接客户端 Clients | `ui_clients.go` | 围绕官方插件包设计，一行一个客户端：真实品牌 SVG 图标（`assets/clients/*.svg`）、名称、版本/警告轻量说明与配置目录定位 `↗`；右侧按状态显示主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件` 收拢进 `⋯` 更多菜单 |
 | 请求日志 Logs | `ui_logs.go` | 删掉导语；顶部含失败数徽标与多维筛选栏；左侧时间线改用细分割线行（状态圆点 + kind + 错误徽标 + 标题/耗时）；右侧追踪面板含 4 格 Metric Tiles、次级元信息卡片、`detail.scope` 仓库作用域追踪（支持未绑定仓库一键绑定与带仓库作用域重放）及 `完整事件 JSON | Detail 详情载荷` 切换；「调用追踪」在同一页面按 Agent 轮次查看时间线和关联请求 |
-| 路由沙盒 Playground | `ui_playground.go` | 支持 `+ 上下文` 与 3 个快速示例；提供 `身份`、`服务范围` 与 `模拟仓库` 作用域（`sim_scope`）；命中工具列表改用分割线行 + `#1` 排序；右侧 Inspector 结构化展示 `SailDescriptionDetail` 并提供 `Input Schema | 发起试调用` 双 Tab 工作台 |
-| 访问与路由 Settings | `ui_settings.go` | `调用身份与写操作护栏矩阵` 展示模式副标题、`服务分布` 列与 `全局收敛为只读` 操作；CLI 卡片位于模型配置之前，将当前渠道的 CLI 链接到 `~/.local/bin`，仅在已链接且登录 PATH 缺少该目录时显示提示与可复制的 zsh 命令。支持预设切换、连通性测试（保存模型前须通过 ping 校验）、可折叠高级路由策略及已保存模型列表 |
+| 路由沙盒 Playground | `ui_playground.go` | 支持 `+ 上下文` 与 3 个快速示例；提供 `服务范围` 与 `模拟仓库` 作用域（`sim_scope`）；命中工具列表改用分割线行 + `#1` 排序；右侧 Inspector 结构化展示 `SailDescriptionDetail` 并提供 `Input Schema | 发起试调用` 双 Tab 工作台 |
+| 访问与路由 Settings | `ui_settings.go` | `写操作护栏` 展示已启用写工具数量和 `全局收敛为只读` 操作；CLI 卡片位于模型配置之前，将当前渠道的 CLI 链接到 `~/.local/bin`，仅在已链接且登录 PATH 缺少该目录时显示提示与可复制的 zsh 命令。支持预设切换、连通性测试（保存模型前须通过 ping 校验）、可折叠高级路由策略及已保存模型列表 |
 
 
 ### 3.1 请求日志的调用追踪
@@ -158,13 +158,12 @@ macOS 更新等原生辅助窗口沿用内容区背景：标题栏透明，不�
 
 ## 7. 零信任能力控制平面增量（M1–M3 原型基线）
 
-在既有 9 页内增量演进，**不新增一级侧栏菜单**。（后续修订：「调用追踪」拆为独立一级入口，「请求日志」改名「审计日志」，见 [observability_split_design.md](../observability-split/observability_split_design.md)。）裁决顺序固定为 `身份上限 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
+在既有 9 页内增量演进，**不新增一级侧栏菜单**。（后续修订：「调用追踪」拆为独立一级入口，「请求日志」改名「审计日志」，见 [observability_split_design.md](../observability-split/observability_split_design.md)。）裁决顺序固定为 `启用状态 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
 
 | 交互面 | 页面 | 要点 |
 | --- | --- | --- |
-| 待处理审批横条 | 概览 | 仅存在 `pending` 审批单时出现（Linear Inbox 风格）：条数 + 最近一条 `actor / repo / service / action` + 剩余 TTL + `前往处理`，直达 `请求日志` 的 `decision=approve` 视图；清空后自动消失。 |
-| 基线授权 + 额外限制 | 仓库绑定（矩阵视图） | 矩阵即 `ScopeRule` 基线 Allow；下方「额外限制（Deny / Approve）」承载 `PolicyRule`：`effect`、`repo_key`、`service_id`、`tool_ids`、`access: * / ro / rw`、`actor`、`reason`（无 `Priority` / `Name` / `Protocol`）。`repo = *` 规则置顶并标注对无凭证 / 未绑定仓库同样生效；支持新增、启停、删除。 |
+| 待处理审批横条 | 概览 | 仅存在 `pending` 审批单时出现（Linear Inbox 风格）：条数 + 最近一条 `agent / repo / service / action` + 剩余 TTL + `前往处理`，直达 `请求日志` 的 `decision=approve` 视图；清空后自动消失。 |
+| 基线授权 + 额外限制 | 仓库绑定（矩阵视图） | 矩阵即 `ScopeRule` 基线 Allow；下方「额外限制（Deny / Approve）」承载 `PolicyRule`：`effect`、`repo_key`、`service_id`、`tool_ids`、`access: * / ro / rw`、`reason`（无 `Priority` / `Name` / `Protocol`）。`repo = *` 规则置顶并标注对无凭证 / 未绑定仓库同样生效；支持新增、启停、删除。 |
 | 统一审计账本 + 行内审批 | 请求日志 | 侧栏 `请求日志` 在有待审批时显示红色数字徽标；筛选：`protocol`（全部 / MCP / HTTP / CLI）、`decision`（全部 / allow / approve / deny）、仓库、服务、搜索。检视器展示协议、决策、`RuleID`、`ApprovalID`、命中链路与 CLI 脱敏输出；`approve` 且 `pending` 的事件在检视器顶部给出完整脱敏命令、申请来源、剩余 TTL（实时倒计时，耗尽转 `已过期`）、备注输入与 `批准` / `拒绝`，操作后同步递减侧栏与概览计数。日志页头提供「演示：清空 / 恢复待审批」切换。 |
 | 受控 CLI + Skill 白名单 | 上游服务 / 工具目录 | `Kind = CLI` 样例 `gh`：启用开关、`GH_TOKEN` 钥匙串托管、白名单子命令（`gh.pr.view` / `gh.pr.list` 只读，`gh.pr.merge` RW + `需审批`），工具目录与 MCP / HTTP 工具同构展示。服务列表下方「Skill 准入白名单」仅含允许清单：`skill_id`、仓库 / 服务范围、信任级别（`hook-verified` 安静状态点 / `declared` 中性徽标）、启用开关；不做 Skill 市场。 |
-| `sim_policy` 策略推演 | 路由沙盒 | 在 `sim_scope` 之外选 `仓库 / 动作（含 gh CLI）/ 模拟身份`，输出 `allow / approve / deny`、四段命中链路与 `trust: declared | authenticated` 提示。 |
-| 威胁模型信任模式 | 访问与路由 | `本地护栏模式（Local Guardrail）` ↔ `受控边界模式（Shared Boundary）` 可切换试看：本地模式下 `PolicyRule.Actor` 置灰并标注「本地模式对所有调用生效」，`trust = declared`；受控边界模式按认证身份匹配，`trust = authenticated`。 |
+| `sim_policy` 策略推演 | 路由沙盒 | 在 `sim_scope` 之外选 `仓库 / 动作（含 gh CLI）`，输出 `allow / approve / deny`与四段命中链路。 |

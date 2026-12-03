@@ -30,7 +30,6 @@ func TestInvokePreservesUpstreamValidationError(t *testing.T) {
 		Name:        "item",
 		Description: "get item",
 		Enabled:     true,
-		Actors:      []string{"developer"},
 		Method:      "GET",
 		Path:        "/items/{id}",
 		InputSchema: map[string]any{

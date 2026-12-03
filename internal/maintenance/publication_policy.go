@@ -38,12 +38,6 @@ func publicationReview(before, after []Tool) PublicationReview {
 		if jsonutil.MustDigest(schemaSemantics(old.OutputSchema)) != jsonutil.MustDigest(schemaSemantics(tool.OutputSchema)) {
 			add(tool.ID, "output_changed", "输出 schema 变化，需要检查调用方影响")
 		}
-		for _, actor := range tool.Actors {
-			if !slices.Contains(old.Actors, actor) {
-				add(tool.ID, "permission_expansion", "工具访问身份扩大")
-				break
-			}
-		}
 		if tool.Enabled && !old.Enabled {
 			add(tool.ID, "enablement", "启用之前禁用的能力")
 		}

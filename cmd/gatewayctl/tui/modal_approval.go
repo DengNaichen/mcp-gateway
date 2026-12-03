@@ -191,7 +191,7 @@ func (a *approvalModal) View(m *Model, w, _ int) []string {
 		access = t.pill("RW", false) + " writes"
 	}
 	body := []string{
-		m.kv("Requester", sanitizeLine(strings.Join(nonEmpty(ap.Actor, ap.Agent), " · ")), inner),
+		m.kv("Requester", sanitizeLine(ap.Agent), inner),
 		m.kv("Repository", sanitizeLine(cmp(ap.RepoName, ap.RepoID)), inner),
 		m.kv("Action", target, inner),
 		m.kv("Access", access, inner),

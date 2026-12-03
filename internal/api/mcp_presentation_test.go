@@ -46,7 +46,6 @@ func TestMCPPresentationStripsControlPlaneFields(t *testing.T) {
 		}),
 		Enabled:  true,
 		ReadOnly: true,
-		Actors:   []string{"developer", "observer"},
 		Method:   "GET",
 		Path:     "/api/0/projects/{project}/issues/",
 		Adapter:  "custom-adapter",
@@ -164,7 +163,6 @@ func TestMCPToolOutputsStayDecoupledFromHTTPAPI(t *testing.T) {
 		OutputSchema: objectSchema(map[string]any{"items": map[string]any{"type": "array"}}),
 		Enabled:      true,
 		ReadOnly:     true,
-		Actors:       []string{"developer"},
 		Method:       "GET",
 		Path:         "/issues",
 		Revision:     "rev_1",
@@ -245,7 +243,7 @@ func TestMCPToolOutputsStayDecoupledFromHTTPAPI(t *testing.T) {
 	if err := json.Unmarshal(schemaRec.Body.Bytes(), &httpSchema); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"id", "server_id", "enabled", "actors", "http"} {
+	for _, key := range []string{"id", "server_id", "enabled", "http"} {
 		if _, ok := httpSchema[key]; !ok {
 			t.Errorf("HTTP /api/tools/.../schema missing control-plane field %q: %v", key, httpSchema)
 		}

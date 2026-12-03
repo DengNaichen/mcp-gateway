@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
@@ -20,12 +19,11 @@ func (g *Gateway) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 }
 
 func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, catalog registry.Registry, record bool, opts routing.Options) (result DiscoverResult, retErr error) {
-	req.Actor = access.ActorName(req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
 	var request *tooltrace.Request
 	if record {
-		ctx, request = g.startToolTrace(ctx, "discover_tools", started, req.Actor)
+		ctx, request = g.startToolTrace(ctx, "discover_tools", started)
 	}
 	defer func() {
 		result.DurationMS = time.Since(started).Milliseconds()
@@ -33,12 +31,12 @@ func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, cat
 			return
 		}
 		if retErr != nil {
-			g.activity.Record("discover", req.Actor, "error", req.Intent, started, map[string]any{
+			g.activity.Record("discover", "error", req.Intent, started, map[string]any{
 				"error": g.ErrorDetail(retErr), "scope": scopeEv, "trace": request.Finish("error", time.Now()),
 			})
 		} else {
 			result.Scope = &scopeEv
-			g.activity.Record("discover", req.Actor, result.Status, req.Intent, started, struct {
+			g.activity.Record("discover", result.Status, req.Intent, started, struct {
 				DiscoverResult
 				Trace tooltrace.Snapshot `json:"trace"`
 			}{result, request.Finish(result.Status, time.Now())})
@@ -98,7 +96,7 @@ func (g *Gateway) eligibleTools(ctx context.Context, catalog registry.Registry, 
 		if _, ok := servers[t.ServerID]; !ok || len(req.Services) > 0 && !slices.Contains(req.Services, t.ServerID) {
 			continue
 		}
-		decision := g.authorize(ctx, t, req.Actor)
+		decision := g.authorize(ctx, t)
 		if decision.Effect != policy.EffectDeny {
 			eligible = append(eligible, t)
 			if decision.Effect == policy.EffectApprove {

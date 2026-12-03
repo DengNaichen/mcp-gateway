@@ -23,7 +23,7 @@ func toolID(t apitypes.Tool) string     { return t.ID }
 // TestManagementReadsListServersAndTools: the read endpoints return the same
 // definitions as /api/bootstrap, including disabled tools the catalog hides.
 func TestManagementReadsListServersAndTools(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	if err := f.g.EnableTools("svc", []string{"svc.observe", "svc.develop"}); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestManagementReadsListServersAndTools(t *testing.T) {
 }
 
 func TestManagementReadsSettingsAndModelProfiles(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	boot := decodeM1Response[apitypes.Bootstrap](t, f.call(t, "GET", "/api/bootstrap", "", ""), 200)
 
 	settings := decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200)
@@ -132,7 +132,7 @@ func requireAdminRead(t *testing.T, got *httptest.ResponseRecorder, path string)
 // TestManagementReadsNoStore verifies management reads set Cache-Control: no-store.
 func TestManagementReadsNoStore(t *testing.T) {
 	paths := []string{"/api/servers", "/api/servers/svc", "/api/servers/svc/tools", "/api/tools", "/api/settings", "/api/model-profiles", "/api/approvals/apv_missing"}
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	for _, path := range paths {
 		requireAdminRead(t, f.call(t, "GET", path, "", ""), path)
 	}
@@ -140,11 +140,11 @@ func TestManagementReadsNoStore(t *testing.T) {
 
 // A catalog call never shows a disabled tool; the management view must.
 func TestManagementToolViewIncludesWhatTheCatalogHides(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	if err := f.g.EnableTools("svc", nil); err != nil {
 		t.Fatal(err)
 	}
-	if ids := toolIDs(t, f.call(t, "GET", "/api/catalog?actor=developer", "", "").Body.Bytes()); slices.Contains(ids, "svc.deploy") {
+	if ids := toolIDs(t, f.call(t, "GET", "/api/catalog", "", "").Body.Bytes()); slices.Contains(ids, "svc.deploy") {
 		t.Fatalf("catalog shows a disabled tool: %v", ids)
 	}
 	tools := decodeM1Response[apitypes.ToolList](t, f.call(t, "GET", "/api/servers/svc/tools", "", ""), 200)

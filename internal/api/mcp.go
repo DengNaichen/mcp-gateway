@@ -118,7 +118,6 @@ func (g *server) mcpServer() *mcp.Server {
 			Intent:   in.Intent,
 			Context:  in.Context,
 			Services: in.Services,
-			Actor:    mcpHeader(req, "X-Gateway-Actor"),
 		})
 		if err != nil {
 			return g.toolError(err)
@@ -147,7 +146,6 @@ func (g *server) mcpServer() *mcp.Server {
 			ToolID:     in.ToolID,
 			Arguments:  in.Arguments,
 			ApprovalID: in.ApprovalID,
-			Actor:      mcpHeader(req, "X-Gateway-Actor"),
 			SkillID:    mcpHeader(req, "X-Gateway-Skill"),
 		})
 		if err != nil {

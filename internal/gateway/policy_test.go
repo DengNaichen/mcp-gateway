@@ -24,10 +24,10 @@ func TestPolicyCatalogMatchesAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	tools := []registry.Tool{
-		{ID: "svc.approve", Actors: []string{"*"}, ReadOnly: true, Enabled: true},
-		{ID: "svc.deny", Actors: []string{"developer"}, Enabled: true},
-		{ID: "svc.allow", Actors: []string{"developer"}, ReadOnly: true, Enabled: true},
-		{ID: "svc.disabled", Actors: []string{"*"}, ReadOnly: true},
+		{ID: "svc.approve", ReadOnly: true, Enabled: true},
+		{ID: "svc.deny", Enabled: true},
+		{ID: "svc.allow", ReadOnly: true, Enabled: true},
+		{ID: "svc.disabled", ReadOnly: true},
 	}
 	for i := range tools {
 		tool := &tools[i]
@@ -38,7 +38,7 @@ func TestPolicyCatalogMatchesAuthorization(t *testing.T) {
 		}
 	}
 	for i, effect := range []string{policy.EffectApprove, policy.EffectDeny} {
-		if _, err := g.SavePolicyRule(policy.Rule{Effect: effect, Enabled: true, RepoKey: "*", ServiceID: server.ID, ToolIDs: []string{tools[i].ID}, Access: "*", Actor: "group:absent"}); err != nil {
+		if _, err := g.SavePolicyRule(policy.Rule{Effect: effect, Enabled: true, RepoKey: "*", ServiceID: server.ID, ToolIDs: []string{tools[i].ID}, Access: "*"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -54,28 +54,22 @@ func TestPolicyCatalogMatchesAuthorization(t *testing.T) {
 		}),
 	}
 	for name, ctx := range contexts {
-		for _, actor := range []string{"developer", "observer"} {
-			t.Run(name+"/"+actor, func(t *testing.T) {
-				catalog := g.Catalog(ctx, actor, false)
-				for _, tool := range tools {
-					decision := g.authorize(ctx, tool, actor)
-					i := slices.IndexFunc(catalog.Tools, func(capability routing.Capability) bool { return capability.ID == tool.ID })
-					if (i >= 0) != (decision.Effect != policy.EffectDeny) {
-						t.Fatalf("%s: catalog %+v, decision %+v", tool.ID, catalog, decision)
-					}
-					if i >= 0 && catalog.Tools[i].NeedsApproval != (decision.Effect == policy.EffectApprove) {
-						t.Fatalf("%s: wrong approval flag for %+v", tool.ID, decision)
-					}
-					if tool.ID == "svc.approve" && name != "empty baseline" && (i < 0 || !catalog.Tools[i].NeedsApproval) {
-						t.Fatalf("local approval must be visible for %s: %+v", actor, catalog)
-					}
+		t.Run(name, func(t *testing.T) {
+			catalog := g.Catalog(ctx, false)
+			for _, tool := range tools {
+				decision := g.authorize(ctx, tool)
+				i := slices.IndexFunc(catalog.Tools, func(capability routing.Capability) bool { return capability.ID == tool.ID })
+				if (i >= 0) != (decision.Effect != policy.EffectDeny) {
+					t.Fatalf("%s: catalog %+v, decision %+v", tool.ID, catalog, decision)
 				}
-			})
-		}
-	}
-	decision := g.authorize(scope.WithInternalBypass(parent), tools[3], "observer")
-	if decision.RuleID != "internal" || decision.Effect != policy.EffectAllow {
-		t.Fatalf("explicit internal bypass: %+v", decision)
+				if i >= 0 && catalog.Tools[i].NeedsApproval != (decision.Effect == policy.EffectApprove) {
+					t.Fatalf("%s: wrong approval flag for %+v", tool.ID, decision)
+				}
+				if tool.ID == "svc.approve" && name != "empty baseline" && (i < 0 || !catalog.Tools[i].NeedsApproval) {
+					t.Fatalf("local approval must be visible: %+v", catalog)
+				}
+			}
+		})
 	}
 }
 
@@ -95,7 +89,7 @@ func TestPolicyRulesSurviveDeletedTargetsAndRestart(t *testing.T) {
 	if err := g.SaveServer(server); err != nil {
 		t.Fatal(err)
 	}
-	tool := registry.Tool{ID: "svc.get", ServerID: server.ID, Name: "Get", Description: "Read fixture", Actors: []string{"*"}, Enabled: true, ReadOnly: true, Method: "GET", Path: "/", InputSchema: objectSchema(map[string]any{})}
+	tool := registry.Tool{ID: "svc.get", ServerID: server.ID, Name: "Get", Description: "Read fixture", Enabled: true, ReadOnly: true, Method: "GET", Path: "/", InputSchema: objectSchema(map[string]any{})}
 	if err := svcs.Registry.SaveTool(tool); err != nil {
 		t.Fatal(err)
 	}

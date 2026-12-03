@@ -89,7 +89,7 @@ func (g *Gateway) DecideApproval(ctx context.Context, id, decision, note string)
 	if err != nil {
 		return Approval{}, err
 	}
-	g.activity.RecordAudit("approval", by, decision, a.Action, time.Now(), activity.AuditMeta{
+	g.activity.RecordAudit("approval", decision, a.Action, time.Now(), activity.AuditMeta{
 		ApprovalID: id, RuleID: a.RuleID, Decision: policy.EffectApprove, RepoID: a.RepoID, Protocol: a.Protocol, ServiceID: a.ServiceID, Action: a.Action,
 	}, nil)
 	return a.Approval, nil
@@ -113,7 +113,7 @@ func approvalHash(req InvokeRequest, ev scope.EventScope, t registry.Tool, s reg
 			anchor = ev.Root
 		}
 	}
-	parts := []string{req.Actor, ev.Agent, ev.RepoID, anchor, s.Kind, t.ServerID, t.ID, fmt.Sprintf("%x", sha256.Sum256(schema)), args}
+	parts := []string{ev.Agent, ev.RepoID, anchor, s.Kind, t.ServerID, t.ID, fmt.Sprintf("%x", sha256.Sum256(schema)), args}
 	switch s.Kind {
 	case "cli":
 		parts = append(parts, s.CommandSHA256)
@@ -196,7 +196,7 @@ func (g *Gateway) requestApproval(ctx context.Context, req InvokeRequest, t regi
 	}
 	now := time.Now()
 	a, err := g.storage.FindOrCreateApproval(store.ApprovalRow{RequestHash: hash, Approval: Approval{
-		ID: "apv_" + uuid.NewString(), Actor: req.Actor, Agent: sc.Event.Agent, RequesterSession: sc.RequesterSession,
+		ID: "apv_" + uuid.NewString(), Agent: sc.Event.Agent, RequesterSession: sc.RequesterSession,
 		RepoID: sc.Event.RepoID, RepoName: sc.Event.RepoName, Protocol: s.Kind, ServiceID: s.ID, Action: t.ID, ReadOnly: t.ReadOnly,
 		RuleID: d.RuleID, Reason: d.Reason, ArgsRedacted: string(raw), Summary: summary,
 	}}, now, pendingTTL)
@@ -221,7 +221,7 @@ func (g *Gateway) retryApproval(ctx context.Context, req InvokeRequest, t regist
 		return InvokeResult{}, "", err
 	}
 	audit.ApprovalID = a.ID
-	if a.RequestHash != hash || a.Actor != req.Actor {
+	if a.RequestHash != hash {
 		return InvokeResult{}, "", invalidApproval()
 	}
 	switch a.Status {
@@ -244,10 +244,10 @@ func (g *Gateway) retryApproval(ctx context.Context, req InvokeRequest, t regist
 				return candidate.ID == t.ID && candidate.ServerID == t.ServerID && candidate.Enabled
 			})
 	}
-	d := g.authorizeWithSkill(ctx, t, req.Actor, req.SkillID)
+	d := g.authorizeWithSkill(ctx, t, req.SkillID)
 	audit.Decision, audit.RuleID = d.Effect, d.RuleID
 	if d.Effect == policy.EffectDeny || !t.Enabled {
-		if err := g.storage.RevokeApproved(req.ApprovalID, hash, req.Actor, time.Now()); err != nil {
+		if err := g.storage.RevokeApproved(req.ApprovalID, hash, time.Now()); err != nil {
 			return InvokeResult{}, "", err
 		}
 		return InvokeResult{}, "", forbiddenApproval("policy_denied", "当前策略禁止调用此工具")
@@ -259,7 +259,7 @@ func (g *Gateway) retryApproval(ctx context.Context, req InvokeRequest, t regist
 	}
 	now := time.Now()
 	lease := uuid.NewString()
-	err = g.storage.ClaimApprovedForExecution(a.ID, hash, req.Actor, now, lease, executionLease)
+	err = g.storage.ClaimApprovedForExecution(a.ID, hash, now, lease, executionLease)
 	if errors.Is(err, store.ErrApprovalState) {
 		err = forbiddenApproval("approval_already_used", "审批单已无法领取")
 	}

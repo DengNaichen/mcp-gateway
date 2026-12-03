@@ -16,10 +16,10 @@ func TestBuildCatalogViewModelTableDriven(t *testing.T) {
 		{ID: "demo", Name: "DemoSvc", Enabled: true, Demo: true},
 	}
 	tools := []apitypes.Tool{
-		{ID: "gh.list", ServerID: "gh", Name: "list_prs", Description: "List pull requests", Enabled: true, ReadOnly: true, Actors: []string{"developer", "observer"}, Tags: []string{"pr"}},
-		{ID: "gh.merge", ServerID: "gh", Name: "merge_pr", Description: "Merge pull request", Enabled: true, ReadOnly: false, Actors: []string{"developer"}},
-		{ID: "db.query", ServerID: "db", Name: "query", Description: "Run SQL query", Enabled: false, ReadOnly: true, Actors: []string{"*"}},
-		{ID: "demo.ping", ServerID: "demo", Name: "ping", Description: "Demo ping", Enabled: true, ReadOnly: true, Actors: []string{"qa"}},
+		{ID: "gh.list", ServerID: "gh", Name: "list_prs", Description: "List pull requests", Enabled: true, ReadOnly: true, Tags: []string{"pr"}},
+		{ID: "gh.merge", ServerID: "gh", Name: "merge_pr", Description: "Merge pull request", Enabled: true, ReadOnly: false},
+		{ID: "db.query", ServerID: "db", Name: "query", Description: "Run SQL query", Enabled: false, ReadOnly: true},
+		{ID: "demo.ping", ServerID: "demo", Name: "ping", Description: "Demo ping", Enabled: true, ReadOnly: true},
 	}
 	hitCounts := map[string]int{
 		"gh.merge": 10,
@@ -34,7 +34,7 @@ func TestBuildCatalogViewModelTableDriven(t *testing.T) {
 		{
 			name: "defaultExcludesDemoAndSortsByHits",
 			setup: func() *catalogPageState {
-				return &catalogPageState{serverFilter: "all", actorFilter: "all", page: 1}
+				return &catalogPageState{serverFilter: "all", page: 1}
 			},
 			check: func(t *testing.T, st *catalogPageState, vm catalogViewModel) {
 				if vm.stats.realToolCount != 3 || vm.stats.enabledRealCount != 2 || vm.stats.closedRealCount != 1 {
@@ -55,15 +55,12 @@ func TestBuildCatalogViewModelTableDriven(t *testing.T) {
 				if len(vm.serverOptions) != 3 { // all + 2 real
 					t.Fatalf("serverOptions len = %d, want 3", len(vm.serverOptions))
 				}
-				if len(vm.actorOptions) != 3 { // all + developer + observer (qa is demo-only)
-					t.Fatalf("actorOptions = %+v", vm.actorOptions)
-				}
 			},
 		},
 		{
-			name: "showDemoEnabledIncludesDemoServerAndActor",
+			name: "showDemoEnabledIncludesDemoServer",
 			setup: func() *catalogPageState {
-				return &catalogPageState{serverFilter: "demo", actorFilter: "qa", showDemo: true, page: 1}
+				return &catalogPageState{serverFilter: "demo", showDemo: true, page: 1}
 			},
 			check: func(t *testing.T, st *catalogPageState, vm catalogViewModel) {
 				if len(vm.filtered) != 1 || vm.filtered[0].ID != "demo.ping" {
@@ -75,31 +72,16 @@ func TestBuildCatalogViewModelTableDriven(t *testing.T) {
 			},
 		},
 		{
-			name: "turningOffDemoResetsDemoServerAndDemoOnlyActor",
+			name: "turningOffDemoResetsDemoServer",
 			setup: func() *catalogPageState {
-				return &catalogPageState{serverFilter: "demo", actorFilter: "qa", showDemo: false, page: 3}
+				return &catalogPageState{serverFilter: "demo", showDemo: false, page: 3}
 			},
 			check: func(t *testing.T, st *catalogPageState, vm catalogViewModel) {
-				if st.serverFilter != "all" || st.actorFilter != "all" {
-					t.Fatalf("expected demo filters to reset, got srv=%q actor=%q", st.serverFilter, st.actorFilter)
+				if st.serverFilter != "all" {
+					t.Fatalf("expected demo filters to reset, got srv=%q", st.serverFilter)
 				}
 				if st.page != 1 {
 					t.Fatalf("expected page reset to 1, got %d", st.page)
-				}
-			},
-		},
-		{
-			name: "actorFilterMatchesWildcardToolToo",
-			setup: func() *catalogPageState {
-				return &catalogPageState{serverFilter: "all", actorFilter: "observer", sortIdx: 1, page: 1}
-			},
-			check: func(t *testing.T, st *catalogPageState, vm catalogViewModel) {
-				if len(vm.filtered) != 2 {
-					t.Fatalf("expected 2 tools (gh.list + wildcard db.query), got %d", len(vm.filtered))
-				}
-				// Sort by Name A-Z: list_prs < query
-				if vm.filtered[0].ID != "gh.list" || vm.filtered[1].ID != "db.query" {
-					t.Fatalf("unexpected A-Z order: %s, %s", vm.filtered[0].ID, vm.filtered[1].ID)
 				}
 			},
 		},
@@ -108,7 +90,6 @@ func TestBuildCatalogViewModelTableDriven(t *testing.T) {
 			setup: func() *catalogPageState {
 				return &catalogPageState{
 					serverFilter:   "all",
-					actorFilter:    "all",
 					statusIdx:      1, // enabled only (excludes db.query)
 					selectedToolID: "db.query",
 					page:           1,
@@ -144,7 +125,7 @@ func TestCatalogPaginateToolsAndNavigationIntents(t *testing.T) {
 	serverByID := map[string]apitypes.Server{
 		"demo": {ID: "demo", Demo: true},
 	}
-	st := &catalogPageState{query: "old", statusIdx: 2, accessIdx: 1, actorFilter: "dev", panelCollapsed: true, detailTab: 2}
+	st := &catalogPageState{query: "old", statusIdx: 2, accessIdx: 1, panelCollapsed: true, detailTab: 2}
 	st.focusTool("demo.ping", "demo", serverByID)
 	if !st.showDemo || st.serverFilter != "demo" || st.selectedToolID != "demo.ping" || st.panelCollapsed || st.detailTab != 0 || st.query != "" {
 		t.Fatalf("unexpected focusTool state: %+v", st)
@@ -155,7 +136,7 @@ func TestCatalogPaginateToolsAndNavigationIntents(t *testing.T) {
 		t.Fatalf("unexpected applyFilterIntent state: %+v", st)
 	}
 
-	tool := apitypes.Tool{ID: "a.b", Revision: "1", Description: "desc", ReadOnly: true, Actors: []string{"developer"}, Tags: []string{"x"}}
+	tool := apitypes.Tool{ID: "a.b", Revision: "1", Description: "desc", ReadOnly: true, Tags: []string{"x"}}
 	st.edit.sync(tool)
 	st.edit.desc = "edited"
 	st.edit.sync(tool) // same revision signature should keep user edits

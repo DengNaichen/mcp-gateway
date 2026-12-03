@@ -14,7 +14,7 @@ func (g *server) registerPolicies(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("PUT /api/policies/rules", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.PolicyRule
-		if err := decode(w, r, &in); err != nil {
+		if err := decodeStrict(w, r, &in); err != nil {
 			fail(w, err)
 			return
 		}
@@ -34,7 +34,7 @@ func (g *server) registerPolicies(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/policies/evaluate", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.PolicyEvaluateRequest
-		if err := decode(w, r, &in); err != nil {
+		if err := decodeStrict(w, r, &in); err != nil {
 			fail(w, err)
 			return
 		}
@@ -53,10 +53,9 @@ func wirePolicyOverview(o gateway.PolicyOverview) apitypes.PolicyOverview {
 	return apitypes.PolicyOverview{Enforce: o.Enforce, BaselineFrom: o.BaselineFrom, Rules: mapSlice(o.Rules, wirePolicyRule)}
 }
 
-func wirePolicyEvaluation(r gateway.PolicyEvalResult) apitypes.PolicyEvaluateResult {
-	d := r.Decision
+func wirePolicyEvaluation(d policy.Decision) apitypes.PolicyEvaluateResult {
 	return apitypes.PolicyEvaluateResult{
-		Effect: d.Effect, RuleID: d.RuleID, Reason: d.Reason, Trust: r.Trust,
+		Effect: d.Effect, RuleID: d.RuleID, Reason: d.Reason,
 		Trace: mapSlice(d.Trace, func(step policy.Step) apitypes.PolicyTraceStep { return apitypes.PolicyTraceStep(step) }),
 	}
 }

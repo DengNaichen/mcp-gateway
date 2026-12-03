@@ -37,7 +37,7 @@ type Upstream interface {
 
 type Recorder interface {
 	ErrorDetail(error) string
-	Record(kind, actor, status, title string, start time.Time, detail any)
+	Record(kind, status, title string, start time.Time, detail any)
 }
 
 type OpenAPIImporter func(string, []byte, []string) ([]Tool, error)

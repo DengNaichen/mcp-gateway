@@ -249,7 +249,6 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 					Description: "List open pull requests.",
 					Enabled:     true,
 					ReadOnly:    true,
-					Actors:      []string{"developer", "observer"},
 				},
 				{
 					ID:          "github.merge_pr",
@@ -258,7 +257,6 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 					Description: "Merge a pull request.",
 					Enabled:     true,
 					ReadOnly:    false,
-					Actors:      []string{"developer"},
 				},
 				{
 					ID:          "roster.list_tasks",
@@ -267,7 +265,6 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 					Description: "List team tasks.",
 					Enabled:     true,
 					ReadOnly:    true,
-					Actors:      []string{"developer"},
 				},
 			},
 		},
@@ -328,7 +325,6 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 				ID:         "ev-scope-1",
 				Time:       now,
 				Kind:       "discover",
-				Actor:      "developer",
 				Status:     "selected",
 				Title:      "check open PRs in unconfigured repo",
 				DurationMS: 29,
@@ -662,8 +658,8 @@ func TestReposRuleEditingAndEnforceToggle(t *testing.T) {
 				{ID: "github", Name: "GitHub MCP", Enabled: true},
 			},
 			Tools: []apitypes.Tool{
-				{ID: "github.list_prs", ServerID: "github", Name: "list_prs", Enabled: true, ReadOnly: true, Actors: []string{"developer"}},
-				{ID: "github.merge_pr", ServerID: "github", Name: "merge_pr", Enabled: true, ReadOnly: false, Actors: []string{"developer"}},
+				{ID: "github.list_prs", ServerID: "github", Name: "list_prs", Enabled: true, ReadOnly: true},
+				{ID: "github.merge_pr", ServerID: "github", Name: "merge_pr", Enabled: true, ReadOnly: false},
 			},
 		},
 		Scopes: apitypes.ScopeOverview{
@@ -860,8 +856,8 @@ func policyTestBootstrap(_ string) apitypes.Bootstrap {
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{{ID: "github", Name: "GitHub MCP", Enabled: true}},
 			Tools: []apitypes.Tool{
-				{ID: "github.list_prs", ServerID: "github", Name: "list_prs", Enabled: true, ReadOnly: true, Actors: []string{"*"}},
-				{ID: "github.merge_pr", ServerID: "github", Name: "merge_pr", Enabled: true, Actors: []string{"*"}},
+				{ID: "github.list_prs", ServerID: "github", Name: "list_prs", Enabled: true, ReadOnly: true},
+				{ID: "github.merge_pr", ServerID: "github", Name: "merge_pr", Enabled: true},
 			},
 		},
 		Scopes: apitypes.ScopeOverview{
@@ -869,7 +865,7 @@ func policyTestBootstrap(_ string) apitypes.Bootstrap {
 			Rules:        []apitypes.ScopeRule{{RepoKey: "*", Grants: []apitypes.ServiceGrant{}}},
 		},
 		Policies: apitypes.PolicyOverview{Rules: []apitypes.PolicyRule{
-			{ID: "pol-repo", Effect: "approve", Enabled: true, RepoKey: "repo-1", ServiceID: "github", Access: "rw", Actor: "alice", Reason: "merge needs review"},
+			{ID: "pol-repo", Effect: "approve", Enabled: true, RepoKey: "repo-1", ServiceID: "github", Access: "rw", Reason: "merge needs review"},
 			{ID: "pol-global", Effect: "deny", Enabled: true, RepoKey: "*", ServiceID: "*", Access: "rw", Reason: "no writes outside repos"},
 		}},
 	}
@@ -891,20 +887,16 @@ func TestSortPolicyRulesForDisplayPinsGlobal(t *testing.T) {
 func TestBuildPolicyRuleFromDraft(t *testing.T) {
 	boot := policyTestBootstrap("local")
 	opts := buildPolicyRuleOptions(&boot)
-	draft := policyRuleDraft{effectIdx: 1, accessIdx: 2, repoLabel: "alpha-repo", serviceLabel: "GitHub MCP", toolIDs: "github.merge_pr, github.merge_pr，github.list_prs", actor: " group:ops ", reason: " review "}
-	rule, err := buildPolicyRuleFromDraft(draft, opts, false)
+	draft := policyRuleDraft{effectIdx: 1, accessIdx: 2, repoLabel: "alpha-repo", serviceLabel: "GitHub MCP", toolIDs: "github.merge_pr, github.merge_pr，github.list_prs", reason: " review "}
+	rule, err := buildPolicyRuleFromDraft(draft, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rule.Effect != "approve" || rule.Access != "rw" || rule.RepoKey != "repo-1" || rule.ServiceID != "github" || !rule.Enabled ||
-		rule.Actor != "group:ops" || rule.Reason != "review" || strings.Join(rule.ToolIDs, ",") != "github.merge_pr,github.list_prs" {
+		rule.Reason != "review" || strings.Join(rule.ToolIDs, ",") != "github.merge_pr,github.list_prs" {
 		t.Fatalf("unexpected shared-mode rule: %+v", rule)
 	}
-	rule, err = buildPolicyRuleFromDraft(draft, opts, true)
-	if err != nil || rule.Actor != "" {
-		t.Fatalf("local guardrail must drop actor: %+v err=%v", rule, err)
-	}
-	if _, err := buildPolicyRuleFromDraft(policyRuleDraft{effectIdx: 5}, opts, false); err == nil {
+	if _, err := buildPolicyRuleFromDraft(policyRuleDraft{effectIdx: 5}, opts); err == nil {
 		t.Fatal("expected invalid effect index to fail")
 	}
 }
@@ -1014,28 +1006,5 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0] != "pol-repo" {
 		t.Fatalf("deleted = %v, want [pol-repo]", deleted)
-	}
-}
-
-func TestReposPolicyRulesLocalGuardrailActor(t *testing.T) {
-	boot := policyTestBootstrap("local")
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
-	uiApp.State = &boot
-	uiApp.Loading = false
-	uiApp.ViewMode = ViewRepos
-	tester := ui.NewTester(uiApp.View, 1400, 1400)
-	tester.Frame()
-	if !tester.HasText("actor alice（本地模式对所有调用生效） · merge needs review") {
-		t.Fatalf("local mode must grey out the actor: %v", tester.Texts())
-	}
-	if err := tester.Click("新增限制"); err != nil {
-		t.Fatal(err)
-	}
-	tester.Frame()
-	if !tester.HasText("本地护栏模式下调用方身份为自述，actor 不参与匹配：规则对所有调用生效。") {
-		t.Fatal("missing local-mode actor hint in the form")
-	}
-	if info, ok := tester.Access("身份"); !ok || !info.Disabled {
-		t.Fatalf("actor input must be disabled in local mode: %+v ok=%v", info, ok)
 	}
 }

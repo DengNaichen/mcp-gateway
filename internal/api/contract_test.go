@@ -237,7 +237,7 @@ func (src handlerSource) collect(t *testing.T, body *ast.BlockStmt, decoded *[]s
 			return true
 		}
 		switch name.Name {
-		case "decode", "decodeRaw", "decodeRawLimit", "decodeOAuth", "decodeStrict", "decodeOptional":
+		case "decode", "decodeRaw", "decodeRawLimit", "decodeOAuth", "decodeStrict", "decodeStrictRaw", "decodeOptional":
 			target, ok := call.Args[2].(*ast.UnaryExpr)
 			if !ok {
 				t.Errorf("%s target must be &variable", name.Name)

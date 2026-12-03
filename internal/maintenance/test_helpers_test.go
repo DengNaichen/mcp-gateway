@@ -48,9 +48,9 @@ func (s testServices) CallMCP(context.Context, Server, Tool, map[string]any) (an
 func (s testServices) CallHTTP(context.Context, Server, Tool, map[string]any) (any, error) {
 	return nil, fmt.Errorf("unexpected HTTP invocation")
 }
-func (s testServices) RedactResponse(v any, _ Server) any                    { return v }
-func (s testServices) ErrorDetail(err error) string                          { return err.Error() }
-func (s testServices) Record(string, string, string, string, time.Time, any) {}
+func (s testServices) RedactResponse(v any, _ Server) any            { return v }
+func (s testServices) ErrorDetail(err error) string                  { return err.Error() }
+func (s testServices) Record(string, string, string, time.Time, any) {}
 func testOptions(m *Maintainer) Options {
 	return Options{
 		DB: m.db, Dir: m.dir, Catalog: m.catalog, Router: m.router, Upstream: m.upstream,

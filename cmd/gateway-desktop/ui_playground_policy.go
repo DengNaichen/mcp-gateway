@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"gatewaylab/internal/apiclient"
@@ -14,12 +13,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// pgPolicyState backs the sim_policy panel: pick a tool, repository and
-// simulated identity, then show the backend decision and its trace.
+// pgPolicyState holds the tool, repository and result of a policy simulation.
 type pgPolicyState struct {
 	toolID    string
 	repoLabel string
-	actor     string
 
 	evaluating bool
 	err        string
@@ -54,36 +51,20 @@ func pgPolicyToolOptions(state *apitypes.Bootstrap, ps *pgPolicyState) []string 
 	return out
 }
 
-// pgPolicyRequest builds the evaluate request. An empty actor in shared mode
-// asks the backend to use the authenticated principal.
 func pgPolicyRequest(ps *pgPolicyState, repoLabelToKey map[string]string) apitypes.PolicyEvaluateRequest {
 	return apitypes.PolicyEvaluateRequest{
 		ToolID: ps.toolID,
 		RepoID: repoLabelToKey[ps.repoLabel],
-		Actor:  strings.TrimSpace(ps.actor),
 	}
 }
 
 func pgPolicyStageLabel(stage string) string {
 	switch stage {
-	case "internal", "identity", "deny", "baseline", "approve", "allow":
+	case "availability", "deny", "baseline", "approve", "allow":
 		return i18n.T("policy.stage-" + stage)
 	default:
 		return stage
 	}
-}
-
-// pgPolicyVisibleTrace hides the unmatched internal-bypass probe so the
-// trace reads as the four documented stages plus the terminal verdict.
-func pgPolicyVisibleTrace(trace []apitypes.PolicyTraceStep) []apitypes.PolicyTraceStep {
-	out := make([]apitypes.PolicyTraceStep, 0, len(trace))
-	for _, step := range trace {
-		if step.Stage == "internal" && !step.Matched {
-			continue
-		}
-		out = append(out, step)
-	}
-	return out
 }
 
 func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
@@ -92,7 +73,6 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 	if _, ok := vm.repoLabelToKey[ps.repoLabel]; !ok && len(vm.repoOptions) > 0 {
 		ps.repoLabel = vm.repoOptions[0]
 	}
-	local := policyIsLocalGuardrail(state)
 
 	SailCard(c.Key("pg-policy-card"), func() {
 		SailCardTitle(c, i18n.T("policy.sim-title"), i18n.T("policy.sim-subtitle"), nil)
@@ -109,20 +89,6 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 			})
 			policyFormField(c, i18n.T("ops.repo-label"), func() {
 				if SailSelect(c.Key("pg-policy-repo"), &ps.repoLabel, vm.repoOptions).MinWidth(156).Changed() {
-					ps.result = nil
-				}
-			})
-			policyFormField(c, i18n.T("policy.sim-actor"), func() {
-				placeholder := i18n.T("policy.sim-actor-shared-placeholder")
-				if local {
-					placeholder = i18n.T("policy.sim-actor-local-placeholder")
-				}
-				if SailTextInput(c.Key("pg-policy-actor"), &ps.actor).
-					Font("monospace").
-					Placeholder(placeholder).
-					Label(i18n.T("policy.sim-actor")).
-					Width(170).
-					Changed() {
 					ps.result = nil
 				}
 			})
@@ -159,18 +125,12 @@ func renderPlaygroundPolicyResult(c *ui.Context, res apitypes.PolicyEvaluateResu
 					ui.Text(c, res.RuleID).Font("monospace").FontSize(12).TextColor(SailInkBody).Selectable().SingleLine()
 				}
 			})
-			if res.Trust != "" {
-				SailBadge(c, "trust: "+res.Trust, ToneNeutral)
-			}
 		})
 		if res.Reason != "" {
 			ui.Text(c, res.Reason).FontSize(12.5).LineHeight(1.45).TextColor(SailInkBody).Selectable()
 		}
-		if res.Trust == "declared" {
-			ui.Text(c, i18n.T("policy.trust-declared-hint")).FontSize(11.5).TextColor(SailInkFaint)
-		}
 
-		trace := pgPolicyVisibleTrace(res.Trace)
+		trace := res.Trace
 		if len(trace) == 0 {
 			return
 		}

@@ -432,7 +432,6 @@
   "services.toast.tools_closed": "Tools closed",
   "services.toast.tools_opened": "Tools open",
   "services.toast.whitelist_applied": "%s (%d tools open)",
-  "services.tool.actors": "Allowed actors",
   "services.tool.description": "Description",
   "services.tool.error_title": "Save failed",
   "services.tool.http_endpoint": "HTTP endpoint",

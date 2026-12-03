@@ -28,14 +28,14 @@ func TestCallApprovalExit(t *testing.T) {
 func TestDataCommandsPreserveWireJSON(t *testing.T) {
 	const body = `{"id":"item","data":{"issue":9007199254740993},"extension":["kept"]}`
 	for _, tc := range []struct{ args, method, path string }{
-		{"list", "GET", "/catalog?actor=developer&agent=gatewayctl"},
+		{"list", "GET", "/catalog?agent=gatewayctl"},
 		{"search tools", "POST", "/discover?agent=gatewayctl"},
-		{"schema item", "GET", "/tools/item/schema?actor=developer&agent=gatewayctl"},
+		{"schema item", "GET", "/tools/item/schema?agent=gatewayctl"},
 		{"call item --approval a", "POST", "/invoke?agent=gatewayctl"},
 	} {
 		step := send(tc.method, tc.path, "", body)
 		if strings.HasPrefix(tc.args, "call") {
-			step.body = `{"actor":"developer","tool_id":"item","arguments":{},"approval_id":"a"}`
+			step.body = `{"tool_id":"item","arguments":{},"approval_id":"a"}`
 		}
 		out, _, err := runHTTP(t, t.Context(), append([]string{"-scope", "off"}, strings.Fields(tc.args)...), "", step)
 		var compact bytes.Buffer

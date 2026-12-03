@@ -17,7 +17,7 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/events/query", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		filter := activity.Filter{
-			Actor: q.Get("actor"), RepoID: q.Get("repo_id"), ServiceID: q.Get("service_id"),
+			RepoID: q.Get("repo_id"), ServiceID: q.Get("service_id"),
 			Protocol: q.Get("protocol"), Decision: q.Get("decision"), Status: q.Get("status"),
 			Query: q.Get("q"), Before: q.Get("before"), Action: q.Get("action"), SkillID: q.Get("skill_id"),
 			Kind: q.Get("kind"), RuleID: q.Get("rule_id"), ApprovalID: q.Get("approval_id"), After: q.Get("after"),

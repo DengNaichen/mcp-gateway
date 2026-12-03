@@ -37,7 +37,6 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	fs := flag.NewFlagSet("gatewayctl", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	endpoint := fs.String("url", "", "Gateway URL (default GATEWAY_URL or the channel loopback address)")
-	actor := fs.String("actor", "developer", "Simulated policy identity")
 	args := fs.String("args", "{}", "Tool arguments as JSON")
 	fields := fs.String("fields", "", "Comma-separated response projection paths")
 	contextText := fs.String("context", "", "Context for discovery")
@@ -80,7 +79,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	var runErr error
 	switch group {
 	case "exec", "list", "search", "schema", "call":
-		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{Actor: *actor, RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
+		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
 	default:
 		runErr = c.manage(argsLeft)
 	}
@@ -91,8 +90,8 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 }
 
 type gatewayCommandOptions struct {
-	Actor, RawJSONArgs, Fields, ContextText, ScopeMode, Agent string
-	Summary, IncludeDemo                                      bool
+	RawJSONArgs, Fields, ContextText, ScopeMode, Agent string
+	Summary, IncludeDemo                               bool
 }
 
 func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
@@ -106,12 +105,12 @@ func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 	case "exec":
 		return c.runExec(args[1:], o)
 	case "list":
-		_, err = c.client.CatalogWithOptions(c.ctx, o.Actor, o.IncludeDemo, options("catalog", "")...)
+		_, err = c.client.CatalogWithOptions(c.ctx, o.IncludeDemo, options("catalog", "")...)
 	case "search":
 		if len(args) < 2 {
 			return errors.New("search requires an intent")
 		}
-		in := apitypes.DiscoverRequest{Intent: strings.Join(args[1:], " "), Actor: o.Actor, Context: o.ContextText, IncludeDemo: o.IncludeDemo}
+		in := apitypes.DiscoverRequest{Intent: strings.Join(args[1:], " "), Context: o.ContextText, IncludeDemo: o.IncludeDemo}
 		opts := options("discover_tools", "")
 		if o.Summary {
 			_, err = c.client.DiscoverSummaryWithOptions(c.ctx, in, opts...)
@@ -122,7 +121,7 @@ func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 		if len(args) != 2 {
 			return errors.New("schema requires one tool id")
 		}
-		_, err = c.client.ToolSchemaWithOptions(c.ctx, args[1], o.Actor, options("get_tool_schema", args[1])...)
+		_, err = c.client.ToolSchemaWithOptions(c.ctx, args[1], options("get_tool_schema", args[1])...)
 	case "call":
 		a := &action{FlagSet: flag.NewFlagSet("call", flag.ContinueOnError), args: args[1:], out: c.out}
 		a.SetOutput(io.Discard)
@@ -130,7 +129,7 @@ func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 		if err := a.parse("<tool_id>"); err != nil {
 			return err
 		}
-		in := apitypes.InvokeRequest{Actor: o.Actor, ToolID: a.Arg(0), ApprovalID: *approval}
+		in := apitypes.InvokeRequest{ToolID: a.Arg(0), ApprovalID: *approval}
 		if err := json.Unmarshal([]byte(o.RawJSONArgs), &in.Arguments); err != nil {
 			return errors.New("invalid JSON tool arguments")
 		}

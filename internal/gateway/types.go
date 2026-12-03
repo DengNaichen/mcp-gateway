@@ -9,7 +9,6 @@ type DiscoverRequest struct {
 	Intent      string   `json:"intent" jsonschema:"Describe the capability needed for the current task, in natural language"`
 	Context     string   `json:"context,omitempty" jsonschema:"Relevant known information and actions already attempted; avoid secrets"`
 	Services    []string `json:"services,omitempty" jsonschema:"Optional service IDs to search within when the task names a service; leave empty to search every service"`
-	Actor       string   `json:"actor,omitempty" jsonschema:"Local simulation only: developer or observer; ignored when authenticated; this is not authentication"`
 	IncludeDemo bool     `json:"include_demo,omitempty"`
 	SummaryOnly bool     `json:"summary_only,omitempty"`
 }
@@ -42,7 +41,6 @@ type InvokeRequest struct {
 	ToolID       string         `json:"tool_id" jsonschema:"Registered tool ID returned by discover_tools"`
 	Arguments    map[string]any `json:"arguments" jsonschema:"Arguments conforming to the selected tool input_schema"`
 	Fields       []string       `json:"fields,omitempty" jsonschema:"Optional dot-separated response fields to retain; arrays are traversed automatically"`
-	Actor        string         `json:"actor,omitempty" jsonschema:"Local simulation only: developer or observer; ignored when authenticated"`
 }
 
 type ApprovalChallenge struct {

@@ -209,13 +209,12 @@ func TestFilterPaginateAndBuildToolPayloads(t *testing.T) {
 	var edit serviceToolEditState
 	edit.open(tools[0])
 	edit.desc = " Updated description "
-	edit.actors = "developer, observer"
 	edit.readOnly = false
 	builtEdit, err := edit.buildPayload(tools[0])
 	if err != nil {
 		t.Fatalf("edit.buildPayload error: %v", err)
 	}
-	if builtEdit.Description != "Updated description" || builtEdit.ReadOnly || !reflect.DeepEqual(builtEdit.Actors, []string{"developer", "observer"}) {
+	if builtEdit.Description != "Updated description" || builtEdit.ReadOnly {
 		t.Fatalf("unexpected edited tool payload: %+v", builtEdit)
 	}
 	edit.tab = 1

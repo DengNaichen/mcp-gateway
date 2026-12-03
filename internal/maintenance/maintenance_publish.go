@@ -22,22 +22,16 @@ func sourceIdentity(s MaintenanceSource) string {
 }
 
 type publishOptions struct {
-	ID       string
-	Rollback bool
-	Approved bool
-	Actor    string
+	ID          string
+	Rollback    bool
+	Approved    bool
+	PublishedBy string
 }
 
 // Publish changes registry and job state in one SQLite transaction. Both the
 // discovery path and invocation path observe the same new in-memory snapshot.
 func (m *Maintainer) Publish(id string, rollback bool) error {
-	return m.publish(publishOptions{ID: id, Rollback: rollback, Approved: true, Actor: "local-owner"})
-}
-
-// PublishAs preserves the public API used by internal/api; new callers should
-// prefer publishOptions internally.
-func (m *Maintainer) PublishAs(id string, rollback, approved bool, actor string) error {
-	return m.publish(publishOptions{ID: id, Rollback: rollback, Approved: approved, Actor: actor})
+	return m.publish(publishOptions{ID: id, Rollback: rollback, Approved: true, PublishedBy: "local-owner"})
 }
 
 func (m *Maintainer) publish(opts publishOptions) error {
@@ -129,12 +123,12 @@ func buildPublishedCatalog(reg Registry, r *MaintenanceRun, opts publishOptions)
 	updated.Tools = append(updated.Tools, replacement...)
 	now := time.Now()
 	if opts.Rollback {
-		r.RolledBackBy = opts.Actor
+		r.RolledBackBy = opts.PublishedBy
 		r.RolledBackAt = &now
 		r.Status = "rolled_back"
 		r.Stage = "已回退到发布前版本"
 	} else {
-		r.PublishedBy = opts.Actor
+		r.PublishedBy = opts.PublishedBy
 		r.PublishedAt = &now
 		r.Status = "published"
 		r.Stage = "已发布，路由候选已更新"

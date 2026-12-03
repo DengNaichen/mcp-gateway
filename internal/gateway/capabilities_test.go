@@ -51,7 +51,7 @@ func TestRoutingModelReceivesSummariesOnly(t *testing.T) {
 
 // serviceCatalogFixture registers the servers in the given order:
 //   - alpha: two read-only tools open to everyone
-//   - beta: a read tool for everyone and a write tool for developers
+//   - beta: a read tool and a write tool
 //   - demo: a demo service
 //   - off: a disabled service with an enabled tool
 //   - empty: an enabled service without tools
@@ -72,17 +72,17 @@ func serviceCatalogFixture(t *testing.T, order ...string) *Gateway {
 	}
 	tools := map[string][]registry.Tool{
 		"alpha": {
-			{ID: "alpha.get", Actors: []string{"*"}, ReadOnly: true, Enabled: true},
-			{ID: "alpha.list", Actors: []string{"*"}, ReadOnly: true, Enabled: true},
+			{ID: "alpha.get", ReadOnly: true, Enabled: true},
+			{ID: "alpha.list", ReadOnly: true, Enabled: true},
 		},
 		"beta": {
-			{ID: "beta.read", Actors: []string{"*"}, ReadOnly: true, Enabled: true},
-			{ID: "beta.write", Actors: []string{"developer"}, Enabled: true},
+			{ID: "beta.read", ReadOnly: true, Enabled: true},
+			{ID: "beta.write", Enabled: true},
 		},
-		"demo":   {{ID: "demo.read", Actors: []string{"*"}, ReadOnly: true, Enabled: true}},
-		"off":    {{ID: "off.read", Actors: []string{"*"}, ReadOnly: true, Enabled: true}},
+		"demo":   {{ID: "demo.read", ReadOnly: true, Enabled: true}},
+		"off":    {{ID: "off.read", ReadOnly: true, Enabled: true}},
 		"empty":  nil,
-		"hidden": {{ID: "hidden.read", Actors: []string{"*"}, ReadOnly: true}},
+		"hidden": {{ID: "hidden.read", ReadOnly: true}},
 	}
 	for _, id := range order {
 		server := registry.Server{ID: id, Name: strings.ToUpper(id), Description: id + " service", Kind: "http", Endpoint: "http://localhost", Enabled: id != "off", Demo: id == "demo"}
@@ -115,27 +115,24 @@ func TestServiceCatalogSummarizesAuthorizedServices(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		ctx         context.Context
-		actor       string
 		includeDemo bool
 		want        []ServiceSummary
 	}{
-		{"developer sees write access", ctx, "developer", false, []ServiceSummary{alpha, beta}},
-		{"demo services are opt-in", ctx, "developer", true, []ServiceSummary{alpha, beta, demo}},
-		{"identity hides the write tool", ctx, "observer", false, []ServiceSummary{alpha, betaReadOnly}},
-		{"read-only grant hides the write tool", scoped(scope.ServiceGrant{ServerID: "beta", Access: "ro"}), "developer", false, []ServiceSummary{betaReadOnly}},
-		{"write grant cannot widen identity", scoped(scope.ServiceGrant{ServerID: "beta", Access: "rw"}), "observer", false, []ServiceSummary{betaReadOnly}},
-		{"tool grant narrows the count", scoped(scope.ServiceGrant{ServerID: "alpha", Access: "rw", ToolIDs: []string{"alpha.get"}}, scope.ServiceGrant{ServerID: "beta", Access: "rw"}), "developer", false,
+		{"enabled write tool gives write access", ctx, false, []ServiceSummary{alpha, beta}},
+		{"demo services are opt-in", ctx, true, []ServiceSummary{alpha, beta, demo}},
+		{"read-only grant hides the write tool", scoped(scope.ServiceGrant{ServerID: "beta", Access: "ro"}), false, []ServiceSummary{betaReadOnly}},
+		{"tool grant narrows the count", scoped(scope.ServiceGrant{ServerID: "alpha", Access: "rw", ToolIDs: []string{"alpha.get"}}, scope.ServiceGrant{ServerID: "beta", Access: "rw"}), false,
 			[]ServiceSummary{{ID: "alpha", Name: "ALPHA", Description: "alpha service", AccessMode: "ro", ToolCount: 1}, beta}},
-		{"empty baseline grants nothing", scoped(), "developer", true, []ServiceSummary{}},
+		{"empty baseline grants nothing", scoped(), true, []ServiceSummary{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := g.ServiceCatalog(tc.ctx, tc.actor, tc.includeDemo)
+			got := g.ServiceCatalog(tc.ctx, tc.includeDemo)
 			if got.Services == nil || !slices.Equal(got.Services, tc.want) {
 				t.Fatalf("services: %+v, want %+v", got.Services, tc.want)
 			}
 			// The summary counts exactly the tools the full catalog lists.
 			counts := map[string]int{}
-			for _, server := range g.Catalog(tc.ctx, tc.actor, tc.includeDemo).Servers {
+			for _, server := range g.Catalog(tc.ctx, tc.includeDemo).Servers {
 				counts[server.ID] = server.ToolCount
 			}
 			if len(counts) != len(got.Services) {
@@ -174,7 +171,7 @@ func TestServiceCatalogReportsRepositoryScope(t *testing.T) {
 			ServiceCatalog{RepoKey: "*", RepoName: "scratch", ScopeStatus: "observed"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := g.ServiceCatalog(tc.ctx, "developer", false)
+			got := g.ServiceCatalog(tc.ctx, false)
 			if len(got.Services) != 2 {
 				t.Fatalf("services: %+v", got.Services)
 			}
@@ -189,14 +186,14 @@ func TestServiceCatalogReportsRepositoryScope(t *testing.T) {
 func TestServiceCatalogETag(t *testing.T) {
 	g := serviceCatalogFixture(t, serviceCatalogOrder...)
 	ctx := t.Context()
-	base := g.ServiceCatalog(ctx, "developer", false)
+	base := g.ServiceCatalog(ctx, false)
 	if len(base.ETag) != 32 || strings.Trim(base.ETag, "0123456789abcdef") != "" {
 		t.Fatalf("etag %q is not 32 lowercase hex characters", base.ETag)
 	}
-	if again := g.ServiceCatalog(ctx, "developer", false); again.ETag != base.ETag {
+	if again := g.ServiceCatalog(ctx, false); again.ETag != base.ETag {
 		t.Fatalf("etag changed without a state change: %s then %s", base.ETag, again.ETag)
 	}
-	reordered := serviceCatalogFixture(t, "empty", "demo", "hidden", "alpha", "off", "beta").ServiceCatalog(ctx, "developer", false)
+	reordered := serviceCatalogFixture(t, "empty", "demo", "hidden", "alpha", "off", "beta").ServiceCatalog(ctx, false)
 	if reordered.ETag != base.ETag || !slices.Equal(reordered.Services, base.Services) {
 		t.Fatalf("registration order changed the summary: %+v, want %+v", reordered, base)
 	}
@@ -204,7 +201,7 @@ func TestServiceCatalogETag(t *testing.T) {
 	// The tag is the first half of the SHA-256 of this canonical document.
 	empty := g.ServiceCatalog(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{
 		Mode: scope.ModeEnforced, Rule: scope.ScopeRule{RepoKey: "*"}, Event: scope.EventScope{RepoName: "scratch", MatchedRule: "*", Status: "unconfigured"},
-	}), "developer", false)
+	}), false)
 	sum := sha256.Sum256([]byte(`{"repo_id":"","repo_key":"*","repo_name":"scratch","scope_status":"unconfigured","services":[]}`))
 	if want := hex.EncodeToString(sum[:16]); empty.ETag != want {
 		t.Fatalf("canonical etag: %s, want %s", empty.ETag, want)
@@ -222,8 +219,7 @@ func TestServiceCatalogETag(t *testing.T) {
 		seen[c.ETag] = name
 	}
 	distinct("empty baseline", empty)
-	distinct("demo included", g.ServiceCatalog(ctx, "developer", true))
-	distinct("another identity", g.ServiceCatalog(ctx, "observer", false))
+	distinct("demo included", g.ServiceCatalog(ctx, true))
 	for _, ev := range []scope.EventScope{
 		{Status: "bypass"},
 		{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "repo-1", Status: "observed"},
@@ -232,7 +228,7 @@ func TestServiceCatalogETag(t *testing.T) {
 		{RepoID: "repo-1", RepoName: "Renamed", MatchedRule: "repo-1", Status: "observed"},
 		{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "repo-1", Status: "verified"},
 	} {
-		distinct(fmt.Sprintf("scope %+v", ev), g.ServiceCatalog(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeCompatUnscoped, Event: ev}), "developer", false))
+		distinct(fmt.Sprintf("scope %+v", ev), g.ServiceCatalog(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeCompatUnscoped, Event: ev}), false))
 	}
 
 	reg := g.registry
@@ -241,7 +237,7 @@ func TestServiceCatalogETag(t *testing.T) {
 	if err := reg.SaveServer(alpha); err != nil {
 		t.Fatal(err)
 	}
-	distinct("description changed", g.ServiceCatalog(ctx, "developer", false))
+	distinct("description changed", g.ServiceCatalog(ctx, false))
 
 	tool := func(id string) registry.Tool {
 		tools := reg.Snapshot().Tools
@@ -252,7 +248,7 @@ func TestServiceCatalogETag(t *testing.T) {
 	if err := reg.SaveTool(list); err != nil {
 		t.Fatal(err)
 	}
-	changed := g.ServiceCatalog(ctx, "developer", false)
+	changed := g.ServiceCatalog(ctx, false)
 	if changed.Services[0].AccessMode != "rw" || changed.Services[0].ToolCount != 2 {
 		t.Fatalf("alpha after a tool became writable: %+v", changed.Services[0])
 	}
@@ -263,7 +259,7 @@ func TestServiceCatalogETag(t *testing.T) {
 	if err := reg.SaveTool(get); err != nil {
 		t.Fatal(err)
 	}
-	changed = g.ServiceCatalog(ctx, "developer", false)
+	changed = g.ServiceCatalog(ctx, false)
 	if changed.Services[0].AccessMode != "rw" || changed.Services[0].ToolCount != 1 {
 		t.Fatalf("alpha after a tool was disabled: %+v", changed.Services[0])
 	}

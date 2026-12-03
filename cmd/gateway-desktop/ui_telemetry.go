@@ -18,7 +18,6 @@ import (
 type BlindSpotItem struct {
 	Intent       string
 	Status       string
-	Actor        string
 	Count        int
 	LastTime     time.Time
 	LastEventID  string
@@ -207,7 +206,6 @@ func (a *telemetryAccumulator) recordBlindSpot(ev apitypes.Event, detailMap map[
 	a.blindSpotMap[key] = &BlindSpotItem{
 		Intent:       ev.Title,
 		Status:       ev.Status,
-		Actor:        ev.Actor,
 		Count:        1,
 		LastTime:     ev.Time,
 		LastEventID:  ev.ID,

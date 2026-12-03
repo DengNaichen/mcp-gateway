@@ -441,7 +441,7 @@ func TestLogsUnboundFilterAndOfflineFallback(t *testing.T) {
 
 func TestLogsCLIAndSkillAuditDisplay(t *testing.T) {
 	ev := apitypes.Event{
-		ID: "ev-cli-1", Kind: "invoke", Status: "success", Title: "gh.pr.view", Actor: "codex",
+		ID: "ev-cli-1", Kind: "invoke", Status: "success", Title: "gh.pr.view",
 		Protocol: "cli", ServiceID: "gh", Action: "gh.pr.view", Decision: "allow", RuleID: "scope:repo-1",
 		RepoID: "repo-1", SkillID: "release-notes",
 		Detail: json.RawMessage(`{"tool_id":"gh.pr.view","skill_trust":"declared"}`),

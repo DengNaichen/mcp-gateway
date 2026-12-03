@@ -108,9 +108,6 @@
           "action": {
             "type": "string"
           },
-          "actor": {
-            "type": "string"
-          },
           "agent": {
             "type": "string"
           },
@@ -180,7 +177,6 @@
         },
         "required": [
           "action",
-          "actor",
           "agent",
           "approved_at",
           "args_redacted",
@@ -336,9 +332,6 @@
       "CLIExecRequest": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "approval_id": {
             "type": "string"
           },
@@ -593,9 +586,6 @@
       "DiscoverRequest": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "context": {
             "type": "string"
           },
@@ -820,9 +810,6 @@
           "action": {
             "type": "string"
           },
-          "actor": {
-            "type": "string"
-          },
           "approval_id": {
             "type": "string"
           },
@@ -866,7 +853,6 @@
           }
         },
         "required": [
-          "actor",
           "duration_ms",
           "id",
           "kind",
@@ -1204,9 +1190,6 @@
       "InvokeRequest": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "approval_id": {
             "type": "string"
           },
@@ -2078,15 +2061,6 @@
       "PatchToolRequest": {
         "additionalProperties": false,
         "properties": {
-          "actors": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "description": {
             "type": [
               "string",
@@ -2174,9 +2148,6 @@
       "PolicyEvaluateRequest": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "repo_id": {
             "type": "string"
           },
@@ -2209,16 +2180,12 @@
               "array",
               "null"
             ]
-          },
-          "trust": {
-            "type": "string"
           }
         },
         "required": [
           "effect",
           "rule_id",
-          "trace",
-          "trust"
+          "trace"
         ],
         "type": "object"
       },
@@ -2252,9 +2219,6 @@
         "additionalProperties": false,
         "properties": {
           "access": {
-            "type": "string"
-          },
-          "actor": {
             "type": "string"
           },
           "effect": {
@@ -2525,9 +2489,6 @@
       "RoutingCase": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "context": {
             "type": "string"
           },
@@ -2845,15 +2806,6 @@
       "Selection": {
         "additionalProperties": false,
         "properties": {
-          "actors": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "adapter": {
             "type": "string"
           },
@@ -2929,7 +2881,6 @@
           }
         },
         "required": [
-          "actors",
           "description",
           "enabled",
           "id",
@@ -3431,15 +3382,6 @@
       "Tool": {
         "additionalProperties": false,
         "properties": {
-          "actors": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "adapter": {
             "type": "string"
           },
@@ -3509,7 +3451,6 @@
           }
         },
         "required": [
-          "actors",
           "description",
           "enabled",
           "id",
@@ -3578,15 +3519,6 @@
       "ToolSchema": {
         "additionalProperties": false,
         "properties": {
-          "actors": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "adapter": {
             "type": "string"
           },
@@ -3659,7 +3591,6 @@
           }
         },
         "required": [
-          "actors",
           "description",
           "enabled",
           "id",
@@ -3942,14 +3873,6 @@
         "operationId": "get_catalog",
         "parameters": [
           {
-            "description": "Simulated actor identity",
-            "in": "query",
-            "name": "actor",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "description": "Simulated repository key. An explicitly empty value selects the full repository view.",
             "in": "query",
             "name": "sim_scope",
@@ -4015,14 +3938,6 @@
         "description": "Read/discovery route. When repository scope is enforced, callers need a signed scope token or an explicit sim_scope.",
         "operationId": "get_catalog_services",
         "parameters": [
-          {
-            "description": "Simulated actor identity",
-            "in": "query",
-            "name": "actor",
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "description": "Simulated repository key. An explicitly empty value selects the full repository view.",
             "in": "query",
@@ -4264,14 +4179,6 @@
         "description": "Local loopback management route.",
         "operationId": "get_events_query",
         "parameters": [
-          {
-            "description": "Actor ID",
-            "in": "query",
-            "name": "actor",
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "description": "Repository ID",
             "in": "query",
@@ -6959,14 +6866,6 @@
             "in": "path",
             "name": "id",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Simulated actor identity",
-            "in": "query",
-            "name": "actor",
             "schema": {
               "type": "string"
             }

@@ -37,7 +37,7 @@ func TestCLIIsolationApprovalSkillsAndAudit(t *testing.T) {
 	t.Setenv("GIT_CONFIG_KEY_0", "gateway.fixture")
 	t.Setenv("GIT_CONFIG_VALUE_0", "host-git-config")
 
-	f := newActorFixtureWithOptions(t, false, gateway.Options{})
+	f := newGatewayFixtureWithOptions(t, gateway.Options{})
 	if err := os.Chmod(f.svcs.DataDir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func requireCLIError(t *testing.T, out *httptest.ResponseRecorder, status int, c
 }
 
 func TestSkillAdminAndMCPAdmission(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	decodeM1Response[apitypes.Error](t, f.call(t, "PUT", "/api/skills", "", `{"id":"bad","allowed_repos":["*","other"]}`), 400)
 	const skill = `{"id":"doc","enabled":true,"allowed_repos":["*"],"allowed_services":["svc"]}`
 	decodeM1Response[apitypes.Skill](t, f.call(t, "PUT", "/api/skills", "", skill), 200)
@@ -316,10 +316,10 @@ func TestSkillAdminAndMCPAdmission(t *testing.T) {
 }
 
 func TestCLIEndpointAndUnknownKindFailClosed(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	cliBody := `{"service_id":"svc","argv":["pr","view","1","-R","owner/repo"]}`
 	if err := f.svcs.Registry.SaveTool(registry.Tool{ID: "svc.pr.view", Name: "View", ServerID: "svc", Description: "view", Enabled: true,
-		Actors: []string{"developer"}, Path: "/view", Method: "GET", InputSchema: objectSchema(map[string]any{})}); err != nil {
+		Path: "/view", Method: "GET", InputSchema: objectSchema(map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	requireCLIError(t, f.call(t, "POST", cliExecPath, "", cliBody), 404, "cli_service_not_found")
@@ -338,7 +338,7 @@ func TestCLIEndpointAndUnknownKindFailClosed(t *testing.T) {
 	}
 	requireCLIError(t, f.call(t, "POST", "/api/invoke", "", `{"tool_id":"svc.develop","arguments":{}}`), 400, "service_kind_invalid")
 	decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/servers/svc/sync", "", ""), 400)
-	if f.developerCalls.Load() != 0 {
-		t.Fatalf("unexpected upstream requests: %d", f.developerCalls.Load())
+	if f.upstreamCalls.Load() != 0 {
+		t.Fatalf("unexpected upstream requests: %d", f.upstreamCalls.Load())
 	}
 }

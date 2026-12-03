@@ -126,11 +126,10 @@ func registerMultiServiceUpstream(t *testing.T, reg *registry.Service) {
 			desc     string
 			readOnly bool
 			method   string
-			actors   []string
 		}{
-			{"list", "List items in " + srv.id, true, "GET", []string{"developer", "observer"}},
-			{"get", "Get single item in " + srv.id, true, "GET", []string{"developer"}},
-			{"mutate", "Create or update item in " + srv.id, false, "POST", []string{"developer"}},
+			{"list", "List items in " + srv.id, true, "GET"},
+			{"get", "Get single item in " + srv.id, true, "GET"},
+			{"mutate", "Create or update item in " + srv.id, false, "POST"},
 		} {
 			if err := reg.SaveTool(registry.Tool{
 				ID:          srv.id + "." + spec.name,
@@ -141,7 +140,6 @@ func registerMultiServiceUpstream(t *testing.T, reg *registry.Service) {
 				InputSchema: objectSchema(map[string]any{}),
 				Enabled:     true,
 				ReadOnly:    spec.readOnly,
-				Actors:      spec.actors,
 				Method:      spec.method,
 				Path:        "/" + srv.id + "/" + spec.name,
 			}); err != nil {
@@ -184,7 +182,7 @@ func TestScopeRulesSurviveRegistryReconciliation(t *testing.T) {
 	if err := svcs.Registry.SaveServer(registry.Server{ID: "svc", Name: "Svc Updated", Description: "updated", Kind: "http", Endpoint: "http://127.0.0.1:9999", Enabled: true}); err != nil {
 		t.Fatalf("SaveServer failed after scope_rules added: %v", err)
 	}
-	if err := svcs.Registry.SaveTool(registry.Tool{ID: "svc.ping", ServerID: "svc", Name: "ping", Description: "ping", InputSchema: objectSchema(map[string]any{}), Enabled: true, ReadOnly: true, Actors: []string{"developer"}, Method: "GET", Path: "/ping"}); err != nil {
+	if err := svcs.Registry.SaveTool(registry.Tool{ID: "svc.ping", ServerID: "svc", Name: "ping", Description: "ping", InputSchema: objectSchema(map[string]any{}), Enabled: true, ReadOnly: true, Method: "GET", Path: "/ping"}); err != nil {
 		t.Fatalf("SaveTool failed after scope_rules added: %v", err)
 	}
 	after := svcs.Scope.ScopeOverview()
@@ -330,31 +328,6 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 	_ = httpResp.Body.Close()
 	if httpResp.StatusCode != http.StatusForbidden {
 		t.Fatalf("expected HTTP 403 on /mcp scope_invalid, got %d", httpResp.StatusCode)
-	}
-
-	// --- Check X-Gateway-Actor consistency on invoke_tool ---
-	observerSess := connectAgent("codex", map[string]string{"X-Gateway-Actor": "observer"})
-	// github.get is developer-only; X-Gateway-Actor="observer" must deny with 403,
-	// and passing removed actor in MCP args must be rejected with 400.
-	denied, err := observerSess.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "invoke_tool",
-		Arguments: map[string]any{"tool_id": "github.get", "arguments": map[string]any{}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := denied.StructuredContent.(map[string]any); !denied.IsError || body["status"] != float64(http.StatusForbidden) {
-		t.Fatalf("invoke_tool ignored X-Gateway-Actor header: %+v", denied)
-	}
-	badActorArg, err := observerSess.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "invoke_tool",
-		Arguments: map[string]any{"tool_id": "github.get", "arguments": map[string]any{}, "actor": "developer"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := badActorArg.StructuredContent.(map[string]any); !badActorArg.IsError || body["status"] != float64(http.StatusBadRequest) {
-		t.Fatalf("invoke_tool accepted removed actor arg: %+v", badActorArg)
 	}
 
 	// --- Bind repositories & configure precedence rules ---
@@ -603,7 +576,7 @@ func TestSingleServiceScopeSkipsHierarchicalSelectServices(t *testing.T) {
 		ServerID: "github",
 		Server:   registry.Server{ID: "github", Name: "GitHub", Kind: "http", Endpoint: "http://127.0.0.1:9", Enabled: true},
 		Tools: []registry.Tool{
-			{ID: "github.list", ServerID: "github", Name: "list", Description: "List items in github", Tags: []string{"github"}, InputSchema: objectSchema(map[string]any{}), Enabled: true, ReadOnly: true, Actors: []string{"developer"}, Method: "GET", Path: "/list"},
+			{ID: "github.list", ServerID: "github", Name: "list", Description: "List items in github", Tags: []string{"github"}, InputSchema: objectSchema(map[string]any{}), Enabled: true, ReadOnly: true, Method: "GET", Path: "/list"},
 		},
 		AcceptanceInput: &maintenance.AcceptanceSuite{
 			ServerID: "github",
@@ -760,7 +733,7 @@ func toolCallErr(res *mcp.CallToolResult, err error) error {
 }
 
 func TestRESTExecutionEndpointsRejectSimScope(t *testing.T) {
-	f := newActorFixtureWithOptions(t, false, gateway.Options{})
+	f := newGatewayFixtureWithOptions(t, gateway.Options{})
 	if err := f.svcs.Scope.SetScopeMode(true); err != nil {
 		t.Fatal(err)
 	}

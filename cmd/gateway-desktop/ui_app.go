@@ -369,9 +369,9 @@ func (u *DesktopUI) consumePendingCatalogTool() (string, string, bool) {
 	return intent.toolID, intent.serverID, true
 }
 
-func (u *DesktopUI) OpenPlaygroundReplay(intent, actor string, scope ...string) {
+func (u *DesktopUI) OpenPlaygroundReplay(intent string, scope ...string) {
 	u.ViewMode = ViewPlayground
-	u.nav.openReplay(intent, actor, scope...)
+	u.nav.openReplay(intent, scope...)
 }
 
 func (u *DesktopUI) consumePendingReplay() (playgroundReplayIntent, bool) {

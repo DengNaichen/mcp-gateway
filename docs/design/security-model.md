@@ -28,14 +28,14 @@ MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI �
 
 当调用命中 `approve` 规则时，[`internal/gateway/approval.go`](../../internal/gateway/approval.go) 计算 SHA-256 `request_hash` 并创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
 
-- 调用主体 `actor`、客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
+- 客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
 - 协议 `kind`、服务 ID、工具 ID、工具 `input_schema` 的 SHA-256、剥离 `_gw_ctx*` 后的规范化参数哈希
 - 上游目标指纹：受控 CLI 绑定 `command_sha256`；HTTP 工具绑定 `endpoint`、`method`、`path`、`adapter` 与 `http` 映射；MCP 工具绑定 `endpoint`、`transport`、`command`、`args` 与 `work_dir`（改指上游目标会使旧审批自动作废）
 - 若调用声明了 `skill_id`，一并纳入哈希
 
 审批生命周期不变量：
 
-- **TTL 与上限**：待审批有效期 30 分钟，批准后可执行窗口 5 分钟，单次执行租约 2 分钟（长于上游 45 秒调用超时）；同一 `actor + agent` 最多同时存在 20 条待审批请求，超出返回 `429 rate_limited`。
+- **TTL 与上限**：待审批有效期 30 分钟，批准后可执行窗口 5 分钟，单次执行租约 2 分钟（长于上游 45 秒调用超时）；同一 客户端 `agent` 最多同时存在 20 条待审批请求，超出返回 `429 rate_limited`。
 - **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`，先验证哈希与受控 CLI 二进制指纹未漂移，再以当前最新规则重新执行 `authorizeWithSkill`。若策略已收紧为 `deny` 或工具已禁用，网关主动撤销审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
 - **脱敏存储**：审批单的 `args_redacted` 与人工审批备注 `decision_note` 在落盘前均经过响应与审计脱敏器处理。
 

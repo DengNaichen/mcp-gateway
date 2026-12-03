@@ -80,7 +80,7 @@ func TestRegistryManagement(t *testing.T) {
 		{[]string{"server", "cred", "set", "s", "KEY", "--from-env", "TEST_KEY"}, "", "true", []exchange{send("PUT", "/servers/s/credentials", `{"values":{"KEY":"secret-input"}}`, "{}")}},
 		{[]string{"server", "cred", "unset", "s", "KEY"}, "", "true", []exchange{send("PUT", "/servers/s/credentials", `{"values":{"KEY":""}}`, "{}")}},
 		{[]string{"tool", "list", "--writable", "--enabled", "false", "--server", "s"}, "", "one two", []exchange{get("/tools?enabled=false&server_id=s", `{"items":[{"id":"t","description":"one\ntwo"},{"id":"hide","read_only":true}]}`)}},
-		{[]string{"tool", "set", "t", "--read-only=false", "--tags", "a,b", "--actors", ""}, "", "false", []exchange{send("PATCH", "/tools/t", `{"read_only":false,"tags":["a","b"],"actors":[]}`, "{}")}},
+		{[]string{"tool", "set", "t", "--read-only=false", "--tags", "a,b"}, "", "false", []exchange{send("PATCH", "/tools/t", `{"read_only":false,"tags":["a","b"]}`, "{}")}},
 		{[]string{"model", "status"}, "", "local", []exchange{get("/model-profiles", `{"active_id":"local"}`), get("/settings", `{"key_configured":true}`)}},
 		{[]string{"model", "ping", "--profile", "p", "--api-key-env", "TEST_KEY"}, "", "duration_ms", []exchange{get("/model-profiles", `{"items":[{"id":"p","model":"m","base_url":"http://model","max_tools":2,"timeout_seconds":12}]}`), send("POST", "/model/ping", `{"profile_id":"p","model":"m","base_url":"http://model","max_tools":2,"timeout_seconds":12,"api_key":"secret-input"}`, `{"model":"m","duration_ms":1}`)}},
 	}

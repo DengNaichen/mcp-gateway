@@ -11,7 +11,7 @@ import (
 func (g *server) registerExecute(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/discover", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.DiscoverRequest
-		rawBody, err := decodeRaw(w, r, &in)
+		rawBody, err := decodeStrictRaw(w, r, &in)
 		if err != nil {
 			fail(w, err)
 			return
@@ -30,7 +30,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/invoke", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.InvokeRequest
-		rawBody, err := decodeRaw(w, r, &in)
+		rawBody, err := decodeStrictRaw(w, r, &in)
 		if err != nil {
 			fail(w, err)
 			return
@@ -53,7 +53,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/cli/exec", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.CLIExecRequest
-		rawBody, err := decodeRaw(w, r, &in)
+		rawBody, err := decodeStrictRaw(w, r, &in)
 		if err != nil {
 			fail(w, err)
 			return
@@ -69,7 +69,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 			return
 		}
 		out, err := g.gw.Invoke(scopedCtx, gateway.InvokeRequest{
-			ToolID: toolID, Arguments: args, Actor: in.Actor, SkillID: in.SkillID, ApprovalID: in.ApprovalID, CLIServiceID: in.ServiceID,
+			ToolID: toolID, Arguments: args, SkillID: in.SkillID, ApprovalID: in.ApprovalID, CLIServiceID: in.ServiceID,
 		})
 		if err != nil {
 			fail(w, err)

@@ -99,7 +99,7 @@ func (m *Model) inboxStrip(w int) []string {
 	if len(m.data.approvals) >= 100 {
 		count = fmt.Sprintf("%d+ pending approvals", len(pending))
 	}
-	what := strings.Join(nonEmpty(sanitizeLine(newest.Actor), sanitizeLine(newest.RepoName), sanitizeLine(newest.ServiceID)+" / "+sanitizeLine(newest.Action)), " · ")
+	what := strings.Join(nonEmpty(sanitizeLine(newest.RepoName), sanitizeLine(newest.ServiceID)+" / "+sanitizeLine(newest.Action)), " · ")
 	left := t.Warning.Render("◐ "+count) + "  " + t.Body.Render(what) + "  " + t.Muted.Render(ttl)
 	return []string{spread(left, t.Key.Render("[a]")+" Review", w), m.hairline(w)}
 }

@@ -133,11 +133,8 @@ func (c *Client) invokeResult(ctx context.Context, path string, body any, o call
 	return out, nil
 }
 
-func catalogQuery(actor string, includeDemo bool) url.Values {
+func catalogQuery(includeDemo bool) url.Values {
 	q := url.Values{}
-	if actor != "" {
-		q.Set("actor", actor)
-	}
 	if includeDemo {
 		q.Set("include_demo", "true")
 	}
@@ -145,25 +142,25 @@ func catalogQuery(actor string, includeDemo bool) url.Values {
 }
 
 // CatalogWithOptions calls GET /api/catalog with per-call scope options.
-func (c *Client) CatalogWithOptions(ctx context.Context, actor string, includeDemo bool, opts ...CallOption) (apitypes.Catalog, error) {
+func (c *Client) CatalogWithOptions(ctx context.Context, includeDemo bool, opts ...CallOption) (apitypes.Catalog, error) {
 	var out apitypes.Catalog
-	err := c.invocation(ctx, http.MethodGet, "/catalog", catalogQuery(actor, includeDemo), nil, &out, newCallOptions(opts))
+	err := c.invocation(ctx, http.MethodGet, "/catalog", catalogQuery(includeDemo), nil, &out, newCallOptions(opts))
 	return out, err
 }
 
 // CatalogServicesWithOptions calls GET /api/catalog/services with per-call
 // scope options.
-func (c *Client) CatalogServicesWithOptions(ctx context.Context, actor string, includeDemo bool, opts ...CallOption) (apitypes.ServiceCatalog, error) {
+func (c *Client) CatalogServicesWithOptions(ctx context.Context, includeDemo bool, opts ...CallOption) (apitypes.ServiceCatalog, error) {
 	var out apitypes.ServiceCatalog
-	err := c.invocation(ctx, http.MethodGet, "/catalog/services", catalogQuery(actor, includeDemo), nil, &out, newCallOptions(opts))
+	err := c.invocation(ctx, http.MethodGet, "/catalog/services", catalogQuery(includeDemo), nil, &out, newCallOptions(opts))
 	return out, err
 }
 
 // ToolSchemaWithOptions calls GET /api/tools/{id}/schema with per-call scope
 // options.
-func (c *Client) ToolSchemaWithOptions(ctx context.Context, toolID, actor string, opts ...CallOption) (apitypes.ToolSchema, error) {
+func (c *Client) ToolSchemaWithOptions(ctx context.Context, toolID string, opts ...CallOption) (apitypes.ToolSchema, error) {
 	var out apitypes.ToolSchema
-	err := c.invocation(ctx, http.MethodGet, "/tools/"+pathSegment(toolID)+"/schema", catalogQuery(actor, false), nil, &out, newCallOptions(opts))
+	err := c.invocation(ctx, http.MethodGet, "/tools/"+pathSegment(toolID)+"/schema", url.Values{}, nil, &out, newCallOptions(opts))
 	return out, err
 }
 

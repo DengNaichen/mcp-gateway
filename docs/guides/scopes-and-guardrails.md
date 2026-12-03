@@ -100,7 +100,7 @@ gatewayctl policy eval --tool github.create_issue --repo my-repo
 
 网关在每次工具调用时按固定顺序评估，命中第一个终结阶段即停止：
 
-1. 工具与服务启用状态及调用身份检查（`access.Allowed`）。
+1. 工具与服务的启用状态。
 2. Skill 准入检查（仅当请求声明了 `skill_id` 时执行）。
 3. 静态 `deny` 规则（按规则顺序命中第一条生效）。
 4. 仓库 `scope_rules` 基线检查（仅在 `enforce: true` 或 `sim_scope` 时执行）。
@@ -141,7 +141,7 @@ gatewayctl policy rm <rule_id>
 
 - 待审批（`pending`）默认有效 30 分钟，过期后自动转为 `expired`。
 - 批准后（`approved`）有 5 分钟重试窗口，领取执行时持有 2 分钟租约（`executing`），执行完成后记为 `consumed`。
-- 同一 `(actor, agent)` 最多同时存在 20 条 `pending` 审批单，超出时返回 `429 rate_limited`。
+- 同一 客户端 `agent` 最多同时存在 20 条 `pending` 审批单，超出时返回 `429 rate_limited`。
 
 可通过三种界面裁决待审批请求：
 
@@ -168,7 +168,7 @@ gatewayctl exec -skill release -approval <approval_id> -- pr merge 42 -R acme/ap
 
 MCP 调用在 `invoke_tool` 参数中传入 `approval_id`；REST 调用在请求体传入 `approval_id`。重试受以下约束保护：
 
-- 审批单哈希绑定了调用身份、Agent、仓库 ID（未绑定仓库则绑定 `git_common_dir` 或目录根路径）、服务协议与目标定义（HTTP 端点/映射、MCP 端点/stdio 命令、受控 CLI 的 `command_sha256`）、工具 ID 与输入 Schema、规范化参数以及 `skill_id`。任何一项变化都会返回 `403 approval_invalid`。
+- 审批单哈希绑定了 Agent、仓库 ID（未绑定仓库则绑定 `git_common_dir` 或目录根路径）、服务协议与目标定义（HTTP 端点/映射、MCP 端点/stdio 命令、受控 CLI 的 `command_sha256`）、工具 ID 与输入 Schema、规范化参数以及 `skill_id`。任何一项变化都会返回 `403 approval_invalid`。
 - 重试前会重新计算当前最新策略和工具启用状态。如果等待审批期间管理员新增了 `deny` 规则或禁用了工具，网关会吊销审批单并返回 `403 policy_denied`。
 - 每个审批单只允许成功领取执行一次，并发或二次复用会返回 `403 approval_already_used`。
 

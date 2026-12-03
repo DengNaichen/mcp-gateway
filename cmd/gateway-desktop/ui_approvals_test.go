@@ -27,9 +27,9 @@ func approvalTS(d time.Duration) string {
 	return approvalTestNow.Add(d).Format(time.RFC3339Nano)
 }
 
-func testPendingApproval(id, actor string, created, expiresIn time.Duration) apitypes.Approval {
+func testPendingApproval(id, agent string, created, expiresIn time.Duration) apitypes.Approval {
 	return apitypes.Approval{
-		ID: id, Status: "pending", Actor: actor, Agent: "codex",
+		ID: id, Status: "pending", Agent: agent,
 		RepoID: "repo-1", RepoName: "alpha-repo", Protocol: "cli", ServiceID: "gh", Action: "gh.pr.merge",
 		RuleID: "policy:pol-2", Summary: "gh pr merge 482 --squash", ArgsRedacted: `{"pr":482,"token":"[redacted]"}`,
 		CreatedAt: approvalTS(created), PendingExpiresAt: approvalTS(expiresIn),
@@ -52,8 +52,8 @@ func approvalBootstrap(approvals ...apitypes.Approval) apitypes.Bootstrap {
 }
 
 func TestApprovalHelpers(t *testing.T) {
-	older := testPendingApproval("apv-old", "alice", -10*time.Minute, 5*time.Minute)
-	newer := testPendingApproval("apv-new", "bob", -time.Minute, 4*time.Minute+12*time.Second)
+	older := testPendingApproval("apv-old", "codex", -10*time.Minute, 5*time.Minute)
+	newer := testPendingApproval("apv-new", "claude", -time.Minute, 4*time.Minute+12*time.Second)
 	decided := older
 	decided.ID, decided.Status = "apv-done", "approved"
 	state := &apitypes.Bootstrap{Approvals: []apitypes.Approval{older, decided, newer}}
@@ -62,13 +62,13 @@ func TestApprovalHelpers(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "apv-new" || got[1].ID != "apv-old" {
 		t.Fatalf("pending approvals newest-first = %+v", got)
 	}
-	if line := approvalSourceLine(newer); line != "bob / alpha-repo / gh / gh.pr.merge" {
+	if line := approvalSourceLine(newer); line != "claude / alpha-repo / gh / gh.pr.merge" {
 		t.Fatalf("source line = %q", line)
 	}
 	if ttl := approvalTTLLabel(newer, approvalTestNow); ttl != "剩余 4m 12s" {
 		t.Fatalf("ttl = %q", ttl)
 	}
-	expired := testPendingApproval("apv-exp", "alice", -10*time.Minute, -time.Second)
+	expired := testPendingApproval("apv-exp", "codex", -10*time.Minute, -time.Second)
 	if !approvalExpired(expired, approvalTestNow) || approvalTTLLabel(expired, approvalTestNow) != "已过期" {
 		t.Fatal("expected lapsed pending window to read as expired")
 	}
@@ -93,7 +93,7 @@ func TestLogsNavItemPendingBadge(t *testing.T) {
 	}
 
 	pinApprovalClock(t)
-	boot := approvalBootstrap(testPendingApproval("apv-1", "alice", -time.Minute, 5*time.Minute))
+	boot := approvalBootstrap(testPendingApproval("apv-1", "codex", -time.Minute, 5*time.Minute))
 	u := NewDesktopUI(nil)
 	u.State = &boot
 	u.Loading = false
@@ -131,7 +131,7 @@ func (b *approvalBackend) handler(w http.ResponseWriter, r *http.Request) {
 		for i := range b.boot.Approvals {
 			if b.boot.Approvals[i].ID == parts[0] {
 				b.boot.Approvals[i].Status = status
-				b.boot.Approvals[i].DecidedBy = "bob"
+				b.boot.Approvals[i].DecidedBy = "claude"
 				b.boot.Approvals[i].DecisionNote = req.Note
 				out = b.boot.Approvals[i]
 			}
@@ -175,7 +175,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 		{name: "deny", button: "拒绝", want: "apv-1:deny"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, backend, tester := newApprovalTestUI(t, approvalBootstrap(testPendingApproval("apv-1", "alice", -time.Minute, 5*time.Minute)))
+			u, backend, tester := newApprovalTestUI(t, approvalBootstrap(testPendingApproval("apv-1", "codex", -time.Minute, 5*time.Minute)))
 			for _, want := range []string{"待审批队列", "审批检视", "gh pr merge 482 --squash", `{"pr":482,"token":"[redacted]"}`, "申请来源", "codex", "policy:pol-2", "剩余 5m 0s", "本地护栏模式：通过桌面进程内管理令牌裁决"} {
 				if !tester.HasText(want) {
 					t.Fatalf("review panel missing %q: %v", want, tester.Texts())
@@ -197,7 +197,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 				t.Fatal("sidebar badge should fall back once nothing is pending")
 			}
 			// The linked approval card on the audit event shows the verdict.
-			for _, want := range []string{"关联审批", "decided_by", "bob", "checked diff"} {
+			for _, want := range []string{"关联审批", "decided_by", "claude", "checked diff"} {
 				if !tester.HasText(want) {
 					t.Fatalf("linked approval missing %q: %v", want, tester.Texts())
 				}
@@ -207,7 +207,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 }
 
 func TestLogsApprovalBlocksExpired(t *testing.T) {
-	boot := approvalBootstrap(testPendingApproval("apv-1", "alice", -10*time.Minute, -time.Second))
+	boot := approvalBootstrap(testPendingApproval("apv-1", "codex", -10*time.Minute, -time.Second))
 	u, backend, tester := newApprovalTestUI(t, boot)
 	hint := "审批单已过期，须由调用方重新发起。"
 	if !tester.HasText(hint) {
@@ -224,7 +224,7 @@ func TestLogsApprovalBlocksExpired(t *testing.T) {
 }
 
 func TestLogsApprovalQueueSwitchesSelection(t *testing.T) {
-	first := testPendingApproval("apv-1", "alice", -time.Minute, 5*time.Minute)
+	first := testPendingApproval("apv-1", "codex", -time.Minute, 5*time.Minute)
 	second := testPendingApproval("apv-2", "carol", -2*time.Minute, 3*time.Minute)
 	second.Summary = "gh release create v2"
 	u, _, tester := newApprovalTestUI(t, approvalBootstrap(first, second))

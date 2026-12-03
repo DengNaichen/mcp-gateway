@@ -1592,7 +1592,6 @@
     let catalogServiceFilter = "all";
     let catalogStatusFilter = "all"; // all | open | closed
     let catalogAccessFilter = "all"; // all | ro | rw
-    let catalogActorFilter = "all";
     let catalogSort = "hits"; // hits | name
     let catalogShowDemo = false;
     let catalogSearch = "";
@@ -1623,7 +1622,6 @@
         rw: true,
         enabled: true,
         hits: 14,
-        actors: ["developer"],
         tags: ["github", "repo", "write"],
         httpMapping: "POST /repos/{owner}/{repo}/contents/{path}",
         schema: `{\n  "type": "object",\n  "properties": {\n    "owner": { "type": "string" },\n    "repo": { "type": "string" },\n    "path": { "type": "string" },\n    "message": { "type": "string" },\n    "content": { "type": "string" },\n    "branch": { "type": "string" }\n  },\n  "required": ["owner", "repo", "path", "message", "content"]\n}`,
@@ -1638,7 +1636,6 @@
         rw: false,
         enabled: true,
         hits: 29,
-        actors: ["developer", "observer"],
         tags: ["k8s", "observability"],
         httpMapping: "",
         schema: `{\n  "type": "object",\n  "properties": {\n    "namespace": { "type": "string" },\n    "pod_name": { "type": "string" },\n    "since_minutes": { "type": "integer", "default": 30 }\n  },\n  "required": ["namespace"]\n}`,
@@ -1653,7 +1650,6 @@
         rw: false,
         enabled: true,
         hits: 9,
-        actors: ["developer", "observer"],
         tags: ["jira", "issue"],
         httpMapping: "",
         schema: `{\n  "type": "object",\n  "properties": {\n    "jql": { "type": "string" },\n    "maxResults": { "type": "integer", "default": 20 },\n    "fields": { "type": "array", "items": { "type": "string" } }\n  },\n  "required": ["jql"]\n}`,
@@ -1668,7 +1664,6 @@
         rw: false,
         enabled: true,
         hits: 22,
-        actors: ["developer", "observer"],
         tags: ["sql", "analytics"],
         httpMapping: "",
         schema: `{\n  "type": "object",\n  "properties": {\n    "sql": { "type": "string" },\n    "database": { "type": "string", "default": "warehouse_ro" }\n  },\n  "required": ["sql"]\n}`,
@@ -1683,7 +1678,6 @@
         rw: true,
         enabled: true,
         hits: 2,
-        actors: ["developer"],
         tags: ["billing", "write"],
         httpMapping: "POST /v1/charges/{charge_id}/refund",
         schema: `{\n  "type": "object",\n  "properties": {\n    "charge_id": { "type": "string" },\n    "reason": { "type": "string" }\n  },\n  "required": ["charge_id"]\n}`,
@@ -1698,7 +1692,6 @@
         rw: false,
         enabled: true,
         hits: 9,
-        actors: ["developer", "observer"],
         tags: ["cli", "github"],
         httpMapping: "",
         schema: `{\n  "type": "object",\n  "properties": {\n    "number": { "type": "integer" },\n    "repo": { "type": "string" },\n    "json": { "type": "string" }\n  },\n  "required": ["number"]\n}`,
@@ -1713,7 +1706,6 @@
         rw: false,
         enabled: true,
         hits: 4,
-        actors: ["developer", "observer"],
         tags: ["cli", "github"],
         httpMapping: "",
         schema: `{"type":"object","properties":{"repo":{"type":"string"},"state":{"type":"string"}}}`,
@@ -1728,7 +1720,6 @@
         rw: true,
         enabled: true,
         hits: 2,
-        actors: ["developer"],
         tags: ["cli", "github", "write"],
         httpMapping: "",
         schema: `{\n  "type": "object",\n  "properties": {\n    "number": { "type": "integer" },\n    "repo": { "type": "string" },\n    "method": { "enum": ["squash", "merge", "rebase"] },\n    "delete_branch": { "type": "boolean" }\n  },\n  "required": ["number"]\n}`,
@@ -1744,7 +1735,6 @@
         enabled: false,
         demo: true,
         hits: 0,
-        actors: ["developer", "observer"],
         tags: ["demo", "orders"],
         httpMapping: "GET /demo/orders/{order_id}",
         schema: `{"type":"object","properties":{"order_id":{"type":"string"}},"required":["order_id"]}`,
@@ -2260,7 +2250,6 @@
     let playgroundIntent = "排查 prod-core 下支付服务 Pod 频繁重启的原因";
     let playgroundContextOpen = false;
     let playgroundContext = "";
-    let playgroundActor = "developer";
     let playgroundServiceScope = "";
     let playgroundIncludeDemo = false;
     let playgroundSummaryOnly = false;
@@ -2365,29 +2354,28 @@
     };
 
     const LOGS = [
-      { id: "ev-101", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "selected", title: "排查 prod-core 下支付服务 Pod 频繁重启原因", actor: "developer", ms: 42, time: "17:14:08", date: "2026-11-17", eligible: 5, tokens: "142 tok", tokensIn: 112, tokensOut: 30, scope: { agent: "codex", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" }, tools: [{ id: "k8s.describe_pod_events", rw: false, reason: "匹配 Kubernetes Pod 重启与 Warning 事件诊断" }] },
-      { id: "ev-102", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "no_match", title: "查询 Terraform 状态锁与变更计划", actor: "developer", ms: 8, time: "17:13:20", date: "2026-11-17", eligible: 0, reason: "当前仓库尚未绑定上游服务，命中全局默认 * -> 0 候选工具。", scope: { agent: "codex", repo_id: "", repo_name: "", root: "/Users/dev/Developer/infra-terraform", matched_rule: "*", status: "unconfigured" } },
-      { id: "ev-103", kind: "invoke", method: "tools/call", metaTool: "invoke_tool", model: "—", status: "error", title: "k8s.restart_deployment", actor: "developer", ms: 6, time: "17:11:04", date: "2026-11-17", err: "403 scope_denied: 仓库规则仅授予 Kubernetes MCP 只读 (RO) 权限", scope: { agent: "cursor", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" } },
-      { id: "ev-104", kind: "invoke", method: "tools/call", metaTool: "invoke_tool", model: "—", status: "selected", title: "github.list_pull_requests", actor: "developer", ms: 168, time: "17:08:41", date: "2026-11-17", eligible: 1, tokens: "96 tok", tokensIn: 48, tokensOut: 48, scope: { agent: "claude", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" }, tools: [{ id: "github.list_pull_requests", rw: false, reason: "直接调用已授权只读工具" }] },
-      { id: "ev-105", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "selected", title: "查看 checkout 服务最近 50 行错误日志", actor: "developer", ms: 38, time: "17:04:19", date: "2026-11-17", eligible: 4, tokens: "118 tok", tokensIn: 88, tokensOut: 30, scope: { agent: "claude", repo_id: "repo-checkout", repo_name: "checkout-service", root: "/Users/dev/Developer/checkout-service", matched_rule: "repo-checkout", status: "matched" }, tools: [{ id: "k8s.get_pod_logs", rw: false, reason: "匹配容器日志检索工具" }] }
+      { id: "ev-101", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "selected", title: "排查 prod-core 下支付服务 Pod 频繁重启原因", ms: 42, time: "17:14:08", date: "2026-11-17", eligible: 5, tokens: "142 tok", tokensIn: 112, tokensOut: 30, scope: { agent: "codex", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" }, tools: [{ id: "k8s.describe_pod_events", rw: false, reason: "匹配 Kubernetes Pod 重启与 Warning 事件诊断" }] },
+      { id: "ev-102", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "no_match", title: "查询 Terraform 状态锁与变更计划", ms: 8, time: "17:13:20", date: "2026-11-17", eligible: 0, reason: "当前仓库尚未绑定上游服务，命中全局默认 * -> 0 候选工具。", scope: { agent: "codex", repo_id: "", repo_name: "", root: "/Users/dev/Developer/infra-terraform", matched_rule: "*", status: "unconfigured" } },
+      { id: "ev-103", kind: "invoke", method: "tools/call", metaTool: "invoke_tool", model: "—", status: "error", title: "k8s.restart_deployment", ms: 6, time: "17:11:04", date: "2026-11-17", err: "403 scope_denied: 仓库规则仅授予 Kubernetes MCP 只读 (RO) 权限", scope: { agent: "cursor", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" } },
+      { id: "ev-104", kind: "invoke", method: "tools/call", metaTool: "invoke_tool", model: "—", status: "selected", title: "github.list_pull_requests", ms: 168, time: "17:08:41", date: "2026-11-17", eligible: 1, tokens: "96 tok", tokensIn: 48, tokensOut: 48, scope: { agent: "claude", repo_id: "repo-gw", repo_name: "mcp-gateway", root: "/Users/dev/Developer/mcp-gateway", matched_rule: "repo-gw", status: "matched" }, tools: [{ id: "github.list_pull_requests", rw: false, reason: "直接调用已授权只读工具" }] },
+      { id: "ev-105", kind: "discover", method: "tools/call", metaTool: "discover_tools", model: "gpt-6-luna", status: "selected", title: "查看 checkout 服务最近 50 行错误日志", ms: 38, time: "17:04:19", date: "2026-11-17", eligible: 4, tokens: "118 tok", tokensIn: 88, tokensOut: 30, scope: { agent: "claude", repo_id: "repo-checkout", repo_name: "checkout-service", root: "/Users/dev/Developer/checkout-service", matched_rule: "repo-checkout", status: "matched" }, tools: [{ id: "k8s.get_pod_logs", rw: false, reason: "匹配容器日志检索工具" }] }
     ];
 
-    // ---- M1：零信任策略 / 审批 / 信任模式 ----
-    let trustMode = "local"; // local | shared
+    // ---- M1：零信任策略 / 审批 ----
     let logProtocolFilter = "all"; // all | mcp | http | cli
     let logDecisionFilter = "all"; // all | allow | approve | deny
     let logRepoFilter = "all";
     let logServiceFilter = "all";
     let policyFormOpen = false;
-    let policyDraft = { effect: "deny", repo_key: "*", service_id: "gh", tool_ids: [], access: "rw", actor: "*", reason: "" };
-    let policySim = { repo: "repo-gw", tool: "gh.pr.merge", actor: "developer" };
+    let policyDraft = { effect: "deny", repo_key: "*", service_id: "gh", tool_ids: [], access: "rw", reason: "" };
+    let policySim = { repo: "repo-gw", tool: "gh.pr.merge" };
     let approvalNotes = {};
 
     let POLICY_RULES = [
-      { id: "pr-001", effect: "deny", repo_key: "*", service_id: "k8s", tool_ids: ["k8s.restart_deployment"], access: "rw", actor: "*", reason: "生产集群重启类写操作一律拦截", enabled: true },
-      { id: "pr-002", effect: "approve", repo_key: "*", service_id: "gh", tool_ids: ["gh.pr.merge"], access: "rw", actor: "*", reason: "合并 PR 需人工确认", enabled: true },
-      { id: "pr-003", effect: "approve", repo_key: "repo-checkout", service_id: "billing", tool_ids: ["billing.refund_charge"], access: "rw", actor: "developer", reason: "退款需财务值班确认", enabled: true },
-      { id: "pr-004", effect: "deny", repo_key: "repo-gw", service_id: "github", tool_ids: [], access: "rw", actor: "observer", reason: "observer 禁止写入仓库", enabled: false }
+      { id: "pr-001", effect: "deny", repo_key: "*", service_id: "k8s", tool_ids: ["k8s.restart_deployment"], access: "rw", reason: "生产集群重启类写操作一律拦截", enabled: true },
+      { id: "pr-002", effect: "approve", repo_key: "*", service_id: "gh", tool_ids: ["gh.pr.merge"], access: "rw", reason: "合并 PR 需人工确认", enabled: true },
+      { id: "pr-003", effect: "approve", repo_key: "repo-checkout", service_id: "billing", tool_ids: ["billing.refund_charge"], access: "rw", reason: "退款需财务值班确认", enabled: true },
+      { id: "pr-004", effect: "deny", repo_key: "repo-gw", service_id: "github", tool_ids: [], access: "rw", reason: "此仓库禁止写入 GitHub", enabled: false }
     ];
 
     let SKILLS = [
@@ -2401,22 +2389,22 @@
       const sc = (agent, id, name, rule) => ({ agent, repo_id: id, repo_name: name, root: id ? "/Users/dev/Developer/" + name : "/Users/dev/Developer/" + name, matched_rule: rule, status: id ? "matched" : "unconfigured" });
       const longBody = "feat(zt): M1 控制平面原型升级\n\n## 变更\n- Overview 待处理审批横条\n- Repos 基线授权矩阵 + 额外限制\n- Logs 统一审计账本与行内审批\n\n> 请核对 **RW** 工具范围；`--admin` 将绕过分支保护。\n详细背景见 RFC-0042；详细背景见 RFC-0042；详细背景见 RFC-0042；详细背景见 RFC-0042；详细背景见 RFC-0042；详细背景见 RFC-0042；";
       LOGS.unshift(
-        { id: "ev-109", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 117 --repo acme/checkout-service --squash", service: "gh", tool: "gh.pr.merge", rw: true, actor: "developer", ms: 0, time: "17:19:30", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-b20e94",
-          approval: { id: "apv-b20e94", state: "pending", ttl: 118, requester: { actor: "developer", agent: "codex", repo: "checkout-service" } },
+        { id: "ev-109", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 117 --repo acme/checkout-service --squash", service: "gh", tool: "gh.pr.merge", rw: true, ms: 0, time: "17:19:30", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-b20e94",
+          approval: { id: "apv-b20e94", state: "pending", ttl: 118, requester: { agent: "codex", repo: "checkout-service" } },
           cli: { command: "gh pr merge 117 --repo acme/checkout-service --squash --admin --delete-branch --subject \"" + longBody.slice(0, 40) + "\" --body \"" + longBody + "\"", env: "GH_TOKEN=●●●●●●●● (Keychain)", output: null },
           scope: sc("codex", "repo-checkout", "checkout-service", "repo-checkout") },
-        { id: "ev-108", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 482 --repo DengNaichen/mcp-gateway --squash", service: "gh", tool: "gh.pr.merge", rw: true, actor: "developer", ms: 0, time: "17:18:52", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-7f3a21",
-          approval: { id: "apv-7f3a21", state: "pending", ttl: 272, requester: { actor: "developer", agent: "claude", repo: "mcp-gateway" } },
+        { id: "ev-108", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 482 --repo DengNaichen/mcp-gateway --squash", service: "gh", tool: "gh.pr.merge", rw: true, ms: 0, time: "17:18:52", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-7f3a21",
+          approval: { id: "apv-7f3a21", state: "pending", ttl: 272, requester: { agent: "claude", repo: "mcp-gateway" } },
           cli: { command: "gh pr merge 482 --repo DengNaichen/mcp-gateway --squash --delete-branch --subject \"feat(zt): M1 控制平面原型升级\" --body \"审批横条 / 基线授权矩阵 / sim_policy 推演；Closes #478\"", env: "GH_TOKEN=●●●●●●●● (Keychain)", output: null },
           scope: sc("claude", "repo-gw", "mcp-gateway", "repo-gw") },
-        { id: "ev-107", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "allow", title: "gh pr view 482 --json title,state,author", service: "gh", tool: "gh.pr.view", rw: false, actor: "developer", ms: 612, time: "17:17:05", date: "2026-11-17",
+        { id: "ev-107", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "allow", title: "gh pr view 482 --json title,state,author", service: "gh", tool: "gh.pr.view", rw: false, ms: 612, time: "17:17:05", date: "2026-11-17",
           cli: { command: "gh pr view 482 --repo DengNaichen/mcp-gateway --json title,state,author", env: "GH_TOKEN=●●●●●●●● (Keychain)", exit: 0, output: "{\n  \"title\": \"feat(zt): M1 控制平面原型升级\",\n  \"state\": \"OPEN\",\n  \"author\": { \"login\": \"●●●●●●\" }\n}" },
           scope: sc("claude", "repo-gw", "mcp-gateway", "repo-gw") },
-        { id: "ev-106", kind: "invoke", protocol: "http", method: "POST /v1/charges/refund", metaTool: "invoke_tool", model: "—", status: "error", decision: "deny", title: "billing.refund_charge", service: "billing", tool: "billing.refund_charge", rw: true, actor: "observer", ms: 3, time: "17:15:40", date: "2026-11-17", err: "403 identity_ceiling: observer 身份上限为只读，写操作被拦截",
-          chain: [{ name: "身份上限", state: "hit", note: "observer · 仅只读" }, { name: "显式 Deny", state: "skip" }, { name: "仓库基线", state: "skip" }, { name: "显式 Approve", state: "skip" }],
+        { id: "ev-106", kind: "invoke", protocol: "http", method: "POST /v1/charges/refund", metaTool: "invoke_tool", model: "—", status: "error", decision: "deny", title: "billing.refund_charge", service: "billing", tool: "billing.refund_charge", rw: true, ms: 3, time: "17:15:40", date: "2026-11-17", err: "403 policy_denied: 仓库授权仅限只读",
+          chain: [{ name: "启用状态", state: "pass" }, { name: "显式 Deny", state: "pass" }, { name: "仓库基线", state: "hit", note: "仅只读" }, { name: "显式 Approve", state: "skip" }],
           scope: sc("cursor", "repo-checkout", "checkout-service", "repo-checkout") },
-        { id: "ev-110", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 481 --repo DengNaichen/mcp-gateway --merge", service: "gh", tool: "gh.pr.merge", rw: true, actor: "developer", ms: 1480, time: "16:58:12", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-1c88d0",
-          approval: { id: "apv-1c88d0", state: "approved", ttl: 0, requester: { actor: "developer", agent: "claude", repo: "mcp-gateway" }, resolvedAt: "16:58:41", resolvedBy: "you", note: "CI 已绿，确认合并" },
+        { id: "ev-110", kind: "invoke", protocol: "cli", method: "cli/exec", metaTool: "invoke_tool", model: "—", status: "selected", decision: "approve", title: "gh pr merge 481 --repo DengNaichen/mcp-gateway --merge", service: "gh", tool: "gh.pr.merge", rw: true, ms: 1480, time: "16:58:12", date: "2026-11-17", ruleId: "pr-002", approvalId: "apv-1c88d0",
+          approval: { id: "apv-1c88d0", state: "approved", ttl: 0, requester: { agent: "claude", repo: "mcp-gateway" }, resolvedAt: "16:58:41", resolvedBy: "you", note: "CI 已绿，确认合并" },
           cli: { command: "gh pr merge 481 --repo DengNaichen/mcp-gateway --merge", env: "GH_TOKEN=●●●●●●●● (Keychain)", exit: 0, output: "✓ Merged pull request DengNaichen/mcp-gateway#481" },
           scope: sc("claude", "repo-gw", "mcp-gateway", "repo-gw") }
       );
@@ -2444,39 +2432,37 @@
       const skip = (n) => ({ name: n, state: "skip" });
       const none = (n) => ({ name: n, state: "pass", note: "未命中" });
       if (ev.decision === "deny") {
-        return [{ name: "身份上限", state: "pass" }, { name: "显式 Deny", state: "hit", note: ev.ruleId || "—" }, skip("仓库基线"), skip("显式 Approve")];
+        return [{ name: "启用状态", state: "pass" }, { name: "显式 Deny", state: "hit", note: ev.ruleId || "—" }, skip("仓库基线"), skip("显式 Approve")];
       }
       if (ev.decision === "approve") {
-        return [{ name: "身份上限", state: "pass" }, none("显式 Deny"), { name: "仓库基线", state: "pass", note: "Allow" }, { name: "显式 Approve", state: "hit", note: ev.ruleId || "—" }];
+        return [{ name: "启用状态", state: "pass" }, none("显式 Deny"), { name: "仓库基线", state: "pass", note: "Allow" }, { name: "显式 Approve", state: "hit", note: ev.ruleId || "—" }];
       }
-      return [{ name: "身份上限", state: "pass" }, none("显式 Deny"), { name: "仓库基线", state: "pass", note: "Allow" }, none("显式 Approve")];
+      return [{ name: "启用状态", state: "pass" }, none("显式 Deny"), { name: "仓库基线", state: "pass", note: "Allow" }, none("显式 Approve")];
     }
 
-    function policyRuleMatches(r, repoKey, tool, actor) {
+    function policyRuleMatches(r, repoKey, tool) {
       if (!r.enabled) return false;
       if (r.repo_key !== "*" && r.repo_key !== repoKey) return false;
       if (r.service_id !== tool.serverId) return false;
       if (r.tool_ids.length && !r.tool_ids.includes(tool.id)) return false;
       if (r.access !== "*" && (r.access === "rw") !== !!tool.rw) return false;
-      if (trustMode === "shared" && r.actor !== "*" && r.actor !== actor) return false;
       return true;
     }
 
-    function simulatePolicy(repoKey, toolId, actor) {
+    function simulatePolicy(repoKey, toolId) {
       const tool = TOOLS.find(t => t.id === toolId);
-      const trust = trustMode === "local" ? "declared" : "authenticated";
-      if (!tool) return { decision: "deny", stages: [], trust, ruleId: "" };
+      if (!tool) return { decision: "deny", stages: [], ruleId: "" };
       const stages = [];
       const done = (decision, ruleId) => {
-        ["身份上限", "显式 Deny", "仓库基线", "显式 Approve"].forEach(n => { if (!stages.some(x => x.name === n)) stages.push({ name: n, state: "skip" }); });
-        return { decision, stages, trust, ruleId: ruleId || "", tool };
+        ["启用状态", "显式 Deny", "仓库基线", "显式 Approve"].forEach(n => { if (!stages.some(x => x.name === n)) stages.push({ name: n, state: "skip" }); });
+        return { decision, stages, ruleId: ruleId || "", tool };
       };
-      if (actor === "observer" && tool.rw) {
-        stages.push({ name: "身份上限", state: "hit", note: "observer · 仅只读", tone: "deny" });
+      if (!tool.enabled || !getRealServices().some(s => s.id === tool.serverId && s.enabled)) {
+        stages.push({ name: "启用状态", state: "hit", note: "工具或服务未启用", tone: "deny" });
         return done("deny");
       }
-      stages.push({ name: "身份上限", state: "pass", note: actor });
-      const deny = POLICY_RULES.find(r => r.effect === "deny" && policyRuleMatches(r, repoKey, tool, actor));
+      stages.push({ name: "启用状态", state: "pass" });
+      const deny = POLICY_RULES.find(r => r.effect === "deny" && policyRuleMatches(r, repoKey, tool));
       if (deny) { stages.push({ name: "显式 Deny", state: "hit", note: deny.id, tone: "deny" }); return done("deny", deny.id); }
       stages.push({ name: "显式 Deny", state: "pass", note: "未命中" });
       const base = findScopeRule(repoKey) || findScopeRule("*");
@@ -2485,7 +2471,7 @@
       if (!g || !inSubset) { stages.push({ name: "仓库基线", state: "hit", note: "未授权该服务", tone: "deny" }); return done("deny"); }
       if (tool.rw && g.access !== "rw") { stages.push({ name: "仓库基线", state: "hit", note: "基线仅 RO", tone: "deny" }); return done("deny"); }
       stages.push({ name: "仓库基线", state: "pass", note: `Allow · ${g.access.toUpperCase()}` });
-      const apv = POLICY_RULES.find(r => r.effect === "approve" && policyRuleMatches(r, repoKey, tool, actor));
+      const apv = POLICY_RULES.find(r => r.effect === "approve" && policyRuleMatches(r, repoKey, tool));
       if (apv) { stages.push({ name: "显式 Approve", state: "hit", note: apv.id, tone: "approve" }); return done("approve", apv.id); }
       stages.push({ name: "显式 Approve", state: "pass", note: "未命中" });
       return done("allow");
@@ -2552,7 +2538,7 @@
       if (!a) return "";
       const req = a.requester || {};
       const cmd = ev.cli ? ev.cli.command : JSON.stringify(ev.args || {}, null, 2);
-      const source = `<div class="kv-row"><span class="kv-k">申请来源</span><span class="kv-v mono">${esc(req.actor || ev.actor)} / ${esc(req.agent || "—")} / ${esc(req.repo || "—")}</span></div>`;
+      const source = `<div class="kv-row"><span class="kv-k">申请来源</span><span class="kv-v mono">${esc(req.agent || "—")} / ${esc(req.repo || "—")}</span></div>`;
       if (a.state === "pending") {
         return `
           <div class="approval-panel">
@@ -2603,7 +2589,7 @@
       if (!list.length) return "";
       const ev = list[0];
       const req = ev.approval.requester || {};
-      const sum = `${req.actor || ev.actor} / ${req.repo || "—"} / ${ev.service} / ${ev.tool}`;
+      const sum = `${req.agent || "—"} / ${req.repo || "—"} / ${ev.service} / ${ev.tool}`;
       return `
         <div class="inbox-bar" role="status">
           <span class="dot dot-warn"></span>
@@ -2623,7 +2609,7 @@
       const d = policyDraft;
       if (!d.reason.trim()) { showToast("请填写 reason"); return; }
       const n = POLICY_RULES.length + 1;
-      POLICY_RULES.push({ id: "pr-" + String(n).padStart(3, "0"), effect: d.effect, repo_key: d.repo_key, service_id: d.service_id, tool_ids: [...d.tool_ids], access: d.access, actor: trustMode === "local" ? "*" : d.actor, reason: d.reason.trim(), enabled: true });
+      POLICY_RULES.push({ id: "pr-" + String(n).padStart(3, "0"), effect: d.effect, repo_key: d.repo_key, service_id: d.service_id, tool_ids: [...d.tool_ids], access: d.access, reason: d.reason.trim(), enabled: true });
       policyFormOpen = false;
       policyDraft = { ...policyDraft, tool_ids: [], reason: "" };
       showToast("已新增额外限制");
@@ -2633,7 +2619,6 @@
       const rules = [...POLICY_RULES].sort((a, b) => (a.repo_key === "*" ? 0 : 1) - (b.repo_key === "*" ? 0 : 1));
       const d = policyDraft;
       const svcTools = (SERVICE_TOOLS[d.service_id] || []);
-      const local = trustMode === "local";
       const rowHtml = rules.map(r => {
         const global = r.repo_key === "*";
         return `
@@ -2646,7 +2631,6 @@
               </div>
               <div class="rule-reason">${esc(r.reason)}</div>
             </div>
-            <span class="rule-field ${local && r.actor !== "*" ? "muted" : ""}" title="${local ? "本地模式对所有调用生效，actor 不参与匹配" : "按认证身份匹配"}">actor:${esc(r.actor)}</span>
             ${r.access === "rw" ? `<span class="badge badge-rw">RW</span>` : `<span class="rule-field">${esc(r.access)}</span>`}
             <button class="switch switch-quiet ${r.enabled ? "on" : ""}" type="button" title="${r.enabled ? "已启用" : "已停用"}" onclick="togglePolicyRule('${esc(r.id)}')"></button>
             <button class="btn btn-sm" type="button" onclick="deletePolicyRule('${esc(r.id)}')">删除</button>
@@ -2666,7 +2650,6 @@
               <label>repo_key${sel(d.repo_key, [["*", "* 全部仓库"], ...REPOS.map(r => [r.id, r.name])], "policyDraft.repo_key=this.value;render();")}</label>
               <label>service_id${sel(d.service_id, getRealServices().map(x => [x.id, x.name]), "policyDraft.service_id=this.value;policyDraft.tool_ids=[];render();")}</label>
               <label>access${sel(d.access, [["*", "*"], ["ro", "ro"], ["rw", "rw"]], "policyDraft.access=this.value;render();")}</label>
-              <label style="${local ? "opacity:.5;" : ""}">actor${local ? `<select class="select-sm" style="width:100%;" disabled><option>*</option></select>` : sel(d.actor, [["*", "*"], ["developer", "developer"], ["observer", "observer"]], "policyDraft.actor=this.value;render();")}${local ? `<span style="color:var(--ink-faint);">本地模式对所有调用生效</span>` : ""}</label>
               <label>reason<input class="search" style="width:100%;" placeholder="一句话说明原因" value="${esc(d.reason)}" oninput="policyDraft.reason=this.value" /></label>
               <label class="span-3">tool_ids（留空 = 该服务全部工具）
                 <span style="display:flex;gap:6px;flex-wrap:wrap;">${svcTools.map(t => `<button type="button" class="chip ${d.tool_ids.includes(t.id) ? "active" : ""}" onclick="togglePolicyDraftTool('${esc(t.id)}')">${esc(t.id)}${t.rw ? " · RW" : ""}</button>`).join("") || `<span class="quiet-meta">该服务暂无工具</span>`}</span>
@@ -2714,7 +2697,7 @@
     // ---- Playground：sim_policy ----
     function renderSimPolicy() {
       const tools = TOOLS.filter(t => !t.demo);
-      const sim = simulatePolicy(policySim.repo, policySim.tool, policySim.actor);
+      const sim = simulatePolicy(policySim.repo, policySim.tool);
       const stageHtml = sim.stages.map(c => {
         const dot = c.state === "hit" ? (c.tone === "approve" ? "dot-warn" : "dot-err") : "dot-muted";
         const col = c.state === "hit" ? (c.tone === "approve" ? "var(--warning)" : "var(--danger)") : "var(--ink-body)";
@@ -2725,7 +2708,6 @@
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">策略推演 <span class="mono quiet-meta">sim_policy</span></h2>
-            <span class="quiet-meta"><span class="dot ${trustMode === "local" ? "dot-muted" : "dot-ok"}"></span>${trustMode === "local" ? "本地护栏模式" : "受控边界模式"}</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select class="select-sm" onchange="policySim.repo=this.value;render();">
@@ -2734,35 +2716,12 @@
             <select class="select-sm" onchange="policySim.tool=this.value;render();">
               ${getRealServices().map(sv => `<optgroup label="${esc(sv.name)}${sv.kind === "cli" ? " · CLI" : ""}">${tools.filter(t => t.serverId === sv.id).map(t => opt(policySim.tool, t.id, `${t.id}${t.rw ? " · RW" : ""}`)).join("")}</optgroup>`).join("")}
             </select>
-            <select class="select-sm" onchange="policySim.actor=this.value;render();">
-              ${opt(policySim.actor, "developer", "身份：developer")}${opt(policySim.actor, "observer", "身份：observer")}
-            </select>
           </div>
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">
             <span class="decision-big ${sim.decision}">${sim.decision}</span>
-            <span class="quiet-meta mono">trust: ${sim.trust}${sim.ruleId ? ` · ${esc(sim.ruleId)}` : ""}</span>
+            <span class="quiet-meta mono">${esc(sim.ruleId)}</span>
           </div>
           <div>${stageHtml}</div>
-          <div class="quiet-meta" style="line-height:1.5;">${sim.trust === "declared" ? "declared：身份由客户端自报，仅作护栏参考，不构成安全边界。" : "authenticated：身份来自受控边界认证，可作为授权依据。"}</div>
-        </div>`;
-    }
-
-    // ---- Settings：信任模式 ----
-    function setTrustMode(m) { trustMode = m; showToast(m === "local" ? "已切换为本地护栏模式" : "已切换为受控边界模式"); render(); }
-    function renderTrustMode() {
-      const opt = (k, title, desc) => `
-        <button class="trust-opt ${trustMode === k ? "active" : ""}" type="button" onclick="setTrustMode('${k}')">
-          <span class="t"><span class="dot ${trustMode === k ? "dot-ok" : "dot-muted"}"></span>${title}</span>
-          <span class="d">${desc}</span>
-        </button>`;
-      return `
-        <div class="card">
-          <div class="card-header"><h2 class="card-title">运行模式</h2><span class="quiet-meta mono">trust: ${trustMode === "local" ? "declared" : "authenticated"}</span></div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            ${opt("local", "本地护栏模式（Local Guardrail）", "actor 由客户端自报，PolicyRule.Actor 置灰，规则对所有调用生效。")}
-            ${opt("shared", "受控边界模式（Shared Boundary）", "actor 来自认证身份，PolicyRule.Actor 按身份精确匹配。")}
-          </div>
-          <div class="quiet-meta">PolicyRule.Actor：${trustMode === "local" ? "已置灰 · 本地模式对所有调用生效" : "已启用 · 按认证身份生效"}</div>
         </div>`;
     }
 
@@ -2857,7 +2816,7 @@
         return {
           id: span.id, traceId: trace.id, kind, method: "tools/call", metaTool: span.name, status,
           title: kind === "discover" ? trace.title : data.工具,
-          actor: "developer", ms: span.duration, date: "2026-11-17",
+          ms: span.duration, date: "2026-11-17",
           time: new Date(startedAt + span.start).toISOString().slice(11, 23),
           model: data.模型, eligible: Number.isNaN(candidateCount) ? undefined : candidateCount,
           tokens: tokensIn ? tokensIn.toLocaleString("en-US") + " tok" : undefined, tokensIn, tokensOut: 0,
@@ -4043,13 +4002,12 @@
         if (catalogStatusFilter === "closed" && t.enabled) return false;
         if (catalogAccessFilter === "ro" && t.rw) return false;
         if (catalogAccessFilter === "rw" && !t.rw) return false;
-        if (catalogActorFilter !== "all" && !(t.actors || []).includes(catalogActorFilter)) return false;
         if (catalogSearch && !(t.name + " " + t.id + " " + t.server + " " + t.rawDescription).toLowerCase().includes(catalogSearch.toLowerCase())) return false;
         return true;
       });
       list = [...list].sort((a, b) => catalogSort === "name" ? a.name.localeCompare(b.name) : (b.hits - a.hits) || a.name.localeCompare(b.name));
 
-      const hasFilter = catalogServiceFilter !== "all" || catalogStatusFilter !== "all" || catalogAccessFilter !== "all" || catalogActorFilter !== "all" || catalogSearch.trim() !== "";
+      const hasFilter = catalogServiceFilter !== "all" || catalogStatusFilter !== "all" || catalogAccessFilter !== "all" || catalogSearch.trim() !== "";
       const activeTool = list.find(t => t.id === selectedToolId) || list[0] || null;
 
       return `
@@ -4104,11 +4062,6 @@
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <select class="select-sm" onchange="catalogActorFilter=this.value;render();">
-                <option value="all" ${catalogActorFilter==="all"?"selected":""}>全部身份</option>
-                <option value="developer" ${catalogActorFilter==="developer"?"selected":""}>developer</option>
-                <option value="observer" ${catalogActorFilter==="observer"?"selected":""}>observer</option>
-              </select>
               <div class="segmented">
                 <button class="seg-btn ${catalogSort==="hits"?"active":""}" type="button" onclick="catalogSort='hits';render();">按命中</button>
                 <button class="seg-btn ${catalogSort==="name"?"active":""}" type="button" onclick="catalogSort='name';render();">名称 A–Z</button>
@@ -4117,7 +4070,7 @@
                 <input type="checkbox" ${catalogShowDemo ? "checked" : ""} onchange="catalogShowDemo=this.checked;render();" />
                 <span>演示工具</span>
               </label>
-              ${hasFilter ? `<button class="btn" type="button" onclick="catalogServiceFilter='all';catalogStatusFilter='all';catalogAccessFilter='all';catalogActorFilter='all';catalogSearch='';render();">重置</button>` : ""}
+              ${hasFilter ? `<button class="btn" type="button" onclick="catalogServiceFilter='all';catalogStatusFilter='all';catalogAccessFilter='all';catalogSearch='';render();">重置</button>` : ""}
               ${!catalogInspectorOpen ? `<button class="btn" type="button" onclick="catalogInspectorOpen=true;render();">展开详情</button>` : ""}
             </div>
           </div>
@@ -4132,7 +4085,7 @@
             ${baseTools.length === 0 ? `
               <div style="padding:20px;"><div class="sail-empty"><div style="font-weight:600;color:var(--ink-strong);">暂无真实上游工具</div><button class="btn btn-sm" type="button" onclick="catalogShowDemo=true;render();">显示演示工具</button></div></div>
             ` : list.length === 0 ? `
-              <div style="padding:20px;"><div class="sail-empty"><div style="font-weight:600;color:var(--ink-strong);">无匹配工具</div><button class="btn btn-sm" type="button" onclick="catalogServiceFilter='all';catalogStatusFilter='all';catalogAccessFilter='all';catalogActorFilter='all';catalogSearch='';render();">清空筛选</button></div></div>
+              <div style="padding:20px;"><div class="sail-empty"><div style="font-weight:600;color:var(--ink-strong);">无匹配工具</div><button class="btn btn-sm" type="button" onclick="catalogServiceFilter='all';catalogStatusFilter='all';catalogAccessFilter='all';catalogSearch='';render();">清空筛选</button></div></div>
             ` : list.map(t => {
               const p = parseStructuredDescription(t.rawDescription);
               const isSel = activeTool && t.id === activeTool.id;
@@ -4202,7 +4155,6 @@
                   <div class="kv-row"><span class="kv-k">工具完整 ID</span><span class="kv-v mono">${esc(activeTool.id)}</span></div>
                   <div class="kv-row"><span class="kv-k">所属服务</span><span class="kv-v">${esc(activeTool.server)}</span></div>
                   <div class="kv-row"><span class="kv-k">读写属性</span><span class="kv-v">${activeTool.rw ? "写操作（RW）" : "只读（RO）"}</span></div>
-                  <div class="kv-row"><span class="kv-k">允许身份</span><span class="kv-v mono">${esc(activeTool.actors.join(", "))}</span></div>
                   <div class="kv-row"><span class="kv-k">近期命中</span><span class="kv-v mono">${activeTool.hits} 次</span></div>
                   <div class="kv-row"><span class="kv-k">HTTP 映射</span><span class="kv-v mono">${esc(activeTool.httpMapping || "MCP 原生工具")}</span></div>
                   <div class="kv-row"><span class="kv-k">分类标签</span><span class="kv-v">${activeTool.tags.map(x => "#" + x).join("  ")}</span></div>
@@ -4224,7 +4176,6 @@
                     <button class="switch ${!activeTool.rw ? "on" : ""}" type="button" onclick="activeToolRW('${activeTool.id}')"></button>
                   </label>
                   <div><div class="field-label-row"><span class="field-label">功能描述</span></div><textarea id="cat-edit-desc" class="input-area" rows="4">${esc(activeTool.rawDescription)}</textarea></div>
-                  <div><div class="field-label-row"><span class="field-label">允许身份 (Actors)</span></div><input id="cat-edit-actors" class="input-line mono" value="${esc(activeTool.actors.join(", "))}" /></div>
                   <div><div class="field-label-row"><span class="field-label">分类标签 (Tags)</span></div><input id="cat-edit-tags" class="input-line mono" value="${esc(activeTool.tags.join(", "))}" /></div>
                   <div style="display:flex;justify-content:flex-end;gap:8px;">
                     <button class="btn btn-sm" type="button" onclick="render();">重置</button>
@@ -4234,7 +4185,7 @@
               ` : `
                 <div class="code-navy">
                   <div class="code-navy-hdr"><span>TOOL CONTRACT JSON</span><button class="endpoint-copy" style="color:#fff;" type="button" onclick="copyText(JSON.stringify(TOOLS.find(x=>x.id==='${activeTool.id}'),null,2),'已复制契约 JSON')">复制</button></div>
-                  <pre>${esc(JSON.stringify({ id: activeTool.id, server: activeTool.serverId, read_only: !activeTool.rw, enabled: activeTool.enabled, actors: activeTool.actors, tags: activeTool.tags, input_schema: JSON.parse(activeTool.schema || "{}") }, null, 2))}</pre>
+                  <pre>${esc(JSON.stringify({ id: activeTool.id, server: activeTool.serverId, read_only: !activeTool.rw, enabled: activeTool.enabled, tags: activeTool.tags, input_schema: JSON.parse(activeTool.schema || "{}") }, null, 2))}</pre>
                 </div>
               `}
             </div>
@@ -4252,10 +4203,8 @@
       const t = TOOLS.find(x => x.id === id);
       if (!t) return;
       const d = document.getElementById("cat-edit-desc");
-      const a = document.getElementById("cat-edit-actors");
       const tg = document.getElementById("cat-edit-tags");
       if (d) t.rawDescription = d.value;
-      if (a) t.actors = a.value.split(",").map(x => x.trim()).filter(Boolean);
       if (tg) t.tags = tg.value.split(",").map(x => x.trim()).filter(Boolean);
       showToast(`已保存 ${t.name} 契约`);
       catalogInspectorTab = "schema";
@@ -5100,7 +5049,6 @@
                 <div class="metric-tiles">
                   <div class="metric-tile"><span class="metric-tile-k">耗时</span><span class="metric-tile-v mono">${ev.ms} ms</span><span class="metric-tile-sub">${esc(ev.method || "tools/call")}</span></div>
                   <div class="metric-tile"><span class="metric-tile-k">Token</span><span class="metric-tile-v mono">${esc(ev.tokens || "0 tok")}</span><span class="metric-tile-sub">${ev.tokensIn ? `${ev.tokensIn} in · ${ev.tokensOut} out` : "直调无路由开销"}</span></div>
-                  <div class="metric-tile"><span class="metric-tile-k">身份</span><span class="metric-tile-v mono">${esc(ev.actor)}</span><span class="metric-tile-sub">本机直连</span></div>
                   <div class="metric-tile"><span class="metric-tile-k">时间</span><span class="metric-tile-v mono">${esc(ev.time)}</span><span class="metric-tile-sub">${esc(ev.date || "2026-11-17")}</span></div>
                 </div>
 
@@ -5392,8 +5340,7 @@
         ok: true,
         tool: toolName,
         latency_ms: 42,
-        actor: playgroundActor,
-        items: [
+                items: [
           { namespace: "prod-core", pod: "checkout-7f9b8c-x4p2", reason: "OOMKilled", restarts: 4, last_seen: "2m ago" }
         ]
       }, null, 2);
@@ -5443,10 +5390,6 @@
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <select class="select-sm" onchange="playgroundActor=this.value;render();">
-                    <option value="developer" ${playgroundActor==="developer"?"selected":""}>身份：developer</option>
-                    <option value="observer" ${playgroundActor==="observer"?"selected":""}>身份：observer</option>
-                  </select>
                   <select class="select-sm" onchange="playgroundServiceScope=this.value;render();">
                     <option value="" ${playgroundServiceScope===""?"selected":""}>全部已启用服务</option>
                     ${getRealServices().map(s => `<option value="${s.id}" ${playgroundServiceScope===s.id?"selected":""}>服务：${esc(s.name)}</option>`).join("")}
@@ -5750,13 +5693,6 @@
     function renderSettings() {
       const realEnabled = TOOLS.filter(t => !t.demo && t.enabled);
       const rwEnabledCount = realEnabled.filter(t => t.rw).length;
-      const devTools = realEnabled.filter(t => t.actors.includes("developer"));
-      const obsTools = realEnabled.filter(t => t.actors.includes("observer") && !t.rw);
-      const srvDist = (arr) => {
-        const counts = {};
-        arr.forEach(t => { counts[t.server] = (counts[t.server] || 0) + 1; });
-        return Object.entries(counts).map(([k, v]) => `${k.split(" ")[0]} ${v}`).join(" · ") || "—";
-      };
 
       const hasConfiguredKey = settingsDraft.hasKey;
       const keyStatusHtml = hasConfiguredKey
@@ -5781,13 +5717,9 @@
           <h1 class="section-title">访问与路由</h1>
         </div>
 
-        ${renderTrustMode()}
-
         <div class="card-flush">
           <div class="card-header" style="padding:16px 20px;border-bottom:1px solid var(--divider);flex-wrap:wrap;gap:12px;">
-            <div>
-              <h2 class="card-title">调用身份与写操作护栏矩阵</h2>
-              <div class="quiet-meta" style="margin-top:2px;">本机直连 · developer</div>
+            <h2 class="card-title">写操作护栏</h2>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               ${rwEnabledCount > 0 ? `<span class="badge badge-warn">写工具 ${rwEnabledCount}</span>` : `<span class="badge badge-ok">全部只读</span>`}
@@ -5795,29 +5727,6 @@
               ${rwEnabledCount > 0 ? `<button class="btn btn-sm btn-danger" type="button" onclick="convergeAllReadOnly()">全局收敛为只读</button>` : ""}
             </div>
           </div>
-          <table class="simple">
-            <thead>
-              <tr><th>身份 Actor</th><th>可达服务</th><th>开放工具</th><th>只读</th><th>写操作 RW</th><th>服务分布</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="mono" style="font-weight:600;color:var(--ink-strong);">developer</td>
-                <td>${new Set(devTools.map(t => t.serverId)).size}</td>
-                <td>${devTools.length}</td>
-                <td>${devTools.filter(t => !t.rw).length}</td>
-                <td style="color:${rwEnabledCount > 0 ? "var(--warning)" : "var(--ink-muted)"};font-weight:600;">${rwEnabledCount}</td>
-                <td class="quiet-meta" style="display:table-cell;">${esc(srvDist(devTools))}</td>
-              </tr>
-              <tr>
-                <td class="mono" style="font-weight:600;color:var(--ink-strong);">observer</td>
-                <td>${new Set(obsTools.map(t => t.serverId)).size}</td>
-                <td>${obsTools.length}</td>
-                <td>${obsTools.length}</td>
-                <td style="color:var(--ink-muted);">0</td>
-                <td class="quiet-meta" style="display:table-cell;">${esc(srvDist(obsTools))}</td>
-              </tr>
-            </tbody>
-          </table>
         </div>
 
         <div class="card">
@@ -6061,9 +5970,7 @@
       const t = TOOLS.find(x => x.id === editingToolModalId);
       if (!t) return;
       const d = document.getElementById("modal-tool-desc");
-      const a = document.getElementById("modal-tool-actors");
       if (d) t.rawDescription = d.value;
-      if (a) t.actors = a.value.split(",").map(x => x.trim()).filter(Boolean);
       editingToolModalId = null;
       showToast(`已更新工具 ${t.name}`);
       render();
@@ -6128,7 +6035,6 @@
                 </div>
                 <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;">
                   <div><div class="field-label-row"><span class="field-label">功能描述</span></div><textarea id="modal-tool-desc" class="input-area" rows="5">${esc(t.rawDescription)}</textarea></div>
-                  <div><div class="field-label-row"><span class="field-label">允许身份 (Actors)</span></div><input id="modal-tool-actors" class="input-line mono" value="${esc(t.actors.join(", "))}" /></div>
                   <div style="display:flex;justify-content:flex-end;gap:8px;">
                     <button class="btn" type="button" onclick="editingToolModalId=null;renderModals();">取消</button>
                     <button class="btn btn-primary" type="button" onclick="submitEditToolModal()">保存</button>

@@ -31,7 +31,6 @@ type Tool struct {
 	InputSchema  map[string]any `json:"input_schema"`
 	Enabled      bool           `json:"enabled"`
 	ReadOnly     bool           `json:"read_only"`
-	Actors       []string       `json:"actors"`
 	Method       string         `json:"method,omitempty"`
 	Path         string         `json:"path,omitempty"`
 	Example      map[string]any `json:"example,omitempty"`
@@ -73,7 +72,6 @@ type PatchToolRequest struct {
 	Tags        *[]string `json:"tags,omitempty"`
 	Enabled     *bool     `json:"enabled,omitempty"`
 	ReadOnly    *bool     `json:"read_only,omitempty"`
-	Actors      *[]string `json:"actors,omitempty"`
 }
 
 // ToolSchema is the authorized tool returned by GET /api/tools/{id}/schema.

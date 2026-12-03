@@ -3,7 +3,6 @@ package apitypes
 type Approval struct {
 	ID               string `json:"id"`
 	Status           string `json:"status"`
-	Actor            string `json:"actor"`
 	Agent            string `json:"agent"`
 	RequesterSession string `json:"requester_session"`
 	RepoID           string `json:"repo_id"`

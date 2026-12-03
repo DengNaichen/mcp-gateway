@@ -8,7 +8,6 @@ type PolicyRule struct {
 	ServiceID string   `json:"service_id"`
 	ToolIDs   []string `json:"tool_ids,omitempty"`
 	Access    string   `json:"access"`
-	Actor     string   `json:"actor,omitempty"`
 	Reason    string   `json:"reason,omitempty"`
 	UpdatedAt string   `json:"updated_at,omitempty"`
 }
@@ -23,8 +22,6 @@ type PolicyEvaluateRequest struct {
 	ToolID string `json:"tool_id"`
 	// RepoID simulates a configured repository. Use "*" for an unconfigured workspace.
 	RepoID string `json:"repo_id,omitempty"`
-	// Actor declares a simulated identity. An omitted actor uses the authenticated principal in shared mode.
-	Actor string `json:"actor,omitempty"`
 }
 
 type PolicyTraceStep struct {
@@ -40,5 +37,4 @@ type PolicyEvaluateResult struct {
 	RuleID string            `json:"rule_id"`
 	Reason string            `json:"reason,omitempty"`
 	Trace  []PolicyTraceStep `json:"trace"`
-	Trust  string            `json:"trust"`
 }

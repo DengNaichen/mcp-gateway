@@ -64,7 +64,7 @@ flowchart LR
 | --- | --- | --- |
 | **Layer 0**（基础叶节点与线缆契约） | [`buildinfo`](../../internal/buildinfo), [`registry`](../../internal/registry), [`apitypes`](../../internal/apitypes), [`fault`](../../internal/fault), [`secrets`](../../internal/secrets), [`retry`](../../internal/retry), [`procutil`](../../internal/procutil), [`input`](../../internal/input), [`jsonutil`](../../internal/jsonutil), [`mcputil`](../../internal/mcputil), [`policy`](../../internal/policy), [`tooltrace`](../../internal/tooltrace), [`i18n`](../../internal/i18n), [`uitext`](../../internal/uitext), [`clientplugin/github`](../../internal/clientplugin/github) | 零内部依赖，不导入任何其他 `internal/*`。其中 `policy` 与 `uitext` 仅允许依赖 Go 标准库，`policy` 禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`；`tooltrace` 收集 OTel/本地 Span 不依赖应用领域；`clientplugin/github` 负责插件发布的 GitHub 传输；`uitext` 为桌面端与 TUI 共享的工具描述清洗函数。 |
 | **Layer 1**（持久化、密码学与纯引擎） | [`store`](../../internal/store), [`routing`](../../internal/routing), [`openapi`](../../internal/openapi), [`workspace`](../../internal/workspace), [`apiclient`](../../internal/apiclient), [`demo`](../../internal/demo), [`contracttest`](../../internal/contracttest) | `store`（依赖 `registry`）是 SQLite DDL、迁移与 SQL 语句的唯一拥有者；`routing`（依赖 `registry`）为零 I/O 纯路由引擎，禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`；`openapi` 负责 OpenAPI 3.0/3.1 解析与 HTTP 绑定；`workspace`（依赖 `buildinfo`）负责工作区锚点与 HMAC scope token；`apiclient`（仅依赖 `apitypes`）封装 `/api` 类型化客户端，仅限 `cmd/*` 导入。 |
-| **Layer 2**（后端领域服务） | [`access`](../../internal/access), [`activity`](../../internal/activity), [`model`](../../internal/model), [`upstream`](../../internal/upstream), [`cliexec`](../../internal/cliexec), [`scope`](../../internal/scope), [`market`](../../internal/market), [`maintenance`](../../internal/maintenance), [`maintenance/sandbox`](../../internal/maintenance/sandbox) | 彼此解耦的领域服务，不导入 `gateway` 或 `api`。`access` 提供回环主机判定与工具主体过滤；`activity` 维护事件记录、近 12 小时运行脉冲与审计查询；`model` 统一实现 OpenAI/Gemini `/decisions`、SystemOne 分片与 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与脱敏；`cliexec` 负责受控 `gh` CLI 固定能力白名单、SHA-256 钉扎、临时目录隔离与输出脱敏；`scope` 实现仓库作用域评估与 JTI 防重放；`market`（依赖 `i18n`）负责内置目录与远程市场；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC，禁止依赖 `upstream`、`store` 或其父包 `maintenance`。 |
+| **Layer 2**（后端领域服务） | [`access`](../../internal/access), [`activity`](../../internal/activity), [`model`](../../internal/model), [`upstream`](../../internal/upstream), [`cliexec`](../../internal/cliexec), [`scope`](../../internal/scope), [`market`](../../internal/market), [`maintenance`](../../internal/maintenance), [`maintenance/sandbox`](../../internal/maintenance/sandbox) | 彼此解耦的领域服务，不导入 `gateway` 或 `api`。`access` 提供回环主机判定；`activity` 维护事件记录、近 12 小时运行脉冲与审计查询；`model` 统一实现 OpenAI/Gemini `/decisions`、SystemOne 分片与 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与脱敏；`cliexec` 负责受控 `gh` CLI 固定能力白名单、SHA-256 钉扎、临时目录隔离与输出脱敏；`scope` 实现仓库作用域评估与 JTI 防重放；`market`（依赖 `i18n`）负责内置目录与远程市场；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC，禁止依赖 `upstream`、`store` 或其父包 `maintenance`。 |
 | **Layer 3**（组合根与传输层） | [`gateway`](../../internal/gateway), [`api`](../../internal/api) | `gateway` 作为应用外观与跨域协调根，注入领域接口适配器，持有 `publicationConfigMu` 与策略缓存锁，禁止导入 `net/http`。`api` 是唯一的 HTTP/MCP/Webhook 传输适配层：`api.server` 持有 `gw *gateway.Gateway`，承载 `apiRoutes` 路由表、OpenAPI 3.1 生成器、wire 转换、错误到 HTTP 状态码映射以及 `/mcp` 元工具边界。 |
 | **Layer 4**（宿主入口与本机客户端工具） | [`cmd/gateway`](../../cmd/gateway), [`cmd/gateway-desktop`](../../cmd/gateway-desktop), [`cmd/gatewayctl`](../../cmd/gatewayctl), [`cmd/gateway-hook`](../../cmd/gateway-hook), [`cmd/gateway-plugin-release`](../../cmd/gateway-plugin-release), [`cmd/routingeval`](../../cmd/routingeval), [`cmd/sshlogs`](../../cmd/sshlogs), [`clientconfig`](../../internal/clientconfig), [`clientplugin`](../../internal/clientplugin), [`plugins/`](../../plugins) | `cmd/gateway-desktop`（除 `server.go` 通过 `api.Open` / `api.Instance` 托管后端外）、`cmd/gatewayctl`（含 `tui`）和 `cmd/routingeval` 均通过 `apiclient` 与 `apitypes` 经 HTTP 访问后端。`cmd/gateway-plugin-release` 在发布流水线中生成签名插件清单。`clientconfig`、`clientplugin` 与内嵌 `plugins/` 仅操作本机客户端配置与 6 个官方插件，禁止后端包或 `/api` 导入。 |
 
@@ -110,13 +110,12 @@ flowchart TD
 
 网关在 `discover_tools`、`invoke_tool`、`/api/cli/exec`、`/api/tools/{id}/schema` 与 `/api/catalog` 等路径上，通过 `Gateway.authorizeWithSkill` 委托纯引擎 [`internal/policy`](../../internal/policy) 执行有序策略链。引擎在第一个终结阶段立即停止，顺序如下：
 
-1. **内部旁路（`internal`）**。仅当未声明 `skill_id` 且请求携带内部上下文标记时放行。
-2. **主体与可用性（`identity`）**。校验服务与工具均处于 `enabled=true`，且 [`access.Allowed`](../../internal/access/access.go) 确认当前 `actor` 命中工具的 `actors` 列表（`*` 或显式身份名）。
-3. **声明式 Skill 准入（`skill`）**。若请求携带 `skill_id`，从 `skills` 表读取准入记录，校验 `enabled=true` 且当前 `repo_id` 和 `service_id` 分别命中 `allowed_repos` 与 `allowed_services`（列表可为单个 `"*"`）。未准入直接拒绝。
-4. **静态拒绝规则（`deny`）**。按稳定顺序匹配 `policy_rules` 中已启用的 `deny` 规则（按 `repo_key`、`service_id`、可选 `tool_ids` 与 `access` `*|ro|rw` 匹配），首条命中即拒绝。
-5. **仓库作用域基线（`baseline`）**。当 `scope_state.enforce=true`（或模拟作用域模式）时，应用 [`internal/scope`](../../internal/scope) 解析出的单条覆盖规则：已绑定仓库按 `R > *` 解析，未绑定工作区匹配全局默认 `*`；核对工具是否在授权的 `server_id`、`ro`/`rw`（`ro` 仅放行 `read_only: true`）及可选 `tool_ids` 白名单内。
-6. **静态审批规则（`approve`）**。匹配 `policy_rules` 中已启用的 `approve` 规则。发现阶段在返回项中标记 `needs_approval: true`；执行阶段首次调用返回审批挑战（`approval_required`），待人工批准后携带 `approval_id` 与完全一致的参数重试，由网关领取一次性执行租约后放行。
-7. **允许执行（`allow`）**。前述阶段全部通过后放行。
+1. **可用性（`availability`）**。校验服务与工具均处于 `enabled=true`。
+2. **声明式 Skill 准入（`skill`）**。若请求携带 `skill_id`，从 `skills` 表读取准入记录，校验 `enabled=true` 且当前 `repo_id` 和 `service_id` 分别命中 `allowed_repos` 与 `allowed_services`（列表可为单个 `"*"`）。未准入直接拒绝。
+3. **静态拒绝规则（`deny`）**。按稳定顺序匹配 `policy_rules` 中已启用的 `deny` 规则（按 `repo_key`、`service_id`、可选 `tool_ids` 与 `access` `*|ro|rw` 匹配），首条命中即拒绝。
+4. **仓库作用域基线（`baseline`）**。当 `scope_state.enforce=true`（或模拟作用域模式）时，应用 [`internal/scope`](../../internal/scope) 解析出的单条覆盖规则：已绑定仓库按 `R > *` 解析，未绑定工作区匹配全局默认 `*`；核对工具是否在授权的 `server_id`、`ro`/`rw`（`ro` 仅放行 `read_only: true`）及可选 `tool_ids` 白名单内。
+5. **静态审批规则（`approve`）**。匹配 `policy_rules` 中已启用的 `approve` 规则。发现阶段在返回项中标记 `needs_approval: true`；执行阶段首次调用返回审批挑战（`approval_required`），待人工批准后携带 `approval_id` 与完全一致的参数重试，由网关领取一次性执行租约后放行。
+6. **允许执行（`allow`）**。前述阶段全部通过后放行。
 
 关于回环校验、`scope.key` HMAC 验签、JTI 防重放、审批哈希绑定与声明式 Skill 信任边界，见 [安全模型与信任边界](security-model.md)。
 
@@ -137,7 +136,7 @@ flowchart TD
 
 ### 4.1 SQLite 数据模型（17 张表）
 
-所有持久化均由 [`internal/store`](../../internal/store) 统一管理，当前 Schema 版本为 `PRAGMA user_version=11`。数据库位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、外键约束与 `busy_timeout(5000)`，单连接写入串行化）。
+所有持久化均由 [`internal/store`](../../internal/store) 统一管理，当前 Schema 版本为 `PRAGMA user_version=12`。数据库位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、外键约束与 `busy_timeout(5000)`，单连接写入串行化）。
 
 | 所属领域 | 表名 | 职责说明 |
 | --- | --- | --- |
@@ -145,7 +144,7 @@ flowchart TD
 | | `tools` | 工具 ID、外键 `server_id`、排序 `position` 与 JSON 定义（Schema、HTTP 绑定、适配器引用、ACL）。 |
 | | `settings` | 单行（`id=1`）当前激活的模型与路由配置（不含 API Key）。 |
 | | `model_profiles` | 已保存的多组 Decisions 模型档案元数据（不含 API Key）。 |
-| **审计与检查** | `activity` | 固定宽度 UTC 时间、主体、类型、状态、耗时、脱敏详情 JSON 及结构化索引列（`repo_id`、`service_id`、`protocol`、`action`、`decision`、`rule_id`、`approval_id`、`skill_id`）。 |
+| **审计与检查** | `activity` | 固定宽度 UTC 时间、类型、状态、耗时、脱敏详情 JSON 及结构化索引列（`repo_id`、`service_id`、`protocol`、`action`、`decision`、`rule_id`、`approval_id`、`skill_id`）。 |
 | | `connection_checks` | 上游服务与模型路由的最近检查结果、配置指纹（`fingerprint`）与时间。 |
 | **自动维护** | `maintenance_sources` | 每个服务的维护来源格式（OpenAPI / MCP / Pi）、仓库/URL/文件、调度周期与发布策略。 |
 | | `maintenance_runs` | 维护任务版本、来源 commit、验收结果摘要、发布/回退操作者与时间、产物 SHA-256 哈希。 |

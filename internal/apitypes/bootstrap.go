@@ -20,7 +20,6 @@ type Event struct {
 	ID         string          `json:"id"`
 	Time       time.Time       `json:"time"`
 	Kind       string          `json:"kind"`
-	Actor      string          `json:"actor"`
 	Status     string          `json:"status"`
 	Title      string          `json:"title"`
 	DurationMS int64           `json:"duration_ms"`
@@ -49,9 +48,9 @@ type EventPage struct {
 // the preceding After page, or either of those forms as a starting point; with
 // After, events come in the order they were committed.
 type EventFilter struct {
-	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
-	Kind, RuleID, ApprovalID, After                                                      string
-	Limit                                                                                int
+	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
+	Kind, RuleID, ApprovalID, After                                               string
+	Limit                                                                         int
 }
 
 // ConnectionCheck is the latest connectivity check of a source or the model

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -31,12 +30,9 @@ func playgroundDemoExamples() []playgroundDemoExample {
 }
 
 type playgroundState struct {
-	initialized bool
-
 	intent            string
 	context           string
 	showContext       bool
-	actor             string
 	serviceScopeLabel string
 	selectedServiceID string
 	simRepoLabel      string
@@ -63,7 +59,6 @@ type playgroundState struct {
 func (u *DesktopUI) playgroundState() *playgroundState {
 	if u.playground == nil {
 		u.playground = &playgroundState{
-			actor:             "developer",
 			serviceScopeLabel: i18n.T("ops.all-enabled-services"),
 			simRepoLabel:      i18n.T("ops.admin-all"),
 			argsText:          "{}",
@@ -79,7 +74,6 @@ func (st *playgroundState) clearSelection() {
 }
 
 type playgroundViewModel struct {
-	effectiveActor string
 	serversByID    map[string]apitypes.Server
 	toolsByID      map[string]apitypes.Tool
 	scopeOptions   []string
@@ -87,18 +81,6 @@ type playgroundViewModel struct {
 	repoOptions    []string
 	repoLabelToKey map[string]string
 	eligibleCount  int
-}
-
-func pgResolveEffectiveActor(_ *apitypes.Bootstrap, st *playgroundState) string {
-	if !st.initialized {
-		st.initialized = true
-		st.actor = "developer"
-	}
-	effective := st.actor
-	if effective == "" {
-		effective = "developer"
-	}
-	return effective
 }
 
 func pgBuildScopeOptions(servers []apitypes.Server, st *playgroundState) (
@@ -167,7 +149,6 @@ func pgCountEligibleTools(
 	state *apitypes.Bootstrap,
 	st *playgroundState,
 	serversByID map[string]apitypes.Server,
-	effectiveActor string,
 ) (map[string]apitypes.Tool, int) {
 	var simGrants []apitypes.ServiceGrant
 	if st.simRepoKey != "" {
@@ -188,9 +169,6 @@ func pgCountEligibleTools(
 		if st.selectedServiceID != "" && t.ServerID != st.selectedServiceID {
 			continue
 		}
-		if !slices.Contains(t.Actors, "*") && !slices.Contains(t.Actors, effectiveActor) {
-			continue
-		}
 		if st.simRepoKey != "" && !scopeGrantAllowsTool(simGrants, t) {
 			continue
 		}
@@ -200,13 +178,11 @@ func pgCountEligibleTools(
 }
 
 func buildPlaygroundViewModel(state *apitypes.Bootstrap, st *playgroundState) playgroundViewModel {
-	effectiveActor := pgResolveEffectiveActor(state, st)
 	serversByID, scopeOptions, scopeLabelToID := pgBuildScopeOptions(state.Registry.Servers, st)
 	repoOptions, repoLabelToKey := pgBuildRepoOptions(state.Scopes.Repositories, st)
-	toolsByID, eligibleCount := pgCountEligibleTools(state, st, serversByID, effectiveActor)
+	toolsByID, eligibleCount := pgCountEligibleTools(state, st, serversByID)
 
 	return playgroundViewModel{
-		effectiveActor: effectiveActor,
 		serversByID:    serversByID,
 		toolsByID:      toolsByID,
 		scopeOptions:   scopeOptions,
@@ -242,7 +218,7 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 			u.renderPlaygroundPolicyPanel(c, st, state, vm)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(24).Children(func() {
-			u.renderPlaygroundInspector(c, st, vm.toolsByID, vm.effectiveActor)
+			u.renderPlaygroundInspector(c, st, vm.toolsByID)
 		})
 	})
 }
@@ -250,9 +226,6 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay playgroundReplayIntent) {
 	if replay.intent != "" {
 		st.intent = replay.intent
-	}
-	if replay.actor != "" {
-		st.actor = replay.actor
 	}
 	applyPlaygroundReplayScope(st, replay)
 	st.includeDemo = false
@@ -296,7 +269,7 @@ func (u *DesktopUI) renderPlaygroundComposer(
 				if k.Key == ui.KeyEnter && (k.Mods == ui.Cmd || k.Mods == ui.Ctrl) {
 					intent := k.Text()
 					st.intent = intent
-					u.runPlaygroundDiscover(st, intent, vm.effectiveActor)
+					u.runPlaygroundDiscover(st, intent)
 					return true
 				}
 				return false
@@ -315,7 +288,7 @@ func (u *DesktopUI) renderPlaygroundComposer(
 		pgRenderComposerDemoRow(c, st)
 		ui.Box(c).FillWidth().Height(1).Background(SailDivider)
 		pgRenderComposerScopeSelectors(c, st, state, vm)
-		u.pgRenderComposerFooter(c, st, vm.effectiveActor)
+		u.pgRenderComposerFooter(c, st)
 	})
 }
 
@@ -350,13 +323,6 @@ func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
 func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
 	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("ops.actor")).FontSize(12).TextColor(SailInkMuted).SingleLine()
-			if ui.Select(c.Key("pg-actor"), &st.actor, []string{"developer", "observer"}).MinWidth(116).Changed() {
-				st.clearSelection()
-			}
-		})
-
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("ops.services")).FontSize(12).TextColor(SailInkMuted).SingleLine()
 			if ui.Select(c.Key("pg-scope"), &st.serviceScopeLabel, vm.scopeOptions).MinWidth(164).Changed() {
 				st.selectedServiceID = vm.scopeLabelToID[st.serviceScopeLabel]
@@ -374,7 +340,7 @@ func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *a
 	})
 }
 
-func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState, effectiveActor string) {
+func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Wrap().Children(func() {
 		ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
 			if ui.Checkbox(c.Key("pg-include-demo"), &st.includeDemo, i18n.T("ops.demo-tools")).Changed() {
@@ -392,7 +358,7 @@ func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState, e
 		if SailPrimaryButton(c.Key("pg-discover-btn"), btnLabel).
 			Disabled(strings.TrimSpace(st.intent) == "" || st.routing).
 			Clicked() {
-			u.runPlaygroundDiscover(st, st.intent, effectiveActor)
+			u.runPlaygroundDiscover(st, st.intent)
 		}
 	})
 }
@@ -446,7 +412,6 @@ func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, 
 				isSelected: st.selectedTool != nil && st.selectedTool.ID == sel.ID,
 				isLast:     idx == len(res.Tools)-1,
 				toolsByID:  vm.toolsByID,
-				actor:      vm.effectiveActor,
 			})
 		}
 	})
@@ -502,7 +467,6 @@ type pgResultRowProps struct {
 	isSelected bool
 	isLast     bool
 	toolsByID  map[string]apitypes.Tool
-	actor      string
 }
 
 func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgResultRowProps) {
@@ -548,7 +512,7 @@ func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgRe
 	})
 
 	if rowBtn.Clicked() {
-		u.selectPlaygroundTool(st, sel, p.toolsByID, p.actor)
+		u.selectPlaygroundTool(st, sel, p.toolsByID)
 	}
 }
 
@@ -556,7 +520,6 @@ func (u *DesktopUI) renderPlaygroundInspector(
 	c *ui.Context,
 	st *playgroundState,
 	toolsByID map[string]apitypes.Tool,
-	effectiveActor string,
 ) {
 	SailCard(c, func() {
 		SailCardTitle(c, i18n.T("ops.tool-inspector"), "", func() {
@@ -597,7 +560,7 @@ func (u *DesktopUI) renderPlaygroundInspector(
 							btnText = i18n.T("ops.loading")
 						}
 						if SailSmallPrimaryButton(c.Key("pg-fetch-schema"), btnText).Disabled(st.loadingSchema).Clicked() {
-							u.fetchPlaygroundToolSchema(st, sel.ID, effectiveActor)
+							u.fetchPlaygroundToolSchema(st, sel.ID)
 						}
 						if full, ok := toolsByID[sel.ID]; ok && full.InputSchema != nil {
 							if SailSmallButton(c.Key("pg-use-local-schema"), i18n.T("ops.use-local-cache")).Clicked() {
@@ -654,9 +617,8 @@ func (u *DesktopUI) renderPlaygroundInspector(
 				invokeLabel = i18n.T("ops.invoking")
 			}
 			if SailPrimaryButton(c.Key("pg-invoke-btn"), invokeLabel).Disabled(st.invoking).Clicked() {
-				u.runPlaygroundInvoke(st, sel.ID, effectiveActor)
+				u.runPlaygroundInvoke(st, sel.ID)
 			}
-			ui.Text(c, i18n.T("ops.actor-with-value", effectiveActor)).Font("monospace").FontSize(12).TextColor(SailInkMuted)
 		})
 
 		if st.invokeError != "" {
@@ -676,7 +638,6 @@ func (u *DesktopUI) selectPlaygroundTool(
 	st *playgroundState,
 	sel apitypes.Selection,
 	toolsByID map[string]apitypes.Tool,
-	effectiveActor string,
 ) {
 	chosen := sel
 	// When summary_only is off, Discover returns full schema/example;
@@ -695,7 +656,6 @@ func (u *DesktopUI) selectPlaygroundTool(
 	st.fieldsText = ""
 	st.invokeError = ""
 	st.invocation = nil
-	_ = effectiveActor
 }
 
 func initialArgsForTool(t apitypes.Tool) string {
@@ -708,7 +668,7 @@ func initialArgsForTool(t apitypes.Tool) string {
 	return "{}"
 }
 
-func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent, effectiveActor string) {
+func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 	trimmed := strings.TrimSpace(intent)
 	if trimmed == "" || st.routing || u.Client == nil {
 		return
@@ -717,7 +677,6 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent, effective
 	req := apitypes.DiscoverRequest{
 		Intent:      intent,
 		Context:     st.context,
-		Actor:       effectiveActor,
 		IncludeDemo: st.includeDemo,
 		SummaryOnly: st.summaryOnly,
 	}
@@ -767,7 +726,7 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent, effective
 						toolsByID[t.ID] = t
 					}
 				}
-				u.selectPlaygroundTool(st, res.Tools[0], toolsByID, effectiveActor)
+				u.selectPlaygroundTool(st, res.Tools[0], toolsByID)
 			}
 		})
 		_ = u.RefreshSync()
@@ -775,7 +734,7 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent, effective
 	})
 }
 
-func (u *DesktopUI) fetchPlaygroundToolSchema(st *playgroundState, toolID, effectiveActor string) {
+func (u *DesktopUI) fetchPlaygroundToolSchema(st *playgroundState, toolID string) {
 	if st.loadingSchema || u.Client == nil {
 		return
 	}
@@ -784,7 +743,7 @@ func (u *DesktopUI) fetchPlaygroundToolSchema(st *playgroundState, toolID, effec
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		tool, err := u.Client.ToolSchemaScoped(ctx, toolID, effectiveActor, simScope)
+		tool, err := u.Client.ToolSchemaScoped(ctx, toolID, simScope)
 		if err != nil {
 			u.updateUI(func() { st.loadingSchema = false })
 			return err
@@ -803,7 +762,7 @@ func (u *DesktopUI) fetchPlaygroundToolSchema(st *playgroundState, toolID, effec
 	})
 }
 
-func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID, effectiveActor string) {
+func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID string) {
 	if st.invoking || u.Client == nil {
 		return
 	}
@@ -832,7 +791,6 @@ func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID, effectiveAc
 		ToolID:    toolID,
 		Arguments: parsedArgs,
 		Fields:    fields,
-		Actor:     effectiveActor,
 	}
 
 	st.invoking = true

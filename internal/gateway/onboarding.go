@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/cliexec"
 	"gatewaylab/internal/fault"
@@ -93,7 +92,7 @@ func (g *Gateway) realTools() []registry.Tool {
 	r := g.registry.Snapshot()
 	out := []registry.Tool{}
 	for _, tool := range r.Tools {
-		if access.Allowed(tool, "developer") && slices.ContainsFunc(r.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID && s.Enabled && !s.Demo }) {
+		if tool.Enabled && slices.ContainsFunc(r.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID && s.Enabled && !s.Demo }) {
 			out = append(out, tool)
 		}
 	}
@@ -275,7 +274,6 @@ type ToolPatch struct {
 	Tags        *[]string
 	Enabled     *bool
 	ReadOnly    *bool
-	Actors      *[]string
 }
 
 func controlledCLITool(r registry.Registry, t registry.Tool) bool {
@@ -294,16 +292,15 @@ func (g *Gateway) PatchTool(id string, p ToolPatch) (registry.Tool, error) {
 			return registry.Registry{}, ToolNotFound()
 		}
 		t := current.Tools[i]
-		if controlledCLITool(current, t) && (p.Description != nil || p.Tags != nil || p.ReadOnly != nil || p.Actors != nil) {
+		if controlledCLITool(current, t) && (p.Description != nil || p.Tags != nil || p.ReadOnly != nil) {
 			return registry.Registry{}, cliToolProtected("Only enablement can be edited on controlled CLI tools")
 		}
 		patch(&t.Description, p.Description)
 		patch(&t.Tags, p.Tags)
 		patch(&t.Enabled, p.Enabled)
 		patch(&t.ReadOnly, p.ReadOnly)
-		patch(&t.Actors, p.Actors)
-		if t.Description == "" || len(t.Actors) == 0 {
-			return registry.Registry{}, invalid("工具需要描述及至少一个模拟身份")
+		if t.Description == "" {
+			return registry.Registry{}, invalid("工具需要描述")
 		}
 		current.Tools[i] = t
 		out = t
@@ -346,7 +343,7 @@ func (g *Gateway) TestModel(ctx context.Context, intent string) (DiscoverResult,
 	if opts.Local {
 		opts = routing.Options{Hierarchical: true, BM25: true, Refine: true}
 	}
-	result, routeErr := g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: intent, Actor: "developer"}, g.registry.Snapshot(), true, opts)
+	result, routeErr := g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: intent}, g.registry.Snapshot(), true, opts)
 	check := ConnectionCheck{Status: "success", Message: "Decisions 已响应，回答格式、概率和候选映射校验通过", CheckedAt: time.Now()}
 	if routeErr != nil {
 		check.Status = "error"

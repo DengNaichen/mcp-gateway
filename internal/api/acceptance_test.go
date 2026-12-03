@@ -100,9 +100,6 @@ func TestPublicationRequiresApprovalAndAcceptsCompatibleChanges(t *testing.T) {
 	if !first.Review.Required || first.Tools[0].Enabled {
 		t.Fatal("new capability was enabled automatically")
 	}
-	if err := m.PublishAs(first.ID, false, false, "scheduler"); err == nil {
-		t.Fatal("automatic new capability publication accepted")
-	}
 	approveRun(t, m, first.ID)
 	// Same wire contract and proven behavior; only the source's descriptive note
 	// changes. The fake agent emits the same definition, so auto publication is safe.

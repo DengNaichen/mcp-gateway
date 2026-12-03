@@ -49,7 +49,7 @@ sequenceDiagram
     Note over Agent,Up: 阶段 2：invoke_tool（Trace Root Span #2）
     Agent->>Hook: PreToolUse: invoke_tool(tool_id, arguments, approval_id?)
     Hook-->>Agent: 注入 _gw_ctx*
-    Agent->>GW: MCP tools/call invoke_tool（Header 带 X-Gateway-Actor / Skill）
+    Agent->>GW: MCP tools/call invoke_tool（Header 可带 X-Gateway-Skill）
     GW->>GW: 验签剥离 -> decodeMCPArgs 严格解码 -> Policy/Skill 与 Schema 校验
     alt 命中审批策略且无 approval_id
         GW-->>Agent: status=approval_required + approval(approval_id, expires_in, message)
@@ -77,13 +77,13 @@ sequenceDiagram
 
 | 工具 | MCP 入参（严格解码，未知字段报错） | 传输层 Header / 保留字段 | MCP 出参（[`mcp_presentation.go`](../../internal/api/mcp_presentation.go)） |
 | --- | --- | --- | --- |
-| `discover_tools` | `intent`（必填）、`context`、`services` | `_gw_ctx*`（Hook 注入，服务端剥离）；`X-Gateway-Actor`、`X-Gateway-Agent` | `status`、`tools[]`（`tool_id`、`service`、`description`、`read_only`、`needs_approval?`、`input_schema?`、`example?`）；非 `selected` 时附带 `message` 或 `question` |
+| `discover_tools` | `intent`（必填）、`context`、`services` | `_gw_ctx*`（Hook 注入，服务端剥离）；`X-Gateway-Agent` | `status`、`tools[]`（`tool_id`、`service`、`description`、`read_only`、`needs_approval?`、`input_schema?`、`example?`）；非 `selected` 时附带 `message` 或 `question` |
 | `invoke_tool` | `tool_id`（必填）、`arguments`（必填）、`approval_id` | 同上，另支持 `X-Gateway-Skill` | 正常执行：`{"data": ...}`；需审批：`{"status": ..., "approval": {"approval_id", "expires_in", "message"}}` |
 
 关键约束：
 
 - 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。直接附带完整 `input_schema` 比拆成 `summary_only` 加 `get_tool_schema` 多走一轮模型推理更快也更省总成本，因此 MCP 侧不暴露 `summary_only` 参数与 `get_tool_schema` 工具。控制面仍保留 `POST /api/discover`（含 `summary_only`）和 `GET /api/tools/{id}/schema` 供桌面端、`gatewayctl` 与路由评测使用。
-- `actor` 与 `skill_id` 不出现在 MCP 工具 Schema 中，统一由 HTTP Header 传递；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
+- `skill_id` 通过 `X-Gateway-Skill` Header 声明；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
 - 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`。[`internal/api/mcp.go`](../../internal/api/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，拒绝未知字段或错位参数。
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。
 - 内部遥测（`id`、`model`、`servers`、`eligible`、`duration_ms`、`prompt_tokens`、`output_tokens`、`scope`）与注册表元数据（`adapter`、`revision`、`http`、`output_schema`、`reason`）只留在 `/api/*` 响应和 SQLite 活动日志中，不进入 Agent 上下文。
@@ -95,7 +95,7 @@ sequenceDiagram
 
 ### 回合归组与 Span 结构
 
-- **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + actor + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + actor + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
+- **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
 - **单次请求快照与导出**。每次元工具调用生成一个 Root Span，连同按开始时间排序的子 Steps 写入 SQLite `activity.detail.trace`。配置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，通过 OTLP/HTTP 异步批量导出。
 - **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
 

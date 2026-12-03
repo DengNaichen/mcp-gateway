@@ -7,7 +7,7 @@ import (
 
 // Agent-facing MCP payloads are intentionally decoupled from /api/* control-plane
 // DTOs so internal telemetry (tokens, duration, model, scope) and registry/wire
-// metadata (actors, enabled, adapter, revision, HTTP/output schemas) stay in the
+// metadata (enabled, adapter, revision, HTTP/output schemas) stay in the
 // control plane and activity logs rather than the calling agent's context window.
 
 type mcpToolView struct {

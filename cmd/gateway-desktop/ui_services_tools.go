@@ -20,7 +20,6 @@ type serviceToolEditState struct {
 	tab      int // 0=属性与 Schema, 1=完整 JSON
 	tool     *apitypes.Tool
 	desc     string
-	actors   string
 	enabled  bool
 	readOnly bool
 	rawJSON  string
@@ -34,7 +33,6 @@ func (s *serviceToolEditState) open(t apitypes.Tool) {
 		show:     true,
 		tool:     &copyTool,
 		desc:     t.Description,
-		actors:   strings.Join(t.Actors, ", "),
 		enabled:  t.Enabled,
 		readOnly: t.ReadOnly,
 		rawJSON:  PrettyJSON(t),
@@ -53,7 +51,6 @@ func (s *serviceToolEditState) buildPayload(orig apitypes.Tool) (apitypes.Tool, 
 	payload.Description = strings.TrimSpace(s.desc)
 	payload.Enabled = s.enabled
 	payload.ReadOnly = s.readOnly
-	payload.Actors = splitCommaList(s.actors)
 	return payload, nil
 }
 
@@ -102,7 +99,6 @@ func (s *serviceHTTPToolState) buildPayload(serverID string) (apitypes.Tool, err
 		Path:        path,
 		ReadOnly:    s.readOnly,
 		InputSchema: schema,
-		Actors:      []string{"developer"},
 		Tags:        []string{},
 		Enabled:     true,
 	}, nil
@@ -421,7 +417,6 @@ func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
 			updated.Description = st.toolEdit.desc
 			updated.Enabled = st.toolEdit.enabled
 			updated.ReadOnly = st.toolEdit.readOnly
-			updated.Actors = splitCommaList(st.toolEdit.actors)
 			st.toolEdit.rawJSON = PrettyJSON(updated)
 		}
 
@@ -491,14 +486,6 @@ func (u *DesktopUI) renderToolEditFormFields(c *ui.Context, st *servicesPageStat
 			TextColor(SailInkBody)
 		ui.TextArea(c.Key("tool-edit-desc"), &st.toolEdit.desc).
 			Height(88).
-			FillWidth()
-	})
-
-	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.tool.actors")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-		ui.TextInput(c.Key("tool-edit-actors"), &st.toolEdit.actors).
-			Font("monospace").
-			Placeholder("developer, observer").
 			FillWidth()
 	})
 

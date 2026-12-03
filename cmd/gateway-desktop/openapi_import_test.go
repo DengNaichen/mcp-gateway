@@ -90,11 +90,11 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	var denied *apiclient.APIError
-	if _, err := client.ToolSchema(ctx, "pasted.get_status", ""); !errors.As(err, &denied) || denied.Code != "scope_required" {
+	if _, err := client.ToolSchema(ctx, "pasted.get_status"); !errors.As(err, &denied) || denied.Code != "scope_required" {
 		t.Fatalf("schema request without an explicit scope: %v", err)
 	}
 	fullView := activePlaygroundSimScope(&playgroundState{})
-	tool, err := client.ToolSchemaScoped(ctx, "pasted.get_status", "", fullView)
+	tool, err := client.ToolSchemaScoped(ctx, "pasted.get_status", fullView)
 	if err != nil || tool.ID != "pasted.get_status" {
 		t.Fatalf("Playground full-view schema request: id=%q err=%v", tool.ID, err)
 	}

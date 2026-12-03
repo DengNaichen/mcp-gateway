@@ -77,7 +77,6 @@ type requestKey struct{}
 // Correlation carries the host identifiers that tie a gateway request to the
 // agent turn that made it. Every field is optional.
 type Correlation struct {
-	Actor   string // authenticated gateway identity
 	Agent   string // host client, e.g. "claude"
 	Session string // host session or conversation
 	Turn    string // host user turn (one user message)
@@ -91,9 +90,9 @@ func (c Correlation) group(parent trace.SpanContext) string {
 	var key string
 	switch {
 	case c.Turn != "":
-		key = strings.Join([]string{"turn", c.Actor, c.Agent, c.Session, c.Turn}, "\x00")
+		key = strings.Join([]string{"turn", c.Agent, c.Session, c.Turn}, "\x00")
 	case parent.IsRemote():
-		key = strings.Join([]string{"trace", c.Actor, parent.TraceID().String()}, "\x00")
+		key = strings.Join([]string{"trace", parent.TraceID().String()}, "\x00")
 	default:
 		return ""
 	}

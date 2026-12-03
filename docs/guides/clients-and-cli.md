@@ -105,9 +105,8 @@ gatewayctl [global flags] <command> [arguments]
 
 `gatewayctl plugin` 也沿用同一套地址解析规则来生成客户端配置。
 
-网关只运行在本机回环护栏模式，不设共享认证令牌（因此没有 `-token`、`GATEWAY_TOKEN` 或 `auth status`）。与调用身份和作用域相关的全局参数如下：
+网关只运行在本机回环护栏模式，不设共享认证令牌（因此没有 `-token`、`GATEWAY_TOKEN` 或 `auth status`）。与客户端和作用域相关的全局参数如下：
 
-- `-actor <name>`：模拟策略身份，默认 `developer`，本机调试只读视角时可传 `-actor observer`。
 - `-scope <auto|off>`：默认 `auto`，从本机数据目录读取 `scope.key` 对请求体和当前工作目录做 HMAC 签名；`off` 显式发送未签名请求。
 - `-agent <id>`：写入作用域凭证的客户端标识，默认 `gatewayctl`。
 - `-o` / `-output <auto|table|json>`：控制输出格式，默认 `auto`。

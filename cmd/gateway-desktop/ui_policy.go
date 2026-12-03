@@ -16,10 +16,6 @@ import (
 
 // --- Trust mode helpers shared by Repos / Playground ---
 
-func policyIsLocalGuardrail(_ *apitypes.Bootstrap) bool {
-	return true
-}
-
 // policyEffectBadge renders a decision with the noise-reduced palette:
 // allow stays a quiet dot, approve is warm, deny is red.
 func policyEffectBadge(c *ui.Context, effect string) {
@@ -49,7 +45,6 @@ type policyRuleDraft struct {
 	repoLabel    string
 	serviceLabel string
 	toolIDs      string
-	actor        string
 	reason       string
 }
 
@@ -153,8 +148,7 @@ func splitPolicyToolIDs(raw string) []string {
 }
 
 // buildPolicyRuleFromDraft converts the inline form into a new enabled rule.
-// Actor is dropped in local guardrail mode where it would never be matched.
-func buildPolicyRuleFromDraft(d policyRuleDraft, o policyRuleOptions, localGuardrail bool) (apitypes.PolicyRule, error) {
+func buildPolicyRuleFromDraft(d policyRuleDraft, o policyRuleOptions) (apitypes.PolicyRule, error) {
 	if d.effectIdx < 0 || d.effectIdx >= len(policyEffectValues) || d.accessIdx < 0 || d.accessIdx >= len(policyAccessValues) {
 		return apitypes.PolicyRule{}, errors.New(i18n.T("policy.err-invalid-form"))
 	}
@@ -175,16 +169,12 @@ func buildPolicyRuleFromDraft(d policyRuleDraft, o policyRuleOptions, localGuard
 		Access:    policyAccessValues[d.accessIdx],
 		Reason:    strings.TrimSpace(d.reason),
 	}
-	if !localGuardrail {
-		rule.Actor = strings.TrimSpace(d.actor)
-	}
 	return rule, nil
 }
 
 func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
 	ps := st.policyState()
 	opts := buildPolicyRuleOptions(state)
-	local := policyIsLocalGuardrail(state)
 	rules := sortPolicyRulesForDisplay(state.Policies.Rules)
 
 	if ps.showDeleteConfirm && ps.confirmDeleteID != "" {
@@ -213,7 +203,7 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 		})
 
 		if ps.adding {
-			u.renderPolicyRuleForm(c, ps, opts, local)
+			u.renderPolicyRuleForm(c, ps, opts)
 		}
 
 		if len(rules) == 0 && !ps.adding {
@@ -223,12 +213,12 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 			return
 		}
 		for i, rule := range rules {
-			u.renderPolicyRuleRow(c, ps, rule, opts, local, i == len(rules)-1)
+			u.renderPolicyRuleRow(c, ps, rule, opts, i == len(rules)-1)
 		}
 	})
 }
 
-func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts policyRuleOptions, local bool) {
+func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts policyRuleOptions) {
 	ui.Column(c.Key("policy-form")).FillWidth().Padding(14, 20).Gap(12).Background(SailBgSubtle).
 		BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
@@ -249,24 +239,12 @@ func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, op
 				Placeholder(i18n.T("policy.tool-ids-placeholder")).
 				Label(i18n.T("policy.tool-ids")).
 				Width(260)
-			actorIn := SailTextInput(c.Key("policy-form-actor"), &ps.draft.actor).
-				Font("monospace").
-				Label(i18n.T("ops.actor")).
-				Width(170)
-			if local {
-				actorIn.Disabled(true).Placeholder(i18n.T("policy.actor-local-placeholder"))
-			} else {
-				actorIn.Placeholder(i18n.T("policy.actor-placeholder"))
-			}
 			SailTextInput(c.Key("policy-form-reason"), &ps.draft.reason).
 				Placeholder(i18n.T("policy.reason-placeholder")).
 				Label(i18n.T("policy.reason")).
 				Grow(1).
 				MinWidth(180)
 		})
-		if local {
-			ui.Text(c, i18n.T("policy.actor-local-hint")).FontSize(11.5).TextColor(SailInkFaint)
-		}
 		if ps.formErr != "" {
 			SailAlertBox(c, ToneDanger, i18n.T("policy.save-failed"), ps.formErr)
 		}
@@ -280,7 +258,7 @@ func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, op
 				lbl = i18n.T("ops.saving")
 			}
 			if SailSmallPrimaryButton(c.Key("policy-form-save"), lbl).Disabled(ps.saving || u.Client == nil).Clicked() {
-				rule, err := buildPolicyRuleFromDraft(ps.draft, opts, local)
+				rule, err := buildPolicyRuleFromDraft(ps.draft, opts)
 				if err != nil {
 					ps.formErr = err.Error()
 				} else {
@@ -310,7 +288,7 @@ func policyRuleTargetText(rule apitypes.PolicyRule, o policyRuleOptions) string 
 	return fmt.Sprintf("%s · %s · %s", repo, svc, rule.Access)
 }
 
-func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rule apitypes.PolicyRule, o policyRuleOptions, local, isLast bool) {
+func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rule apitypes.PolicyRule, o policyRuleOptions, isLast bool) {
 	row := ui.Row(c.Key("policy-rule-"+rule.ID)).FillWidth().Padding(12, 20).Gap(14).AlignItems(ui.Center)
 	if !isLast {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
@@ -335,13 +313,6 @@ func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rul
 			var meta []string
 			if rule.RepoKey == "*" {
 				meta = append(meta, i18n.T("policy.global-hint"))
-			}
-			if rule.Actor != "" {
-				if local {
-					meta = append(meta, i18n.T("policy.actor-ignored-local", rule.Actor))
-				} else {
-					meta = append(meta, i18n.T("ops.actor-with-value", rule.Actor))
-				}
 			}
 			if rule.Reason != "" {
 				meta = append(meta, rule.Reason)

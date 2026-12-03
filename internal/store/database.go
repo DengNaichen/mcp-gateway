@@ -225,5 +225,19 @@ PRAGMA user_version=11;
 			return fmt.Errorf("migrate v11: %w", err)
 		}
 	}
+	if version < 12 {
+		if err := RunTx(db, func(tx DBTX) error {
+			_, err := tx.Exec(`
+DROP INDEX approvals_actor_status;
+ALTER TABLE approvals DROP COLUMN actor;
+CREATE INDEX approvals_agent_status ON approvals(agent,status);
+ALTER TABLE activity DROP COLUMN actor;
+PRAGMA user_version=12;
+`)
+			return err
+		}); err != nil {
+			return fmt.Errorf("migrate v12: %w", err)
+		}
+	}
 	return nil
 }

@@ -56,7 +56,6 @@ func primaryI18nBootstrap(now time.Time) apitypes.Bootstrap {
 					Description: "List open pull requests for a repository.",
 					Enabled:     true,
 					ReadOnly:    true,
-					Actors:      []string{"developer"},
 					InputSchema: map[string]any{"type": "object"},
 				},
 				{
@@ -65,7 +64,6 @@ func primaryI18nBootstrap(now time.Time) apitypes.Bootstrap {
 					Name:        "refund_charge",
 					Description: "Issue a partial or full refund for a charge ID.",
 					Enabled:     true,
-					Actors:      []string{"developer"},
 					Method:      "POST",
 					Path:        "/charges/{id}/refund",
 					InputSchema: map[string]any{"type": "object"},
@@ -93,7 +91,6 @@ func primaryI18nBootstrap(now time.Time) apitypes.Bootstrap {
 				ID:         "ev-en-1",
 				Time:       now,
 				Kind:       "discover",
-				Actor:      "developer",
 				Status:     "selected",
 				Title:      "list open pull requests",
 				DurationMS: 21,

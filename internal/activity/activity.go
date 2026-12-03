@@ -16,7 +16,6 @@ type Event struct {
 	ID         string          `json:"id"`
 	Time       time.Time       `json:"time"`
 	Kind       string          `json:"kind"`
-	Actor      string          `json:"actor"`
 	Status     string          `json:"status"`
 	Title      string          `json:"title"`
 	DurationMS int64           `json:"duration_ms"`
@@ -145,8 +144,8 @@ func (s *Service) Pulse(now time.Time) []PulseBucket {
 	return buckets
 }
 
-func (s *Service) Record(kind, actor, status, title string, started time.Time, detail any) {
-	s.RecordAudit(kind, actor, status, title, started, AuditMeta{}, detail)
+func (s *Service) Record(kind, status, title string, started time.Time, detail any) {
+	s.RecordAudit(kind, status, title, started, AuditMeta{}, detail)
 }
 
 // AuditMeta carries the request and decision associated with an activity row.
@@ -154,7 +153,7 @@ type AuditMeta struct {
 	RepoID, ServiceID, Protocol, Action, Decision, RuleID, ApprovalID, SkillID string
 }
 
-func (s *Service) RecordAudit(kind, actor, status, title string, started time.Time, meta AuditMeta, detail any) {
+func (s *Service) RecordAudit(kind, status, title string, started time.Time, meta AuditMeta, detail any) {
 	b, err := json.Marshal(detail)
 	if err != nil {
 		slog.Error("encode activity", "error", err)
@@ -168,11 +167,8 @@ func (s *Service) RecordAudit(kind, actor, status, title string, started time.Ti
 		}
 	}
 
-	if actor == "" {
-		actor = "developer"
-	}
 	now := time.Now().UTC()
-	e := Event{ID: uuid.NewString(), Time: now, Kind: kind, Actor: actor, Status: status, Title: title, DurationMS: time.Since(started).Milliseconds(), Detail: b,
+	e := Event{ID: uuid.NewString(), Time: now, Kind: kind, Status: status, Title: title, DurationMS: time.Since(started).Milliseconds(), Detail: b,
 		RepoID: meta.RepoID, ServiceID: meta.ServiceID, Protocol: meta.Protocol,
 		Action: meta.Action, Decision: meta.Decision, RuleID: meta.RuleID, ApprovalID: meta.ApprovalID, SkillID: meta.SkillID,
 	}

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
@@ -23,10 +22,9 @@ type ToolSchema struct {
 	NeedsApproval bool `json:"needs_approval,omitempty"`
 }
 
-func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (_ ToolSchema, retErr error) {
-	recordActor := access.ActorName(actor)
+func (g *Gateway) ToolSchema(ctx context.Context, id string) (_ ToolSchema, retErr error) {
 	started := time.Now()
-	ctx, request := g.startToolTrace(ctx, "get_tool_schema", started, recordActor)
+	ctx, request := g.startToolTrace(ctx, "get_tool_schema", started)
 	defer func() {
 		status := "success"
 		detail := map[string]any{"tool_id": id, "scope": scope.EventForContext(ctx)}
@@ -35,7 +33,7 @@ func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (_ ToolSchem
 			detail["error"] = g.ErrorDetail(retErr)
 		}
 		detail["trace"] = request.Finish(status, time.Now())
-		g.activity.Record("schema", recordActor, status, id, started, detail)
+		g.activity.Record("schema", status, id, started, detail)
 	}()
 	if err := g.scope.CheckExecutionScope(ctx); err != nil {
 		return ToolSchema{}, err
@@ -47,7 +45,7 @@ func (g *Gateway) ToolSchema(ctx context.Context, id, actor string) (_ ToolSchem
 	}
 	tool := reg.Tools[i]
 	server := slices.IndexFunc(reg.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID && s.Enabled })
-	decision := g.authorize(ctx, tool, actor)
+	decision := g.authorize(ctx, tool)
 	if server < 0 || decision.Effect == policy.EffectDeny {
 		return ToolSchema{}, fault.WithCode(fault.New(fault.Forbidden, "工具已禁用或没有访问权限", nil), "policy_denied")
 	}
@@ -65,7 +63,7 @@ type Catalog struct {
 	Tools   []routing.Capability `json:"tools"`
 }
 
-func (g *Gateway) Catalog(ctx context.Context, actor string, includeDemo bool) Catalog {
+func (g *Gateway) Catalog(ctx context.Context, includeDemo bool) Catalog {
 	reg := g.registry.Snapshot()
 	out := Catalog{Servers: []CatalogServer{}, Tools: []routing.Capability{}}
 	for _, server := range reg.Servers {
@@ -77,7 +75,7 @@ func (g *Gateway) Catalog(ctx context.Context, actor string, includeDemo bool) C
 			if tool.ServerID != server.ID {
 				continue
 			}
-			decision := g.authorize(ctx, tool, actor)
+			decision := g.authorize(ctx, tool)
 			if decision.Effect != policy.EffectDeny {
 				capability := routing.Summarize(tool)
 				capability.NeedsApproval = decision.Effect == policy.EffectApprove
@@ -101,7 +99,7 @@ type ServiceSummary struct {
 	ToolCount   int    `json:"tool_count"`
 }
 
-// ServiceCatalog is the service-level view of Catalog for one principal and
+// ServiceCatalog is the service-level view of Catalog for one
 // repository scope. ETag changes whenever any other field does.
 type ServiceCatalog struct {
 	RepoID      string           `json:"repo_id,omitempty"`
@@ -112,7 +110,7 @@ type ServiceCatalog struct {
 	Services    []ServiceSummary `json:"services"`
 }
 
-func (g *Gateway) ServiceCatalog(ctx context.Context, actor string, includeDemo bool) ServiceCatalog {
+func (g *Gateway) ServiceCatalog(ctx context.Context, includeDemo bool) ServiceCatalog {
 	reg := g.registry.Snapshot()
 	ev := scope.EventForContext(ctx)
 	out := ServiceCatalog{
@@ -128,7 +126,7 @@ func (g *Gateway) ServiceCatalog(ctx context.Context, actor string, includeDemo 
 		}
 		count, mode := 0, "ro"
 		for _, tool := range reg.Tools {
-			if tool.ServerID != server.ID || g.authorize(ctx, tool, actor).Effect == policy.EffectDeny {
+			if tool.ServerID != server.ID || g.authorize(ctx, tool).Effect == policy.EffectDeny {
 				continue
 			}
 			count++

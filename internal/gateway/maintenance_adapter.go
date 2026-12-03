@@ -87,7 +87,7 @@ func (r maintenanceRouter) RoutingFingerprint(id string) string {
 	return r.g.acceptanceRoutingFingerprint(id)
 }
 func (r maintenanceRouter) Discover(ctx context.Context, c maintenance.RoutingCase, reg registry.Registry) (maintenance.RoutingResult, error) {
-	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: c.Intent, Context: c.Context, Actor: c.Actor}, reg, false, r.g.routing)
+	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: c.Intent, Context: c.Context}, reg, false, r.g.routing)
 	out := maintenance.RoutingResult{Status: result.Status}
 	for _, tool := range result.Tools {
 		out.Tools = append(out.Tools, tool.ID)

@@ -21,8 +21,8 @@ type catalogToolIntent struct {
 }
 
 type playgroundReplayIntent struct {
-	intent   string
-	actor    string
+	intent string
+
 	repoKey  string
 	hasScope bool
 }
@@ -229,12 +229,11 @@ func (n *navIntent) openCatalogTool(toolID, serverID string) {
 	n.setView(ViewCatalog)
 }
 
-func (n *navIntent) openReplay(intent, actor string, scope ...string) {
+func (n *navIntent) openReplay(intent string, scope ...string) {
 	hasScope := len(scope) > 0
 	if intent != "" || hasScope {
 		next := &playgroundReplayIntent{
 			intent:   intent,
-			actor:    actor,
 			hasScope: hasScope,
 		}
 		if len(scope) >= 1 {

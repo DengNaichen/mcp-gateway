@@ -40,7 +40,7 @@ func TestGovernance(t *testing.T) {
 		{[]string{"scope", "repo", "add", path, "--name", "local"}, "", send("PUT", "/scopes/repositories", fmt.Sprintf(`{"root_paths":[%q],"name":"local"}`, resolvedPath), "{}")},
 		{[]string{"scope", "enforce", "off"}, "", send("PUT", "/scopes/mode", `{"enforce":false}`, "{}")},
 		{[]string{"scope", "rule", "rm", "r"}, "", send("DELETE", "/scopes/rules?repo_key=r", "", "{}")},
-		{[]string{"policy", "eval", "--tool", "svc.t", "--actor", "dev"}, "", send("POST", "/policies/evaluate", `{"tool_id":"svc.t","actor":"dev"}`, `{"effect":"approve"}`)},
+		{[]string{"policy", "eval", "--tool", "svc.t"}, "", send("POST", "/policies/evaluate", `{"tool_id":"svc.t"}`, `{"effect":"approve"}`)},
 		{[]string{"policy", "add", "--effect", "deny"}, "", send("PUT", "/policies/rules", `{"effect":"deny","repo_key":"*","service_id":"*","access":"*","enabled":true}`, "{}")},
 		{[]string{"skill", "save", "-f", "-"}, `{"id":"read","allowed_services":["svc"]}`, send("PUT", "/skills", `{"id":"read","allowed_repos":[],"allowed_services":["svc"],"enabled":true,"updated_at":""}`, "{}")},
 		{[]string{"approval", "list", "--status", "all", "--limit", "2"}, "", get("/approvals?limit=2", "[]")},

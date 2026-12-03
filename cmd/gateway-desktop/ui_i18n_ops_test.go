@@ -63,7 +63,7 @@ func opsI18nTestBootstrap() apitypes.Bootstrap {
 		{ID: "demo", Name: "Demo", Demo: true},
 	}
 	boot.Registry.Tools = []apitypes.Tool{
-		{ID: "github.list_issues", ServerID: "github", Name: "list_issues", Description: "List issues", Enabled: true, ReadOnly: true, Actors: []string{"*"}, Tags: []string{"issues"}},
+		{ID: "github.list_issues", ServerID: "github", Name: "list_issues", Description: "List issues", Enabled: true, ReadOnly: true, Tags: []string{"issues"}},
 		{ID: "github.create_issue", ServerID: "github", Name: "create_issue", Description: "Create an issue", Enabled: true},
 	}
 	boot.Profiles = []apitypes.ModelProfile{
@@ -84,17 +84,17 @@ func opsI18nTestBootstrap() apitypes.Bootstrap {
 		},
 	}
 	boot.Events = []apitypes.Event{
-		{ID: "ev-1", Time: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Kind: "invoke", Actor: "developer", Status: "ok", Title: "list_issues", DurationMS: 42,
+		{ID: "ev-1", Time: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Kind: "invoke", Status: "ok", Title: "list_issues", DurationMS: 42,
 			Protocol: "mcp", Decision: "deny", ServiceID: "github", RuleID: "policy:pol-1"},
 	}
 	boot.PendingApprovals = 1
 	boot.Approvals = []apitypes.Approval{{
-		ID: "apv-1", Status: "pending", Actor: "alice", Agent: "codex", RepoID: "repo-1", RepoName: "mcp-gateway",
+		ID: "apv-1", Status: "pending", Agent: "codex", RepoID: "repo-1", RepoName: "mcp-gateway",
 		ServiceID: "github", Action: "github.create_issue", RuleID: "policy:pol-1", Summary: "create issue",
 		ArgsRedacted: `{"title":"[redacted]"}`, CreatedAt: "2026-01-02T03:04:05Z", PendingExpiresAt: "2999-01-01T00:00:00Z",
 	}}
 	boot.Policies = apitypes.PolicyOverview{Rules: []apitypes.PolicyRule{
-		{ID: "pol-1", Effect: "deny", Enabled: true, RepoKey: "*", ServiceID: "github", Access: "rw", Actor: "alice"},
+		{ID: "pol-1", Effect: "deny", Enabled: true, RepoKey: "*", ServiceID: "github", Access: "rw"},
 	}}
 	return boot
 }

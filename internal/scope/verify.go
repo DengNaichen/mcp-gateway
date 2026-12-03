@@ -84,8 +84,6 @@ func withVerifiedTrace(ctx context.Context, claims workspace.Claims) context.Con
 	return context.WithValue(ctx, traceKey{}, TraceIdentity{Agent: claims.Agent, Session: claims.SID, Turn: claims.Turn, CallID: claims.CallID})
 }
 
-type internalScopeBypassKey struct{}
-
 func WithRequestScope(ctx context.Context, sc ResolvedRequestScope) context.Context {
 	return context.WithValue(ctx, requestScopeKey{}, sc)
 }
@@ -93,15 +91,6 @@ func WithRequestScope(ctx context.Context, sc ResolvedRequestScope) context.Cont
 func RequestScopeFrom(ctx context.Context) (ResolvedRequestScope, bool) {
 	sc, ok := ctx.Value(requestScopeKey{}).(ResolvedRequestScope)
 	return sc, ok
-}
-
-func WithInternalBypass(ctx context.Context) context.Context {
-	return context.WithValue(ctx, internalScopeBypassKey{}, true)
-}
-
-func HasInternalBypass(ctx context.Context) bool {
-	v, _ := ctx.Value(internalScopeBypassKey{}).(bool)
-	return v
 }
 
 func scopeProblem(kind error, code, message string) error {
@@ -436,9 +425,6 @@ func (g *Service) EvaluateSimulatedScope(sim SimScope) (ResolvedRequestScope, er
 }
 
 func (g *Service) CheckExecutionScope(ctx context.Context) error {
-	if HasInternalBypass(ctx) {
-		return nil
-	}
 	if _, ok := RequestScopeFrom(ctx); ok {
 		return nil
 	}
@@ -461,9 +447,6 @@ func (g *Service) ExecutionScope(ctx context.Context) ResolvedRequestScope {
 }
 
 func EventForContext(ctx context.Context) EventScope {
-	if HasInternalBypass(ctx) {
-		return EventScope{Status: "internal"}
-	}
 	if sc, ok := RequestScopeFrom(ctx); ok {
 		return sc.Event
 	}

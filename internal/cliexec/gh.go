@@ -309,13 +309,10 @@ func Tools(serverID string) []registry.Tool {
 			props["limit"] = integerSchema(maxLimit)
 		}
 		readOnly := c.fields != ""
-		actors := []string{"developer"}
-		if readOnly {
-			actors = append(actors, "observer")
-		}
+
 		tools = append(tools, registry.Tool{
 			ID: serverID + "." + c.action, ServerID: serverID, Name: c.action,
-			Description: c.description + " on GitHub", ReadOnly: readOnly, Actors: actors,
+			Description: c.description + " on GitHub", ReadOnly: readOnly,
 			InputSchema: map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false},
 		})
 	}

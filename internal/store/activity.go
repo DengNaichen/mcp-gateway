@@ -13,7 +13,6 @@ type ActivityRow struct {
 	ID         string          `json:"id"`
 	Time       time.Time       `json:"time"`
 	Kind       string          `json:"kind"`
-	Actor      string          `json:"actor"`
 	Status     string          `json:"status"`
 	Title      string          `json:"title"`
 	DurationMS int64           `json:"duration_ms"`
@@ -32,10 +31,10 @@ type ActivityRow struct {
 // exclusive (time, id) cursors; an empty BeforeID or AfterID compares the time
 // alone.
 type ActivityFilter struct {
-	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
-	Kind, RuleID, ApprovalID                                                     string
-	Before                                                                       *time.Time
-	BeforeID                                                                     string
+	RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
+	Kind, RuleID, ApprovalID                                              string
+	Before                                                                *time.Time
+	BeforeID                                                              string
 	// After and AfterSeq are where Follow starts; Find ignores them.
 	After    *time.Time
 	AfterID  string
@@ -56,13 +55,13 @@ type ActivityRepository struct{ db DBTX }
 
 func Activity(db DBTX) ActivityRepository { return ActivityRepository{db} }
 
-const activityColumns = "id,time,kind,actor,status,title,duration_ms,detail,repo_id,service_id,protocol,action,decision,rule_id,approval_id,skill_id"
+const activityColumns = "id,time,kind,status,title,duration_ms,detail,repo_id,service_id,protocol,action,decision,rule_id,approval_id,skill_id"
 
 func activityTimestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
 func (r ActivityRepository) Insert(e ActivityRow) error {
-	_, err := r.db.Exec("INSERT INTO activity("+activityColumns+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-		e.ID, activityTimestamp(e.Time), e.Kind, e.Actor, e.Status, e.Title, e.DurationMS, string(e.Detail),
+	_, err := r.db.Exec("INSERT INTO activity("+activityColumns+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+		e.ID, activityTimestamp(e.Time), e.Kind, e.Status, e.Title, e.DurationMS, string(e.Detail),
 		e.RepoID, e.ServiceID, e.Protocol, e.Action, e.Decision, e.RuleID, e.ApprovalID, e.SkillID)
 	return err
 }
@@ -165,7 +164,7 @@ func (f ActivityFilter) where(extra ...string) (string, []any) {
 	var clauses []string
 	var args []any
 	for _, field := range []struct{ column, value string }{
-		{"actor", f.Actor}, {"repo_id", f.RepoID}, {"service_id", f.ServiceID},
+		{"repo_id", f.RepoID}, {"service_id", f.ServiceID},
 		{"protocol", f.Protocol}, {"decision", f.Decision}, {"status", f.Status},
 		{"action", f.Action}, {"skill_id", f.SkillID},
 		{"kind", f.Kind}, {"rule_id", f.RuleID}, {"approval_id", f.ApprovalID},
@@ -204,7 +203,7 @@ func (r ActivityRepository) query(query string, seqs *[]int64, args ...any) ([]A
 		var e ActivityRow
 		var seq int64
 		var stamp, detail string
-		dest := []any{&e.ID, &stamp, &e.Kind, &e.Actor, &e.Status, &e.Title, &e.DurationMS, &detail,
+		dest := []any{&e.ID, &stamp, &e.Kind, &e.Status, &e.Title, &e.DurationMS, &detail,
 			&e.RepoID, &e.ServiceID, &e.Protocol, &e.Action, &e.Decision, &e.RuleID, &e.ApprovalID, &e.SkillID}
 		if seqs != nil {
 			dest = append([]any{&seq}, dest...)

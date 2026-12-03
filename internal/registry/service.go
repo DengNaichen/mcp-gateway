@@ -78,7 +78,6 @@ func Clone(r Registry) Registry {
 	for i := range r.Tools {
 		t := &r.Tools[i]
 		t.Tags = slices.Clone(t.Tags)
-		t.Actors = slices.Clone(t.Actors)
 		t.InputSchema = cloneMap(t.InputSchema)
 		t.OutputSchema = cloneMap(t.OutputSchema)
 		t.Example = cloneMap(t.Example)
@@ -301,8 +300,8 @@ func (g *Service) SaveTool(t Tool) error {
 	if err := ValidateMapping(t); err != nil {
 		return err
 	}
-	if !ValidID(t.ID) || t.Name == "" || t.Description == "" || len(t.Actors) == 0 {
-		return invalid("工具需要合法 ID、名称、描述及至少一个模拟身份")
+	if !ValidID(t.ID) || t.Name == "" || t.Description == "" {
+		return invalid("工具需要合法 ID、名称和描述")
 	}
 	if _, err := CompileSchema(t.InputSchema); err != nil {
 		return &ValidationError{Message: "input_schema 无效", Cause: err}

@@ -13,33 +13,30 @@ import (
 	"gatewaylab/internal/registry"
 )
 
-// actorFixture is a gateway with one service and three tools: one any actor
-// may use, one read tool and one write tool restricted to the developer actor.
-// developerCalls counts requests that reached the developer-only endpoints of
-// the upstream service.
-type actorFixture struct {
-	g              *gateway.Gateway
-	svcs           gateway.Services
-	handler        http.Handler
-	developerCalls atomic.Int32
+// gatewayFixture serves one HTTP service with read and write tools.
+type gatewayFixture struct {
+	g             *gateway.Gateway
+	svcs          gateway.Services
+	handler       http.Handler
+	upstreamCalls atomic.Int32
 }
 
-func newActorFixture(t *testing.T, _ bool) *actorFixture {
+func newGatewayFixture(t *testing.T) *gatewayFixture {
 	t.Helper()
-	return newActorFixtureWithOptions(t, false, gateway.Options{})
+	return newGatewayFixtureWithOptions(t, gateway.Options{})
 }
 
-func newActorFixtureWithOptions(t *testing.T, _ bool, opts gateway.Options) *actorFixture {
+func newGatewayFixtureWithOptions(t *testing.T, opts gateway.Options) *gatewayFixture {
 	t.Helper()
 	g, svcs, err := gateway.NewWithOptions(t.TempDir(), "http://localhost", opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = g.Close() })
-	f := &actorFixture{g: g, svcs: svcs, handler: Handler(g, svcs)}
+	f := &gatewayFixture{g: g, svcs: svcs, handler: Handler(g, svcs)}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/observe" {
-			f.developerCalls.Add(1)
+			f.upstreamCalls.Add(1)
 		}
 		respond(w, 200, map[string]string{"status": "ok"})
 	}))
@@ -48,9 +45,9 @@ func newActorFixtureWithOptions(t *testing.T, _ bool, opts gateway.Options) *act
 		t.Fatal(err)
 	}
 	for _, tool := range []registry.Tool{
-		{ID: "svc.observe", Name: "observe", Description: "read status for anyone", Actors: []string{"observer", "developer"}, ReadOnly: true, Method: "GET", Path: "/observe"},
-		{ID: "svc.develop", Name: "develop", Description: "read status for developers", Actors: []string{"developer"}, ReadOnly: true, Method: "GET", Path: "/develop"},
-		{ID: "svc.deploy", Name: "deploy", Description: "change status for developers", Actors: []string{"developer"}, Method: "POST", Path: "/deploy"},
+		{ID: "svc.observe", Name: "observe", Description: "read status", ReadOnly: true, Method: "GET", Path: "/observe"},
+		{ID: "svc.develop", Name: "develop", Description: "read status", ReadOnly: true, Method: "GET", Path: "/develop"},
+		{ID: "svc.deploy", Name: "deploy", Description: "change status", Method: "POST", Path: "/deploy"},
 	} {
 		tool.ServerID, tool.Enabled, tool.InputSchema = "svc", true, objectSchema(map[string]any{})
 		if err := svcs.Registry.SaveTool(tool); err != nil {
@@ -61,7 +58,7 @@ func newActorFixtureWithOptions(t *testing.T, _ bool, opts gateway.Options) *act
 	return f
 }
 
-func (f *actorFixture) call(t *testing.T, method, path, _, body string) *httptest.ResponseRecorder {
+func (f *gatewayFixture) call(t *testing.T, method, path, _, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
 	if body != "" {

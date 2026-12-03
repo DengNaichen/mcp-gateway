@@ -70,7 +70,7 @@ func TestCredentialsSurviveRestartAndRemainIsolated(t *testing.T) {
 		if err := g.SetServerCredentials(id, map[string]string{"SHARED_TOKEN": "upstream-secret-" + id}); err != nil {
 			t.Fatal(err)
 		}
-		if err := g.registry.SaveTool(registry.Tool{ID: id + ".read", ServerID: id, Name: "read", Description: "read test", Enabled: true, ReadOnly: true, Actors: []string{"developer"}, InputSchema: map[string]any{"type": "object"}, Method: "GET", Path: "/"}); err != nil {
+		if err := g.registry.SaveTool(registry.Tool{ID: id + ".read", ServerID: id, Name: "read", Description: "read test", Enabled: true, ReadOnly: true, InputSchema: map[string]any{"type": "object"}, Method: "GET", Path: "/"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,7 +91,7 @@ func TestCredentialsSurviveRestartAndRemainIsolated(t *testing.T) {
 		t.Fatal("profile keys mixed")
 	}
 	for _, id := range []string{"one", "two"} {
-		if _, err := g.Invoke(context.Background(), InvokeRequest{ToolID: id + ".read", Actor: "developer"}); err != nil {
+		if _, err := g.Invoke(context.Background(), InvokeRequest{ToolID: id + ".read"}); err != nil {
 			t.Fatal(err)
 		}
 		if seen != "Bearer upstream-secret-"+id {
@@ -229,7 +229,7 @@ func TestServerHeadersCannotExpandGatewayProcessSecrets(t *testing.T) {
 	}
 	tool := registry.Tool{
 		ID: "fixture.read", ServerID: server.ID, Name: "read", Description: "Read", Enabled: true, ReadOnly: true,
-		Actors: []string{"developer"}, InputSchema: map[string]any{"type": "object"}, Method: "GET", Path: "/",
+		InputSchema: map[string]any{"type": "object"}, Method: "GET", Path: "/",
 	}
 	if err := g.registry.SaveTool(tool); err != nil {
 		t.Fatal(err)

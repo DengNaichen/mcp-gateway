@@ -40,7 +40,7 @@
 ```text
  1 Overview  2 Services ●3  3 Tools  4 Scopes  5 Traces  6 Audit ●1  7 Models      127.0.0.1:8788 · v0.9.0  ● Live
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-◐ 1 pending approval  developer · mcp-gateway · gh / pr.merge  27m 42s left                                [a] Review
+◐ 1 pending approval  claude · mcp-gateway · gh / pr.merge  27m 42s left                                [a] Review
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Requests · 12h              │ Discovery hit              │ Ready services             │ Enabled tools
 513                         │ 100%                       │ 1/5                        │ 6

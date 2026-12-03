@@ -28,7 +28,6 @@ func (c *command) governance(a *action) (any, error) {
 		var req apitypes.PolicyEvaluateRequest
 		a.StringVar(&req.ToolID, "tool", "", "Tool ID")
 		a.StringVar(&req.RepoID, "repo", "", "Simulated repository")
-		a.StringVar(&req.Actor, "actor", "", "Simulated actor")
 		if err := a.parse(""); err != nil {
 			return nil, err
 		}
@@ -44,7 +43,6 @@ func (c *command) governance(a *action) (any, error) {
 		a.StringVar(&rule.ServiceID, "service", "*", "Service ID")
 		tools := a.String("tools", "", "Comma-separated tool IDs")
 		a.StringVar(&rule.Access, "access", "*", "*, ro or rw")
-		a.StringVar(&rule.Actor, "actor", "", "Actor selector")
 		a.StringVar(&rule.Reason, "reason", "", "Decision reason")
 		if err := a.parse(""); err != nil {
 			return nil, err
