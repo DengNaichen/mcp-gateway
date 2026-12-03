@@ -1,4 +1,4 @@
-package main
+package overview
 
 import (
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (u *DesktopUI) renderOverviewApprovalStrip(c *ui.Context) {
+func (u *Page) renderOverviewApprovalStrip(c *ui.Context) {
 	pending := appstate.PendingApprovals(u.State)
 	if u.State.PendingApprovals <= 0 || len(pending) == 0 {
 		return

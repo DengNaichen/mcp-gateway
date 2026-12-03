@@ -1,4 +1,4 @@
-package main
+package overview
 
 import (
 	"context"
@@ -18,6 +18,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local *overviewLocalState
+}
+
 // overviewLocalState holds UI-thread state local to the Overview page.
 type overviewLocalState struct {
 	bannerDismissed   bool
@@ -34,11 +39,11 @@ var (
 	ovIconPlus  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`))
 )
 
-func (u *DesktopUI) overviewState() *overviewLocalState {
-	if u.overview == nil {
-		u.overview = &overviewLocalState{hoveredPulseIdx: -1}
+func (u *Page) overviewState() *overviewLocalState {
+	if u.local == nil {
+		u.local = &overviewLocalState{hoveredPulseIdx: -1}
 	}
-	return u.overview
+	return u.local
 }
 
 func (st *overviewLocalState) openDrawer(kind, id string) {
@@ -48,18 +53,18 @@ func (st *overviewLocalState) openDrawer(kind, id string) {
 }
 
 type overviewSnapshot struct {
-	realServers          []apitypes.Server
-	realTools            []apitypes.Tool
+	RealServers          []apitypes.Server
+	RealTools            []apitypes.Tool
 	toolsByServer        map[string][]apitypes.Tool
-	toolByID             map[string]apitypes.Tool
-	readyServerCount     int
+	ToolByID             map[string]apitypes.Tool
+	ReadyServerCount     int
 	errServerCount       int
 	pendingServerCount   int
-	enabledRealToolCount int
-	maxTopHits           int
+	EnabledRealToolCount int
+	MaxTopHits           int
 }
 
-func (u *DesktopUI) buildOverviewSnapshot(state *apitypes.Bootstrap, telemetry telemetry.GatewayTelemetry) overviewSnapshot {
+func (u *Page) BuildOverviewSnapshot(state *apitypes.Bootstrap, telemetry telemetry.GatewayTelemetry) overviewSnapshot {
 	realServers := make([]apitypes.Server, 0, len(state.Registry.Servers))
 	realServerMap := make(map[string]bool, len(state.Registry.Servers))
 	for _, s := range state.Registry.Servers {
@@ -110,26 +115,26 @@ func (u *DesktopUI) buildOverviewSnapshot(state *apitypes.Bootstrap, telemetry t
 	}
 
 	return overviewSnapshot{
-		realServers:          realServers,
-		realTools:            realTools,
+		RealServers:          realServers,
+		RealTools:            realTools,
 		toolsByServer:        toolsByServer,
-		toolByID:             toolByID,
-		readyServerCount:     readyServerCount,
+		ToolByID:             toolByID,
+		ReadyServerCount:     readyServerCount,
 		errServerCount:       errServerCount,
 		pendingServerCount:   pendingServerCount,
-		enabledRealToolCount: enabledRealToolCount,
-		maxTopHits:           maxTopHits,
+		EnabledRealToolCount: enabledRealToolCount,
+		MaxTopHits:           maxTopHits,
 	}
 }
 
-func (u *DesktopUI) renderOverview(c *ui.Context) {
+func (u *Page) RenderOverview(c *ui.Context) {
 	if u.State == nil {
 		return
 	}
 	state := u.State
 	ov := u.overviewState()
 	telemetry := u.Telemetry
-	snap := u.buildOverviewSnapshot(state, telemetry)
+	snap := u.BuildOverviewSnapshot(state, telemetry)
 
 	if ov.drawerOpen {
 		u.renderOverviewDrawer(c, ov, state, snap, telemetry)
@@ -161,7 +166,7 @@ func (u *DesktopUI) renderOverview(c *ui.Context) {
 
 	// 3. Day-0 / Unverified Setup Banner (native safety guard).
 	if !ov.bannerDismissed && (!state.Setup.ToolsReady || state.Setup.AgentLastRequest == nil) {
-		u.renderOverviewSetupBanner(c, ov, state, snap.realServers)
+		u.renderOverviewSetupBanner(c, ov, state, snap.RealServers)
 	}
 
 	// 3. 4-Column Runtime Signal KPI Grid.
@@ -177,12 +182,12 @@ func (u *DesktopUI) renderOverview(c *ui.Context) {
 		Gap(20).
 		AlignItems(ui.Stretch).
 		Children(func() {
-			u.renderOverviewRecentLogsCard(c, ov, state.Events, snap.toolByID)
+			u.renderOverviewRecentLogsCard(c, ov, state.Events, snap.ToolByID)
 			u.renderOverviewRightSwitchCard(c, ov, snap, telemetry)
 		})
 }
 
-func (u *DesktopUI) renderOverviewSetupBanner(
+func (u *Page) renderOverviewSetupBanner(
 	c *ui.Context,
 	ov *overviewLocalState,
 	state *apitypes.Bootstrap,
@@ -245,7 +250,7 @@ func (u *DesktopUI) renderOverviewSetupBanner(
 		})
 }
 
-func (u *DesktopUI) renderOverviewKPIGrid(
+func (u *Page) renderOverviewKPIGrid(
 	c *ui.Context,
 	state *apitypes.Bootstrap,
 	telemetry telemetry.GatewayTelemetry,
@@ -363,13 +368,13 @@ func ovRenderServicesCard(c *ui.Context, snap overviewSnapshot) {
 		})
 
 		ui.Row(c).FillWidth().AlignItems(ui.Baseline).Gap(5).Children(func() {
-			ui.Textf(c, "%d", snap.readyServerCount).
+			ui.Textf(c, "%d", snap.ReadyServerCount).
 				FontSize(24).
 				Bold().
 				TextColor(theme.SailInkStrong).
 				FontFeatures("tnum").
 				SingleLine()
-			ui.Textf(c, i18n.T("overview.metric.services_ready"), len(snap.realServers)).
+			ui.Textf(c, i18n.T("overview.metric.services_ready"), len(snap.RealServers)).
 				FontSize(13).
 				FontWeight(500).
 				TextColor(theme.SailInkMuted).
@@ -377,7 +382,7 @@ func ovRenderServicesCard(c *ui.Context, snap overviewSnapshot) {
 				SingleLine()
 		})
 
-		svcHint := fmt.Sprintf(i18n.T("overview.metric.tools_available"), snap.enabledRealToolCount, len(snap.realTools))
+		svcHint := fmt.Sprintf(i18n.T("overview.metric.tools_available"), snap.EnabledRealToolCount, len(snap.RealTools))
 		if snap.errServerCount > 0 {
 			svcHint += fmt.Sprintf(i18n.T("overview.metric.tools_need_fix"), snap.errServerCount)
 		} else if snap.pendingServerCount > 0 {
@@ -399,7 +404,7 @@ func ovMetricCard(c *ui.Context, fn func()) {
 	).Children(fn)
 }
 
-func ovPulseStats(buckets []apitypes.PulseBucket, hoveredIdx int) (maxBucket int, readout string) {
+func OvPulseStats(buckets []apitypes.PulseBucket, hoveredIdx int) (maxBucket int, readout string) {
 	maxBucket = 1
 	peakIdx := -1
 	peakTotal := 0
@@ -465,12 +470,12 @@ func ovRenderPulseBar(c *ui.Context, idx int, b apitypes.PulseBucket, maxBucket 
 	return isHovered
 }
 
-func (u *DesktopUI) renderOverviewPulseCard(
+func (u *Page) renderOverviewPulseCard(
 	c *ui.Context,
 	ov *overviewLocalState,
 	buckets []apitypes.PulseBucket,
 ) {
-	maxBucket, readout := ovPulseStats(buckets, ov.hoveredPulseIdx)
+	maxBucket, readout := OvPulseStats(buckets, ov.hoveredPulseIdx)
 
 	theme.ApplyCardElevation(
 		ui.Column(c).
@@ -532,7 +537,7 @@ func ovFormatPulseBucket(b apitypes.PulseBucket) string {
 	return fmt.Sprintf(i18n.T("overview.pulse.bucket_all_ok"), slot, b.Total)
 }
 
-func (u *DesktopUI) renderOverviewRecentLogsCard(
+func (u *Page) renderOverviewRecentLogsCard(
 	c *ui.Context,
 	ov *overviewLocalState,
 	events []apitypes.Event,
@@ -674,7 +679,7 @@ func ovFormatLogSummary(ev apitypes.Event, parsed appstate.LogsParsedDetail) str
 	return outcome
 }
 
-func (u *DesktopUI) renderOverviewRightSwitchCard(
+func (u *Page) renderOverviewRightSwitchCard(
 	c *ui.Context,
 	ov *overviewLocalState,
 	snap overviewSnapshot,
@@ -708,23 +713,23 @@ func (u *DesktopUI) renderOverviewRightSwitchCard(
 			u.ovRenderServicesSwitchList(c, ov, snap)
 			return
 		}
-		ovRenderTopToolsSwitchList(c, ov, telemetry.TopTools, snap.maxTopHits)
+		ovRenderTopToolsSwitchList(c, ov, telemetry.TopTools, snap.MaxTopHits)
 	}).FillHeight()
 }
 
-func (u *DesktopUI) ovRenderServicesSwitchList(c *ui.Context, ov *overviewLocalState, snap overviewSnapshot) {
-	if len(snap.realServers) == 0 {
+func (u *Page) ovRenderServicesSwitchList(c *ui.Context, ov *overviewLocalState, snap overviewSnapshot) {
+	if len(snap.RealServers) == 0 {
 		ui.Box(c).Padding(18, 20).FillWidth().Children(func() {
 			theme.SailEmptyState(c, i18n.T("overview.services.empty"), "", i18n.T("overview.action.add_service"), func() { u.OpenAddServiceModal() })
 		})
 		return
 	}
-	for idx, srv := range snap.realServers {
-		u.ovRenderServiceSwitchRow(c, ov, srv, snap, idx == len(snap.realServers)-1)
+	for idx, srv := range snap.RealServers {
+		u.ovRenderServiceSwitchRow(c, ov, srv, snap, idx == len(snap.RealServers)-1)
 	}
 }
 
-func (u *DesktopUI) ovRenderServiceSwitchRow(
+func (u *Page) ovRenderServiceSwitchRow(
 	c *ui.Context,
 	ov *overviewLocalState,
 	s apitypes.Server,
@@ -874,7 +879,7 @@ func countServerTools(serverID string, realTools []apitypes.Tool) (total, open, 
 	return total, open, openWrite
 }
 
-func (u *DesktopUI) renderOverviewDrawer(
+func (u *Page) renderOverviewDrawer(
 	c *ui.Context,
 	ov *overviewLocalState,
 	state *apitypes.Bootstrap,
@@ -894,7 +899,7 @@ func (u *DesktopUI) renderOverviewDrawer(
 			ov.drawerOpen = false
 			return
 		}
-		u.renderOverviewLogDrawer(c, ov, state, *target, snap.toolByID)
+		u.renderOverviewLogDrawer(c, ov, state, *target, snap.ToolByID)
 	case "service":
 		var target *apitypes.Server
 		for i := range state.Registry.Servers {
@@ -907,9 +912,9 @@ func (u *DesktopUI) renderOverviewDrawer(
 			ov.drawerOpen = false
 			return
 		}
-		u.renderOverviewServiceDrawer(c, ov, state, *target, snap.realTools)
+		u.renderOverviewServiceDrawer(c, ov, state, *target, snap.RealTools)
 	case "tool":
-		t, ok := snap.toolByID[ov.drawerID]
+		t, ok := snap.ToolByID[ov.drawerID]
 		if !ok {
 			ov.drawerOpen = false
 			return
@@ -988,7 +993,7 @@ func ovRenderSlideDrawerShell(
 	})
 }
 
-func ovLogStatusAndKindLabels(ev apitypes.Event) (stText, kindText string) {
+func OvLogStatusAndKindLabels(ev apitypes.Event) (stText, kindText string) {
 	stText = i18n.T("overview.detail.status_matched")
 	if appstate.LogsIsErrorStatus(ev.Status) {
 		stText = i18n.T("overview.event.call_failed")
@@ -1012,7 +1017,7 @@ type ovLogDrawerView struct {
 	canBind  bool
 }
 
-func (u *DesktopUI) renderOverviewLogDrawer(
+func (u *Page) renderOverviewLogDrawer(
 	c *ui.Context,
 	ov *overviewLocalState,
 	state *apitypes.Bootstrap,
@@ -1020,7 +1025,7 @@ func (u *DesktopUI) renderOverviewLogDrawer(
 	toolByID map[string]apitypes.Tool,
 ) {
 	parsed := appstate.LogsParseEventDetail(ev, toolByID)
-	stText, kindText := ovLogStatusAndKindLabels(ev)
+	stText, kindText := OvLogStatusAndKindLabels(ev)
 
 	var canBind bool
 	if sc := parsed.Scope; sc != nil {
@@ -1139,7 +1144,7 @@ func ovRenderLogDrawerTools(c *ui.Context, evID string, tools []appstate.LogsMat
 	})
 }
 
-func (u *DesktopUI) ovRenderLogDrawerFooter(
+func (u *Page) ovRenderLogDrawerFooter(
 	c *ui.Context,
 	ov *overviewLocalState,
 	state *apitypes.Bootstrap,
@@ -1172,7 +1177,7 @@ func (u *DesktopUI) ovRenderLogDrawerFooter(
 	}
 }
 
-func (u *DesktopUI) bindRepoFromOverviewDrawer(ov *overviewLocalState, sc appstate.LogsParsedScope) {
+func (u *Page) bindRepoFromOverviewDrawer(ov *overviewLocalState, sc appstate.LogsParsedScope) {
 	if ov.drawerBindingRepo || u.Client == nil {
 		return
 	}
@@ -1222,7 +1227,7 @@ func (u *DesktopUI) bindRepoFromOverviewDrawer(ov *overviewLocalState, sc appsta
 	})
 }
 
-func (u *DesktopUI) renderOverviewServiceDrawer(
+func (u *Page) renderOverviewServiceDrawer(
 	c *ui.Context,
 	ov *overviewLocalState,
 	state *apitypes.Bootstrap,
@@ -1305,7 +1310,7 @@ func (u *DesktopUI) renderOverviewServiceDrawer(
 	)
 }
 
-func (u *DesktopUI) renderOverviewToolDrawer(
+func (u *Page) renderOverviewToolDrawer(
 	c *ui.Context,
 	ov *overviewLocalState,
 	t apitypes.Tool,
