@@ -125,8 +125,8 @@ func TestCallTracesPage(t *testing.T) {
 			defer u.EnterHeadlessFrame()()
 			u.renderActivePage(c)
 		}, 1400, 1100)
-		if u.logsState().selectedID != "schema" {
-			t.Fatalf("audit log selected %q, want schema", u.logsState().selectedID)
+		if u.Logs.LogsState().SelectedID != "schema" {
+			t.Fatalf("audit log selected %q, want schema", u.Logs.LogsState().SelectedID)
 		}
 		if tester.HasText("initialize") {
 			t.Fatal("audit log should hide connection handshakes by default")

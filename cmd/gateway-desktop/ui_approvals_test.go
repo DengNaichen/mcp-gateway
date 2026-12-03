@@ -10,6 +10,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/logs"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -74,13 +75,13 @@ func TestApprovalHelpers(t *testing.T) {
 		t.Fatal("expected lapsed pending window to read as expired")
 	}
 
-	if b := approvalBlock(older, approvalTestNow); b != "" {
+	if b := logs.ApprovalBlock(older, approvalTestNow); b != "" {
 		t.Fatalf("local mode must not block pending approval, got %q", b)
 	}
-	if b := approvalBlock(expired, approvalTestNow); b == "" {
+	if b := logs.ApprovalBlock(expired, approvalTestNow); b == "" {
 		t.Fatal("expired approval must be blocked")
 	}
-	if b := approvalBlock(decided, approvalTestNow); b == "" {
+	if b := logs.ApprovalBlock(decided, approvalTestNow); b == "" {
 		t.Fatal("decided approval must be blocked")
 	}
 }
@@ -163,7 +164,7 @@ func newApprovalTestUI(t *testing.T, boot apitypes.Bootstrap) (*DesktopUI, *appr
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.renderLogs(c)
+		u.Logs.RenderLogs(c)
 	}, 1400, 1400)
 	return u, backend, tester
 }
@@ -182,7 +183,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 					t.Fatalf("review panel missing %q: %v", want, tester.Texts())
 				}
 			}
-			*u.logsState().approvals.note("apv-1") = "  checked diff  "
+			*u.Logs.LogsState().Approvals.Note("apv-1") = "  checked diff  "
 			if err := tester.Click(tc.button); err != nil {
 				t.Fatal(err)
 			}
@@ -219,7 +220,7 @@ func TestLogsApprovalBlocksExpired(t *testing.T) {
 	tester.Frame()
 	time.Sleep(20 * time.Millisecond)
 	tester.Frame()
-	if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.logsState().approvals.deciding != "" {
+	if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.Logs.LogsState().Approvals.Deciding != "" {
 		t.Fatalf("blocked approval must not be decided, got %v", decisions)
 	}
 }
@@ -229,14 +230,14 @@ func TestLogsApprovalQueueSwitchesSelection(t *testing.T) {
 	second := testPendingApproval("apv-2", "carol", -2*time.Minute, 3*time.Minute)
 	second.Summary = "gh release create v2"
 	u, _, tester := newApprovalTestUI(t, approvalBootstrap(first, second))
-	if u.logsState().approvals.selectedID != "apv-1" {
-		t.Fatalf("newest approval should be selected first, got %q", u.logsState().approvals.selectedID)
+	if u.Logs.LogsState().Approvals.SelectedID != "apv-1" {
+		t.Fatalf("newest approval should be selected first, got %q", u.Logs.LogsState().Approvals.SelectedID)
 	}
 	if err := tester.Click("gh release create v2"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if u.logsState().approvals.selectedID != "apv-2" || !tester.HasText("carol") {
+	if u.Logs.LogsState().Approvals.SelectedID != "apv-2" || !tester.HasText("carol") {
 		t.Fatalf("clicking a queue row should switch the review panel: %v", tester.Texts())
 	}
 }
