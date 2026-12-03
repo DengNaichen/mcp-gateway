@@ -1,4 +1,4 @@
-package main
+package catalog
 
 import (
 	"context"
@@ -16,6 +16,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 )
+
+type Page struct {
+	*appstate.Core
+	local *catalogPageState
+}
 
 const catalogPageSize = 40
 
@@ -60,24 +65,24 @@ type catalogPageState struct {
 	sortIdx        int    // 0: 按近期命中, 1: 按名称 A–Z
 	showDemo       bool
 	page           int
-	selectedToolID string
+	SelectedToolID string
 	panelCollapsed bool
 	lastFilterSig  string
 
-	detailTab   int // 0: 属性与 Schema, 1: 编辑契约, 2: 完整 JSON
+	DetailTab   int // 0: 属性与 Schema, 1: 编辑契约, 2: 完整 JSON
 	edit        catalogEditFormState
 	togglingIDs map[string]bool
 }
 
-func (u *DesktopUI) catalogState() *catalogPageState {
-	if u.catalog == nil {
-		u.catalog = &catalogPageState{
+func (u *Page) CatalogState() *catalogPageState {
+	if u.local == nil {
+		u.local = &catalogPageState{
 			serverFilter: "all",
 			page:         1,
 			togglingIDs:  make(map[string]bool),
 		}
 	}
-	return u.catalog
+	return u.local
 }
 
 func (st *catalogPageState) focusTool(toolID, serverID string, serverByID map[string]apitypes.Server) {
@@ -94,9 +99,9 @@ func (st *catalogPageState) focusTool(toolID, serverID string, serverByID map[st
 		st.serverFilter = "all"
 	}
 	if toolID != "" {
-		st.selectedToolID = toolID
+		st.SelectedToolID = toolID
 		st.panelCollapsed = false
-		st.detailTab = 0
+		st.DetailTab = 0
 	}
 }
 
@@ -307,13 +312,13 @@ func catalogResolveSelectedTool(
 		return nil
 	}
 	for i := range filtered {
-		if filtered[i].ID == st.selectedToolID {
+		if filtered[i].ID == st.SelectedToolID {
 			return &filtered[i]
 		}
 	}
 	// Also check full registry in case user toggled a status filter while inspecting a tool.
 	for i := range tools {
-		if tools[i].ID == st.selectedToolID {
+		if tools[i].ID == st.SelectedToolID {
 			srv := serverByID[tools[i].ServerID]
 			if st.showDemo || !srv.Demo {
 				return &tools[i]
@@ -321,7 +326,7 @@ func catalogResolveSelectedTool(
 			break
 		}
 	}
-	st.selectedToolID = filtered[0].ID
+	st.SelectedToolID = filtered[0].ID
 	return &filtered[0]
 }
 
@@ -383,11 +388,11 @@ func buildCatalogViewModel(
 	}
 }
 
-func (u *DesktopUI) renderCatalog(c *ui.Context) {
+func (u *Page) RenderCatalog(c *ui.Context) {
 	if u.State == nil {
 		return
 	}
-	st := u.catalogState()
+	st := u.CatalogState()
 	servers := u.State.Registry.Servers
 	tools := u.State.Registry.Tools
 	hitCounts := u.Telemetry.ToolHitCounts
@@ -554,7 +559,7 @@ type catalogToolRowProps struct {
 	isLast       bool
 }
 
-func (u *DesktopUI) renderCatalogTableCard(
+func (u *Page) renderCatalogTableCard(
 	c *ui.Context,
 	st *catalogPageState,
 	vm catalogViewModel,
@@ -598,7 +603,7 @@ func (u *DesktopUI) renderCatalogTableCard(
 	})
 }
 
-func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p catalogToolRowProps) {
+func (u *Page) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p catalogToolRowProps) {
 	t := p.tool
 	rowBg := theme.SailBgSurface
 	if p.isSelected {
@@ -660,7 +665,7 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 			theme.SailDescSummary(c, t.Description, i18n.T("ops.no-description"), p.maxDescLines).FillWidth()
 		})
 		if infoBtn.Clicked() {
-			st.selectedToolID = t.ID
+			st.SelectedToolID = t.ID
 			st.panelCollapsed = false
 		}
 
@@ -689,7 +694,7 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 				if p.isSelected {
 					st.panelCollapsed = true
 				} else {
-					st.selectedToolID = t.ID
+					st.SelectedToolID = t.ID
 					st.panelCollapsed = false
 				}
 			}
@@ -724,7 +729,7 @@ func renderCatalogPagination(c *ui.Context, st *catalogPageState, vm catalogView
 		})
 }
 
-func (u *DesktopUI) renderCatalogDetailPanel(
+func (u *Page) renderCatalogDetailPanel(
 	c *ui.Context,
 	st *catalogPageState,
 	tool apitypes.Tool,
@@ -816,11 +821,11 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 		})
 
 		// Detail Sub-tabs: 属性与 Schema | 编辑契约 | 完整 JSON.
-		ui.Segmented(c.Key("cat-detail-tab"), &st.detailTab, i18n.T("ops.props-schema"), i18n.T("ops.edit-contract"), i18n.T("ops.raw-json")).
+		ui.Segmented(c.Key("cat-detail-tab"), &st.DetailTab, i18n.T("ops.props-schema"), i18n.T("ops.edit-contract"), i18n.T("ops.raw-json")).
 			FillEqually().
 			Label(i18n.T("ops.tool-detail-view"))
 
-		switch st.detailTab {
+		switch st.DetailTab {
 		case 1:
 			if appstate.ServerIsCLI(srv) {
 				ui.Text(c, i18n.T("ops.cli-contract-locked")).FontSize(12.5).LineHeight(1.5).TextColor(theme.SailInkMuted)
@@ -837,7 +842,7 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 	})
 }
 
-func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, srv apitypes.Server, hits int) {
+func (u *Page) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, srv apitypes.Server, hits int) {
 	srvDisplay := srv.Name
 	if srvDisplay == "" {
 		srvDisplay = tool.ServerID
@@ -905,7 +910,7 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 	}
 }
 
-func (u *DesktopUI) renderCatalogEditTab(c *ui.Context, st *catalogPageState, tool apitypes.Tool) {
+func (u *Page) renderCatalogEditTab(c *ui.Context, st *catalogPageState, tool apitypes.Tool) {
 	ui.Column(c).FillWidth().Gap(12).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, i18n.T("ops.read-only-mode")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkStrong)
@@ -942,7 +947,7 @@ func (u *DesktopUI) renderCatalogEditTab(c *ui.Context, st *catalogPageState, to
 }
 
 // catalogToggleToolWhitelist toggles a single tool's enablement via POST /api/servers/{server_id}/tools.
-func (u *DesktopUI) catalogToggleToolWhitelist(st *catalogPageState, target apitypes.Tool) {
+func (u *Page) catalogToggleToolWhitelist(st *catalogPageState, target apitypes.Tool) {
 	if u.Client == nil || u.State == nil || st.togglingIDs[target.ID] {
 		return
 	}
@@ -987,7 +992,7 @@ func (u *DesktopUI) catalogToggleToolWhitelist(st *catalogPageState, target apit
 	})
 }
 
-func (u *DesktopUI) catalogSaveToolMetadata(st *catalogPageState, baseTool apitypes.Tool) {
+func (u *Page) catalogSaveToolMetadata(st *catalogPageState, baseTool apitypes.Tool) {
 	if u.Client == nil || st.edit.savingContract {
 		return
 	}
@@ -1010,7 +1015,7 @@ func (u *DesktopUI) catalogSaveToolMetadata(st *catalogPageState, baseTool apity
 			return err
 		}
 		u.UpdateUI(func() {
-			st.detailTab = 0
+			st.DetailTab = 0
 		})
 		u.Notify(i18n.T("ops.contract-saved-toast", updated.Name))
 		return nil
