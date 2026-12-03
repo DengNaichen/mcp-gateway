@@ -6,6 +6,7 @@ import (
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/logs"
+	"gatewaylab/cmd/gateway-desktop/internal/overview"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
 
@@ -37,11 +38,11 @@ func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
 	tel := telemetry.GatewayTelemetry{
 		TopTools: []telemetry.TopToolItem{{ID: "gh.list", Hits: 7}},
 	}
-	snap := uiApp.buildOverviewSnapshot(state, tel)
-	if len(snap.realServers) != 1 || len(snap.realTools) != 2 || len(snap.toolByID) != 3 {
+	snap := uiApp.Overview.BuildOverviewSnapshot(state, tel)
+	if len(snap.RealServers) != 1 || len(snap.RealTools) != 2 || len(snap.ToolByID) != 3 {
 		t.Fatalf("unexpected real/all counts: %+v", snap)
 	}
-	if snap.readyServerCount != 1 || snap.enabledRealToolCount != 1 || snap.maxTopHits != 7 {
+	if snap.ReadyServerCount != 1 || snap.EnabledRealToolCount != 1 || snap.MaxTopHits != 7 {
 		t.Fatalf("unexpected readiness/hits snapshot: %+v", snap)
 	}
 
@@ -50,16 +51,16 @@ func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
 		{Start: now.Add(-30 * time.Minute), End: now.Add(-15 * time.Minute), Total: 4, Error: 1},
 		{Start: now.Add(-15 * time.Minute), End: now, Total: 2, Error: 0},
 	}
-	maxB, readout := ovPulseStats(buckets, -1)
+	maxB, readout := overview.OvPulseStats(buckets, -1)
 	if maxB != 4 || readout == "" {
 		t.Fatalf("unexpected pulse stats: max=%d readout=%q", maxB, readout)
 	}
-	_, hoveredReadout := ovPulseStats(buckets, 1)
+	_, hoveredReadout := overview.OvPulseStats(buckets, 1)
 	if hoveredReadout == readout {
 		t.Fatalf("expected hovered bucket readout to differ from peak readout")
 	}
 
-	stText, kindText := ovLogStatusAndKindLabels(apitypes.Event{Kind: "discover", Status: "no_match"})
+	stText, kindText := overview.OvLogStatusAndKindLabels(apitypes.Event{Kind: "discover", Status: "no_match"})
 	if stText != "未命中工具" || kindText != "路由发现" {
 		t.Fatalf("unexpected labels: %q / %q", stText, kindText)
 	}
