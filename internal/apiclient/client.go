@@ -344,8 +344,8 @@ func (c *Client) TestSource(ctx context.Context, server apitypes.Server) (apityp
 	return out, err
 }
 
-func (c *Client) SaveServer(ctx context.Context, server apitypes.Server) (apitypes.Server, error) {
-	var out apitypes.Server
+func (c *Client) SaveServer(ctx context.Context, server apitypes.Server) (apitypes.SavedServer, error) {
+	var out apitypes.SavedServer
 	err := c.doJSON(ctx, http.MethodPut, "/servers", server, &out)
 	return out, err
 }

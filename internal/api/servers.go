@@ -78,7 +78,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireServer(saved))
+		respond(w, 200, wireSavedServer(saved))
 	})
 	mux.HandleFunc("PATCH /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.PatchServerRequest
@@ -91,7 +91,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireServer(saved))
+		respond(w, 200, wireSavedServer(saved))
 	})
 	mux.HandleFunc("GET /api/servers/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
@@ -193,7 +193,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, apitypes.ImportOpenAPIResult{Imported: result.Imported, Endpoint: result.Endpoint})
+		respond(w, 200, apitypes.ImportOpenAPIResult{Imported: result.Imported, Endpoint: result.Endpoint, ClearedCredentials: result.ClearedCredentials, OAuthCleared: result.OAuthCleared})
 	})
 	mux.HandleFunc("PUT /api/tools", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.Tool

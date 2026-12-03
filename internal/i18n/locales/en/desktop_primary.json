@@ -464,5 +464,8 @@
   "theme.copied": "Copied to clipboard",
   "theme.expand_raw": "Show full raw description",
   "theme.no_description": "No description",
-  "theme.parameters": "Parameters"
+  "theme.parameters": "Parameters",
+  "services.conn.target_change_title": "Saving clears this service's saved credentials",
+  "services.conn.target_change_body": "The upstream target (address, or command, arguments and working directory) changes. MCP Gateway clears the saved credentials and OAuth session for this service so they are never sent to the new target. Enter them again after saving.",
+  "services.toast.credentials_cleared": "%s. Credentials cleared because the target changed: %s"
 }

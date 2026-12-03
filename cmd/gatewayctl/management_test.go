@@ -19,6 +19,9 @@ type exchange struct {
 }
 
 func get(path, reply string) exchange { return exchange{method: "GET", path: path, reply: reply} }
+func missingServer(id string) exchange {
+	return exchange{method: "GET", path: "/servers/" + id, reply: `{"error":"not found","code":"server_not_found"}`, status: 404}
+}
 func send(method, path, body, reply string) exchange {
 	return exchange{method: method, path: path, body: body, reply: reply}
 }
@@ -174,8 +177,8 @@ func TestRegistryAndModelWrites(t *testing.T) {
 		cmd, input string
 		steps      []exchange
 	}{
-		{"server add --id s --kind mcp --transport stdio --command echo --args one,two", "", []exchange{send("PUT", "/servers", `{"id":"s","name":"s","kind":"mcp","description":"","endpoint":"","transport":"stdio","enabled":true,"command":"echo","args":["one","two"]}`, "{}")}},
-		{"server save -f -", `{"id":"s","enabled":false}`, []exchange{send("PUT", "/servers", `{"id":"s","name":"","kind":"","endpoint":"","description":"","enabled":false}`, "{}")}},
+		{"server add --id s --kind mcp --transport stdio --command echo --args one,two", "", []exchange{missingServer("s"), send("PUT", "/servers", `{"id":"s","name":"s","kind":"mcp","description":"","endpoint":"","transport":"stdio","enabled":true,"command":"echo","args":["one","two"]}`, "{}")}},
+		{"server save -f -", `{"id":"s","enabled":false}`, []exchange{missingServer("s"), send("PUT", "/servers", `{"id":"s","name":"","kind":"","endpoint":"","description":"","enabled":false}`, "{}")}},
 		{"server patch s -f -", `{"env":{}}`, []exchange{send("PATCH", "/servers/s", `{"env":{}}`, "{}")}},
 		{"server enable s", "", []exchange{send("PATCH", "/servers/s", `{"enabled":true}`, "{}")}},
 		{"server rm s", "", []exchange{send("DELETE", "/servers/s", "", "{}")}},
@@ -224,5 +227,43 @@ func TestConfigurationRejectsLiteralCredentials(t *testing.T) {
 		if err == nil || strings.Contains(out+prompt+err.Error(), "secret-input") {
 			t.Fatalf("unexpected result: %s %s %v", out, prompt, err)
 		}
+	}
+}
+
+// A save that moves the upstream target warns on stderr before the write and
+// names the cleared credentials after it; stdout stays the server JSON and no
+// credential value is ever printed.
+func TestTargetChangeWarnsOnStderr(t *testing.T) {
+	const current = `{"id":"s","name":"S","kind":"http","endpoint":"https://old.example.com","enabled":true,"headers":{"Authorization":"Bearer ${TOKEN}"}}`
+	for _, tc := range []struct {
+		cmd, input string
+		steps      []exchange
+		warn       bool
+	}{
+		{"server patch s --endpoint https://new.example.com", "", []exchange{get("/servers/s", current),
+			send("PATCH", "/servers/s", `{"endpoint":"https://new.example.com"}`, `{"id":"s","endpoint":"https://new.example.com","cleared_credentials":["TOKEN"]}`)}, true},
+		{"server patch s -f -", `{"endpoint":"https://new.example.com","credentials":{"TOKEN":"test-only-secret"}}`, []exchange{get("/servers/s", current),
+			send("PATCH", "/servers/s", `{"endpoint":"https://new.example.com","credentials":{"TOKEN":"test-only-secret"}}`, `{"id":"s","endpoint":"https://new.example.com"}`)}, true},
+		{"server patch s --endpoint https://old.example.com", "", []exchange{get("/servers/s", current),
+			send("PATCH", "/servers/s", `{"endpoint":"https://old.example.com"}`, `{"id":"s"}`)}, false},
+		{"server save -f -", `{"id":"s","name":"S","kind":"http","transport":"http","endpoint":"https://old.example.com","enabled":true}`, []exchange{get("/servers/s", current),
+			send("PUT", "/servers", "", `{"id":"s","cleared_credentials":["TOKEN"],"oauth_cleared":true}`)}, true},
+	} {
+		t.Run(tc.cmd, func(t *testing.T) {
+			out, stderr, err := runHTTP(t, t.Context(), strings.Fields(tc.cmd), tc.input, tc.steps...)
+			if err != nil || !json.Valid([]byte(out)) || strings.Contains(out+stderr, "test-only") {
+				t.Fatalf("out=%s stderr=%s err=%v", out, stderr, err)
+			}
+			if strings.Contains(stderr, "warning: this changes the upstream target") != tc.warn || strings.Contains(out, "warning") {
+				t.Fatalf("warning on stderr=%v, want %v: %s", !tc.warn, tc.warn, stderr)
+			}
+			if strings.Contains(tc.steps[len(tc.steps)-1].reply, "cleared_credentials") && !strings.Contains(stderr, "cleared saved credentials of s: TOKEN") {
+				t.Fatalf("cleared names not reported: %s", stderr)
+			}
+		})
+	}
+	// Credentials are never accepted as flags.
+	if _, _, err := runHTTP(t, t.Context(), []string{"server", "patch", "s", "--credentials", "TOKEN=test-only-secret"}, ""); err == nil || strings.Contains(err.Error(), "test-only") {
+		t.Fatalf("credential flag accepted: %v", err)
 	}
 }

@@ -52,8 +52,8 @@ var apiRoutes = []route{
 
 	{Method: "GET", Path: "/api/servers", Summary: "List registered tool sources", Responses: ok(apitypes.ServerList{})},
 	{Method: "GET", Path: "/api/servers/{id}", Summary: "One registered tool source", Responses: ok(apitypes.Server{})},
-	{Method: "PUT", Path: "/api/servers", Summary: "Create or replace a tool source", Request: apitypes.Server{}, Responses: ok(apitypes.Server{})},
-	{Method: "PATCH", Path: "/api/servers/{id}", Summary: "Update the given fields of a tool source; omitted fields and their saved credentials are kept", Request: apitypes.PatchServerRequest{}, Responses: ok(apitypes.Server{})},
+	{Method: "PUT", Path: "/api/servers", Summary: "Create or replace a tool source; changing its upstream target clears saved credentials not supplied again", Request: apitypes.Server{}, Responses: ok(apitypes.SavedServer{})},
+	{Method: "PATCH", Path: "/api/servers/{id}", Summary: "Update the given fields of a tool source; changing its upstream target clears its saved credentials and OAuth session", Request: apitypes.PatchServerRequest{}, Responses: ok(apitypes.SavedServer{})},
 	{Method: "POST", Path: "/api/servers/openapi", Summary: "Register an HTTP source and the tools generated from its OpenAPI document", Request: apitypes.ImportOpenAPIRequest{}, Responses: ok(apitypes.ImportOpenAPIResult{})},
 	{Method: "GET", Path: "/api/servers/{id}/credentials", Summary: "Read credential availability without secret values", Responses: ok(apitypes.ServerCredentials{})},
 	{Method: "PUT", Path: "/api/servers/{id}/credentials", Summary: "Save or clear service credentials", Request: apitypes.SaveCredentialsRequest{}, Responses: ok(apitypes.Saved{})},

@@ -31,7 +31,7 @@ type GatewayAPI interface {
 
 	ListServers(ctx context.Context) ([]apitypes.Server, error)
 	GetServer(ctx context.Context, id string) (apitypes.Server, error)
-	PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.Server, error)
+	PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.SavedServer, error)
 	ListTools(ctx context.Context, filter apitypes.ToolFilter) ([]apitypes.Tool, error)
 	PatchTool(ctx context.Context, id string, patch apitypes.PatchToolRequest) (apitypes.Tool, error)
 	Skills(ctx context.Context) ([]apitypes.Skill, error)
@@ -126,8 +126,8 @@ func (b bounded) ListServers(ctx context.Context) ([]apitypes.Server, error) {
 func (b bounded) GetServer(ctx context.Context, id string) (apitypes.Server, error) {
 	return call(b, ctx, readTimeout, func(ctx context.Context) (apitypes.Server, error) { return b.c.GetServer(ctx, id) })
 }
-func (b bounded) PatchServer(ctx context.Context, id string, p apitypes.PatchServerRequest) (apitypes.Server, error) {
-	return call(b, ctx, writeTimeout, func(ctx context.Context) (apitypes.Server, error) { return b.c.PatchServer(ctx, id, p) })
+func (b bounded) PatchServer(ctx context.Context, id string, p apitypes.PatchServerRequest) (apitypes.SavedServer, error) {
+	return call(b, ctx, writeTimeout, func(ctx context.Context) (apitypes.SavedServer, error) { return b.c.PatchServer(ctx, id, p) })
 }
 func (b bounded) ListTools(ctx context.Context, f apitypes.ToolFilter) ([]apitypes.Tool, error) {
 	return call(b, ctx, readTimeout, func(ctx context.Context) ([]apitypes.Tool, error) { return b.c.ListTools(ctx, f) })

@@ -71,9 +71,10 @@ func (c *Client) ListModelProfiles(ctx context.Context) (apitypes.ModelProfileLi
 }
 
 // PatchServer calls PATCH /api/servers/{id}: only the fields set in patch
-// change. Leaving Headers and Env nil keeps them and every saved credential.
-func (c *Client) PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.Server, error) {
-	var out apitypes.Server
+// change. A patch that changes the upstream target clears the saved
+// credentials it does not supply in patch.Credentials; the result names them.
+func (c *Client) PatchServer(ctx context.Context, id string, patch apitypes.PatchServerRequest) (apitypes.SavedServer, error) {
+	var out apitypes.SavedServer
 	err := c.doJSON(ctx, http.MethodPatch, "/servers/"+pathSegment(id), patch, &out)
 	return out, err
 }

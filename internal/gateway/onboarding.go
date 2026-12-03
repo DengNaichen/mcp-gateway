@@ -186,10 +186,11 @@ func (e *SetupSourceError) Unwrap() error { return e.Err }
 // save is a *SetupSourceError with Saved set; a failure before it left the
 // registry unchanged.
 func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check ConnectionCheck, retErr error) {
-	s, err := g.SaveServerDefinition(s)
+	saved, err := g.SaveServerDefinition(s)
 	if err != nil {
 		return check, err
 	}
+	s = saved.Server
 	defer func() {
 		if retErr != nil {
 			retErr = &SetupSourceError{Saved: true, Err: retErr}

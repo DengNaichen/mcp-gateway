@@ -141,7 +141,7 @@ func (u *Page) submitAddCLIService(st *ServicesPageState) {
 				_ = u.RefreshSync()
 				return u.handleAddServiceError(st, err)
 			}
-			check, probeErr := u.Client.TestSource(ctx, saved)
+			check, probeErr := u.Client.TestSource(ctx, saved.Server)
 			switch {
 			case probeErr != nil && apiclient.IsUnauthorized(probeErr):
 				u.UpdateUI(func() { st.Add.busy = false })

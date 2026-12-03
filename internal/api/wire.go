@@ -54,7 +54,10 @@ func mapValues[K comparable, A, B any](in map[K]A, f func(A) B) map[K]B {
 
 // --- registry ---
 
-func wireServer(s registry.Server) apitypes.Server   { return apitypes.Server(s) }
+func wireServer(s registry.Server) apitypes.Server { return apitypes.Server(s) }
+func wireSavedServer(s gateway.SavedServer) apitypes.SavedServer {
+	return apitypes.SavedServer{Server: wireServer(s.Server), ClearedCredentials: s.ClearedCredentials, OAuthCleared: s.OAuthCleared}
+}
 func domainServer(s apitypes.Server) registry.Server { return registry.Server(s) }
 func wireParam(p registry.HTTPParameter) apitypes.HTTPParameter {
 	return apitypes.HTTPParameter(p)

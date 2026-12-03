@@ -113,43 +113,19 @@ func approvalHash(req InvokeRequest, ev scope.EventScope, t registry.Tool, s reg
 			anchor = ev.Root
 		}
 	}
-	parts := []string{ev.Agent, ev.RepoID, anchor, s.Kind, t.ServerID, t.ID, fmt.Sprintf("%x", sha256.Sum256(schema)), args}
-	switch s.Kind {
-	case "cli":
-		parts = append(parts, s.CommandSHA256)
-	case "http":
+	parts := []string{ev.Agent, ev.RepoID, anchor, s.Kind, t.ServerID, t.ID, fmt.Sprintf("%x", sha256.Sum256(schema)), args, targetFingerprint(s)}
+	if s.Kind == "http" {
+		// The request an HTTP tool builds against that target.
 		def, err := json.Marshal(struct {
-			Endpoint string                `json:"endpoint"`
-			Method   string                `json:"method,omitempty"`
-			Path     string                `json:"path,omitempty"`
-			Adapter  string                `json:"adapter,omitempty"`
-			HTTP     *registry.HTTPMapping `json:"http,omitempty"`
+			Method  string                `json:"method,omitempty"`
+			Path    string                `json:"path,omitempty"`
+			Adapter string                `json:"adapter,omitempty"`
+			HTTP    *registry.HTTPMapping `json:"http,omitempty"`
 		}{
-			Endpoint: s.Endpoint,
-			Method:   t.Method,
-			Path:     t.Path,
-			Adapter:  t.Adapter,
-			HTTP:     t.HTTP,
-		})
-		if err != nil {
-			return "", err
-		}
-		parts = append(parts, fmt.Sprintf("%x", sha256.Sum256(def)))
-	case "mcp":
-		// The upstream an MCP call reaches: its endpoint, or the local process
-		// a stdio source starts. Repointing the source voids its approvals.
-		def, err := json.Marshal(struct {
-			Endpoint  string   `json:"endpoint"`
-			Transport string   `json:"transport,omitempty"`
-			Command   string   `json:"command,omitempty"`
-			Args      []string `json:"args,omitempty"`
-			WorkDir   string   `json:"work_dir,omitempty"`
-		}{
-			Endpoint:  s.Endpoint,
-			Transport: s.Transport,
-			Command:   s.Command,
-			Args:      s.Args,
-			WorkDir:   s.WorkDir,
+			Method:  t.Method,
+			Path:    t.Path,
+			Adapter: t.Adapter,
+			HTTP:    t.HTTP,
 		})
 		if err != nil {
 			return "", err

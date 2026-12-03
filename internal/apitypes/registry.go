@@ -40,12 +40,26 @@ type Tool struct {
 	OutputSchema map[string]any `json:"output_schema,omitempty"`
 }
 
+// SavedServer is returned by PUT /api/servers and PATCH /api/servers/{id}.
+//
+// A save that changes the upstream target (HTTP or remote MCP endpoint; stdio
+// command, args or work_dir; CLI command pin) clears every saved credential of
+// the server that the request did not supply again, and its OAuth session.
+// ClearedCredentials lists the cleared names, never values; the server then
+// reports them as missing.
+type SavedServer struct {
+	Server
+	ClearedCredentials []string `json:"cleared_credentials,omitempty"`
+	OAuthCleared       bool     `json:"oauth_cleared,omitempty"`
+}
+
 // PatchServerRequest is sent to PATCH /api/servers/{id}. A field that is
 // omitted or null keeps its current value; a field that is present replaces
 // it, so an empty map or list clears it. Unknown fields are rejected.
 //
-// Saved credentials are pruned only when Headers or Env is present and no
-// longer references them. Omitting both keeps every saved credential.
+// Saved credentials are pruned when Headers or Env is present and no longer
+// references them, and cleared when the patch changes the upstream target
+// (see SavedServer). Otherwise every saved credential is kept.
 type PatchServerRequest struct {
 	Name          *string            `json:"name,omitempty"`
 	Description   *string            `json:"description,omitempty"`
@@ -62,6 +76,11 @@ type PatchServerRequest struct {
 	WorkDir       *string            `json:"work_dir,omitempty"`
 	RedactFields  *[]string          `json:"redact_fields,omitempty"`
 	RedactEmails  *bool              `json:"redact_emails,omitempty"`
+	// Credentials is write-only: values for references of the patched
+	// definition, saved atomically with it and never returned. An empty
+	// value removes that credential. A credential supplied here survives a
+	// target change in the same patch.
+	Credentials *map[string]string `json:"credentials,omitempty"`
 }
 
 // PatchToolRequest is sent to PATCH /api/tools/{id}. A field that is omitted
@@ -186,9 +205,13 @@ type ImportOpenAPIRequest struct {
 }
 
 // ImportOpenAPIResult is returned by POST /api/servers/openapi.
+// Re-importing over an existing server with a different endpoint clears its
+// saved credentials like any other target change (see SavedServer).
 type ImportOpenAPIResult struct {
-	Endpoint string `json:"endpoint"`
-	Imported int    `json:"imported"`
+	Endpoint           string   `json:"endpoint"`
+	Imported           int      `json:"imported"`
+	ClearedCredentials []string `json:"cleared_credentials,omitempty"`
+	OAuthCleared       bool     `json:"oauth_cleared,omitempty"`
 }
 
 // SaveCredentialsRequest updates secrets for existing environment references.

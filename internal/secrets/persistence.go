@@ -69,20 +69,28 @@ func (s *Store) UpdateKeys(plan func(keys []string) (map[string]string, error), 
 			next[k] = v
 		}
 	}
-	if len(changes) > 0 {
+	// A failed rollback left the backend ahead of the published snapshot;
+	// persist even an empty change so the next write repairs it.
+	write := len(changes) > 0 || s.dirty
+	if write {
 		if err := s.persist(next); err != nil {
 			return err
 		}
 	}
 	if commit != nil {
 		if err := commit(); err != nil {
-			if len(changes) > 0 {
+			if write {
 				if rollbackErr := s.persist(s.values); rollbackErr != nil {
+					s.dirty = true
 					return errors.Join(err, fmt.Errorf("恢复凭据失败: %w", rollbackErr))
 				}
+				s.dirty = false
 			}
 			return err
 		}
+	}
+	if write {
+		s.dirty = false
 	}
 	s.values = next
 	return nil

@@ -29,6 +29,21 @@
 - 其他服务优先读取网关启动环境的同名变量，未设置时再读取按服务保存的凭据（macOS 桌面端默认存入系统钥匙串）。
 - 以 `GATEWAY_` 开头的环境变量禁止从网关进程环境展开，防止上游配置误读网关自身变量。
 
+### 修改上游目标会清除已保存凭据
+
+已保存的凭据只发往保存时的上游目标。通过 `PUT /api/servers`、`PATCH /api/servers/{id}`、桌面端连接配置或重新导入 OpenAPI 改变以下任一目标字段时，网关会在同一次凭据写入中清除该服务的全部已保存凭据与 OAuth 会话，服务随即显示凭据缺失：
+
+| 服务类型 | 目标字段 |
+| --- | --- |
+| HTTP、远程 MCP | `kind`、`transport`（按原样比较，`""` 与 `"http"` 视为不同）、`endpoint` |
+| stdio MCP | `kind`、`transport`、`command`（解析为绝对路径后比较）、`args`、`work_dir` |
+| 受控 CLI | `kind`、`command`、`command_sha256` |
+
+- 名称、描述、启停、`headers`/`env` 中的引用、`redact_*`，以及当前传输方式用不到的字段（例如 HTTP 服务上的 `command`）都不属于目标，修改它们不会清除凭据。
+- `PATCH /api/servers/{id}` 可在只写字段 `credentials` 中为新目标同时提供凭据值，这些键会保留新值，其余键照常清除。响应中的 `cleared_credentials` 只列出被清除的键名，`oauth_cleared` 表示 OAuth 会话已撤销；活动记录中也会写入一条 `kind: "config"`、`status: "credentials_cleared"` 的事件。
+- 桌面端在保存前提示目标变更会清除凭据；`gatewayctl server save/add/patch/import-openapi` 在写入前把同样的提示输出到 stderr，写入后列出被清除的键名。`gatewayctl` 不接受命令行参数形式的凭据值，`server patch` 的 `credentials` 只能经 `-f <文件>` 或 `-f -`（标准输入）提供。
+- 修改目标后请用 `gatewayctl server cred set <id> <NAME> --from-env <NAME>` 或桌面端「服务凭据」重新填写。
+
 ## 2. 通过 MCP 市场一键安装
 
 桌面端「服务 → 市场」标签页通过 `GET /api/market` 检索服务、通过 `POST /api/market/install` 安装服务。
@@ -227,3 +242,9 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 ### 升级本机 `gh` 后的校验更新
 
 每次执行前，网关都会比对 `gh` 二进制路径与已保存的 `command_sha256`。如果本机升级或替换了 `gh`，调用会立刻被拦截并返回 `cli_binary_changed`。确认新二进制来源可信后，计算其 SHA-256 并在更新服务定义（`PUT /api/servers` 或 `PATCH /api/servers/gh`）时显式提交新的 `command_sha256`，即可恢复执行。
+
+新的 `command_sha256` 或 `command` 属于上游目标变更（见[修改上游目标会清除已保存凭据](#修改上游目标会清除已保存凭据)），网关会同时清除已保存的 `GH_TOKEN`。更新后重新写入：
+
+```sh
+gatewayctl server cred set gh GH_TOKEN --from-env GH_TOKEN
+```
