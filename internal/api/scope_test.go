@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/maintenance"
@@ -756,4 +757,57 @@ func toolCallErr(res *mcp.CallToolResult, err error) error {
 		return errors.New(strings.Join(text, "\n"))
 	}
 	return nil
+}
+
+func TestRESTExecutionEndpointsRejectSimScope(t *testing.T) {
+	f := newActorFixtureWithOptions(t, false, gateway.Options{})
+	if err := f.svcs.Scope.SetScopeMode(true); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+	}{
+		{
+			name: "invoke empty sim_scope",
+			path: "/api/invoke",
+			body: `{"tool_id":"ci.status","arguments":{},"sim_scope":{"repo_key":""}}`,
+		},
+		{
+			name: "invoke wildcard sim_scope",
+			path: "/api/invoke",
+			body: `{"tool_id":"ci.status","arguments":{},"sim_scope":{"repo_key":"*"}}`,
+		},
+		{
+			name: "cli exec empty sim_scope",
+			path: "/api/cli/exec",
+			body: `{"service_id":"gh","argv":["pr","list"],"sim_scope":{"repo_key":""}}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := f.call(t, http.MethodPost, tc.path, "", tc.body)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("%s status=%d body=%s, want 403", tc.path, rec.Code, rec.Body.String())
+			}
+			var apiErr apitypes.Error
+			if err := json.Unmarshal(rec.Body.Bytes(), &apiErr); err != nil {
+				t.Fatalf("decode error body %s: %v", rec.Body.String(), err)
+			}
+			if apiErr.Code != "scope_invalid" {
+				t.Fatalf("%s error code=%q, want scope_invalid (body=%s)", tc.path, apiErr.Code, rec.Body.String())
+			}
+		})
+	}
+
+	// Read-only discovery/catalog endpoints still allow sim_scope for Playground simulation.
+	discRec := f.call(t, http.MethodPost, "/api/discover", "", `{"intent":"status","sim_scope":{"repo_key":""}}`)
+	if discRec.Code != http.StatusOK {
+		t.Fatalf("POST /api/discover with sim_scope status=%d body=%s, want 200", discRec.Code, discRec.Body.String())
+	}
+	catRec := f.call(t, http.MethodGet, "/api/catalog?sim_scope=", "", "")
+	if catRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/catalog?sim_scope= status=%d body=%s, want 200", catRec.Code, catRec.Body.String())
+	}
 }

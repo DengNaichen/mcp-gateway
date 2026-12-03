@@ -18,7 +18,7 @@ MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI �
 - **请求完整性绑定**。签发方采集会话 `cwd`、渠道身份（`channel`）、操作名（`op`）、可选宿主追踪 ID（`sid`、`turn`、`call_id`，每项上限 256 字节）以及剥离保留字段 `_gw_ctx*` 后的规范化参数哈希（`args_hash`）。MCP 入口经 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）传递并由服务端剥离；REST 入口经 `X-Gateway-Scope` 请求头传递。
 - **JTI 防重放与满载 fail-closed**。[`jtiCache`](../../internal/scope/verify.go) 跟踪有效窗口内的已消费 `jti`，上限为 `65536` 条。达到阈值或每 256 次消费时先清理已过期条目；若未过期条目仍达上限，缓存采取 fail-closed 拒绝新凭证，绝不提前淘汰未过期的 `jti`。
 - **服务端独立锚点解析**。网关不信任客户端上报的仓库 ID 或远端 URL，而是根据验签后的 `cwd` 调用 `workspace.Identify` 独立重算锚点：Git 仓库严格按本地 `common_dir` 匹配已绑定仓库，非 Git 目录按最长路径前缀匹配 `root_paths`。**未绑定的 Git 仓库绝不回退继承父级非 Git 目录的 `root_paths`**；`remote_hint` 仅作观测记录，永不作为授权依据。
-- **Hook fail-open vs 服务端 fail-closed**。Hook 在内部异常或缺少 `scope.key` 时 fail-open 返回空操作，避免阻塞宿主编辑器；当服务端 `scope_state.enforce=true` 时严格执行 fail-closed：缺少凭证返回 `403 scope_required`，多根工作区歧义返回 `403 ambiguous_workspace`，渠道不匹配、超时、`args_hash` 不符或 `jti` 重放返回 `403 scope_invalid`。管理员在 REST 调试路径可显式传入 `sim_scope` 模拟作用域，但非管理员传入会返回 `403 scope_invalid`。
+- **Hook fail-open vs 服务端 fail-closed**。Hook 在内部异常或缺少 `scope.key` 时 fail-open 返回空操作，避免阻塞宿主编辑器；当服务端 `scope_state.enforce=true` 时严格执行 fail-closed：缺少凭证返回 `403 scope_required`，多根工作区歧义返回 `403 ambiguous_workspace`，渠道不匹配、超时、`args_hash` 不符或 `jti` 重放返回 `403 scope_invalid`。只读调试路由（`/api/discover`、`/api/catalog`、`/api/catalog/services`、`/api/tools/{id}/schema`）允许显式传入 `sim_scope` 模拟作用域；真实工具执行路由（`/api/invoke`、`/api/cli/exec`）一律禁止传入 `sim_scope`（返回 `403 scope_invalid`），防止本机调用方绕过签名工作区作用域。
 
 ## 3. 策略、审批与声明式 Skill 信任边界
 

@@ -83,8 +83,8 @@ REST 调用通过 HTTP 请求头 `X-Gateway-Scope` 传递凭证。`gatewayctl` �
 
 在不切换真实工作目录的前提下，可以在控制台或 API 预览任意仓库的可见工具和权限效果：
 
-- 桌面端「路由沙盒」可直接选择任意已绑定仓库、未绑定新仓库（`*`）或完整视角。
-- POST 执行路由（`/api/discover`、`/api/invoke`、`/api/cli/exec`）在 JSON 请求体中传 `"sim_scope": {"repo_key": "<仓库ID或*>"}`；`repo_key` 为空字符串时表示管理员完整视角。
+- 桌面端「路由沙盒」可直接选择任意已绑定仓库、未绑定新仓库（`*`）或完整视角进行路由发现与 Schema 预览。
+- `POST /api/discover` 在 JSON 请求体中传 `"sim_scope": {"repo_key": "<仓库ID或*>"}`；`repo_key` 为空字符串时表示完整视角。工具执行路由（`/api/invoke`、`/api/cli/exec`）禁止传入 `sim_scope`，开启仓库隔离拦截时必须携带已签名的 `X-Gateway-Scope` 凭证。
 - GET 读取路由（`/api/catalog`、`/api/catalog/services`、`/api/tools/{id}/schema`）通过查询参数 `sim_scope=<仓库ID或*>` 指定（`sim_scope=` 空值同样表示完整视角）。
 - 命令行可用 `gatewayctl policy eval` 预演单次判定，不执行上游工具，也不写审计日志：
 

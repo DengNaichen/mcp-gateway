@@ -176,6 +176,9 @@ type RESTRequest struct {
 }
 
 func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string, rawBody []byte, sim *SimScope) (context.Context, error) {
+	if sim != nil && isExecutionOp(op) {
+		return ctx, scopeProblem(ErrForbidden, "scope_invalid", "调用接口禁止使用 sim_scope，请使用已签名的 X-Gateway-Scope 凭证")
+	}
 	isAdmin := g.adminCaller(ctx)
 	if sim != nil && !isAdmin {
 		return ctx, scopeProblem(ErrForbidden, "scope_invalid", "非管理员身份禁止传入 sim_scope")
@@ -250,6 +253,9 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 	}
 
 	if g.IsEnforced() {
+		if isExecutionOp(op) {
+			return ctx, scopeProblem(ErrForbidden, "scope_required", "已启用仓库隔离拦截，请提供有效的 X-Gateway-Scope 凭证")
+		}
 		return ctx, scopeProblem(ErrForbidden, "scope_required", "已启用仓库隔离拦截，请提供有效的 X-Gateway-Scope 凭证，管理员也可显式指定 sim_scope")
 	}
 	agent := strings.ToLower(strings.TrimSpace(r.Agent))
@@ -269,6 +275,10 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 			Status: "bypass", Agent: agent,
 		},
 	}), nil
+}
+
+func isExecutionOp(op string) bool {
+	return op == "invoke_tool" || op == "cli_exec"
 }
 
 func restAllowedOps(op string) []string {
