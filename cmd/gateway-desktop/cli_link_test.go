@@ -97,11 +97,11 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 	t.Setenv("PATH", localBin+":/bin:/usr/bin")
 	i18n.WithLang(i18n.LangEN, func() {
 		u := NewDesktopUI(nil)
-		st := u.settingsState()
+		st := u.clientsState()
 		st.loginPath = "/usr/bin:" + localBin + "-other"
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer u.enterHeadlessFrame()()
-			u.renderCLISettings(c, st)
+			u.renderClientCLI(c, st)
 		}, 900, 300)
 		checkHint := func(want bool) {
 			t.Helper()

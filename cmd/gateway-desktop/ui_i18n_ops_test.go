@@ -116,7 +116,6 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
 		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.renderTraces }},
 		{name: "playground", title: "Routing sandbox", build: func(u *DesktopUI) func(*ui.Context) { return u.renderPlayground }},
-		{name: "settings", title: "Access & routing", build: func(u *DesktopUI) func(*ui.Context) { return u.renderSettings }},
 	}
 	for _, view := range views {
 		t.Run(view.name, func(t *testing.T) {
@@ -159,7 +158,6 @@ func TestDesktopOpsEnglishSamples(t *testing.T) {
 			{"approval.block-self", "Self-approval blocked: another admin must decide"},
 			{"approval.strip-title", "1 pending approvals"},
 			{"ops.repos-title", "Repository bindings"},
-			{"ops.settings-title", "Access & routing"},
 			{"ops.playground", "Routing sandbox"},
 			{"ops.plugins-installed-count", "1 / 2 official plugins installed"},
 			{"ops.more-actions-for", "More actions for Claude Code"},

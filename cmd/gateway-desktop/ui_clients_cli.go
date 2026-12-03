@@ -25,7 +25,7 @@ func cliLinked(src, dir string) bool {
 	return filepath.Clean(target) == src
 }
 
-func (u *DesktopUI) renderCLISettings(c *ui.Context, st *settingsState) {
+func (u *DesktopUI) renderClientCLI(c *ui.Context, st *clientsPageState) {
 	if runtime.GOOS == "windows" {
 		return
 	}
