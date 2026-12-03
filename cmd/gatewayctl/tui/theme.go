@@ -14,21 +14,21 @@ import (
 // (setSailPalette). Light and dark values resolve through the program's own
 // renderer, never the global lipgloss renderer.
 var (
-	sailInkStrong     = lipgloss.AdaptiveColor{Light: "#111827", Dark: "#f4f4f5"}
-	sailInkBody       = lipgloss.AdaptiveColor{Light: "#374151", Dark: "#d4d4d8"}
-	sailInkMuted      = lipgloss.AdaptiveColor{Light: "#6b7280", Dark: "#a1a1aa"}
-	sailInkFaint      = lipgloss.AdaptiveColor{Light: "#9ca3af", Dark: "#71717a"}
-	sailDivider       = lipgloss.AdaptiveColor{Light: "#cbd5e1", Dark: "#3a3a42"}
-	sailBorderStrong  = lipgloss.AdaptiveColor{Light: "#cbd5e1", Dark: "#43434c"}
-	sailAccent        = lipgloss.AdaptiveColor{Light: "#635bff", Dark: "#7a73ff"}
-	sailAccentSoft    = lipgloss.AdaptiveColor{Light: "#eceafe", Dark: "#272546"}
+	sailInkStrong     = lipgloss.AdaptiveColor{Light: "#0d253d", Dark: "#f4f4f5"}
+	sailInkBody       = lipgloss.AdaptiveColor{Light: "#273951", Dark: "#d4d4d8"}
+	sailInkMuted      = lipgloss.AdaptiveColor{Light: "#64748d", Dark: "#a1a1aa"}
+	sailInkFaint      = lipgloss.AdaptiveColor{Light: "#8d9bae", Dark: "#71717a"}
+	sailDivider       = lipgloss.AdaptiveColor{Light: "#a8c3de", Dark: "#3a3a42"}
+	sailBorderStrong  = lipgloss.AdaptiveColor{Light: "#a8c3de", Dark: "#43434c"}
+	sailAccent        = lipgloss.AdaptiveColor{Light: "#533afd", Dark: "#7b68ff"}
+	sailAccentSoft    = lipgloss.AdaptiveColor{Light: "#eeecff", Dark: "#251f4d"}
 	sailSuccessInk    = lipgloss.AdaptiveColor{Light: "#15803d", Dark: "#4ade80"}
 	sailSuccessBorder = lipgloss.AdaptiveColor{Light: "#16a34a", Dark: "#22c55e"}
 	sailWarningInk    = lipgloss.AdaptiveColor{Light: "#b45309", Dark: "#fbbf24"}
 	sailWarningBg     = lipgloss.AdaptiveColor{Light: "#fef3c7", Dark: "#2c2211"}
 	sailDangerInk     = lipgloss.AdaptiveColor{Light: "#b91c1c", Dark: "#f87171"}
 	sailDangerBg      = lipgloss.AdaptiveColor{Light: "#fee2e2", Dark: "#2e161a"}
-	sailCodeBg        = lipgloss.AdaptiveColor{Light: "#f7f9fc", Dark: "#111114"}
+	sailCodeBg        = lipgloss.AdaptiveColor{Light: "#f6f9fc", Dark: "#111114"}
 )
 
 // Theme holds the styles of one program. The canvas background is never

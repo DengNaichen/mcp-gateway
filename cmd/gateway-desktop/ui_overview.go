@@ -229,7 +229,7 @@ func (u *DesktopUI) renderOverviewSetupBanner(
 					Cursor(ui.CursorPointer).
 					Label(i18n.T("overview.banner.dismiss"))
 				if dismissBtn.Hovered() {
-					dismissBtn.Background(ui.RGBA(180, 83, 9, 0.1))
+					dismissBtn.Background(SailWarningHover)
 				}
 				dismissBtn.Children(func() {
 					ui.Icon(c, ovIconClose).Size(13, 13).TextColor(SailWarningInk)
