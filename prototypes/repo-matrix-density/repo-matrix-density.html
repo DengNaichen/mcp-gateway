@@ -1,0 +1,2249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仓库绑定 · 密度、增删与排序交互原型 · MCP Gateway</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f4f6f9;
+    --window: #ffffff;
+    --sidebar: #f8fafc;
+    --surface: #ffffff;
+    --subtle: #f7f9fc;
+    --muted: #eef2f6;
+    --hover: #f3f6fa;
+    --ink-strong: #111827;
+    --ink-body: #374151;
+    --ink-muted: #6b7280;
+    --ink-faint: #9ca3af;
+    --divider: #edf1f6;
+    --border: #e5e9f0;
+    --border-strong: #cbd5e1;
+    --accent: #635bff;
+    --accent-hover: #5248f5;
+    --accent-soft: #f5f6ff;
+    --accent-border: #d5d2ff;
+    --warn-bg: #fef3c7;
+    --warn-border: #fde68a;
+    --warn-ink: #b45309;
+    --danger-bg: #fee2e2;
+    --danger-border: #fecaca;
+    --danger-ink: #b91c1c;
+    --success-ink: #15803d;
+    --shadow-win: 0 18px 50px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-pop: 0 10px 30px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.08);
+    --sticky-shadow-r: 6px 0 10px -6px rgba(15, 23, 42, 0.12);
+    --sticky-shadow-l: -6px 0 10px -6px rgba(15, 23, 42, 0.12);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #111114;
+    --window: #1a1a1e;
+    --sidebar: #16161a;
+    --surface: #232327;
+    --subtle: #1c1c20;
+    --muted: #303037;
+    --hover: #2c2c33;
+    --ink-strong: #f4f4f5;
+    --ink-body: #d4d4d8;
+    --ink-muted: #a1a1aa;
+    --ink-faint: #71717a;
+    --divider: #2b2b31;
+    --border: #303036;
+    --border-strong: #43434c;
+    --accent: #7a73ff;
+    --accent-hover: #8f89ff;
+    --accent-soft: #272546;
+    --accent-border: #454185;
+    --warn-bg: #2c2211;
+    --warn-border: #564019;
+    --warn-ink: #fbbf24;
+    --danger-bg: #2e161a;
+    --danger-border: #5c252c;
+    --danger-ink: #f87171;
+    --success-ink: #4ade80;
+    --shadow-win: 0 22px 60px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.32);
+    --sticky-shadow-r: 6px 0 12px -4px rgba(0, 0, 0, 0.42);
+    --sticky-shadow-l: -6px 0 12px -4px rgba(0, 0, 0, 0.42);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink-body);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input { font: inherit; color: var(--ink-strong); }
+
+  .shell {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 22px 24px 56px;
+    transition: max-width 0.2s ease;
+  }
+  .shell.narrow { max-width: 960px; }
+
+  /* Prototype bar */
+  .proto-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .proto-title h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    color: var(--ink-strong);
+    letter-spacing: -0.02em;
+  }
+  .proto-title p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .proto-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-sm);
+  }
+  .seg button {
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .seg button:hover { color: var(--ink-strong); }
+  .seg button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .chip-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--ink-body);
+    box-shadow: var(--shadow-sm);
+    white-space: nowrap;
+  }
+  .chip-toggle:hover { background: var(--hover); }
+  .chip-toggle[aria-pressed="true"] {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Summary banner */
+  .summary-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 9px 14px;
+    margin-bottom: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .summary-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .summary-strip strong { color: var(--ink-strong); font-weight: 600; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill.good { background: rgba(21, 128, 61, 0.12); color: var(--success-ink); }
+  .pill.alt { background: var(--accent-soft); color: var(--accent); }
+  .pill.warn { background: var(--danger-bg); color: var(--danger-ink); }
+  .metrics {
+    display: inline-flex;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+  .metrics b { color: var(--ink-strong); font-weight: 600; }
+
+  /* Mock desktop window */
+  .window {
+    display: grid;
+    grid-template-columns: 204px minmax(0, 1fr);
+    background: var(--window);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow-win);
+    overflow: hidden;
+    min-height: 620px;
+  }
+  .sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid var(--divider);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  .traffic {
+    display: flex;
+    gap: 7px;
+    padding: 4px 6px 14px;
+  }
+  .traffic span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 1px solid var(--border-strong);
+    opacity: 0.7;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px 16px;
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--ink-strong);
+  }
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #111827;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  :root[data-theme="dark"] .brand-mark { background: #f4f4f5; color: #111827; }
+  .nav-group {
+    font-size: 11px;
+    color: var(--ink-faint);
+    padding: 10px 8px 5px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 9px;
+    border-radius: 7px;
+    color: var(--ink-body);
+    font-size: 12.5px;
+    margin-bottom: 2px;
+  }
+  .nav-item.active {
+    background: var(--surface);
+    color: var(--ink-strong);
+    font-weight: 600;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .nav-count {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-item.active .nav-count { color: var(--accent); font-weight: 600; }
+
+  /* Main content */
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+  .topbar {
+    height: 44px;
+    padding: 0 22px;
+    border-bottom: 1px solid var(--divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-body);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+  }
+  .dot-green { width: 6px; height: 6px; border-radius: 50%; background: var(--success-ink); }
+
+  .content {
+    padding: 20px 24px 28px;
+    min-width: 0;
+  }
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .page-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink-strong);
+    letter-spacing: -0.02em;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    border: 1px solid var(--divider);
+    border-radius: 7px;
+    background: var(--subtle);
+    font-size: 12px;
+    color: var(--ink-body);
+  }
+  .switch-track {
+    width: 28px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--accent);
+    position: relative;
+  }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-body);
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sm);
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--hover); color: var(--ink-strong); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+  .btn-sm {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    border-radius: 6px;
+  }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-muted);
+  }
+  .btn-ghost:hover { background: var(--hover); color: var(--ink-strong); }
+  .btn-danger-ghost {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-muted);
+  }
+  .btn-danger-ghost:hover { background: var(--danger-bg); color: var(--danger-ink); }
+
+  /* Toolbar row: view switcher + table controls */
+  .sub-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .view-tabs {
+    display: inline-flex;
+    padding: 3px;
+    background: var(--subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .view-tabs span {
+    padding: 4px 11px;
+    font-size: 12px;
+    border-radius: 6px;
+    color: var(--ink-muted);
+  }
+  .view-tabs span.active {
+    background: var(--surface);
+    color: var(--ink-strong);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  .table-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    position: relative;
+  }
+  .filter-input {
+    height: 28px;
+    width: 176px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 12px;
+  }
+  .filter-input::placeholder { color: var(--ink-faint); }
+
+  /* Flush card */
+  .card-flush {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+  }
+
+  /* Service icon */
+  .svc-svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .svc-svg svg { width: 15px; height: 15px; display: block; }
+
+  /* Drag grip */
+  .grip {
+    width: 16px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-faint);
+    opacity: 0.35;
+    cursor: grab;
+    flex: none;
+    border-radius: 4px;
+    transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+  }
+  .grip:active { cursor: grabbing; }
+  .grip svg { width: 12px; height: 12px; }
+  tr:hover .grip,
+  .chip-row:hover .grip,
+  th:hover .grip,
+  .pop-svc-row:hover .grip { opacity: 0.95; color: var(--ink-muted); }
+  .grip:hover { background: var(--muted); color: var(--ink-strong); }
+
+  .pin-dot {
+    width: 16px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-faint);
+    flex: none;
+    font-size: 11px;
+  }
+
+  /* Icon action button */
+  .icon-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .icon-btn:hover { background: var(--muted); color: var(--ink-strong); }
+  .icon-btn.danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
+  .icon-btn svg { width: 13px; height: 13px; }
+
+  /* Checkbox */
+  .cb {
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    display: inline-grid;
+    place-items: center;
+    transition: all 0.12s ease;
+  }
+  .cb:hover { border-color: var(--accent); }
+  .cb.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .cb svg { width: 10px; height: 10px; display: none; }
+  .cb.checked svg { display: block; }
+
+  /* =========================================================
+     MODE A: Compact Configurable Matrix
+     ========================================================= */
+  .matrix-scroll {
+    overflow-x: auto;
+    position: relative;
+  }
+  .matrix-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+  .matrix-table th,
+  .matrix-table td {
+    border-bottom: 1px solid var(--divider);
+    vertical-align: middle;
+  }
+  .matrix-table tbody tr:last-child td { border-bottom: 0; }
+
+  .matrix-table thead th {
+    height: 40px;
+    background: var(--subtle);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    user-select: none;
+    position: relative;
+  }
+  .matrix-table tbody tr {
+    height: 46px;
+    background: var(--surface);
+    transition: background 0.1s ease;
+  }
+  .matrix-table tbody tr:hover,
+  .matrix-table tbody tr:hover td.sticky-left,
+  .matrix-table tbody tr:hover td.sticky-right {
+    background: var(--hover);
+  }
+
+  /* Sticky left & right columns */
+  .sticky-left {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  thead th.sticky-left {
+    z-index: 4;
+    background: var(--subtle);
+  }
+  .has-hscroll .sticky-left {
+    box-shadow: var(--sticky-shadow-r);
+  }
+  .sticky-right {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  thead th.sticky-right {
+    z-index: 4;
+    background: var(--subtle);
+  }
+  .has-hscroll .sticky-right {
+    box-shadow: var(--sticky-shadow-l);
+  }
+
+  .col-repo-a {
+    width: 214px;
+    padding: 0 10px 0 8px;
+    text-align: left;
+  }
+  .repo-cell {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .repo-meta { min-width: 0; flex: 1; }
+  .repo-title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .repo-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .repo-count-badge {
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+  .repo-hint {
+    font-size: 11px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .col-svc-a {
+    width: 84px;
+    padding: 0 4px;
+    text-align: center;
+  }
+  .svc-hdr-a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 5px;
+    border-radius: 6px;
+    color: var(--ink-strong);
+    cursor: grab;
+    position: relative;
+  }
+  .svc-hdr-a:hover { background: var(--hover); }
+  .svc-hdr-a:active { cursor: grabbing; }
+  .svc-hdr-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 60px;
+  }
+  .col-remove-btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-faint);
+    opacity: 0;
+    font-size: 12px;
+    line-height: 1;
+    transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+  th.col-svc-a:hover .col-remove-btn { opacity: 1; }
+  .col-remove-btn:hover { background: var(--muted); color: var(--ink-strong); }
+
+  .cell-a-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .col-add-a {
+    width: 38px;
+    text-align: center;
+    padding: 0 4px;
+  }
+  .col-add-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px dashed var(--border-strong);
+    color: var(--ink-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .col-add-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .col-act-a {
+    width: 92px;
+    padding: 0 10px 0 6px;
+    text-align: right;
+  }
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .act-hdr-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    padding: 0 9px;
+  }
+  .action-slot {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .row-del-wrap {
+    opacity: 0.35;
+    transition: opacity 0.12s ease;
+  }
+  tr:hover .row-del-wrap,
+  .chip-row:hover .row-del-wrap { opacity: 1; }
+
+  /* Drag states */
+  tr.dragging,
+  .chip-row.dragging,
+  th.dragging-col { opacity: 0.42; }
+  tr.drop-above td { box-shadow: inset 0 2px 0 0 var(--accent); }
+  tr.drop-below td { box-shadow: inset 0 -2px 0 0 var(--accent); }
+  .chip-row.drop-above { box-shadow: inset 0 2px 0 0 var(--accent); }
+  .chip-row.drop-below { box-shadow: inset 0 -2px 0 0 var(--accent); }
+  th.drop-left, td.drop-left { box-shadow: inset 2px 0 0 0 var(--accent); }
+  th.drop-right, td.drop-right { box-shadow: inset -2px 0 0 0 var(--accent); }
+
+  /* Footer inline add row */
+  .inline-add-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-top: 1px solid var(--divider);
+    background: var(--subtle);
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+  .inline-add-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--ink-body);
+    font-weight: 500;
+  }
+  .inline-add-trigger:hover { background: var(--hover); color: var(--accent); }
+  .inline-meta-note {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+  }
+
+  /* =========================================================
+     MODE B: Dense Repo Rows with Service Chips
+     ========================================================= */
+  .chip-list-head {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr) 92px;
+    align-items: center;
+    height: 36px;
+    padding: 0 10px 0 8px;
+    background: var(--subtle);
+    border-bottom: 1px solid var(--divider);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .chip-row {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr) 92px;
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 10px 8px 8px;
+    gap: 10px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--surface);
+    transition: background 0.1s ease;
+  }
+  .chip-row:last-child { border-bottom: 0; }
+  .chip-row:hover { background: var(--hover); }
+
+  .chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .svc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 6px 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-strong);
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: var(--shadow-sm);
+    cursor: grab;
+    user-select: none;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+  .svc-chip:hover { border-color: var(--border-strong); background: var(--subtle); }
+  .svc-chip.dragging-chip { opacity: 0.4; }
+  .svc-chip.drop-chip-left { box-shadow: -2px 0 0 0 var(--accent); }
+  .svc-chip.drop-chip-right { box-shadow: 2px 0 0 0 var(--accent); }
+  .svc-chip-rm {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-faint);
+    font-size: 12px;
+    line-height: 1;
+    margin-left: 1px;
+  }
+  .svc-chip-rm:hover { background: var(--danger-bg); color: var(--danger-ink); }
+
+  .add-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px dashed var(--border-strong);
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .add-chip-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .empty-chip-hint {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    margin-right: 4px;
+  }
+
+  /* =========================================================
+     MODE BEFORE: Reproduces Current Sparse Matrix
+     ========================================================= */
+  .matrix-before {
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .matrix-before thead th {
+    height: 46px;
+    background: var(--subtle);
+    border-bottom: 1px solid var(--divider);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .matrix-before tbody tr {
+    height: 64px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .matrix-before tbody tr:last-child { border-bottom: 0; }
+  .matrix-before .b-repo { width: 240px; padding: 0 16px; text-align: left; }
+  .matrix-before .b-svc { width: 116px; padding: 0 10px; text-align: center; }
+  .matrix-before .b-act { width: 80px; padding: 0 16px; text-align: right; }
+
+  /* Popovers */
+  .popover-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: none;
+  }
+  .popover-layer.open { display: block; }
+  .popover-panel {
+    position: fixed;
+    width: 280px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-pop);
+    overflow: hidden;
+    z-index: 41;
+  }
+  .pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--subtle);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+  .pop-head-actions {
+    display: inline-flex;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .pop-link { color: var(--accent); }
+  .pop-link:hover { text-decoration: underline; }
+  .pop-body {
+    max-height: 310px;
+    overflow-y: auto;
+    padding: 4px;
+  }
+  .pop-svc-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--ink-strong);
+  }
+  .pop-svc-row:hover { background: var(--hover); }
+  .pop-svc-row.drop-above { box-shadow: inset 0 2px 0 0 var(--accent); }
+  .pop-svc-row.drop-below { box-shadow: inset 0 -2px 0 0 var(--accent); }
+  .pop-svc-label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+  }
+  .pop-svc-meta {
+    font-size: 11px;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .pop-move {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .pop-foot {
+    padding: 8px 12px;
+    border-top: 1px solid var(--divider);
+    background: var(--subtle);
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+  .pop-menu-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--ink-body);
+    text-align: left;
+  }
+  .pop-menu-item:hover { background: var(--hover); color: var(--ink-strong); }
+  .pop-menu-item.danger { color: var(--danger-ink); }
+  .pop-menu-item.danger:hover { background: var(--danger-bg); }
+  .pop-menu-item:disabled { opacity: 0.4; cursor: default; }
+  .pop-sep { height: 1px; background: var(--divider); margin: 4px 6px; }
+
+  /* Add repo form inside popover */
+  .pop-form {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pop-field-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-bottom: 3px;
+  }
+  .pop-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--subtle);
+    font-size: 12px;
+  }
+  .quick-repo-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    text-align: left;
+  }
+  .quick-repo-item:hover { background: var(--hover); }
+  .quick-repo-name { font-size: 12px; font-weight: 600; color: var(--ink-strong); }
+  .quick-repo-hint { font-size: 11px; color: var(--ink-muted); }
+
+  /* Toast with Undo */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    opacity: 0;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px;
+    border-radius: 9px;
+    background: #111827;
+    color: #f9fafb;
+    font-size: 12.5px;
+    box-shadow: var(--shadow-pop);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    z-index: 60;
+  }
+  :root[data-theme="dark"] .toast {
+    background: #f4f4f5;
+    color: #111827;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .toast-undo {
+    font-weight: 600;
+    color: #a5b4fc;
+  }
+  :root[data-theme="dark"] .toast-undo { color: #4f46e5; }
+  .toast-undo:hover { text-decoration: underline; }
+
+  /* Footer legend */
+  .proto-legend {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+  .proto-legend kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-body);
+  }
+
+  @media (max-width: 820px) {
+    .window { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <div class="proto-bar">
+    <div class="proto-title">
+      <h1>仓库绑定 · 密度、增删与排序方案对比</h1>
+      <p>所有方案共享同一份实时数据：可拖拽调整仓库顺序与服务顺序、行内增删仓库与服务列，并支持撤销</p>
+    </div>
+    <div class="proto-controls">
+      <div class="seg" role="group" aria-label="布局方案">
+        <button type="button" data-mode="matrix" aria-pressed="true">方案 A：紧凑可定制矩阵</button>
+        <button type="button" data-mode="chips" aria-pressed="false">方案 B：紧凑服务标签行</button>
+        <button type="button" data-mode="before" aria-pressed="false">当前现状（对比）</button>
+      </div>
+      <button type="button" class="chip-toggle" id="widthBtn" aria-pressed="false">窄窗测试 (960px)</button>
+      <button type="button" class="chip-toggle" id="themeBtn" aria-pressed="false">深色模式</button>
+      <button type="button" class="chip-toggle" id="resetBtn">重置数据</button>
+    </div>
+  </div>
+
+  <div class="summary-strip" id="summaryStrip"></div>
+
+  <div class="window">
+    <aside class="sidebar">
+      <div class="traffic"><span></span><span></span><span></span></div>
+      <div class="brand">
+        <span class="brand-mark">M</span>
+        <span>MCP Gateway</span>
+      </div>
+      <div class="nav-group">工作台</div>
+      <div class="nav-item"><span>概览</span></div>
+      <div class="nav-item"><span>服务</span><span class="nav-count" id="navSvcCount">10</span></div>
+      <div class="nav-item"><span>工具目录</span><span class="nav-count">445/779</span></div>
+      <div class="nav-item active"><span>仓库绑定</span><span class="nav-count" id="navRepoCount">5</span></div>
+      <div class="nav-item"><span>连接客户端</span><span class="nav-count">6</span></div>
+      <div class="nav-item"><span>访问与路由</span></div>
+      <div class="nav-group">观测与调试</div>
+      <div class="nav-item"><span>调用追踪</span></div>
+      <div class="nav-item"><span>审计日志</span><span class="nav-count">100</span></div>
+      <div class="nav-item"><span>路由沙盒</span></div>
+    </aside>
+
+    <section class="main">
+      <header class="topbar">
+        <span>仓库绑定</span>
+        <div class="topbar-right">
+          <span class="status-pill"><span class="dot-green"></span>127.0.0.1:8789</span>
+          <button type="button" class="btn btn-sm">刷新</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="page-header">
+          <h2 class="page-title">仓库绑定</h2>
+          <div class="header-actions">
+            <span class="switch-wrap"><span class="switch-track"></span>启用仓库隔离拦截</span>
+            <button type="button" class="btn">手动配置 Hook</button>
+            <button type="button" class="btn btn-primary" id="headerAddRepoBtn">+ 添加本地仓库…</button>
+          </div>
+        </div>
+
+        <div class="sub-toolbar">
+          <div class="view-tabs">
+            <span class="active" id="viewTabLabel">矩阵视图</span>
+            <span>单仓库详情</span>
+          </div>
+          <div class="table-tools" id="tableTools"></div>
+        </div>
+
+        <div class="card-flush" id="mainCard"></div>
+        <div class="proto-legend" id="protoLegend"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="popover-layer" id="popoverLayer">
+  <div class="popover-panel" id="popoverPanel"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const ICONS = {
+  github: `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 0 0-2.21 13.64c.35.06.48-.15.48-.34v-1.2c-1.95.42-2.36-.94-2.36-.94-.32-.81-.78-1.03-.78-1.03-.64-.43.05-.42.05-.42.7.05 1.07.72 1.07.72.63 1.07 1.64.76 2.04.58.06-.45.25-.76.45-.94-1.56-.18-3.2-.78-3.2-3.47 0-.77.27-1.39.72-1.88-.07-.18-.31-.89.07-1.86 0 0 .59-.19 1.93.72a6.7 6.7 0 0 1 3.52 0c1.34-.91 1.93-.72 1.93-.72.38.97.14 1.68.07 1.86.45.49.72 1.11.72 1.88 0 2.7-1.64 3.29-3.21 3.47.25.22.48.65.48 1.31v1.94c0 .19.13.41.48.34A7 7 0 0 0 8 1z"/></svg>`,
+  vercel: `<svg viewBox="0 0 16 16" fill="currentColor"><rect width="16" height="16" rx="3.5" fill="#111827"/><path d="M8 3.6 12.6 11.6H3.4L8 3.6Z" fill="#ffffff"/></svg>`,
+  supabase: `<svg viewBox="0 0 16 16" fill="none"><rect width="16" height="16" rx="3.5" fill="#12261e"/><path d="M9.1 13.1c-.3.38-.92.17-.93-.31l-.1-3.9h4.18c.58 0 .91.68.55 1.13L9.1 13.1Z" fill="#3ecf8e"/><path d="M6.9 2.9c.3-.38.92-.17.93.31l.1 3.9H3.75c-.58 0-.91-.68-.55-1.13L6.9 2.9Z" fill="#3ecf8e" opacity=".75"/></svg>`,
+  notion: `<svg viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.2 11.2V4.8h1.3l3.1 4.4V4.8h1.2v6.4H9.6L6.4 6.7v4.5H5.2Z" fill="currentColor"/></svg>`,
+  playwright: `<svg viewBox="0 0 16 16" fill="none"><path d="M2.2 5.4c0-.6.5-1.1 1.1-1.1h4.1c.6 0 1.1.5 1.1 1.1v2.8c0 1.8-1.4 3.2-3.2 3.2S2.2 10 2.2 8.2V5.4Z" fill="#2ead33"/><path d="M7.5 6.3c0-.6.5-1.1 1.1-1.1h4.1c.6 0 1.1.5 1.1 1.1v2.8c0 1.8-1.4 3.2-3.2 3.2s-3.1-1.4-3.1-3.2V6.3Z" fill="#e2554c" opacity=".9"/></svg>`,
+  mongodb: `<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.8c2.2 2.2 3.4 4.4 3.4 6.8 0 2.2-1.2 4-3.4 5.2-2.2-1.2-3.4-3-3.4-5.2 0-2.4 1.2-4.6 3.4-6.8Z" fill="#10aa50"/><path d="M8 4.4v9.8" stroke="#ffffff" stroke-width="1" opacity=".8"/></svg>`,
+  hubspot: `<svg viewBox="0 0 16 16" fill="none"><circle cx="8.5" cy="8.5" r="2.7" stroke="#ff7a59" stroke-width="1.6"/><circle cx="8.5" cy="3.1" r="1.2" fill="#ff7a59"/><circle cx="13" cy="11.2" r="1.2" fill="#ff7a59"/><circle cx="3.8" cy="11.2" r="1.4" fill="#ff7a59"/><path d="M8.5 4.3v1.5M10.8 9.8l1.2.8M6.2 9.8l-1.3.8" stroke="#ff7a59" stroke-width="1.3"/></svg>`,
+  slack: `<svg viewBox="0 0 16 16" fill="none"><rect x="6.5" y="2" width="1.6" height="4.8" rx=".8" fill="#36c5f0"/><rect x="9.2" y="6.5" width="4.8" height="1.6" rx=".8" fill="#2eb67d"/><rect x="7.9" y="9.2" width="1.6" height="4.8" rx=".8" fill="#ecb22e"/><rect x="2" y="7.9" width="4.8" height="1.6" rx=".8" fill="#e01e5a"/></svg>`,
+  linear: `<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" fill="#5e6ad2"/><path d="M3.2 8.9 7.1 12.8M4.3 6.3 9.7 11.7M6.3 4.3 11.7 9.7" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+  roster: `<svg viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#635bff"/><path d="M4.8 8.2 7 10.4 11.4 5.8" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
+const GRIP_SVG = `<svg viewBox="0 0 12 12" fill="currentColor"><circle cx="4" cy="2.5" r="1"/><circle cx="8" cy="2.5" r="1"/><circle cx="4" cy="6" r="1"/><circle cx="8" cy="6" r="1"/><circle cx="4" cy="9.5" r="1"/><circle cx="8" cy="9.5" r="1"/></svg>`;
+const CHECK_SVG = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.2 6.4 4.8 9 9.8 3.2"/></svg>`;
+const TRASH_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.2h10.4M6 4.2V2.8c0-.4.3-.8.8-.8h2.4c.5 0 .8.4.8.8v1.4M4.3 4.2l.6 8.5c0 .7.6 1.3 1.3 1.3h3.6c.7 0 1.3-.6 1.3-1.3l.6-8.5"/></svg>`;
+const MORE_SVG = `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg>`;
+const COLS_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6.2 2.5v11M10 2.5v11"/></svg>`;
+
+const CANDIDATE_REPOS = [
+  { id: "gateway-docs", name: "gateway-docs", hint: "DengNaichen/gateway-docs", observed: true },
+  { id: "billing-api", name: "billing-api", hint: "acme/billing-api", observed: false },
+  { id: "dotfiles", name: "dotfiles", hint: "~/dotfiles", observed: false },
+];
+
+function createInitialState() {
+  return {
+    services: [
+      { id: "github", name: "GitHub", visible: true },
+      { id: "vercel", name: "Vercel", visible: true },
+      { id: "supabase", name: "Supabase", visible: true },
+      { id: "notion", name: "Notion", visible: true },
+      { id: "linear", name: "Linear", visible: true },
+      { id: "roster", name: "Roster", visible: true },
+      { id: "playwright", name: "Playwright", visible: false },
+      { id: "mongodb", name: "MongoDB", visible: false },
+      { id: "hubspot", name: "HubSpot", visible: false },
+      { id: "slack", name: "Slack", visible: false },
+    ],
+    repos: [
+      { id: "*", name: "全局默认 *", hint: "未绑定仓库兜底", pinned: true },
+      { id: "mcp-gateway", name: "mcp-gateway", hint: "DengNaichen/mcp-gateway" },
+      { id: "roster", name: "Roster", hint: "DengNaichen/Roster" },
+      { id: "sift", name: "sift", hint: "DengNaichen/sift" },
+      { id: "stet", name: "Stet", hint: "DengNaichen/Stet" },
+      { id: "xiyun", name: "xiyun", hint: "codeup.aliyun.com/66b9ad5a9ab3d…" },
+    ],
+    // repoId -> { serverId: "ro" | "rw" }
+    grants: {
+      "*": {},
+      "mcp-gateway": { github: "rw", vercel: "rw", linear: "rw", roster: "rw" },
+      "roster": { github: "rw", vercel: "ro", supabase: "ro" },
+      "sift": { github: "ro" },
+      "stet": { github: "ro" },
+      "xiyun": { vercel: "ro", notion: "rw" },
+    },
+  };
+}
+
+let state = createInitialState();
+let mode = "matrix"; // "matrix" | "chips" | "before"
+let searchQuery = "";
+let dragState = null; // { type: "repo"|"col"|"pop-svc"|"chip", id: string }
+let activePopover = null; // { type, anchorEl, repoId? }
+let undoSnapshot = null;
+let toastTimer = null;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function serviceUsageCount(svcId) {
+  let n = 0;
+  for (const r of state.repos) {
+    if (state.grants[r.id] && state.grants[r.id][svcId]) n++;
+  }
+  return n;
+}
+
+function visibleServices() {
+  return state.services.filter(s => s.visible);
+}
+
+function filteredRepos() {
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return state.repos;
+  return state.repos.filter(r =>
+    r.pinned || r.name.toLowerCase().includes(q) || r.hint.toLowerCase().includes(q)
+  );
+}
+
+function showToast(message, undoFn) {
+  const el = document.getElementById("toast");
+  clearTimeout(toastTimer);
+  undoSnapshot = undoFn || null;
+  el.innerHTML = `<span>${esc(message)}</span>${undoFn ? `<button type="button" class="toast-undo" id="toastUndoBtn">撤销</button>` : ""}`;
+  el.classList.add("show");
+  if (undoFn) {
+    document.getElementById("toastUndoBtn").addEventListener("click", () => {
+      if (undoSnapshot) {
+        undoSnapshot();
+        undoSnapshot = null;
+      }
+      el.classList.remove("show");
+      render();
+    });
+  }
+  toastTimer = setTimeout(() => {
+    el.classList.remove("show");
+    undoSnapshot = null;
+  }, 4200);
+}
+
+function cloneState() {
+  return JSON.parse(JSON.stringify(state));
+}
+
+function moveItem(arr, fromIdx, toIdx) {
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length || fromIdx === toIdx) return;
+  const [item] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, item);
+}
+
+function moveRepo(repoId, delta) {
+  const idx = state.repos.findIndex(r => r.id === repoId);
+  if (idx <= 0) return;
+  const target = idx + delta;
+  if (target <= 0 || target >= state.repos.length) return;
+  moveItem(state.repos, idx, target);
+  render();
+}
+
+function moveService(svcId, delta) {
+  const idx = state.services.findIndex(s => s.id === svcId);
+  if (idx < 0) return;
+  const target = idx + delta;
+  if (target < 0 || target >= state.services.length) return;
+  moveItem(state.services, idx, target);
+  render();
+}
+
+function deleteRepo(repoId) {
+  const repo = state.repos.find(r => r.id === repoId);
+  if (!repo || repo.pinned) return;
+  const snap = cloneState();
+  state.repos = state.repos.filter(r => r.id !== repoId);
+  delete state.grants[repoId];
+  closePopover();
+  render();
+  showToast(`已移除仓库「${repo.name}」`, () => { state = snap; });
+}
+
+function addRepo(name, hint) {
+  const cleanName = name.trim();
+  if (!cleanName) return;
+  const baseId = cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, "-") || `repo-${Date.now()}`;
+  let id = baseId;
+  let n = 2;
+  while (state.repos.some(r => r.id === id)) id = `${baseId}-${n++}`;
+  state.repos.push({
+    id,
+    name: cleanName,
+    hint: (hint || "").trim() || `~/Developer/${cleanName}`,
+  });
+  state.grants[id] = {};
+  closePopover();
+  render();
+  showToast(`已绑定仓库「${cleanName}」`);
+}
+
+function toggleGrant(repoId, svcId) {
+  if (!state.grants[repoId]) state.grants[repoId] = {};
+  if (state.grants[repoId][svcId]) {
+    delete state.grants[repoId][svcId];
+  } else {
+    state.grants[repoId][svcId] = "ro";
+  }
+  render();
+}
+
+function hideServiceCol(svcId) {
+  const svc = state.services.find(s => s.id === svcId);
+  if (!svc) return;
+  const snap = cloneState();
+  svc.visible = false;
+  render();
+  showToast(`已从矩阵隐藏「${svc.name}」列（授权保留）`, () => { state = snap; });
+}
+
+function computeMatrixDensity(svcs, repos) {
+  const total = svcs.length * repos.length;
+  if (total === 0) return 0;
+  let filled = 0;
+  for (const r of repos) {
+    for (const s of svcs) {
+      if (state.grants[r.id] && state.grants[r.id][s.id]) filled++;
+    }
+  }
+  return Math.round((filled / total) * 100);
+}
+
+function renderSummary() {
+  const strip = document.getElementById("summaryStrip");
+  const allSvc = state.services;
+  const visSvc = visibleServices();
+  const boundRepos = state.repos.filter(r => !r.pinned);
+  const totalGrants = state.repos.reduce((acc, r) => acc + Object.keys(state.grants[r.id] || {}).length, 0);
+
+  if (mode === "matrix") {
+    const density = computeMatrixDensity(visSvc, state.repos);
+    strip.innerHTML = `
+      <div class="summary-left">
+        <span class="pill good">方案 A · 紧凑矩阵</span>
+        <span><strong>收紧行高列宽（46px / 84px）+ 隐藏空白服务列 + 固定首尾列</strong>；拖拽行手柄调仓库顺序，拖拽表头调列顺序，右侧操作列统一对齐。</span>
+      </div>
+      <div class="metrics">
+        <span>展示列 <b>${visSvc.length}/${allSvc.length}</b></span>
+        <span>单元格有效率 <b>${density}%</b></span>
+        <span>仓库 <b>${boundRepos.length}</b></span>
+      </div>
+    `;
+  } else if (mode === "chips") {
+    strip.innerHTML = `
+      <div class="summary-left">
+        <span class="pill alt">方案 B · 紧凑服务标签行</span>
+        <span><strong>去掉空白格子与横向滚动</strong>；每行只展示已授权服务标签（点 × 移除、点 + 新增，读写权限收在单仓库详情），支持拖拽仓库行与拖拽标签调全局服务顺序。</span>
+      </div>
+      <div class="metrics">
+        <span>空白格子 <b>0</b></span>
+        <span>已授权 <b>${totalGrants} 项</b></span>
+        <span>仓库 <b>${boundRepos.length}</b></span>
+      </div>
+    `;
+  } else {
+    const density = computeMatrixDensity(allSvc, state.repos);
+    strip.innerHTML = `
+      <div class="summary-left">
+        <span class="pill warn">当前现状</span>
+        <span>全部 <b>${allSvc.length}</b> 个服务铺开（含 4 个无人使用的空列），行高 64px / 列宽 116px，右侧「详情」被挤出视口，且无行内增删和排序入口。</span>
+      </div>
+      <div class="metrics">
+        <span>展示列 <b>${allSvc.length}/${allSvc.length}</b></span>
+        <span>单元格有效率 <b>${density}%</b></span>
+        <span>横向溢出 <b>是</b></span>
+      </div>
+    `;
+  }
+}
+
+function renderTableTools() {
+  const wrap = document.getElementById("tableTools");
+  const tabLabel = document.getElementById("viewTabLabel");
+  if (mode === "before") {
+    tabLabel.textContent = "矩阵视图";
+    wrap.innerHTML = "";
+    return;
+  }
+  tabLabel.textContent = mode === "chips" ? "紧凑列表" : "矩阵视图";
+  const visCount = visibleServices().length;
+  const totalCount = state.services.length;
+  const colBtnText = mode === "matrix"
+    ? `服务列 (${visCount}/${totalCount})`
+    : `服务顺序 (${totalCount})`;
+
+  wrap.innerHTML = `
+    <input type="search" class="filter-input" id="repoSearchInput" placeholder="筛选仓库…" value="${esc(searchQuery)}">
+    <button type="button" class="btn btn-sm" id="manageColsBtn">${COLS_SVG}<span>${colBtnText}</span></button>
+  `;
+
+  const input = document.getElementById("repoSearchInput");
+  input.addEventListener("input", e => {
+    searchQuery = e.target.value;
+    renderCardOnly();
+  });
+  document.getElementById("manageColsBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    openServicesPopover(e.currentTarget);
+  });
+}
+
+function renderCardOnly() {
+  const card = document.getElementById("mainCard");
+  if (mode === "matrix") renderMatrixMode(card);
+  else if (mode === "chips") renderChipsMode(card);
+  else renderBeforeMode(card);
+  renderSummary();
+}
+
+function renderMatrixMode(card) {
+  const svcs = visibleServices();
+  const repos = filteredRepos();
+  const hiddenCount = state.services.length - svcs.length;
+
+  const colgroup = [
+    `<col style="width:214px">`,
+    ...svcs.map(() => `<col style="width:84px">`),
+    `<col style="width:38px">`,
+    `<col style="width:92px">`,
+  ].join("");
+
+  const minTotal = 214 + svcs.length * 84 + 38 + 92;
+
+  const headerCols = svcs.map(s => `
+    <th class="col-svc-a" draggable="true" data-col-id="${s.id}" title="拖拽调整列顺序 · ${esc(s.name)}">
+      <span class="svc-hdr-a">
+        <span class="svc-svg">${ICONS[s.id] || ""}</span>
+        <span class="svc-hdr-name">${esc(s.name)}</span>
+      </span>
+      <button type="button" class="col-remove-btn" data-hide-col="${s.id}" title="隐藏此列（不撤销授权）">×</button>
+    </th>
+  `).join("");
+
+  const rowsHtml = repos.map(repo => {
+    const repoGrants = state.grants[repo.id] || {};
+    const grantCount = Object.keys(repoGrants).length;
+    const cells = svcs.map(s => {
+      const checked = Boolean(repoGrants[s.id]);
+      return `
+        <td class="col-svc-a" data-col-id="${s.id}">
+          <span class="cell-a-inner">
+            <button type="button" class="cb ${checked ? "checked" : ""}"
+              aria-label="${esc(repo.name)} · ${esc(s.name)}"
+              aria-pressed="${checked}"
+              data-toggle-repo="${repo.id}" data-toggle-svc="${s.id}">
+              ${CHECK_SVG}
+            </button>
+          </span>
+        </td>
+      `;
+    }).join("");
+
+    return `
+      <tr data-repo-row="${repo.id}" ${repo.pinned ? "" : `draggable="true"`}>
+        <td class="col-repo-a sticky-left">
+          <div class="repo-cell">
+            ${repo.pinned
+              ? `<span class="pin-dot" title="全局兜底固定置顶">★</span>`
+              : `<span class="grip" title="拖拽调整仓库顺序">${GRIP_SVG}</span>`
+            }
+            <div class="repo-meta">
+              <div class="repo-title-line">
+                <span class="repo-name">${esc(repo.name)}</span>
+                ${grantCount > 0 ? `<span class="repo-count-badge">${grantCount}</span>` : ""}
+              </div>
+              <div class="repo-hint" title="${esc(repo.hint)}">${esc(repo.hint)}</div>
+            </div>
+          </div>
+        </td>
+        ${cells}
+        <td class="col-add-a"></td>
+        <td class="col-act-a sticky-right">
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost" data-detail-repo="${repo.id}">详情</button>
+            ${repo.pinned
+              ? `<span class="action-slot" aria-hidden="true"></span>`
+              : `<span class="action-slot row-del-wrap">
+                  <button type="button" class="icon-btn" data-repo-menu="${repo.id}" title="更多操作（上移 / 下移 / 删除）">${MORE_SVG}</button>
+                </span>`
+            }
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  card.innerHTML = `
+    <div class="matrix-scroll" id="matrixScrollA">
+      <table class="matrix-table" style="min-width:${minTotal}px">
+        <colgroup>${colgroup}</colgroup>
+        <thead>
+          <tr>
+            <th class="col-repo-a sticky-left">仓库</th>
+            ${headerCols}
+            <th class="col-add-a">
+              <button type="button" class="col-add-btn" id="addColBtn" title="${hiddenCount > 0 ? `添加隐藏的服务列（还有 ${hiddenCount} 个）` : "管理与排序服务列"}">+</button>
+            </th>
+            <th class="col-act-a sticky-right">
+              <div class="row-actions">
+                <span class="act-hdr-label">操作</span>
+                <span class="action-slot" aria-hidden="true"></span>
+              </div>
+            </th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="inline-add-row">
+      <button type="button" class="inline-add-trigger" id="inlineAddRepoBtn">+ 添加仓库到矩阵…</button>
+      <span class="inline-meta-note">${hiddenCount > 0 ? `已收起 ${hiddenCount} 个未展示服务列 · ` : ""}拖拽行或表头即可排序</span>
+    </div>
+  `;
+
+  const scroller = document.getElementById("matrixScrollA");
+  const syncHScrollClass = () => {
+    scroller.classList.toggle("has-hscroll", scroller.scrollWidth > scroller.clientWidth + 1);
+  };
+  requestAnimationFrame(syncHScrollClass);
+
+  // Cell toggles
+  card.querySelectorAll("[data-toggle-repo]").forEach(btn => {
+    btn.addEventListener("click", () => toggleGrant(btn.dataset.toggleRepo, btn.dataset.toggleSvc));
+  });
+  card.querySelectorAll("[data-hide-col]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      hideServiceCol(btn.dataset.hideCol);
+    });
+  });
+  document.getElementById("addColBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    openServicesPopover(e.currentTarget);
+  });
+  document.getElementById("inlineAddRepoBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    openAddRepoPopover(e.currentTarget);
+  });
+  bindCommonRowActions(card);
+  bindRepoRowDnD(card, "tr[data-repo-row]");
+  bindMatrixColDnD(card);
+}
+
+function renderChipsMode(card) {
+  const repos = filteredRepos();
+  const svcOrder = state.services;
+
+  const rowsHtml = repos.map(repo => {
+    const repoGrants = state.grants[repo.id] || {};
+    const boundSvcs = svcOrder.filter(s => Boolean(repoGrants[s.id]));
+    const chipsHtml = boundSvcs.map(s => `
+        <span class="svc-chip" draggable="true" data-chip-svc="${s.id}" title="拖拽可调整所有仓库的服务展示顺序">
+          <span class="svc-svg">${ICONS[s.id] || ""}</span>
+          <span>${esc(s.name)}</span>
+          <button type="button" class="svc-chip-rm" title="从「${esc(repo.name)}」移除 ${esc(s.name)}" data-rm-repo="${repo.id}" data-rm-svc="${s.id}">×</button>
+        </span>
+      `).join("");
+
+    const emptyNote = boundSvcs.length === 0
+      ? `<span class="empty-chip-hint">${repo.pinned ? "未配置全局兜底服务" : "未单独授权"}</span>`
+      : "";
+
+    return `
+      <div class="chip-row" data-repo-row="${repo.id}" ${repo.pinned ? "" : `draggable="true"`}>
+        <div class="repo-cell">
+          ${repo.pinned
+            ? `<span class="pin-dot" title="全局兜底固定置顶">★</span>`
+            : `<span class="grip" title="拖拽调整仓库顺序">${GRIP_SVG}</span>`
+          }
+          <div class="repo-meta">
+            <div class="repo-title-line">
+              <span class="repo-name">${esc(repo.name)}</span>
+              ${boundSvcs.length > 0 ? `<span class="repo-count-badge">${boundSvcs.length}</span>` : ""}
+            </div>
+            <div class="repo-hint" title="${esc(repo.hint)}">${esc(repo.hint)}</div>
+          </div>
+        </div>
+        <div class="chips-wrap">
+          ${emptyNote}
+          ${chipsHtml}
+          <button type="button" class="add-chip-btn" data-add-svc-repo="${repo.id}">+ 服务</button>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-detail-repo="${repo.id}">详情</button>
+          ${repo.pinned
+            ? `<span class="action-slot" aria-hidden="true"></span>`
+            : `<span class="action-slot row-del-wrap">
+                <button type="button" class="icon-btn" data-repo-menu="${repo.id}" title="更多操作（上移 / 下移 / 删除）">${MORE_SVG}</button>
+              </span>`
+          }
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  card.innerHTML = `
+    <div class="chip-list-head">
+      <span style="padding-left:22px">仓库</span>
+      <span>已授权服务（按自定义顺序排列）</span>
+      <div class="row-actions">
+        <span class="act-hdr-label">操作</span>
+        <span class="action-slot" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div id="chipRowsWrap">${rowsHtml}</div>
+    <div class="inline-add-row">
+      <button type="button" class="inline-add-trigger" id="inlineAddRepoBtn">+ 添加仓库…</button>
+      <span class="inline-meta-note">拖拽仓库行调上下顺序 · 拖拽任意服务标签调全局服务顺序</span>
+    </div>
+  `;
+
+  card.querySelectorAll("[data-rm-repo]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      toggleGrant(btn.dataset.rmRepo, btn.dataset.rmSvc);
+    });
+  });
+  card.querySelectorAll("[data-add-svc-repo]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      openRepoServicePicker(e.currentTarget, btn.dataset.addSvcRepo);
+    });
+  });
+  document.getElementById("inlineAddRepoBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    openAddRepoPopover(e.currentTarget);
+  });
+  bindCommonRowActions(card);
+  bindRepoRowDnD(card, ".chip-row[data-repo-row]");
+  bindChipServiceDnD(card);
+}
+
+function renderBeforeMode(card) {
+  const svcs = state.services;
+  const totalW = 240 + svcs.length * 116 + 80;
+  const hdrs = svcs.map(s => `
+    <th class="b-svc">
+      <span style="display:inline-flex;align-items:center;gap:7px;color:var(--ink-strong)">
+        <span class="svc-svg">${ICONS[s.id] || ""}</span>
+        <span>${esc(s.name)}</span>
+      </span>
+    </th>
+  `).join("");
+  const rows = state.repos.map(repo => {
+    const repoGrants = state.grants[repo.id] || {};
+    const cells = svcs.map(s => {
+      const checked = Boolean(repoGrants[s.id]);
+      return `
+        <td class="b-svc">
+          <button type="button" class="cb ${checked ? "checked" : ""}" data-toggle-repo="${repo.id}" data-toggle-svc="${s.id}">
+            ${CHECK_SVG}
+          </button>
+        </td>
+      `;
+    }).join("");
+    return `
+      <tr>
+        <td class="b-repo">
+          <div class="repo-name">${esc(repo.name)}</div>
+          <div class="repo-hint">${esc(repo.hint)}</div>
+        </td>
+        ${cells}
+        <td class="b-act"><button type="button" class="btn btn-sm">详情</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  card.innerHTML = `
+    <div class="matrix-scroll">
+      <table class="matrix-before" style="width:${totalW}px">
+        <thead><tr><th class="b-repo">仓库</th>${hdrs}<th class="b-act"></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+  card.querySelectorAll("[data-toggle-repo]").forEach(btn => {
+    btn.addEventListener("click", () => toggleGrant(btn.dataset.toggleRepo, btn.dataset.toggleSvc));
+  });
+}
+
+function bindCommonRowActions(card) {
+  card.querySelectorAll("[data-detail-repo]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const repo = state.repos.find(r => r.id === btn.dataset.detailRepo);
+      showToast(`打开「${repo ? repo.name : ""}」单仓库详情视图`);
+    });
+  });
+  card.querySelectorAll("[data-repo-menu]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      openRepoRowMenu(e.currentTarget, btn.dataset.repoMenu);
+    });
+  });
+}
+
+/* --- Drag and Drop: Repo rows --- */
+function bindRepoRowDnD(card, selector) {
+  const rows = Array.from(card.querySelectorAll(selector));
+  const clearClasses = () => rows.forEach(r => r.classList.remove("dragging", "drop-above", "drop-below"));
+
+  rows.forEach(row => {
+    const repoId = row.dataset.repoRow;
+    if (repoId === "*") return;
+
+    row.addEventListener("dragstart", e => {
+      // Do not hijack chip drag inside Mode B
+      if (e.target && e.target.closest && e.target.closest("[data-chip-svc]")) return;
+      dragState = { type: "repo", id: repoId };
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", repoId);
+    });
+    row.addEventListener("dragend", () => {
+      dragState = null;
+      clearClasses();
+    });
+    row.addEventListener("dragover", e => {
+      if (!dragState || dragState.type !== "repo" || dragState.id === repoId) return;
+      e.preventDefault();
+      clearClasses();
+      const rect = row.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      row.classList.add(after ? "drop-below" : "drop-above");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drop-above", "drop-below");
+    });
+    row.addEventListener("drop", e => {
+      if (!dragState || dragState.type !== "repo" || dragState.id === repoId) return;
+      e.preventDefault();
+      const rect = row.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      const fromIdx = state.repos.findIndex(r => r.id === dragState.id);
+      let toIdx = state.repos.findIndex(r => r.id === repoId);
+      if (fromIdx > 0 && toIdx > 0) {
+        if (after && fromIdx > toIdx) toIdx++;
+        if (!after && fromIdx < toIdx) toIdx--;
+        moveItem(state.repos, fromIdx, toIdx);
+      }
+      dragState = null;
+      render();
+    });
+  });
+}
+
+/* --- Drag and Drop: Matrix service columns --- */
+function bindMatrixColDnD(card) {
+  const headers = Array.from(card.querySelectorAll("th[data-col-id]"));
+  const clearColClasses = () => {
+    card.querySelectorAll("[data-col-id]").forEach(el =>
+      el.classList.remove("dragging-col", "drop-left", "drop-right")
+    );
+  };
+  const markCol = (colId, cls) => {
+    card.querySelectorAll(`[data-col-id="${colId}"]`).forEach(el => el.classList.add(cls));
+  };
+
+  headers.forEach(th => {
+    const colId = th.dataset.colId;
+    th.addEventListener("dragstart", e => {
+      dragState = { type: "col", id: colId };
+      th.classList.add("dragging-col");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", colId);
+    });
+    th.addEventListener("dragend", () => {
+      dragState = null;
+      clearColClasses();
+    });
+    th.addEventListener("dragover", e => {
+      if (!dragState || dragState.type !== "col" || dragState.id === colId) return;
+      e.preventDefault();
+      clearColClasses();
+      const rect = th.getBoundingClientRect();
+      const after = (e.clientX - rect.left) > rect.width / 2;
+      markCol(colId, after ? "drop-right" : "drop-left");
+    });
+    th.addEventListener("drop", e => {
+      if (!dragState || dragState.type !== "col" || dragState.id === colId) return;
+      e.preventDefault();
+      const rect = th.getBoundingClientRect();
+      const after = (e.clientX - rect.left) > rect.width / 2;
+      const fromIdx = state.services.findIndex(s => s.id === dragState.id);
+      let toIdx = state.services.findIndex(s => s.id === colId);
+      if (fromIdx >= 0 && toIdx >= 0) {
+        if (after && fromIdx > toIdx) toIdx++;
+        if (!after && fromIdx < toIdx) toIdx--;
+        moveItem(state.services, fromIdx, toIdx);
+      }
+      dragState = null;
+      render();
+    });
+  });
+}
+
+/* --- Drag and Drop: Service chips in Mode B --- */
+function bindChipServiceDnD(card) {
+  const chips = Array.from(card.querySelectorAll("[data-chip-svc]"));
+  const clearChipClasses = () => chips.forEach(c => c.classList.remove("dragging-chip", "drop-chip-left", "drop-chip-right"));
+
+  chips.forEach(chip => {
+    const svcId = chip.dataset.chipSvc;
+    chip.addEventListener("dragstart", e => {
+      e.stopPropagation();
+      dragState = { type: "chip", id: svcId };
+      chip.classList.add("dragging-chip");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", svcId);
+    });
+    chip.addEventListener("dragend", () => {
+      dragState = null;
+      clearChipClasses();
+    });
+    chip.addEventListener("dragover", e => {
+      if (!dragState || dragState.type !== "chip" || dragState.id === svcId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearChipClasses();
+      const rect = chip.getBoundingClientRect();
+      const after = (e.clientX - rect.left) > rect.width / 2;
+      chip.classList.add(after ? "drop-chip-right" : "drop-chip-left");
+    });
+    chip.addEventListener("drop", e => {
+      if (!dragState || dragState.type !== "chip" || dragState.id === svcId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = chip.getBoundingClientRect();
+      const after = (e.clientX - rect.left) > rect.width / 2;
+      const fromIdx = state.services.findIndex(s => s.id === dragState.id);
+      let toIdx = state.services.findIndex(s => s.id === svcId);
+      if (fromIdx >= 0 && toIdx >= 0) {
+        if (after && fromIdx > toIdx) toIdx++;
+        if (!after && fromIdx < toIdx) toIdx--;
+        moveItem(state.services, fromIdx, toIdx);
+      }
+      dragState = null;
+      render();
+      showToast("已更新全局服务展示顺序");
+    });
+  });
+}
+
+/* --- Popovers --- */
+function positionPopover(anchorEl, width = 280) {
+  const layer = document.getElementById("popoverLayer");
+  const panel = document.getElementById("popoverPanel");
+  panel.style.width = `${width}px`;
+  layer.classList.add("open");
+
+  const rect = anchorEl.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  let left = rect.left;
+  if (left + width > window.innerWidth - 12) {
+    left = Math.max(12, rect.right - width);
+  }
+  let top = rect.bottom + 6;
+  if (top + panelRect.height > window.innerHeight - 12) {
+    top = Math.max(12, rect.top - panelRect.height - 6);
+  }
+  panel.style.left = `${left}px`;
+  panel.style.top = `${top}px`;
+}
+
+function closePopover() {
+  activePopover = null;
+  document.getElementById("popoverLayer").classList.remove("open");
+}
+
+function openServicesPopover(anchorEl) {
+  activePopover = { type: "services", anchorEl };
+  const panel = document.getElementById("popoverPanel");
+  const showCheckboxes = mode === "matrix";
+
+  const listHtml = state.services.map((s, idx) => {
+    const used = serviceUsageCount(s.id);
+    return `
+      <div class="pop-svc-row" draggable="true" data-pop-svc="${s.id}">
+        <span class="grip">${GRIP_SVG}</span>
+        <label class="pop-svc-label">
+          ${showCheckboxes ? `<input type="checkbox" data-vis-svc="${s.id}" ${s.visible ? "checked" : ""}>` : ""}
+          <span class="svc-svg">${ICONS[s.id] || ""}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span>
+        </label>
+        <span class="pop-svc-meta">${used > 0 ? `${used} 仓` : "未用"}</span>
+        <span class="pop-move">
+          <button type="button" class="icon-btn" data-svc-up="${s.id}" ${idx === 0 ? "disabled" : ""} title="上移">↑</button>
+          <button type="button" class="icon-btn" data-svc-dn="${s.id}" ${idx === state.services.length - 1 ? "disabled" : ""} title="下移">↓</button>
+        </span>
+      </div>
+    `;
+  }).join("");
+
+  panel.innerHTML = `
+    <div class="pop-head">
+      <span>${showCheckboxes ? "自定义服务列与顺序" : "自定义服务展示顺序"}</span>
+      ${showCheckboxes ? `
+        <span class="pop-head-actions">
+          <button type="button" class="pop-link" id="hideUnusedColsBtn">仅已用</button>
+          <button type="button" class="pop-link" id="showAllColsBtn">全选</button>
+        </span>
+      ` : ""}
+    </div>
+    <div class="pop-body" id="popSvcBody">${listHtml}</div>
+    <div class="pop-foot">拖拽或点 ↑↓ 调整顺序；隐藏列不会取消已有授权</div>
+  `;
+
+  positionPopover(anchorEl, 296);
+
+  panel.querySelectorAll("[data-vis-svc]").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const svc = state.services.find(s => s.id === chk.dataset.visSvc);
+      if (svc) svc.visible = chk.checked;
+      renderCardOnly();
+      renderTableTools();
+      openServicesPopover(anchorEl);
+    });
+  });
+  panel.querySelectorAll("[data-svc-up]").forEach(b => {
+    b.addEventListener("click", () => { moveService(b.dataset.svcUp, -1); openServicesPopover(anchorEl); });
+  });
+  panel.querySelectorAll("[data-svc-dn]").forEach(b => {
+    b.addEventListener("click", () => { moveService(b.dataset.svcDn, 1); openServicesPopover(anchorEl); });
+  });
+  const hideUnused = document.getElementById("hideUnusedColsBtn");
+  if (hideUnused) {
+    hideUnused.addEventListener("click", () => {
+      state.services.forEach(s => { s.visible = serviceUsageCount(s.id) > 0; });
+      render();
+      openServicesPopover(anchorEl);
+    });
+  }
+  const showAll = document.getElementById("showAllColsBtn");
+  if (showAll) {
+    showAll.addEventListener("click", () => {
+      state.services.forEach(s => { s.visible = true; });
+      render();
+      openServicesPopover(anchorEl);
+    });
+  }
+
+  // Drag inside services popover
+  const rows = Array.from(panel.querySelectorAll("[data-pop-svc]"));
+  const clearPop = () => rows.forEach(r => r.classList.remove("drop-above", "drop-below"));
+  rows.forEach(row => {
+    const id = row.dataset.popSvc;
+    row.addEventListener("dragstart", e => {
+      dragState = { type: "pop-svc", id };
+      e.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragover", e => {
+      if (!dragState || dragState.type !== "pop-svc" || dragState.id === id) return;
+      e.preventDefault();
+      clearPop();
+      const rect = row.getBoundingClientRect();
+      row.classList.add((e.clientY - rect.top) > rect.height / 2 ? "drop-below" : "drop-above");
+    });
+    row.addEventListener("drop", e => {
+      if (!dragState || dragState.type !== "pop-svc" || dragState.id === id) return;
+      e.preventDefault();
+      const rect = row.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      const fromIdx = state.services.findIndex(s => s.id === dragState.id);
+      let toIdx = state.services.findIndex(s => s.id === id);
+      if (fromIdx >= 0 && toIdx >= 0) {
+        if (after && fromIdx > toIdx) toIdx++;
+        if (!after && fromIdx < toIdx) toIdx--;
+        moveItem(state.services, fromIdx, toIdx);
+      }
+      dragState = null;
+      render();
+      openServicesPopover(anchorEl);
+    });
+  });
+}
+
+function openRepoServicePicker(anchorEl, repoId) {
+  activePopover = { type: "repo-svc", anchorEl, repoId };
+  const repo = state.repos.find(r => r.id === repoId);
+  const grants = state.grants[repoId] || {};
+  const panel = document.getElementById("popoverPanel");
+
+  const items = state.services.map(s => {
+    const checked = Boolean(grants[s.id]);
+    return `
+      <button type="button" class="pop-menu-item" data-pick-svc="${s.id}">
+        <span style="display:inline-flex;align-items:center;gap:8px;min-width:0">
+          <span class="cb ${checked ? "checked" : ""}" style="pointer-events:none">${CHECK_SVG}</span>
+          <span class="svc-svg">${ICONS[s.id] || ""}</span>
+          <span>${esc(s.name)}</span>
+        </span>
+      </button>
+    `;
+  }).join("");
+
+  panel.innerHTML = `
+    <div class="pop-head">
+      <span>为「${esc(repo ? repo.name : "")}」配置服务</span>
+    </div>
+    <div class="pop-body">${items}</div>
+  `;
+  positionPopover(anchorEl, 250);
+
+  panel.querySelectorAll("[data-pick-svc]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      toggleGrant(repoId, btn.dataset.pickSvc);
+      openRepoServicePicker(anchorEl, repoId);
+    });
+  });
+}
+
+function openRepoRowMenu(anchorEl, repoId) {
+  activePopover = { type: "repo-menu", anchorEl, repoId };
+  const idx = state.repos.findIndex(r => r.id === repoId);
+  const repo = state.repos[idx];
+  const panel = document.getElementById("popoverPanel");
+
+  panel.innerHTML = `
+    <div class="pop-body" style="padding:5px">
+      <button type="button" class="pop-menu-item" id="menuMoveUp" ${idx <= 1 ? "disabled" : ""}><span>上移一位</span><span>↑</span></button>
+      <button type="button" class="pop-menu-item" id="menuMoveDown" ${idx < 1 || idx >= state.repos.length - 1 ? "disabled" : ""}><span>下移一位</span><span>↓</span></button>
+      <div class="pop-sep"></div>
+      <button type="button" class="pop-menu-item" id="menuOpenDetail"><span>打开单仓库详情</span></button>
+      <button type="button" class="pop-menu-item danger" id="menuDeleteRepo"><span>删除仓库绑定</span>${TRASH_SVG}</button>
+    </div>
+  `;
+  positionPopover(anchorEl, 196);
+
+  document.getElementById("menuMoveUp").addEventListener("click", () => { moveRepo(repoId, -1); closePopover(); });
+  document.getElementById("menuMoveDown").addEventListener("click", () => { moveRepo(repoId, 1); closePopover(); });
+  document.getElementById("menuOpenDetail").addEventListener("click", () => {
+    closePopover();
+    showToast(`打开「${repo ? repo.name : ""}」单仓库详情视图`);
+  });
+  document.getElementById("menuDeleteRepo").addEventListener("click", () => deleteRepo(repoId));
+}
+
+function openAddRepoPopover(anchorEl) {
+  activePopover = { type: "add-repo", anchorEl };
+  const panel = document.getElementById("popoverPanel");
+  const available = CANDIDATE_REPOS.filter(c => !state.repos.some(r => r.id === c.id));
+
+  const quickHtml = available.length > 0 ? `
+    <div style="padding:6px 6px 2px">
+      <div class="pop-field-label" style="padding:0 6px">最近检测 / 快速添加</div>
+      ${available.map(r => `
+        <button type="button" class="quick-repo-item" data-quick-add="${r.id}">
+          <div>
+            <div class="quick-repo-name">${esc(r.name)}${r.observed ? ` <span class="pill alt" style="margin-left:4px;font-size:10px">最近请求</span>` : ""}</div>
+            <div class="quick-repo-hint">${esc(r.hint)}</div>
+          </div>
+          <span style="color:var(--accent);font-size:12px;font-weight:600">+ 绑定</span>
+        </button>
+      `).join("")}
+    </div>
+    <div class="pop-sep"></div>
+  ` : "";
+
+  panel.innerHTML = `
+    <div class="pop-head"><span>添加仓库绑定</span></div>
+    ${quickHtml}
+    <form class="pop-form" id="addRepoForm">
+      <div>
+        <div class="pop-field-label">自定义本地仓库名</div>
+        <input type="text" class="pop-input" id="newRepoName" placeholder="例如：agent-core" required>
+      </div>
+      <div>
+        <div class="pop-field-label">远端 / 路径提示（可选）</div>
+        <input type="text" class="pop-input" id="newRepoHint" placeholder="例如：DengNaichen/agent-core">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px">
+        <button type="button" class="btn btn-sm" id="cancelAddRepoBtn">取消</button>
+        <button type="submit" class="btn btn-sm btn-primary">添加并绑定</button>
+      </div>
+    </form>
+  `;
+  positionPopover(anchorEl, 286);
+
+  panel.querySelectorAll("[data-quick-add]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const item = CANDIDATE_REPOS.find(r => r.id === btn.dataset.quickAdd);
+      if (item) addRepo(item.name, item.hint);
+    });
+  });
+  document.getElementById("cancelAddRepoBtn").addEventListener("click", closePopover);
+  document.getElementById("addRepoForm").addEventListener("submit", e => {
+    e.preventDefault();
+    addRepo(document.getElementById("newRepoName").value, document.getElementById("newRepoHint").value);
+  });
+  const nameInput = document.getElementById("newRepoName");
+  if (nameInput) nameInput.focus();
+}
+
+function renderLegend() {
+  const el = document.getElementById("protoLegend");
+  if (mode === "matrix") {
+    el.innerHTML = `
+      <span>交互提示：点击勾选框开关服务，悬浮表头点 <kbd>×</kbd> 隐藏列，点右侧 <kbd>···</kbd> 删除或上下移（读写权限保留在「详情」页配置）</span>
+      <span>支持行/列直接拖拽排序</span>
+    `;
+  } else if (mode === "chips") {
+    el.innerHTML = `
+      <span>交互提示：点标签 <kbd>×</kbd> 取消授权，点 <kbd>+ 服务</kbd> 勾选新增（读写权限保留在「详情」页配置）</span>
+      <span>拖拽仓库行或标签可调整全局顺序</span>
+    `;
+  } else {
+    el.innerHTML = `
+      <span>复刻当前桌面端 <code>cmd/gateway-desktop/ui_repo_matrix.go</code> 的展示形态作为密度基线</span>
+      <span>向右滚动才能看到第 9–10 个服务与「详情」</span>
+    `;
+  }
+}
+
+function render() {
+  document.getElementById("navRepoCount").textContent = String(state.repos.filter(r => !r.pinned).length);
+  document.getElementById("navSvcCount").textContent = String(state.services.length);
+  renderTableTools();
+  renderCardOnly();
+  renderLegend();
+}
+
+document.querySelectorAll("[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    mode = btn.dataset.mode;
+    document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+    closePopover();
+    render();
+  });
+});
+
+document.getElementById("widthBtn").addEventListener("click", e => {
+  const shell = document.getElementById("shell");
+  const narrow = !shell.classList.contains("narrow");
+  shell.classList.toggle("narrow", narrow);
+  e.currentTarget.setAttribute("aria-pressed", String(narrow));
+  renderCardOnly();
+});
+
+document.getElementById("themeBtn").addEventListener("click", e => {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "" : "dark";
+  e.currentTarget.setAttribute("aria-pressed", String(!isDark));
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  state = createInitialState();
+  searchQuery = "";
+  closePopover();
+  render();
+  showToast("已重置演示数据");
+});
+
+document.getElementById("headerAddRepoBtn").addEventListener("click", e => {
+  e.stopPropagation();
+  openAddRepoPopover(e.currentTarget);
+});
+
+document.getElementById("popoverLayer").addEventListener("click", e => {
+  if (e.target.id === "popoverLayer") closePopover();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closePopover();
+});
+
+render();
+</script>
+</body>
+</html>

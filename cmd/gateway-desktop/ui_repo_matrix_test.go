@@ -195,11 +195,184 @@ func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
 		if !hdrOK || !cellOK {
 			t.Fatalf("missing header or cell for %s: hdr=%v cell=%v", name, hdrOK, cellOK)
 		}
-		// Header text sits to the right of its 16px icon + 7px gap, so group center is (hdr.X - 23 + hdr.X + hdr.W) / 2.
-		groupCenter := (hdr.X - 23 + hdr.X + hdr.W) / 2
+		// Header text sits to the right of its 15px icon + 5px gap, so group center is (hdr.X - 20 + hdr.X + hdr.W) / 2.
+		groupCenter := (hdr.X - 20 + hdr.X + hdr.W) / 2
 		cellCenter := cell.X + cell.W/2
 		if diff := groupCenter - cellCenter; diff < -2 || diff > 2 {
 			t.Fatalf("%s header center (%.1f) and checkbox center (%.1f) misaligned: hdr=%+v cell=%+v", name, groupCenter, cellCenter, hdr, cell)
 		}
+	}
+}
+
+func TestRepoMatrixActionColumnAlignmentAndNoRWBadges(t *testing.T) {
+	app := &DesktopUI{State: &apitypes.Bootstrap{}}
+	app.State.Registry.Servers = []apitypes.Server{
+		{ID: "github", Name: "GitHub"},
+		{ID: "vercel", Name: "Vercel"},
+		{ID: "supabase", Name: "Supabase"},
+	}
+	app.State.Scopes.Repositories = []apitypes.Repository{
+		{ID: "mcp-gateway", Name: "mcp-gateway", RemoteHint: "DengNaichen/mcp-gateway"},
+		{ID: "roster", Name: "Roster", RemoteHint: "DengNaichen/Roster"},
+	}
+	app.State.Scopes.Rules = []apitypes.ScopeRule{
+		{RepoKey: "mcp-gateway", Grants: []apitypes.ServiceGrant{{ServerID: "github", Access: "rw"}}},
+	}
+
+	tester := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).FillWidth().FillHeight().Padding(20).Children(func() {
+			app.renderReposMatrix(c, app.reposState(), app.State)
+		})
+	}, 1020, 600)
+	tester.Frame()
+	tester.Frame()
+
+	if tester.HasText("RW") || tester.HasText("RO") {
+		t.Fatal("matrix view must not render RW/RO badges")
+	}
+
+	hdr, okH := tester.Find("操作")
+	globalDetails, okG := tester.Find("全局默认 * 详情")
+	repoDetails, okR := tester.Find("mcp-gateway 详情")
+	rosterDetails, okR2 := tester.Find("Roster 详情")
+	if !okH || !okG || !okR || !okR2 {
+		t.Fatalf("missing action column items: hdr=%v global=%v repo=%v roster=%v", okH, okG, okR, okR2)
+	}
+	if diff := globalDetails.X - repoDetails.X; diff < -1 || diff > 1 {
+		t.Fatalf("global details X (%.1f) misaligned with bound repo details X (%.1f)", globalDetails.X, repoDetails.X)
+	}
+	if diff := repoDetails.X - rosterDetails.X; diff < -1 || diff > 1 {
+		t.Fatalf("bound repo details X (%.1f) misaligned with roster details X (%.1f)", repoDetails.X, rosterDetails.X)
+	}
+	hdrCenter := hdr.X + hdr.W/2
+	detailsCenter := globalDetails.X + globalDetails.W/2
+	if diff := hdrCenter - detailsCenter; diff < -2 || diff > 2 {
+		t.Fatalf("action header center (%.1f) misaligned with details button center (%.1f)", hdrCenter, detailsCenter)
+	}
+}
+
+func TestRepoMatrixLayoutOrderVisibilityAndRowActions(t *testing.T) {
+	var mu sync.Mutex
+	boot := apitypes.Bootstrap{}
+	boot.Registry.Servers = []apitypes.Server{
+		{ID: "github", Name: "GitHub", Enabled: true},
+		{ID: "vercel", Name: "Vercel", Enabled: true},
+		{ID: "slack", Name: "Slack", Enabled: true},
+	}
+	boot.Scopes.Repositories = []apitypes.Repository{
+		{ID: "alpha", Name: "Alpha"},
+		{ID: "beta", Name: "Beta"},
+	}
+	boot.Scopes.Rules = []apitypes.ScopeRule{
+		{RepoKey: "alpha", Grants: []apitypes.ServiceGrant{{ServerID: "github", Access: "rw"}}},
+	}
+
+	var layouts []apitypes.ScopeMatrixLayout
+	var deletedRepoIDs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPut && r.URL.Path == "/api/scopes/matrix":
+			var in apitypes.ScopeMatrixLayout
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				t.Error(err)
+			}
+			layouts = append(layouts, in)
+			boot.Scopes.Matrix = in
+			if len(in.RepoOrder) > 0 {
+				pos := make(map[string]int, len(in.RepoOrder))
+				for i, id := range in.RepoOrder {
+					pos[id] = i
+				}
+				slices.SortStableFunc(boot.Scopes.Repositories, func(a, b apitypes.Repository) int {
+					pa, okA := pos[a.ID]
+					pb, okB := pos[b.ID]
+					switch {
+					case okA && okB:
+						return pa - pb
+					case okA:
+						return -1
+					case okB:
+						return 1
+					default:
+						return 0
+					}
+				})
+			}
+			_ = json.NewEncoder(w).Encode(in)
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/scopes/repositories/alpha":
+			deletedRepoIDs = append(deletedRepoIDs, "alpha")
+			boot.Scopes.Repositories = slices.DeleteFunc(boot.Scopes.Repositories, func(repo apitypes.Repository) bool {
+				return repo.ID == "alpha"
+			})
+			_ = json.NewEncoder(w).Encode(apitypes.Deleted{Deleted: true})
+		case r.URL.Path == "/api/bootstrap":
+			_ = json.NewEncoder(w).Encode(boot)
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+
+	app := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	copyBoot := boot
+	app.State = &copyBoot
+	app.Loading = false
+	app.ViewMode = ViewRepos
+	app.marketState().loaded = true
+
+	tester := ui.NewTester(app.View, 1280, 860)
+	waitAsyncIdle(t, tester, app)
+
+	click := func(label string) {
+		t.Helper()
+		if err := tester.Click(label); err != nil {
+			t.Fatalf("click %q: %v", label, err)
+		}
+		waitAsyncIdle(t, tester, app)
+	}
+
+	// Open columns popover and filter to used-only services (keeps GitHub, hides Vercel & Slack).
+	click("服务列 (3/3)")
+	click("仅已用")
+	if !tester.HasText("服务列 (1/3)") || tester.HasText("Alpha · Slack") || !tester.HasText("Alpha · GitHub") {
+		t.Fatalf("only-used did not hide unused service columns: layouts=%+v", layouts)
+	}
+
+	// Restore all columns and move Slack up one position.
+	click("全选")
+	if !tester.HasText("服务列 (3/3)") || !tester.HasText("Alpha · Slack") {
+		t.Fatal("show-all did not restore hidden service columns")
+	}
+	click("上移 Slack")
+	mu.Lock()
+	lastOrder := layouts[len(layouts)-1].ServiceOrder
+	mu.Unlock()
+	if !slices.Equal(lastOrder, []string{"github", "slack", "vercel"}) {
+		t.Fatalf("unexpected reordered services: %v", lastOrder)
+	}
+	// Close popover by clicking toggle button again.
+	click("服务列 (3/3)")
+
+	// Reorder Beta above Alpha via the row action menu.
+	click("Beta 更多操作")
+	click("上移一位")
+	betaCell, okB := tester.Find("Beta 详情")
+	alphaCell, okA := tester.Find("Alpha 详情")
+	if !okB || !okA || betaCell.Y >= alphaCell.Y {
+		t.Fatalf("Beta did not move above Alpha: beta=%+v alpha=%+v", betaCell, alphaCell)
+	}
+
+	// Remove Alpha directly from the matrix row menu + confirmation dialog.
+	click("Alpha 更多操作")
+	click("移除仓库绑定")
+	click("移除绑定")
+	mu.Lock()
+	deleted := slices.Clone(deletedRepoIDs)
+	mu.Unlock()
+	if !slices.Equal(deleted, []string{"alpha"}) || tester.HasText("Alpha 详情") {
+		t.Fatalf("repository was not removed from matrix: deleted=%v", deleted)
 	}
 }
