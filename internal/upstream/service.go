@@ -27,7 +27,7 @@ type Service struct {
 	loadOAuth      func(string) string
 	saveOAuth      func(string, string) error
 	sessionMu      sync.Mutex
-	sessions       map[string]stdioSession
+	sessions       map[string]*stdioSession
 	oauthInitMu    sync.Mutex
 	oauthMu        sync.RWMutex
 	oauthTokens    map[string]oauth2.TokenSource
@@ -49,7 +49,7 @@ func New(config Config) *Service {
 		openBrowser:  config.OpenBrowser,
 		loadOAuth:    config.LoadOAuth,
 		saveOAuth:    config.SaveOAuth,
-		sessions:     make(map[string]stdioSession),
+		sessions:     make(map[string]*stdioSession),
 		oauthTokens:  make(map[string]oauth2.TokenSource),
 		attempts:     make(map[string]*oauthAttempt),
 		attemptTTL:   config.OAuthSessionTTL,

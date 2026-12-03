@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -28,6 +31,18 @@ func TestStdioFixtureProcess(t *testing.T) {
 	if os.Getenv("GATEWAY_B2_STDIO_HELPER") != "1" {
 		t.Skip("subprocess fixture")
 	}
+	if address := os.Getenv("HANDSHAKE_GATE"); address != "" {
+		conn, err := net.DialTimeout("tcp", address, 5*time.Second)
+		if err != nil {
+			os.Exit(3)
+		}
+		var permit [1]byte
+		_, err = io.ReadFull(conn, permit[:])
+		if err != nil {
+			os.Exit(4)
+		}
+		_ = conn.Close()
+	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "counter", Version: "1"}, nil)
 	var count atomic.Int64
 	mcp.AddTool(server, &mcp.Tool{Name: "count", Description: "Count calls"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, counterResult, error) {
@@ -37,6 +52,84 @@ func TestStdioFixtureProcess(t *testing.T) {
 		os.Exit(2)
 	}
 	os.Exit(0)
+}
+
+func TestStdioConcurrentHandshake(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		t.Run(fmt.Sprintf("replace=%v", replace), func(t *testing.T) {
+			gate, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer gate.Close()
+			executable, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			service := New(Config{})
+			defer service.Close()
+			slow := Server{ID: "slow", Transport: "stdio", Command: executable, Args: []string{"-test.run=^TestStdioFixtureProcess$"}, Env: map[string]string{"GATEWAY_B2_STDIO_HELPER": "1", "HANDSHAKE_GATE": gate.Addr().String()}}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			run := func(ctx context.Context, s Server) <-chan error {
+				result := make(chan error, 1)
+				go func() {
+					_, _, err := service.Session(ctx, s)
+					result <- err
+				}()
+				return result
+			}
+			owner, stop := context.WithCancel(ctx)
+			defer stop()
+			first := run(owner, slow)
+			if err := gate.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			conn, err := gate.Accept()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			waiter, stopWait := context.WithTimeout(ctx, 100*time.Millisecond)
+			defer stopWait()
+			_, _, err = service.Session(waiter, slow)
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("waiter: %v", err)
+			}
+			fast := slow
+			fast.ID = "fast"
+			fast.Env = map[string]string{"GATEWAY_B2_STDIO_HELPER": "1"}
+			if err := <-run(ctx, fast); err != nil {
+				t.Fatal(err)
+			}
+			if replace {
+				fast.ID = slow.ID
+				if err := <-run(ctx, fast); err != nil {
+					t.Fatal(err)
+				}
+				if err := <-first; !errors.Is(err, context.Canceled) {
+					t.Fatalf("obsolete session: %v", err)
+				}
+				return
+			}
+			stop()
+			if err := <-first; !errors.Is(err, context.Canceled) {
+				t.Fatalf("owner: %v", err)
+			}
+			var pending []<-chan error
+			for range 12 {
+				pending = append(pending, run(ctx, slow))
+			}
+			if _, err := conn.Write([]byte{1}); err != nil {
+				t.Fatal(err)
+			}
+			for _, result := range pending {
+				if err := <-result; err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
 }
 
 func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
