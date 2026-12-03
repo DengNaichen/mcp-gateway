@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -198,7 +198,7 @@ func buildWhitelistWithToolToggled(srvTools []apitypes.Tool, targetID string, en
 	return ids
 }
 
-func (u *DesktopUI) renderServiceToolsTab(c *ui.Context, st *servicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int) {
+func (u *Page) renderServiceToolsTab(c *ui.Context, st *ServicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int) {
 	theme.SailFlushCard(c, func() {
 		u.renderServiceToolsToolbar(c, st, server, srvTools, enabledCount)
 
@@ -223,9 +223,9 @@ func (u *DesktopUI) renderServiceToolsTab(c *ui.Context, st *servicesPageState, 
 	})
 }
 
-func (u *DesktopUI) renderServiceToolsToolbar(
+func (u *Page) renderServiceToolsToolbar(
 	c *ui.Context,
-	st *servicesPageState,
+	st *ServicesPageState,
 	server apitypes.Server,
 	srvTools []apitypes.Tool,
 	enabledCount int,
@@ -266,7 +266,7 @@ func (u *DesktopUI) renderServiceToolsToolbar(
 		})
 }
 
-func (u *DesktopUI) renderServiceToolsBatchButtons(c *ui.Context, st *servicesPageState, serverID string, srvTools []apitypes.Tool) {
+func (u *Page) renderServiceToolsBatchButtons(c *ui.Context, st *ServicesPageState, serverID string, srvTools []apitypes.Tool) {
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 		if theme.SailSmallButton(c.Key("batch-ro"), i18n.T("services.tools.batch_read_only")).
 			Disabled(st.toolBatchBusy).
@@ -286,7 +286,7 @@ func (u *DesktopUI) renderServiceToolsBatchButtons(c *ui.Context, st *servicesPa
 	})
 }
 
-func (u *DesktopUI) renderServiceToolsEmptyState(c *ui.Context, st *servicesPageState, server apitypes.Server, hasTools bool) {
+func (u *Page) renderServiceToolsEmptyState(c *ui.Context, st *ServicesPageState, server apitypes.Server, hasTools bool) {
 	ui.Column(c).FillWidth().Padding(20).Children(func() {
 		if hasTools {
 			theme.SailEmptyState(c, i18n.T("services.tools.no_match"), "", i18n.T("services.tools.clear_filters"), func() {
@@ -304,9 +304,9 @@ func (u *DesktopUI) renderServiceToolsEmptyState(c *ui.Context, st *servicesPage
 	})
 }
 
-func (u *DesktopUI) renderServiceToolRow(
+func (u *Page) renderServiceToolRow(
 	c *ui.Context,
-	st *servicesPageState,
+	st *ServicesPageState,
 	server apitypes.Server,
 	srvTools []apitypes.Tool,
 	t apitypes.Tool,
@@ -366,7 +366,7 @@ func (u *DesktopUI) renderServiceToolRow(
 	})
 }
 
-func renderServiceToolsPagination(c *ui.Context, st *servicesPageState, pg serviceToolsPage, totalVisible int) {
+func renderServiceToolsPagination(c *ui.Context, st *ServicesPageState, pg serviceToolsPage, totalVisible int) {
 	ui.Row(c).FillWidth().Padding(12, 20).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 		ui.Text(c, fmt.Sprintf("%d–%d / %d", pg.start+1, pg.end, totalVisible)).
 			FontSize(12).
@@ -387,7 +387,7 @@ func renderServiceToolsPagination(c *ui.Context, st *servicesPageState, pg servi
 	})
 }
 
-func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
+func (u *Page) renderToolEditModal(c *ui.Context, st *ServicesPageState) {
 	t := *st.toolEdit.tool
 	ui.DialogBase(c.Key("tool-edit-dialog-"+t.ID), &st.toolEdit.show, func(backdrop, panel ui.Element) {
 		backdrop.Background(theme.SailModalBackdrop)
@@ -448,7 +448,7 @@ func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
 	})
 }
 
-func (u *DesktopUI) renderToolEditFormFields(c *ui.Context, st *servicesPageState, t apitypes.Tool) {
+func (u *Page) renderToolEditFormFields(c *ui.Context, st *ServicesPageState, t apitypes.Tool) {
 	ui.Row(c).FillWidth().Gap(14).Children(func() {
 		subtlePanel(c, 160, 1, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -490,7 +490,7 @@ func (u *DesktopUI) renderToolEditFormFields(c *ui.Context, st *servicesPageStat
 	})
 }
 
-func (u *DesktopUI) renderAddHTTPToolModal(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderAddHTTPToolModal(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.DialogBase(c.Key("add-http-tool-dialog-"+server.ID), &st.httpTool.show, func(backdrop, panel ui.Element) {
 		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(600).
@@ -531,7 +531,7 @@ func (u *DesktopUI) renderAddHTTPToolModal(c *ui.Context, st *servicesPageState,
 	})
 }
 
-func renderAddHTTPToolFields(c *ui.Context, st *servicesPageState) {
+func renderAddHTTPToolFields(c *ui.Context, st *ServicesPageState) {
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(2).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.http_tool.name_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
@@ -575,7 +575,7 @@ func renderAddHTTPToolFields(c *ui.Context, st *servicesPageState) {
 	ui.Checkbox(c.Key("http-tool-ro"), &st.httpTool.readOnly, i18n.T("services.tool.read_only_label"))
 }
 
-func (u *DesktopUI) syncServerTools(st *servicesPageState, server apitypes.Server) {
+func (u *Page) syncServerTools(st *ServicesPageState, server apitypes.Server) {
 	if u.Client == nil || st.syncingServerID != "" {
 		return
 	}
@@ -600,7 +600,7 @@ func (u *DesktopUI) syncServerTools(st *servicesPageState, server apitypes.Serve
 	})
 }
 
-func (u *DesktopUI) applyServerToolWhitelist(st *servicesPageState, serverID string, ids []string, msg string) {
+func (u *Page) applyServerToolWhitelist(st *ServicesPageState, serverID string, ids []string, msg string) {
 	if u.Client == nil || st.toolBatchBusy {
 		return
 	}
@@ -623,7 +623,7 @@ func (u *DesktopUI) applyServerToolWhitelist(st *servicesPageState, serverID str
 	})
 }
 
-func (u *DesktopUI) toggleSingleToolWhitelist(st *servicesPageState, serverID string, srvTools []apitypes.Tool, targetID string, enable bool) {
+func (u *Page) toggleSingleToolWhitelist(st *ServicesPageState, serverID string, srvTools []apitypes.Tool, targetID string, enable bool) {
 	ids := buildWhitelistWithToolToggled(srvTools, targetID, enable)
 	label := i18n.T("services.toast.tools_closed")
 	if enable {
@@ -632,7 +632,7 @@ func (u *DesktopUI) toggleSingleToolWhitelist(st *servicesPageState, serverID st
 	u.applyServerToolWhitelist(st, serverID, ids, label)
 }
 
-func (u *DesktopUI) saveEditedTool(st *servicesPageState, orig apitypes.Tool) {
+func (u *Page) saveEditedTool(st *ServicesPageState, orig apitypes.Tool) {
 	if u.Client == nil || st.toolEdit.busy {
 		return
 	}
@@ -673,7 +673,7 @@ func (u *DesktopUI) saveEditedTool(st *servicesPageState, orig apitypes.Tool) {
 	})
 }
 
-func (u *DesktopUI) submitAddHTTPTool(st *servicesPageState, serverID string) {
+func (u *Page) submitAddHTTPTool(st *ServicesPageState, serverID string) {
 	if u.Client == nil || st.httpTool.busy {
 		return
 	}

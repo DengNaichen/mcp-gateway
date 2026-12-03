@@ -12,6 +12,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/services"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
 
@@ -88,14 +89,14 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 	uiApp.State = &boot
 	uiApp.Loading = false
 
-	st := uiApp.servicesState()
+	st := uiApp.Services.ServicesState()
 	server := boot.Registry.Servers[0]
-	uiApp.loadMaintenanceOverview(st, server)
+	uiApp.Services.LoadMaintenanceOverview(st, server)
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		leave := uiApp.EnterHeadlessFrame()
-		done := uiApp.BusyCount == 0 && !st.maintLoading && st.maintOverview != nil
+		done := uiApp.BusyCount == 0 && !st.MaintLoading && st.MaintOverview != nil
 		leave()
 		if done {
 			break
@@ -107,16 +108,16 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 	}
 
 	// Edit only the form fields exposed in the desktop UI.
-	st.maintURLsText = "https://example.com/new.yaml"
-	st.maintIntervalStr = "45"
-	st.maintEnabled = false
+	st.MaintURLsText = "https://example.com/new.yaml"
+	st.MaintIntervalStr = "45"
+	st.MaintEnabled = false
 
-	uiApp.saveMaintenanceConfig(st, server, false, false)
+	uiApp.Services.SaveMaintenanceConfig(st, server, false, false)
 
 	deadline = time.Now().Add(3 * time.Second)
 	for {
 		leave := uiApp.EnterHeadlessFrame()
-		done := uiApp.BusyCount == 0 && !st.maintBusy
+		done := uiApp.BusyCount == 0 && !st.MaintBusy
 		leave()
 		if done {
 			break
@@ -167,12 +168,12 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	uiSvc := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	uiSvc.State = &boot
 	uiSvc.Loading = false
-	uiSvc.saveMaintenanceConfig(uiSvc.servicesState(), boot.Registry.Servers[0], false, false)
+	uiSvc.Services.SaveMaintenanceConfig(uiSvc.Services.ServicesState(), boot.Registry.Servers[0], false, false)
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		leave := uiSvc.EnterHeadlessFrame()
-		done := uiSvc.BusyCount == 0 && !uiSvc.servicesState().maintBusy
+		done := uiSvc.BusyCount == 0 && !uiSvc.Services.ServicesState().MaintBusy
 		hasToast := len(uiSvc.Toasts.Pending) > 0
 		hasState := uiSvc.State != nil
 		leave()
@@ -224,9 +225,9 @@ func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
 	a := NewDesktopUI(appstate.NewCore(nil))
 	b := NewDesktopUI(appstate.NewCore(nil))
 
-	a.servicesState().listQuery = "github"
-	if b.servicesState().listQuery != "" {
-		t.Fatalf("expected isolated per-instance servicesState, got %q", b.servicesState().listQuery)
+	a.Services.ServicesState().ListQuery = "github"
+	if b.Services.ServicesState().ListQuery != "" {
+		t.Fatalf("expected isolated per-instance servicesState, got %q", b.Services.ServicesState().ListQuery)
 	}
 
 	a.OpenCatalogTool("github.list_prs", "github")
@@ -245,7 +246,7 @@ func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
 const testGHDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func ghTestServer() apitypes.Server {
-	return apitypes.Server{ID: "gh", Name: "GitHub CLI", Kind: "cli", Command: "/opt/homebrew/bin/gh", CommandSHA256: testGHDigest, Env: ghPresetEnv(), Enabled: true}
+	return apitypes.Server{ID: "gh", Name: "GitHub CLI", Kind: "cli", Command: "/opt/homebrew/bin/gh", CommandSHA256: testGHDigest, Env: services.GhPresetEnv(), Enabled: true}
 }
 
 func ghTestTools() []apitypes.Tool {
@@ -257,13 +258,13 @@ func ghTestTools() []apitypes.Tool {
 }
 
 func TestGHPresetBuildsControlledCLIPayload(t *testing.T) {
-	add := defaultServiceAddFormState()
-	add.open(0)
-	add.applyGHPreset()
-	if add.tab != serviceAddTabCLI || add.id != "gh" || add.cliCommand != "gh" {
+	add := services.DefaultServiceAddFormState()
+	add.Open(0)
+	add.ApplyGHPreset()
+	if add.Tab != services.ServiceAddTabCLI || add.Id != "gh" || add.CliCommand != "gh" {
 		t.Fatalf("preset did not fill the CLI form: %+v", add)
 	}
-	payload, err := add.buildCLIServerPayload()
+	payload, err := add.BuildCLIServerPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,31 +273,31 @@ func TestGHPresetBuildsControlledCLIPayload(t *testing.T) {
 		t.Fatalf("payload = %+v, want %+v", payload, want)
 	}
 
-	add.cliSHA = strings.ToUpper(testGHDigest)
-	if payload, err = add.buildCLIServerPayload(); err != nil || payload.CommandSHA256 != testGHDigest {
+	add.CliSHA = strings.ToUpper(testGHDigest)
+	if payload, err = add.BuildCLIServerPayload(); err != nil || payload.CommandSHA256 != testGHDigest {
 		t.Fatalf("explicit digest must be normalized: %+v err=%v", payload, err)
 	}
-	add.cliSHA = "deadbeef"
-	if _, err := add.buildCLIServerPayload(); err == nil {
+	add.CliSHA = "deadbeef"
+	if _, err := add.BuildCLIServerPayload(); err == nil {
 		t.Fatal("short digest must be rejected")
 	}
 
-	paste := defaultServiceAddFormState()
-	paste.pasteText = `{"id":"gh","name":"GitHub CLI","kind":"cli","command":"/usr/local/bin/gh","command_sha256":"` + testGHDigest + `"}`
-	paste.parsePasteJSON()
-	if paste.tab != serviceAddTabCLI || paste.cliCommand != "/usr/local/bin/gh" || paste.cliSHA != testGHDigest {
+	paste := services.DefaultServiceAddFormState()
+	paste.PasteText = `{"id":"gh","name":"GitHub CLI","kind":"cli","command":"/usr/local/bin/gh","command_sha256":"` + testGHDigest + `"}`
+	paste.ParsePasteJSON()
+	if paste.Tab != services.ServiceAddTabCLI || paste.CliCommand != "/usr/local/bin/gh" || paste.CliSHA != testGHDigest {
 		t.Fatalf("gateway CLI JSON must open the CLI form: %+v", paste)
 	}
 }
 
 func TestServiceConnFormPreservesCLIPin(t *testing.T) {
 	orig := ghTestServer()
-	var st serviceConnFormState
-	st.hydrateConnForm(orig)
-	st.connName = "GitHub (gh)"
-	st.connEndpoint = "https://should-not-apply"
-	st.connHeadersText = `{"X":"${Y}"}`
-	out, err := st.buildServerFromConnForm(orig)
+	var st services.ServiceConnFormState
+	st.HydrateConnForm(orig)
+	st.ConnName = "GitHub (gh)"
+	st.ConnEndpoint = "https://should-not-apply"
+	st.ConnHeadersText = `{"X":"${Y}"}`
+	out, err := st.BuildServerFromConnForm(orig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,10 +357,10 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	tester := ui.NewTester(uiApp.View, 1400, 1200)
 	waitAsyncIdle(t, tester, uiApp)
 
-	st := uiApp.servicesState()
-	st.add.open(serviceAddTabCLI)
-	st.add.applyGHPreset()
-	st.add.cliToken = "ghp_secret_token_value"
+	st := uiApp.Services.ServicesState()
+	st.Add.Open(services.ServiceAddTabCLI)
+	st.Add.ApplyGHPreset()
+	st.Add.CliToken = "ghp_secret_token_value"
 	tester.Frame()
 	if !tester.HasText("GitHub CLI（gh）受控接入") || tester.HasText("ghp_secret_token_value") {
 		t.Fatal("CLI preset form must render with the token masked")
@@ -384,7 +385,7 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	}
 	mu.Unlock()
 
-	if st.add.show || st.add.cliToken != "" || uiApp.ActiveServiceID() != "gh" {
+	if st.Add.Show || st.Add.CliToken != "" || uiApp.ActiveServiceID() != "gh" {
 		t.Fatalf("expected modal closed, token cleared and detail opened (active=%q)", uiApp.ActiveServiceID())
 	}
 	for _, want := range []string{"CLI", "/opt/homebrew/bin/gh", "0123456789ab", "SHA-256"} {
@@ -406,8 +407,8 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	server := ghTestServer()
 
-	if serviceProtocolTag(server) != "CLI" || telemetry.ServerTargetText(server) != "/opt/homebrew/bin/gh" {
-		t.Fatalf("unexpected CLI tag/target: %q %q", serviceProtocolTag(server), telemetry.ServerTargetText(server))
+	if services.ServiceProtocolTag(server) != "CLI" || telemetry.ServerTargetText(server) != "/opt/homebrew/bin/gh" {
+		t.Fatalf("unexpected CLI tag/target: %q %q", services.ServiceProtocolTag(server), telemetry.ServerTargetText(server))
 	}
 
 	for _, tc := range []struct {
@@ -421,11 +422,11 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 		{"missing", false, false, "未配置"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			state := &servicesPageState{credentialValues: map[string]string{}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: "gh", CredentialState: apitypes.ServerCredentials{
+			state := &services.ServicesPageState{CredentialValues: map[string]string{}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: "gh", CredentialState: apitypes.ServerCredentials{
 				Persistent:  true,
 				Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: tc.saved, Saved: tc.saved, Environment: tc.environment}},
 			}}}
-			tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, server) }, 1100, 500)
+			tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, server) }, 1100, 500)
 			if !tester.HasText("GH_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatalf("missing %q: %v", tc.status, tester.Texts())
 			}
@@ -456,10 +457,10 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 		Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}},
 	}})
-	st := app.servicesState()
+	st := app.Services.ServicesState()
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer app.EnterHeadlessFrame()()
-		app.renderServiceList(c, st)
+		app.Services.RenderServiceList(c, st)
 	}, 1400, 900)
 	for _, want := range []string{"GitHub CLI", "CLI", "sha256:0123456789ab"} {
 		if !tester.HasText(want) {

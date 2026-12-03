@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/services"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -20,7 +21,7 @@ import (
 func skillsTestBootstrap() apitypes.Bootstrap {
 	boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp"}
 	boot.Registry.Servers = []apitypes.Server{
-		{ID: "gh", Name: "GitHub CLI", Kind: "cli", Command: "/opt/homebrew/bin/gh", CommandSHA256: strings.Repeat("ab", 32), Env: ghPresetEnv(), Enabled: true},
+		{ID: "gh", Name: "GitHub CLI", Kind: "cli", Command: "/opt/homebrew/bin/gh", CommandSHA256: strings.Repeat("ab", 32), Env: services.GhPresetEnv(), Enabled: true},
 	}
 	boot.Scopes.Repositories = []apitypes.Repository{{ID: "repo-1", Name: "alpha-repo"}}
 	boot.Skills = []apitypes.Skill{
@@ -30,39 +31,15 @@ func skillsTestBootstrap() apitypes.Bootstrap {
 	return boot
 }
 
-func TestBuildSkillFromDraft(t *testing.T) {
-	skill, err := buildSkillFromDraft(skillDraft{id: " pr-review ", name: " PR Review ", repos: "repo-1, repo-2\nrepo-1", services: "*"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if skill.ID != "pr-review" || skill.Name != "PR Review" || !skill.Enabled ||
-		!slices.Equal(skill.AllowedRepos, []string{"repo-1", "repo-2"}) || !slices.Equal(skill.AllowedServices, []string{"*"}) {
-		t.Fatalf("unexpected skill: %+v", skill)
-	}
-	if s, err := buildSkillFromDraft(skillDraft{id: "x", repos: "", services: ""}); err != nil || len(s.AllowedRepos) != 0 || s.AllowedRepos == nil {
-		t.Fatalf("empty scope must be an explicit empty allowlist: %+v err=%v", s, err)
-	}
-	for _, bad := range []skillDraft{
-		{id: "", repos: "*", services: "*"},
-		{id: "bad id", repos: "*", services: "*"},
-		{id: "ok", repos: "*, repo-1", services: "*"},
-		{id: "ok", repos: "*", services: "svc/1"},
-	} {
-		if _, err := buildSkillFromDraft(bad); err == nil {
-			t.Fatalf("expected draft %+v to be rejected", bad)
-		}
-	}
-}
-
 func TestSkillScopeTextResolvesNames(t *testing.T) {
 	boot := skillsTestBootstrap()
-	if got := skillScopeText(boot.Skills[0], &boot); got != "alpha-repo · GitHub CLI" {
+	if got := services.SkillScopeText(boot.Skills[0], &boot); got != "alpha-repo · GitHub CLI" {
 		t.Fatalf("scope = %q", got)
 	}
-	if got := skillScopeText(boot.Skills[1], &boot); got != "全部仓库 · 全部服务" {
+	if got := services.SkillScopeText(boot.Skills[1], &boot); got != "全部仓库 · 全部服务" {
 		t.Fatalf("wildcard scope = %q", got)
 	}
-	if got := skillScopeText(apitypes.Skill{AllowedRepos: []string{}, AllowedServices: []string{"unknown"}}, &boot); got != "不放行 · unknown" {
+	if got := services.SkillScopeText(apitypes.Skill{AllowedRepos: []string{}, AllowedServices: []string{"unknown"}}, &boot); got != "不放行 · unknown" {
 		t.Fatalf("empty/unknown scope = %q", got)
 	}
 }
@@ -137,13 +114,13 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	ks := uiApp.servicesState().skillsState()
-	ks.draft = skillDraft{id: "pr-review", name: "PR Review", repos: "repo-1", services: "gh"}
+	ks := uiApp.Services.ServicesState().SkillsState()
+	ks.Draft = services.SkillDraft{Id: "pr-review", Name: "PR Review", Repos: "repo-1", Services: "gh"}
 	if err := tester.Click("保存准入"); err != nil {
 		t.Fatal(err)
 	}
 	waitAsyncIdle(t, tester, uiApp)
-	if !tester.HasText("pr-review") || ks.adding {
+	if !tester.HasText("pr-review") || ks.Adding {
 		t.Fatal("created skill must appear and close the form")
 	}
 
@@ -191,7 +168,7 @@ func TestServicesSkillAllowlistEnglish(t *testing.T) {
 		uiApp.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer uiApp.EnterHeadlessFrame()()
-			uiApp.renderSkillAllowlistSection(c, uiApp.servicesState())
+			uiApp.Services.RenderSkillAllowlistSection(c, uiApp.Services.ServicesState())
 		}, 1400, 600)
 		for _, want := range []string{"Skill admission allowlist", "All repositories · All services", "Add skill"} {
 			if !tester.HasText(want) {
