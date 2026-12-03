@@ -5,7 +5,7 @@ description: "管理 mcp-gateway 的分支、.worktrees/ 隔离工作区、依�
 
 # Git Workflow
 
-本 skill 拥有 `mcp-gateway` 的 Git 与 worktree 操作流程。远端为 GitHub `DengNaichen/mcp-gateway`（`origin`），使用 `gh` 操作，首次使用前可检查 `gh auth status`。任务与 Spec 登记规则见 [AGENTS.md](../../../AGENTS.md)。
+本 skill 拥有 `mcp-gateway` 的 Git 与 worktree 操作流程。远端为 GitHub `DengNaichen/mcp-gateway`（`origin`），使用 `gh` 操作，首次使用前可检查 `gh auth status`。
 
 ## 开始前检查
 
@@ -130,7 +130,6 @@ PR 默认以 rebase 方式合并，分支上的每个提交都会原样进入 `m
 ## Pull Request
 
 - 显式推送分支：`git push -u origin <branch>`。
-- 按 [AGENTS.md](../../../AGENTS.md) 同步更新 Roster 任务记录（关联仓库、实际分支与 PR 链接）。
 - 使用 `gh pr create --repo DengNaichen/mcp-gateway --base main --head <branch>` 创建 PR，写明改动内容、实际运行的验证命令与结果。
 - **“开 PR”与“合并”是两次授权**：仅要求创建 PR 时，交付 PR 链接后停止，不自动合并或开启 auto-merge。
 - 合并方式：默认 rebase（`gh pr merge <number> --rebase`），保留每个提交。只有分支提交无法整理成独立单元的小改动才用 `--squash`。仓库要求线性历史，不使用 merge commit。
