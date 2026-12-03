@@ -140,7 +140,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	if !tester.HasText(buildinfo.Current().Name) {
 		t.Fatal("expected native UI sidebar to render MCP Gateway")
 	}
-	for _, navLabel := range []string{"服务", "工具目录", "访问与路由", "审计日志", "路由沙盒", "概览"} {
+	for _, navLabel := range []string{"服务", "工具目录", "连接客户端", "审计日志", "路由沙盒", "概览"} {
 		if err := tester.Click(navLabel); err != nil {
 			t.Fatalf("click nav %q: %v", navLabel, err)
 		}
@@ -221,17 +221,6 @@ func TestComputeGatewayTelemetryAndActorMatrix(t *testing.T) {
 	}
 	if len(tel.TopTools) != 2 || len(tel.AttentionItems) != 2 {
 		t.Fatalf("unexpected topTools=%d attention=%d", len(tel.TopTools), len(tel.AttentionItems))
-	}
-
-	matrix := ComputeActorMatrix(boot.Registry.Servers, boot.Registry.Tools, "")
-	if len(matrix) < 2 {
-		t.Fatalf("expected at least 2 actors in matrix, got %d", len(matrix))
-	}
-	if matrix[0].Actor != "developer" || matrix[0].ReadOnlyTools != 1 || matrix[0].WriteTools != 1 {
-		t.Fatalf("unexpected developer row: %+v", matrix[0])
-	}
-	if matrix[1].Actor != "observer" || matrix[1].ReadOnlyTools != 1 || matrix[1].WriteTools != 0 {
-		t.Fatalf("unexpected observer row: %+v", matrix[1])
 	}
 }
 
@@ -651,12 +640,15 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		t.Fatalf("click logs payload tab: %v", err)
 	}
 
-	// 6. Settings.
-	if err := tester.Click("访问与路由"); err != nil {
-		t.Fatalf("nav settings: %v", err)
+	// 6. Clients view includes gatewayctl CLI install entry and Access & Routing nav is gone.
+	if tester.HasText("访问与路由") {
+		t.Fatal("sidebar should not show removed Access & Routing nav item")
 	}
-	if !tester.HasText("调用身份与写操作护栏矩阵") || tester.HasText("Decisions 语义路由模型") || tester.HasText("已保存的模型") || tester.HasText("运行路由校验") {
-		t.Fatal("settings should expose access controls without Decisions configuration")
+	if err := tester.Click("连接客户端"); err != nil {
+		t.Fatalf("nav clients: %v", err)
+	}
+	if !tester.HasText(buildinfo.Current().CLI) {
+		t.Fatalf("clients page should include %s install card", buildinfo.Current().CLI)
 	}
 
 	// 7. Shared-gateway Login screen.

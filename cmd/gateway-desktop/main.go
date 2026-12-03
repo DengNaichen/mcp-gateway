@@ -200,7 +200,7 @@ func (d *desktopApp) showMainWindow() {
 		uiApp := d.ui
 		if rt != nil && uiApp == nil {
 			uiApp = NewDesktopUI(rt)
-			uiApp.settingsState().loginPath = d.loginPath
+			uiApp.clientsState().loginPath = d.loginPath
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {
 					d.refreshLocalizedMenus()

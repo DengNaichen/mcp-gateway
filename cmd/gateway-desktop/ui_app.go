@@ -30,7 +30,6 @@ const (
 	ViewPlayground ViewID = "playground"
 	ViewTraces     ViewID = "traces"
 	ViewLogs       ViewID = "logs"
-	ViewSettings   ViewID = "settings"
 	ViewClients    ViewID = "clients"
 )
 
@@ -52,8 +51,6 @@ func viewTitle(v ViewID) string {
 		return i18n.T("nav.logs")
 	case ViewClients:
 		return i18n.T("nav.clients")
-	case ViewSettings:
-		return i18n.T("nav.settings")
 	default:
 		return i18n.T("nav.overview")
 	}
@@ -87,7 +84,6 @@ type DesktopUI struct {
 	playground *playgroundState
 	logs       *logsPageState
 	traces     *tracePageState
-	settings   *settingsState
 	clientsPageState
 	hookModal *hookSnippetModalState
 	credCache serverCredentialCache
@@ -618,7 +614,6 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 					{id: ViewCatalog, label: i18n.T("nav.catalog"), icon: IconLayers, badge: fmt.Sprintf("%d/%d", state.Setup.EnabledTools, realToolCount)},
 					{id: ViewRepos, label: i18n.T("nav.repos"), icon: IconFolderGit, badge: reposNavBadge(state.Scopes)},
 					{id: ViewClients, label: i18n.T("nav.clients"), icon: IconServer, badge: u.clientsNavBadge()},
-					{id: ViewSettings, label: i18n.T("nav.settings"), icon: IconShield},
 				})
 				u.renderNavGroup(c, i18n.T("nav.group.observability"), []navItem{
 					{id: ViewTraces, label: i18n.T("nav.traces"), icon: IconGantt},
@@ -864,8 +859,6 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 		u.renderLogs(c)
 	case ViewClients:
 		u.renderClients(c)
-	case ViewSettings:
-		u.renderSettings(c)
 	default:
 		u.renderOverview(c)
 	}

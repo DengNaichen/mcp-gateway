@@ -60,24 +60,6 @@ type GatewayTelemetry struct {
 	PulseBuckets      []apitypes.PulseBucket
 }
 
-// ActorServerCount counts reachable read-only and write tools per service for one actor.
-type ActorServerCount struct {
-	ServerID   string
-	ServerName string
-	ReadOnly   int
-	Write      int
-}
-
-// ActorPolicyRow summarizes the effective service/tool surface for one actor.
-type ActorPolicyRow struct {
-	Actor             string
-	ReachableServers  int
-	TotalEnabledTools int
-	ReadOnlyTools     int
-	WriteTools        int
-	ByServer          []ActorServerCount
-}
-
 func percentileInt64(sortedAsc []int64, p float64) *int64 {
 	if len(sortedAsc) == 0 {
 		return nil
@@ -455,87 +437,6 @@ func computePulseBuckets(state apitypes.Bootstrap, now time.Time) []apitypes.Pul
 		}
 	}
 	return out
-}
-
-// ComputeActorMatrix computes per-actor reachable services and read/write tool counts.
-func ComputeActorMatrix(servers []apitypes.Server, tools []apitypes.Tool, sharedActor string) []ActorPolicyRow {
-	realActiveServers := make([]apitypes.Server, 0, len(servers))
-	activeServerIDs := make(map[string]bool, len(servers))
-	for _, s := range servers {
-		if !s.Demo && s.Enabled {
-			realActiveServers = append(realActiveServers, s)
-			activeServerIDs[s.ID] = true
-		}
-	}
-
-	enabledRealTools := make([]apitypes.Tool, 0, len(tools))
-	for _, t := range tools {
-		if t.Enabled && activeServerIDs[t.ServerID] {
-			enabledRealTools = append(enabledRealTools, t)
-		}
-	}
-
-	actorOrder := []string{"developer", "observer"}
-	actorSeen := map[string]bool{"developer": true, "observer": true}
-	if sharedActor != "" && !actorSeen[sharedActor] {
-		actorOrder = append(actorOrder, sharedActor)
-		actorSeen[sharedActor] = true
-	}
-	for _, t := range tools {
-		if !activeServerIDs[t.ServerID] {
-			continue
-		}
-		for _, a := range t.Actors {
-			if a != "" && !actorSeen[a] {
-				actorOrder = append(actorOrder, a)
-				actorSeen[a] = true
-			}
-		}
-	}
-
-	rows := make([]ActorPolicyRow, 0, len(actorOrder))
-	for _, actor := range actorOrder {
-		var allowed []apitypes.Tool
-		readOnly := 0
-		for _, t := range enabledRealTools {
-			if slices.Contains(t.Actors, "*") || slices.Contains(t.Actors, actor) {
-				allowed = append(allowed, t)
-				if t.ReadOnly {
-					readOnly++
-				}
-			}
-		}
-		writeTools := len(allowed) - readOnly
-		byServer := make([]ActorServerCount, 0, len(realActiveServers))
-		for _, srv := range realActiveServers {
-			srvRO, srvTotal := 0, 0
-			for _, t := range allowed {
-				if t.ServerID == srv.ID {
-					srvTotal++
-					if t.ReadOnly {
-						srvRO++
-					}
-				}
-			}
-			if srvTotal > 0 {
-				byServer = append(byServer, ActorServerCount{
-					ServerID:   srv.ID,
-					ServerName: srv.Name,
-					ReadOnly:   srvRO,
-					Write:      srvTotal - srvRO,
-				})
-			}
-		}
-		rows = append(rows, ActorPolicyRow{
-			Actor:             actor,
-			ReachableServers:  len(byServer),
-			TotalEnabledTools: len(allowed),
-			ReadOnlyTools:     readOnly,
-			WriteTools:        writeTools,
-			ByServer:          byServer,
-		})
-	}
-	return rows
 }
 
 func FormatCompactTokens(tokens int) string {

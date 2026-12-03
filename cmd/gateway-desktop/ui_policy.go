@@ -14,19 +14,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// --- Trust mode helpers shared by Repos / Playground / Settings ---
+// --- Trust mode helpers shared by Repos / Playground ---
 
 func policyIsLocalGuardrail(_ *apitypes.Bootstrap) bool {
 	return true
-}
-
-func policySecurityModeLabel() string {
-	return i18n.T("policy.mode-local")
-}
-
-// policyExpectedTrust is the trust level identities carry in local mode.
-func policyExpectedTrust() string {
-	return "declared"
 }
 
 // policyEffectBadge renders a decision with the noise-reduced palette:

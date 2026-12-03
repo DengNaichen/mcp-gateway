@@ -23,6 +23,9 @@ type clientsPageState struct {
 	PluginError       string
 	PluginsBusy       bool
 
+	loginPath   string
+	cliLinkBusy bool
+
 	showVerifyModal bool
 	verifyClientID  string
 }
@@ -293,6 +296,8 @@ func (u *DesktopUI) renderClients(c *ui.Context) {
 			u.renderClientRow(c.Key("client-"+row.ID), row, i > 0)
 		}
 	})
+
+	u.renderClientCLI(c, st)
 }
 
 func (u *DesktopUI) renderClientRowIdentity(c *ui.Context, id, name, path string, extra func()) {
