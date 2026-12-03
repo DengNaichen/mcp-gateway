@@ -13,10 +13,12 @@ import (
 	"sort"
 	"strings"
 
+	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/i18n"
 )
 
 type pluginReceipt struct {
+	APILevel       int               `json:"api_level,omitempty"`
 	InstallationID string            `json:"installation_id,omitempty"`
 	Client         string            `json:"client"`
 	Version        string            `json:"version"`
@@ -47,6 +49,9 @@ func (m *Manager) loadReceipt(id string) (*pluginReceipt, error) {
 
 func (m *Manager) saveReceipt(r pluginReceipt) error {
 	r.Release = m.activeRelease != nil
+	if !r.Release {
+		r.APILevel = buildinfo.PluginAPIRange().Level
+	}
 	raw, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err

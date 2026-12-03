@@ -120,7 +120,7 @@ func (m *Manager) observeClaude(endpoint string, legacy bool) Status {
 
 	s.CanInstall = false
 	s.CanRemove = cliOK
-	if r.Digest != expected.Digest || inst.Version != m.version {
+	if !m.matchesInstallation(r, expected, mktDir, dataDir) || inst.Version != m.version {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = cliOK
 		s.Detail = i18n.T("client.detail-cli-update")
@@ -160,7 +160,7 @@ func (m *Manager) installClaude(endpoint string, update bool) error {
 		return err
 	}
 	if inst != nil && !update {
-		if r != nil && r.Digest == bundle.Digest {
+		if r != nil && m.matchesInstallation(r, bundle, mktDir, dataDir) {
 			return nil
 		}
 		return errors.New(i18n.T("client.err-plugin-needs-update"))
@@ -314,7 +314,7 @@ func (m *Manager) observeCodex(endpoint string, legacy bool) Status {
 
 	s.CanInstall = false
 	s.CanRemove = cliOK
-	if r.InstallationID == "" || r.Digest != expected.Digest || (cacheVer != "" && cacheVer != m.version) {
+	if r.InstallationID == "" || !m.matchesInstallation(r, expected, mktDir, dataDir) || (cacheVer != "" && cacheVer != m.version) {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = cliOK
 		s.Detail = i18n.T("client.detail-cli-update")
@@ -348,16 +348,21 @@ func (m *Manager) installCodex(endpoint string, update bool) error {
 		return errors.New(i18n.T("client.err-codex-marketplace-exists", mpSource))
 	}
 	hookBin, dataDir := m.resolveHookBinaryAndData()
-	installationID, err := workspace.NewJTI()
-	if err != nil {
-		return err
+	var installationID string
+	if hasPlugin && !update && r != nil {
+		installationID = r.InstallationID
+	} else {
+		installationID, err = workspace.NewJTI()
+		if err != nil {
+			return err
+		}
 	}
 	bundle, err := m.renderCodexMarketplace(endpoint, hookBin, dataDir, installationID)
 	if err != nil {
 		return err
 	}
 	if hasPlugin && !update {
-		if r != nil && r.Digest == bundle.Digest {
+		if installationID != "" && m.matchesInstallation(r, bundle, mktDir, dataDir) {
 			return nil
 		}
 		return errors.New(i18n.T("client.err-plugin-needs-update"))
@@ -496,7 +501,7 @@ func (m *Manager) observePi(endpoint string, legacy bool) Status {
 	s.InstalledVersion = r.Version
 	s.CanInstall = false
 	s.CanRemove = cliOK
-	if !verifyTreeMatches(pkgDir, r.Files) || r.Digest != expected.Digest {
+	if !verifyTreeMatches(pkgDir, r.Files) || !m.matchesInstallation(r, expected, pkgDir, dataDir) {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = cliOK
 		s.Detail = i18n.T("client.detail-pi-update")
@@ -533,7 +538,7 @@ func (m *Manager) installPi(endpoint string, update bool) error {
 		return err
 	}
 	if matchedEntry != "" && !update {
-		if r != nil && r.Digest == bundle.Digest && verifyTreeMatches(pkgDir, r.Files) {
+		if r != nil && m.matchesInstallation(r, bundle, pkgDir, dataDir) && verifyTreeMatches(pkgDir, r.Files) {
 			return nil
 		}
 		return errors.New(i18n.T("client.err-pi-needs-update"))

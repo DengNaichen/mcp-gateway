@@ -78,7 +78,7 @@ func (m *Manager) observeCursor(endpoint string, legacy bool) Status {
 		return s
 	}
 	s.CanRemove = true
-	if !verifyTreeMatches(pluginDir, r.Files) || r.Digest != expected.Digest {
+	if !verifyTreeMatches(pluginDir, r.Files) || !m.matchesInstallation(r, expected, pluginDir, dataDir) {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = true
 		s.Detail = i18n.T("client.detail-plugin-file-update")
@@ -103,7 +103,7 @@ func (m *Manager) installCursor(endpoint string, update bool) error {
 		return err
 	}
 	if r != nil {
-		if r.Digest == bundle.Digest && verifyTreeMatches(pluginDir, r.Files) {
+		if (!update || r.Digest == bundle.Digest) && m.matchesInstallation(r, bundle, pluginDir, dataDir) && verifyTreeMatches(pluginDir, r.Files) {
 			return nil
 		}
 		if !update {
@@ -199,7 +199,7 @@ func (m *Manager) observeOpenCode(endpoint string, legacy bool) Status {
 	s.InstalledVersion = r.Version
 	s.CanInstall = false
 	s.CanRemove = true
-	if !verifyTreeMatches(cfgDir, r.Files) || r.Digest != expected.Digest {
+	if !verifyTreeMatches(cfgDir, r.Files) || !m.matchesInstallation(r, expected, cfgDir, dataDir) {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = true
 		s.Detail = i18n.T("client.detail-opencode-update")
@@ -224,7 +224,7 @@ func (m *Manager) installOpenCode(endpoint string, update bool) error {
 		return err
 	}
 	if r != nil {
-		if r.Digest == bundle.Digest && verifyTreeMatches(cfgDir, r.Files) {
+		if (!update || r.Digest == bundle.Digest) && m.matchesInstallation(r, bundle, cfgDir, dataDir) && verifyTreeMatches(cfgDir, r.Files) {
 			return nil
 		}
 		if !update {
