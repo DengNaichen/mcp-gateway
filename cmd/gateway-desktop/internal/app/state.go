@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/instance"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -38,7 +39,7 @@ const (
 type Core struct {
 	ClientConfigs     *clientconfig.Manager
 	ClientPlugins     *clientplugin.Manager
-	Runtime           *Connection
+	Runtime           *instance.Connection
 	Client            *apiclient.Client
 	OnLanguageChanged func(i18n.Lang)
 
@@ -69,7 +70,7 @@ type Core struct {
 }
 
 // NewDesktopUI constructs a DesktopUI wired to the given gatewayRuntime.
-func NewCore(rt *Connection) *Core {
+func NewCore(rt *instance.Connection) *Core {
 	var uiURL string
 	if rt != nil {
 		uiURL = rt.UIURL

@@ -305,7 +305,7 @@ linters:
         desktop-http-contract:
           files:
             - "**/cmd/gateway-desktop/**"
-            - "!**/cmd/gateway-desktop/server.go"
+            - "!**/cmd/gateway-desktop/internal/backend/server.go"
           list-mode: lax
           allow:
             - gatewaylab/internal/apiclient
@@ -322,7 +322,7 @@ linters:
         # server.go hosts the embedded backend; it opens it through api.Open
         # and never touches domain packages directly.
         desktop-host:
-          files: ["**/cmd/gateway-desktop/server.go"]
+          files: ["**/cmd/gateway-desktop/internal/backend/server.go"]
           list-mode: lax
           allow:
             - gatewaylab/internal/api

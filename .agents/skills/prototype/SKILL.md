@@ -66,5 +66,5 @@ python3 .agents/skills/prototype/scripts/verify-prototype.py
 ## 交付到原生桌面端
 
 原型定稿后：
-1. 对照原型与设计文档在 [ui_theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[ui_app.go](../../../cmd/gateway-desktop/ui_app.go) 及对应页面文件中实现原生 UI；
+1. 对照原型与设计文档在 [ui_theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[ui_app.go](../../../cmd/gateway-desktop/internal/shell/app.go) 及对应页面文件中实现原生 UI；
 2. 切入 [desktop-dev](../desktop-dev/SKILL.md) 执行 `make package` 与 `verify-desktop-theme.py`（明暗主题与全页面截图验收）。
