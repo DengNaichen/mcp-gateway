@@ -69,8 +69,10 @@ type reposPageState struct {
 	viewMode        int    // 0: matrix (default), 1: single repository detail
 	selectedRepoKey string // "*" or ScopeRepository.ID
 
-	modeBusy bool
-	repoBusy bool
+	modeBusy           bool
+	repoBusy           bool
+	matrixBusy         bool
+	columnsPopoverOpen bool
 
 	confirmDeleteRepoID   string
 	confirmDeleteRepoName string
@@ -322,7 +324,12 @@ func (u *DesktopUI) renderRepos(c *ui.Context) {
 		}
 	})
 
-	ui.Segmented(c.Key("repos-view-mode"), &st.viewMode, i18n.T("ops.matrix-view"), i18n.T("ops.single-repo-detail")).AlignSelf(ui.Start).Label(i18n.T("ops.repo-view"))
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Children(func() {
+		ui.Segmented(c.Key("repos-view-mode"), &st.viewMode, i18n.T("ops.matrix-view"), i18n.T("ops.single-repo-detail")).Label(i18n.T("ops.repo-view"))
+		if st.viewMode == 0 {
+			u.renderRepoMatrixToolbar(c.Key("repos-matrix-toolbar"), st, state)
+		}
+	})
 	if st.viewMode == 0 {
 		u.renderReposMatrix(c.Key("repos-matrix"), st, state)
 		u.renderPolicyRulesSection(c.Key("repos-policy"), st, state)
