@@ -1,4 +1,4 @@
-package main
+package market
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
@@ -17,24 +18,29 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	Local *MarketPageState
+}
+
 type marketIconEntry struct {
 	loading bool
 	failed  bool
-	img     ui.ImageSource
-	svg     *ui.SVG
+	Img     ui.ImageSource
+	Svg     *ui.SVG
 }
 
-type marketPageState struct {
-	loaded        bool
-	loading       bool
+type MarketPageState struct {
+	Loaded        bool
+	Loading       bool
 	query         string
-	registryQuery string
+	RegistryQuery string
 	filter        string // "all" | "http" | "stdio" | "installed"
-	items         []apitypes.MarketServer
+	Items         []apitypes.MarketServer
 	registryErr   string
 	fetchErr      string
 
-	installingID string
+	InstallingID string
 	showModal    bool
 	modalItem    *apitypes.MarketServer
 	modalInputs  map[string]string
@@ -44,15 +50,15 @@ type marketPageState struct {
 	icons  map[string]*marketIconEntry
 }
 
-func (u *DesktopUI) marketState() *marketPageState {
-	if u.market == nil {
-		u.market = &marketPageState{
+func (u *Page) MarketState() *MarketPageState {
+	if u.Local == nil {
+		u.Local = &MarketPageState{
 			filter:      "all",
 			modalInputs: map[string]string{},
 			icons:       map[string]*marketIconEntry{},
 		}
 	}
-	return u.market
+	return u.Local
 }
 
 type marketViewModel struct {
@@ -61,7 +67,7 @@ type marketViewModel struct {
 	registryFiltered []apitypes.MarketServer
 }
 
-func buildMarketViewModel(state *apitypes.Bootstrap, st *marketPageState) marketViewModel {
+func buildMarketViewModel(state *apitypes.Bootstrap, st *MarketPageState) marketViewModel {
 	installedByID := make(map[string]bool)
 	if state != nil {
 		for _, s := range state.Registry.Servers {
@@ -73,7 +79,7 @@ func buildMarketViewModel(state *apitypes.Bootstrap, st *marketPageState) market
 
 	var vm marketViewModel
 	q := strings.ToLower(strings.TrimSpace(st.query))
-	for _, item := range st.items {
+	for _, item := range st.Items {
 		item.Installed = item.Installed || installedByID[item.ServerID]
 		if item.Installed {
 			vm.installedCount++
@@ -93,10 +99,10 @@ func buildMarketViewModel(state *apitypes.Bootstrap, st *marketPageState) market
 	return vm
 }
 
-func (u *DesktopUI) renderMarketContent(c *ui.Context) {
-	st := u.marketState()
-	if !st.loaded && !st.loading && u.Client != nil {
-		u.fetchMarket(st, "")
+func (u *Page) RenderMarketContent(c *ui.Context) {
+	st := u.MarketState()
+	if !st.Loaded && !st.Loading && u.Client != nil {
+		u.FetchMarket(st, "")
 	}
 
 	vm := buildMarketViewModel(u.State, st)
@@ -118,30 +124,30 @@ func (u *DesktopUI) renderMarketContent(c *ui.Context) {
 	}
 }
 
-func (u *DesktopUI) renderMarketSearchBar(c *ui.Context, st *marketPageState) {
+func (u *Page) renderMarketSearchBar(c *ui.Context, st *MarketPageState) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
 		inp := theme.SailTextInput(c.Key("mkt-search"), &st.query).
 			Placeholder(i18n.T("market.search.placeholder")).
 			Grow(1).
 			MinWidth(0)
-		if inp.Changed() && strings.TrimSpace(st.query) == "" && st.registryQuery != "" {
-			u.fetchMarket(st, "")
+		if inp.Changed() && strings.TrimSpace(st.query) == "" && st.RegistryQuery != "" {
+			u.FetchMarket(st, "")
 		}
 		if inp.Submitted() {
-			u.fetchMarket(st, strings.TrimSpace(st.query))
+			u.FetchMarket(st, strings.TrimSpace(st.query))
 		}
 
 		regBtnLabel := i18n.T("market.search.registry")
-		if st.loading && st.registryQuery != "" {
+		if st.Loading && st.RegistryQuery != "" {
 			regBtnLabel = i18n.T("common.searching")
 		}
-		if theme.SailButton(c.Key("mkt-search-reg"), regBtnLabel).Disabled(st.loading).Clicked() {
-			u.fetchMarket(st, strings.TrimSpace(st.query))
+		if theme.SailButton(c.Key("mkt-search-reg"), regBtnLabel).Disabled(st.Loading).Clicked() {
+			u.FetchMarket(st, strings.TrimSpace(st.query))
 		}
 	})
 }
 
-func renderMarketFilterBar(c *ui.Context, st *marketPageState, installedCount int) {
+func renderMarketFilterBar(c *ui.Context, st *MarketPageState, installedCount int) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 		renderMarketFilterPill(c, st, "all", i18n.T("common.all"))
 		renderMarketFilterPill(c, st, "http", i18n.T("market.filter.cloud"))
@@ -150,14 +156,14 @@ func renderMarketFilterBar(c *ui.Context, st *marketPageState, installedCount in
 	})
 }
 
-func (u *DesktopUI) renderMarketBody(c *ui.Context, st *marketPageState, vm marketViewModel) {
+func (u *Page) renderMarketBody(c *ui.Context, st *MarketPageState, vm marketViewModel) {
 	winW, _ := c.Size()
 	cols := 3
 	if winW > 0 && winW < 1040 {
 		cols = 2
 	}
 
-	if st.loading && len(st.items) == 0 {
+	if st.Loading && len(st.Items) == 0 {
 		theme.SailCard(c, func() {
 			theme.SailQuietStatus(c, i18n.T("market.loading"), theme.SailWarningInk, theme.SailInkMuted)
 		})
@@ -167,9 +173,9 @@ func (u *DesktopUI) renderMarketBody(c *ui.Context, st *marketPageState, vm mark
 		actionLbl := ""
 		var onAction func()
 		qTrim := strings.TrimSpace(st.query)
-		if qTrim != "" && qTrim != st.registryQuery {
+		if qTrim != "" && qTrim != st.RegistryQuery {
 			actionLbl = i18n.T("market.search.registry_cta")
-			onAction = func() { u.fetchMarket(st, qTrim) }
+			onAction = func() { u.FetchMarket(st, qTrim) }
 		}
 		theme.SailEmptyState(c, i18n.T("market.empty.title"), i18n.T("market.empty.subtitle"), actionLbl, onAction)
 		return
@@ -189,7 +195,7 @@ func (u *DesktopUI) renderMarketBody(c *ui.Context, st *marketPageState, vm mark
 	}
 }
 
-func renderMarketFilterPill(c *ui.Context, st *marketPageState, id, label string) {
+func renderMarketFilterPill(c *ui.Context, st *MarketPageState, id, label string) {
 	if st.filter == id {
 		if theme.SailSmallPrimaryButton(c.Key("mkt-flt-"+id), label).Clicked() {
 			st.filter = id
@@ -224,7 +230,7 @@ func marketMatchesLocalQuery(item apitypes.MarketServer, q string) bool {
 	return strings.Contains(haystack, q)
 }
 
-func (u *DesktopUI) renderMarketGrid(c *ui.Context, st *marketPageState, items []apitypes.MarketServer, cols int, prefix string) {
+func (u *Page) renderMarketGrid(c *ui.Context, st *MarketPageState, items []apitypes.MarketServer, cols int, prefix string) {
 	for start := 0; start < len(items); start += cols {
 		end := start + cols
 		if end > len(items) {
@@ -245,7 +251,7 @@ func (u *DesktopUI) renderMarketGrid(c *ui.Context, st *marketPageState, items [
 	}
 }
 
-func (u *DesktopUI) renderMarketCard(c *ui.Context, st *marketPageState, item apitypes.MarketServer) {
+func (u *Page) renderMarketCard(c *ui.Context, st *MarketPageState, item apitypes.MarketServer) {
 	theme.ApplyCardElevation(
 		ui.Column(c).
 			FillWidth().
@@ -287,7 +293,7 @@ func (u *DesktopUI) renderMarketCard(c *ui.Context, st *marketPageState, item ap
 					}
 				})
 			} else {
-				busy := st.installingID == item.ID
+				busy := st.InstallingID == item.ID
 				btnLabel := i18n.T("common.add")
 				if marketHasRequiredInputs(item) {
 					btnLabel = i18n.T("market.action.add_with_inputs")
@@ -299,7 +305,7 @@ func (u *DesktopUI) renderMarketCard(c *ui.Context, st *marketPageState, item ap
 						btnLabel = i18n.T("common.adding")
 					}
 				}
-				if theme.SailSmallButton(c.Key("mkt-add-"+item.ID), btnLabel).Disabled(st.installingID != "").Clicked() {
+				if theme.SailSmallButton(c.Key("mkt-add-"+item.ID), btnLabel).Disabled(st.InstallingID != "").Clicked() {
 					if marketHasRequiredInputs(item) {
 						copyItem := item
 						st.modalItem = &copyItem
@@ -368,8 +374,8 @@ func marketAuthChipLabel(item apitypes.MarketServer) string {
 	return ""
 }
 
-func (u *DesktopUI) renderMarketIcon(c *ui.Context, st *marketPageState, item apitypes.MarketServer) {
-	entry := u.marketIcon(st, item)
+func (u *Page) renderMarketIcon(c *ui.Context, st *MarketPageState, item apitypes.MarketServer) {
+	entry := u.MarketIcon(st, item)
 
 	ui.Box(c).
 		Size(34, 34).
@@ -380,12 +386,12 @@ func (u *DesktopUI) renderMarketIcon(c *ui.Context, st *marketPageState, item ap
 		Center().
 		Shrink(0).
 		Children(func() {
-			if entry != nil && entry.img != nil {
-				ui.Image(c, entry.img).Size(34, 34)
+			if entry != nil && entry.Img != nil {
+				ui.Image(c, entry.Img).Size(34, 34)
 				return
 			}
-			if entry != nil && entry.svg != nil {
-				ui.Icon(c, entry.svg).Size(22, 22)
+			if entry != nil && entry.Svg != nil {
+				ui.Icon(c, entry.Svg).Size(22, 22)
 				return
 			}
 			r, _ := utf8.DecodeRuneInString(strings.TrimSpace(item.Title))
@@ -398,7 +404,7 @@ func (u *DesktopUI) renderMarketIcon(c *ui.Context, st *marketPageState, item ap
 }
 
 // marketIcon shares the cached brand asset between market cards and service headers.
-func (u *DesktopUI) marketIcon(st *marketPageState, item apitypes.MarketServer) *marketIconEntry {
+func (u *Page) MarketIcon(st *MarketPageState, item apitypes.MarketServer) *marketIconEntry {
 	var entry *marketIconEntry
 	if item.Icon != "" && u.Client != nil {
 		st.iconMu.Lock()
@@ -416,7 +422,7 @@ func (u *DesktopUI) marketIcon(st *marketPageState, item apitypes.MarketServer) 
 	return entry
 }
 
-func (u *DesktopUI) loadMarketIconAsync(st *marketPageState, id, iconURL string) {
+func (u *Page) loadMarketIconAsync(st *MarketPageState, id, iconURL string) {
 	if u.Client == nil {
 		return
 	}
@@ -441,8 +447,8 @@ func (u *DesktopUI) loadMarketIconAsync(st *marketPageState, id, iconURL string)
 				if err != nil {
 					entry.failed = true
 				} else {
-					entry.img = decoded
-					entry.svg = parsedSVG
+					entry.Img = decoded
+					entry.Svg = parsedSVG
 				}
 			}
 			st.iconMu.Unlock()
@@ -450,7 +456,7 @@ func (u *DesktopUI) loadMarketIconAsync(st *marketPageState, id, iconURL string)
 	}()
 }
 
-func (u *DesktopUI) renderMarketInstallModal(c *ui.Context, st *marketPageState, item apitypes.MarketServer) {
+func (u *Page) renderMarketInstallModal(c *ui.Context, st *MarketPageState, item apitypes.MarketServer) {
 	ui.DialogBase(c.Key("mkt-install-dialog"), &st.showModal, func(backdrop, panel ui.Element) {
 		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(500).
@@ -513,14 +519,14 @@ func (u *DesktopUI) renderMarketInstallModal(c *ui.Context, st *marketPageState,
 		}
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-			if theme.SailButton(c.Key("mkt-modal-cancel"), i18n.T("common.cancel")).Disabled(st.installingID != "").Clicked() {
+			if theme.SailButton(c.Key("mkt-modal-cancel"), i18n.T("common.cancel")).Disabled(st.InstallingID != "").Clicked() {
 				st.showModal = false
 			}
 			confirmLabel := i18n.T("market.modal.confirm")
-			if st.installingID == item.ID {
+			if st.InstallingID == item.ID {
 				confirmLabel = i18n.T("common.adding")
 			}
-			if theme.SailPrimaryButton(c.Key("mkt-modal-submit"), confirmLabel).Disabled(st.installingID != "").Clicked() {
+			if theme.SailPrimaryButton(c.Key("mkt-modal-submit"), confirmLabel).Disabled(st.InstallingID != "").Clicked() {
 				for _, inp := range item.Inputs {
 					if inp.Required && strings.TrimSpace(st.modalInputs[inp.Key]) == "" {
 						st.modalErr = i18n.T("market.modal.required_missing", inp.Label)
@@ -534,14 +540,14 @@ func (u *DesktopUI) renderMarketInstallModal(c *ui.Context, st *marketPageState,
 	})
 }
 
-func (u *DesktopUI) fetchMarket(st *marketPageState, query string) {
-	if st.loading || u.Client == nil {
+func (u *Page) FetchMarket(st *MarketPageState, query string) {
+	if st.Loading || u.Client == nil {
 		return
 	}
-	st.loading = true
+	st.Loading = true
 	st.fetchErr = ""
 	st.registryErr = ""
-	st.registryQuery = query
+	st.RegistryQuery = query
 
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -549,31 +555,31 @@ func (u *DesktopUI) fetchMarket(st *marketPageState, query string) {
 		res, err := u.Client.MarketServers(ctx, query)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.loading = false })
+				u.UpdateUI(func() { st.Loading = false })
 				return err
 			}
 			u.UpdateUI(func() {
-				st.loading = false
-				st.loaded = true
+				st.Loading = false
+				st.Loaded = true
 				st.fetchErr = err.Error()
 			})
 			return nil
 		}
 		u.UpdateUI(func() {
-			st.loading = false
-			st.loaded = true
-			st.items = res.Items
+			st.Loading = false
+			st.Loaded = true
+			st.Items = res.Items
 			st.registryErr = res.RegistryError
 		})
 		return nil
 	})
 }
 
-func (u *DesktopUI) installFromMarket(st *marketPageState, item apitypes.MarketServer, inputs map[string]string) {
-	if st.installingID != "" || u.Client == nil {
+func (u *Page) installFromMarket(st *MarketPageState, item apitypes.MarketServer, inputs map[string]string) {
+	if st.InstallingID != "" || u.Client == nil {
 		return
 	}
-	st.installingID = item.ID
+	st.InstallingID = item.ID
 	copiedInputs := make(map[string]string, len(inputs))
 	for k, v := range inputs {
 		copiedInputs[k] = v
@@ -598,7 +604,7 @@ func (u *DesktopUI) installFromMarket(st *marketPageState, item apitypes.MarketS
 		res, err := u.Client.InstallMarketServer(ctx, req)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.installingID = "" })
+				u.UpdateUI(func() { st.InstallingID = "" })
 				return err
 			}
 			title, detail := telemetry.SplitAPIError(err)
@@ -607,7 +613,7 @@ func (u *DesktopUI) installFromMarket(st *marketPageState, item apitypes.MarketS
 				msg += i18n.T("market.modal.separator") + detail
 			}
 			u.UpdateUI(func() {
-				st.installingID = ""
+				st.InstallingID = ""
 				if st.showModal {
 					st.modalErr = msg
 				} else {
@@ -619,13 +625,13 @@ func (u *DesktopUI) installFromMarket(st *marketPageState, item apitypes.MarketS
 
 		_ = u.RefreshSync()
 		u.UpdateUI(func() {
-			st.installingID = ""
+			st.InstallingID = ""
 			st.showModal = false
 			st.modalItem = nil
 			st.modalInputs = map[string]string{}
-			for i := range st.items {
-				if st.items[i].ID == item.ID || st.items[i].ServerID == res.Server.ID {
-					st.items[i].Installed = true
+			for i := range st.Items {
+				if st.Items[i].ID == item.ID || st.Items[i].ServerID == res.Server.ID {
+					st.Items[i].Installed = true
 				}
 			}
 		})

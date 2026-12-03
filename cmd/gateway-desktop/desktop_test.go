@@ -518,9 +518,9 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}
 
 	// 2b. MCP Market.
-	mktState := uiApp.marketState()
-	mktState.loaded = true
-	mktState.items = []apitypes.MarketServer{
+	mktState := uiApp.Market.MarketState()
+	mktState.Loaded = true
+	mktState.Items = []apitypes.MarketServer{
 		{
 			ID:          "notion",
 			ServerID:    "notion",

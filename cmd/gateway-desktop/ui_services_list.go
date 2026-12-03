@@ -165,7 +165,7 @@ func (u *DesktopUI) renderServiceList(c *ui.Context, st *servicesPageState) {
 
 	u.renderServiceListHeader(c, st, data)
 	if st.subtab == 1 {
-		u.renderMarketContent(c)
+		u.Market.RenderMarketContent(c)
 		return
 	}
 
@@ -194,9 +194,9 @@ func (u *DesktopUI) renderServiceListHeader(c *ui.Context, st *servicesPageState
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
 			if st.subtab == 1 {
-				mktSt := u.marketState()
-				if theme.SailSmallButton(c.Key("mkt-refresh"), i18n.T("common.refresh")).Disabled(mktSt.loading).Clicked() {
-					u.fetchMarket(mktSt, mktSt.registryQuery)
+				mktSt := u.Market.MarketState()
+				if theme.SailSmallButton(c.Key("mkt-refresh"), i18n.T("common.refresh")).Disabled(mktSt.Loading).Clicked() {
+					u.Market.FetchMarket(mktSt, mktSt.RegistryQuery)
 				}
 			}
 			u.renderServiceAddDropdown(c, st)

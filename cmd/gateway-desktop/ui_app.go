@@ -5,6 +5,7 @@ import (
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/catalog"
+	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
@@ -41,7 +42,8 @@ type DesktopUI struct {
 	// Per-page UI state owned directly by this DesktopUI instance.
 	overview *overviewLocalState
 	services *servicesPageState
-	market   *marketPageState
+
+	Market market.Page
 
 	Catalog    catalog.Page
 	repos      *reposPageState
@@ -53,6 +55,7 @@ type DesktopUI struct {
 func NewDesktopUI(rt *appstate.Connection) *DesktopUI {
 	u := &DesktopUI{Core: appstate.NewCore(rt)}
 	u.Catalog.Core = u.Core
+	u.Market.Core = u.Core
 	return u
 }
 

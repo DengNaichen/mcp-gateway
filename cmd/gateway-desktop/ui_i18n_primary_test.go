@@ -230,9 +230,9 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 			t.Fatalf("back from service detail: %v", err)
 		}
 		app.servicesState().subtab = 1
-		mkt := app.marketState()
-		mkt.loaded = true
-		mkt.items = []apitypes.MarketServer{
+		mkt := app.Market.MarketState()
+		mkt.Loaded = true
+		mkt.Items = []apitypes.MarketServer{
 			{
 				ID: "notion", ServerID: "notion", Title: "Notion", Publisher: "Notion",
 				Transport: "http", Runs: "远程", Endpoint: "https://mcp.notion.com/mcp",
