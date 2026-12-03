@@ -106,7 +106,7 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	mu.Lock()
 	bootCopy := boot
 	bootCopy.Skills = slices.Clone(boot.Skills)
@@ -186,7 +186,7 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 func TestServicesSkillAllowlistEnglish(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
 		boot := skillsTestBootstrap()
-		uiApp := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+		uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 		uiApp.State = &boot
 		uiApp.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {

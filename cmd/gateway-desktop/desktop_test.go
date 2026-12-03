@@ -126,7 +126,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	}
 
 	// Verify the DesktopUI client against the live owned gateway.
-	uiApp := NewDesktopUI(&owned.Connection)
+	uiApp := NewDesktopUI(appstate.NewCore(&owned.Connection))
 	boot, err := uiApp.Client.Bootstrap(ctx)
 	if err != nil {
 		t.Fatalf("client.Bootstrap failed: %v", err)
@@ -446,7 +446,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		MCPURL: boot.MCPURL,
 		Mode:   appstate.ModeAttached,
 	}
-	uiApp := NewDesktopUI(rt)
+	uiApp := NewDesktopUI(appstate.NewCore(rt))
 	uiApp.State = &boot
 	uiApp.Telemetry = telemetry.ComputeGatewayTelemetry(boot)
 	uiApp.Loading = false

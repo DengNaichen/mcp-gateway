@@ -150,7 +150,7 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: "http://127.0.0.1:8789/mcp", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: "http://127.0.0.1:8789/mcp", Mode: appstate.ModeAttached}))
 	if err := app.RefreshSync(); err != nil {
 		t.Fatalf("initial RefreshSync: %v", err)
 	}
@@ -302,7 +302,7 @@ func TestNotionStdioOneClickSwitchToRemoteOAuth(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: "http://127.0.0.1:8789/mcp", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: "http://127.0.0.1:8789/mcp", Mode: appstate.ModeAttached}))
 	if err := app.RefreshSync(); err != nil {
 		t.Fatalf("RefreshSync: %v", err)
 	}

@@ -84,7 +84,7 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	uiApp.State = &boot
 	uiApp.Loading = false
 
@@ -164,7 +164,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 1. Services saveMaintenanceConfig 401 -> BusyCount=0, maintBusy=false, error queued as toast.
-	uiSvc := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiSvc := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	uiSvc.State = &boot
 	uiSvc.Loading = false
 	uiSvc.saveMaintenanceConfig(uiSvc.servicesState(), boot.Registry.Servers[0], false, false)
@@ -186,7 +186,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 2. Repos mutation 401 -> BusyCount=0, error surfaced, UI remains responsive.
-	uiRepos := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiRepos := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	uiRepos.State = &boot
 	uiRepos.Loading = false
 	uiRepos.ViewMode = appstate.ViewRepos
@@ -202,7 +202,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 3. Initial bootstrap 401 -> sets BootError cleanly so the boot retry screen renders.
-	uiBoot := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiBoot := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	uiBoot.Refresh()
 	deadline = time.Now().Add(3 * time.Second)
 	for {
@@ -221,8 +221,8 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 }
 
 func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
-	a := NewDesktopUI(nil)
-	b := NewDesktopUI(nil)
+	a := NewDesktopUI(appstate.NewCore(nil))
+	b := NewDesktopUI(appstate.NewCore(nil))
 
 	a.servicesState().listQuery = "github"
 	if b.servicesState().listQuery != "" {
@@ -347,7 +347,7 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	bootCopy := boot
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
@@ -403,7 +403,7 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 }
 
 func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
-	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	server := ghTestServer()
 
 	if serviceProtocolTag(server) != "CLI" || telemetry.ServerTargetText(server) != "/opt/homebrew/bin/gh" {

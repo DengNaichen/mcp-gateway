@@ -201,7 +201,7 @@ func (d *desktopApp) showMainWindow() {
 		win := d.win
 		uiApp := d.ui
 		if rt != nil && uiApp == nil {
-			uiApp = NewDesktopUI(&rt.Connection)
+			uiApp = NewDesktopUI(appstate.NewCore(&rt.Connection))
 			uiApp.ClientsState().LoginPath = d.loginPath
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {

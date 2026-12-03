@@ -67,7 +67,7 @@ func TestCallTracesPage(t *testing.T) {
 			{kind: "invoke", id: "cursor-call", title: "catalog.list_services", status: "success", offset: 20 * time.Second, duration: 30 * time.Millisecond},
 		})
 
-		u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+		u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 		u.State = &apitypes.Bootstrap{Events: events}
 		u.Loading = false
 		u.ViewMode = appstate.ViewTraces

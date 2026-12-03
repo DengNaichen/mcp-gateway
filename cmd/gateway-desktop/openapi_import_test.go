@@ -53,7 +53,7 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	}))
 	defer specHost.Close()
 
-	client := NewDesktopUI(&owned.Connection).Client
+	client := NewDesktopUI(appstate.NewCore(&owned.Connection)).Client
 	server := func(id string) apitypes.Server {
 		return apitypes.Server{ID: id, Name: id, Kind: "http", Transport: "http", Endpoint: "https://status.example.com", Enabled: true}
 	}

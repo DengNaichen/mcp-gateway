@@ -379,7 +379,7 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
+	u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
@@ -422,7 +422,7 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 func TestLogsUnboundFilterAndOfflineFallback(t *testing.T) {
 	boot := logsLedgerBootstrap()
 	// Unreachable backend: filtered views fall back to Bootstrap.Events.
-	u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
 	st := u.logsState()
@@ -484,7 +484,7 @@ func TestLogsCLIAndSkillAuditDisplay(t *testing.T) {
 	}
 
 	// Timeline row: protocol label plus a quiet skill marker.
-	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp", Events: []apitypes.Event{ev}}
 	boot.Registry.Servers = []apitypes.Server{{ID: "gh", Name: "GitHub CLI", Kind: "cli", Enabled: true}}
 	app.State = &boot

@@ -31,7 +31,7 @@ func TestDesktopPrefsRoundTrip(t *testing.T) {
 func TestDesktopUISetLanguagePersistsAndNotifies(t *testing.T) {
 	dir := t.TempDir()
 	i18n.WithLang(i18n.LangZH, func() {
-		u := NewDesktopUI(&appstate.Connection{DataDir: dir})
+		u := NewDesktopUI(appstate.NewCore(&appstate.Connection{DataDir: dir}))
 		var notified i18n.Lang
 		u.OnLanguageChanged = func(lang i18n.Lang) {
 			notified = lang

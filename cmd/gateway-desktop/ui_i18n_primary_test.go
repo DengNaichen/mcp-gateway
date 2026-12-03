@@ -148,7 +148,7 @@ func newPrimaryI18nTester(t *testing.T) (*DesktopUI, *ui.Tester) {
 	}))
 	t.Cleanup(srv.Close)
 
-	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	if err := app.RefreshSync(); err != nil {
 		t.Fatalf("initial RefreshSync: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestPrimaryCatalogEnglishHasNoCJK(t *testing.T) {
 // the CLI service detail and its keychain credential card in English.
 func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
-		app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+		app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 		boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp"}
 		boot.Registry.Servers = []apitypes.Server{ghTestServer()}
 		boot.Registry.Tools = ghTestTools()

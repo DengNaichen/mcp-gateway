@@ -1,4 +1,4 @@
-package main
+package clients
 
 import (
 	"context"
@@ -16,9 +16,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var openConfigLocation = appstate.RevealClientConfig
+type Page struct {
+	*appstate.Core
+}
 
-func (u *DesktopUI) checkClientPluginUpdates() {
+var OpenConfigLocation = appstate.RevealClientConfig
+
+func (u *Page) checkClientPluginUpdates() {
 	u.RunClientAction(true, func(string) error {
 		lastSuccess, err := u.ClientPlugins.CheckUpdates(context.Background())
 		if err != nil && !lastSuccess.IsZero() {
@@ -29,7 +33,7 @@ func (u *DesktopUI) checkClientPluginUpdates() {
 }
 
 // changeClientConfig is shared by native actions and the local verification socket.
-func (u *DesktopUI) changeClientConfig(id, action, endpoint string) error {
+func (u *Page) ChangeClientConfig(id, action, endpoint string) error {
 	if u.ClientConfigs == nil {
 		return errors.New(i18n.T("ops.read-user-config-dir-failed"))
 	}
@@ -46,7 +50,7 @@ func (u *DesktopUI) changeClientConfig(id, action, endpoint string) error {
 }
 
 // changeClientPlugin is shared by native actions and the local verification socket.
-func (u *DesktopUI) changeClientPlugin(id, action, endpoint string) error {
+func (u *Page) ChangeClientPlugin(id, action, endpoint string) error {
 	if u.ClientPlugins == nil {
 		return errors.New(i18n.T("ops.read-plugin-status-failed"))
 	}
@@ -84,19 +88,19 @@ func clientPluginSuccessToast(action string) string {
 	}
 }
 
-func (u *DesktopUI) runClientConfig(id, action string) {
+func (u *Page) runClientConfig(id, action string) {
 	u.RunClientAction(false, func(endpoint string) error {
-		return u.changeClientConfig(id, action, endpoint)
+		return u.ChangeClientConfig(id, action, endpoint)
 	}, clientConfigSuccessToast(action))
 }
 
-func (u *DesktopUI) runClientPlugin(id, action string) {
+func (u *Page) runClientPlugin(id, action string) {
 	u.RunClientAction(true, func(endpoint string) error {
-		return u.changeClientPlugin(id, action, endpoint)
+		return u.ChangeClientPlugin(id, action, endpoint)
 	}, clientPluginSuccessToast(action))
 }
 
-func (u *DesktopUI) renderClients(c *ui.Context) {
+func (u *Page) RenderClients(c *ui.Context) {
 	// Client state labels are localized when the rows are built, so rebuild the
 	// cached rows when the active language changed under them.
 	if appstate.StaleClientStatusLang() && !u.ClientsBusy && !u.PluginsBusy {
@@ -161,10 +165,10 @@ func (u *DesktopUI) renderClients(c *ui.Context) {
 		}
 	})
 
-	u.renderClientCLI(c, st)
+	u.RenderClientCLI(c, st)
 }
 
-func (u *DesktopUI) renderClientRowIdentity(c *ui.Context, id, name, path string, extra func()) {
+func (u *Page) renderClientRowIdentity(c *ui.Context, id, name, path string, extra func()) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
 		ui.Image(c, clientIcons[id]).Size(26, 26).TextColor(theme.SailInkStrong)
 		ui.Text(c, name).FontSize(14).Bold().TextColor(theme.SailInkStrong).SingleLine()
@@ -175,7 +179,7 @@ func (u *DesktopUI) renderClientRowIdentity(c *ui.Context, id, name, path string
 		}
 		reveal.Children(func() { ui.Icon(c, theme.ClientPathArrow).Size(17, 17).TextColor(theme.SailInkMuted) })
 		if reveal.Clicked() {
-			u.RunAsync(func() error { return openConfigLocation(path) })
+			u.RunAsync(func() error { return OpenConfigLocation(path) })
 		}
 		if extra != nil {
 			extra()
@@ -192,7 +196,7 @@ func renderMoreOverflowMenu(c *ui.Context, label string, disabled bool, build fu
 	more.PopoverMenuButton(build)
 }
 
-func (u *DesktopUI) renderPluginRow(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, legacy clientconfig.Status, hasLegacy, divider bool) {
+func (u *Page) renderPluginRow(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, legacy clientconfig.Status, hasLegacy, divider bool) {
 	line := ui.Row(c).FillWidth().Padding(14, 18).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if divider {
 		line.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
@@ -223,7 +227,7 @@ func (u *DesktopUI) renderPluginRow(c *ui.Context, st *appstate.ClientsPageState
 	})
 }
 
-func (u *DesktopUI) populatePluginOverflowMenu(c *ui.Context, menu *ui.Menu, row clientplugin.Status, legacy clientconfig.Status, hasLegacy bool) {
+func (u *Page) populatePluginOverflowMenu(c *ui.Context, menu *ui.Menu, row clientplugin.Status, legacy clientconfig.Status, hasLegacy bool) {
 	if menu.Item(i18n.T("ops.copy-verify-prompt")).Chosen() {
 		c.WriteClipboard(u.ClientPlugins.VerificationPrompt(row.ID, u.ClientEndpoint()))
 		u.Notify(i18n.T("ops.copied-verify-prompt-for", row.Name))
@@ -254,7 +258,7 @@ func (u *DesktopUI) populatePluginOverflowMenu(c *ui.Context, menu *ui.Menu, row
 	}
 }
 
-func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, busy bool, fullDetail string) {
+func (u *Page) renderPluginPrimaryAction(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, busy bool, fullDetail string) {
 	switch {
 	case row.CanUpdate:
 		btn := theme.SailSmallPrimaryButton(c.Key("update-plugin"), i18n.T("ops.update-plugin")).
@@ -310,12 +314,12 @@ func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *appstate.Client
 	default:
 		if theme.SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Label(i18n.T("ops.inspect-config-for", row.Name)).Tooltip(fullDetail).Disabled(busy).Clicked() {
 			u.PluginError = i18n.T("ops.client-error-detail", row.Name, row.Detail)
-			u.RunAsync(func() error { return openConfigLocation(row.Path) })
+			u.RunAsync(func() error { return OpenConfigLocation(row.Path) })
 		}
 	}
 }
 
-func (u *DesktopUI) renderClientVerifyModal(c *ui.Context, st *appstate.ClientsPageState) {
+func (u *Page) renderClientVerifyModal(c *ui.Context, st *appstate.ClientsPageState) {
 	if !st.ShowVerifyModal || u.ClientPlugins == nil || st.VerifyClientID == "" {
 		return
 	}
@@ -411,7 +415,7 @@ func buildPluginTooltip(row clientplugin.Status) string {
 	return strings.Join(parts, "\n")
 }
 
-func (u *DesktopUI) renderClientRow(c *ui.Context, row clientconfig.Status, divider bool) {
+func (u *Page) renderClientRow(c *ui.Context, row clientconfig.Status, divider bool) {
 	line := ui.Row(c).FillWidth().Padding(14, 18).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if divider {
 		line.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/clients"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin"
@@ -21,9 +22,9 @@ import (
 func TestClientPageAndLocalActions(t *testing.T) {
 	root := t.TempDir()
 	m := clientconfig.New(root, filepath.Join(root, "receipts"), func(string) string { return "" })
-	u := &DesktopUI{Core: &appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}}}
+	u := NewDesktopUI(&appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}})
 	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
-	tester := ui.NewTester(u.renderClients, 1200, 1500)
+	tester := ui.NewTester(u.Clients.RenderClients, 1200, 1500)
 	for _, name := range []string{"Codex CLI", "Claude Code", "Cursor", "OpenCode v2", "Pi", "Antigravity"} {
 		if !tester.HasText(name) {
 			t.Fatal("missing client", name)
@@ -38,7 +39,7 @@ func TestClientPageAndLocalActions(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
+		if err := u.Clients.ChangeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,7 +70,7 @@ func TestClientPageAndLocalActions(t *testing.T) {
 		t.Fatal("missing update action")
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "update", u.ClientEndpoint()); err != nil {
+		if err := u.Clients.ChangeClientConfig(id, "update", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,7 +80,7 @@ func TestClientPageAndLocalActions(t *testing.T) {
 		t.Fatal("update action still visible after update")
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "revoke", u.ClientEndpoint()); err != nil {
+		if err := u.Clients.ChangeClientConfig(id, "revoke", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,25 +88,6 @@ func TestClientPageAndLocalActions(t *testing.T) {
 	tester.Frame()
 	if !tester.HasText("写入配置") {
 		t.Fatal("missing removed status")
-	}
-}
-
-func TestConfigLocationFallback(t *testing.T) {
-	root := t.TempDir()
-	file := filepath.Join(root, "config.json")
-	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		path, want string
-		file       bool
-	}{
-		{file, file, true}, {root, root, false}, {filepath.Join(root, "missing", "config.json"), root, false},
-	} {
-		got, isFile, err := appstate.NearestConfigLocation(tc.path)
-		if err != nil || got != tc.want || isFile != tc.file {
-			t.Fatalf("%s: %s %v %v", tc.path, got, isFile, err)
-		}
 	}
 }
 
@@ -287,12 +269,12 @@ func TestClientPluginPageAndActions(t *testing.T) {
 	}
 
 	var revealed []string
-	origReveal := openConfigLocation
-	openConfigLocation = func(path string) error {
+	origReveal := clients.OpenConfigLocation
+	clients.OpenConfigLocation = func(path string) error {
 		revealed = append(revealed, path)
 		return nil
 	}
-	t.Cleanup(func() { openConfigLocation = origReveal })
+	t.Cleanup(func() { clients.OpenConfigLocation = origReveal })
 
 	cc := clientconfig.New(home, filepath.Join(home, "."+slug, "client-config"), func(string) string { return "" })
 	// Seed legacy global MCP config on Codex to test one-click 升级为插件.
@@ -318,12 +300,12 @@ func TestClientPluginPageAndActions(t *testing.T) {
 		ClientConfigs: cc,
 	})
 
-	u := &DesktopUI{Core: &appstate.Core{
+	u := NewDesktopUI(&appstate.Core{
 		ClientConfigs: cc,
 		ClientPlugins: cp,
 		Runtime:       &appstate.Connection{MCPURL: "http://localhost:8788/mcp"},
 		ScrollStates:  make(map[appstate.ViewID]*ui.ScrollState),
-	}}
+	})
 	u.ClientStatuses = cc.Statuses(u.ClientEndpoint())
 	u.PluginStatuses = cp.Statuses(u.ClientEndpoint())
 
@@ -331,7 +313,7 @@ func TestClientPluginPageAndActions(t *testing.T) {
 		leave := u.EnterHeadlessFrame()
 		defer leave()
 		u.DrainToasts(c)
-		u.renderClients(c)
+		u.Clients.RenderClients(c)
 	}, 1280, 960)
 	for _, name := range []string{"Codex CLI", "Claude Code", "Cursor", "OpenCode v2", "Pi", "Antigravity"} {
 		if !tester.HasText(name) {

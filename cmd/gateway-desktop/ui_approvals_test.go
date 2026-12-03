@@ -95,7 +95,7 @@ func TestLogsNavItemPendingBadge(t *testing.T) {
 
 	pinApprovalClock(t)
 	boot := approvalBootstrap(testPendingApproval("apv-1", "codex", -time.Minute, 5*time.Minute))
-	u := NewDesktopUI(nil)
+	u := NewDesktopUI(appstate.NewCore(nil))
 	u.State = &boot
 	u.Loading = false
 	tester := ui.NewTester(u.View, 1360, 900)
@@ -157,7 +157,7 @@ func newApprovalTestUI(t *testing.T, boot apitypes.Bootstrap) (*DesktopUI, *appr
 	backend.boot.Approvals = append([]apitypes.Approval(nil), boot.Approvals...) // the UI must not share backend rows
 	srv := httptest.NewServer(http.HandlerFunc(backend.handler))
 	t.Cleanup(srv.Close)
-	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
+	u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	state := boot
 	u.State = &state
 	u.Loading = false

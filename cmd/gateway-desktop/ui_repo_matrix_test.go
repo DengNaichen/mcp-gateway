@@ -64,7 +64,7 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	copyBoot := boot
 	app.State = &copyBoot
 	app.Loading = false
@@ -143,7 +143,7 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 }
 
 func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
-	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
+	app := NewDesktopUI(&appstate.Core{State: &apitypes.Bootstrap{}})
 	for i := range 8 {
 		app.State.Registry.Servers = append(app.State.Registry.Servers, apitypes.Server{ID: fmt.Sprint(i), Name: fmt.Sprintf("Service %d", i)})
 	}
@@ -172,7 +172,7 @@ func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
 }
 
 func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
-	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
+	app := NewDesktopUI(&appstate.Core{State: &apitypes.Bootstrap{}})
 	app.State.Registry.Servers = []apitypes.Server{
 		{ID: "github", Name: "GitHub"},
 		{ID: "vercel", Name: "Vercel"},
@@ -206,7 +206,7 @@ func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
 }
 
 func TestRepoMatrixActionColumnAlignmentAndNoRWBadges(t *testing.T) {
-	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
+	app := NewDesktopUI(&appstate.Core{State: &apitypes.Bootstrap{}})
 	app.State.Registry.Servers = []apitypes.Server{
 		{ID: "github", Name: "GitHub"},
 		{ID: "vercel", Name: "Vercel"},
@@ -317,7 +317,7 @@ func TestRepoMatrixLayoutOrderVisibilityAndRowActions(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	copyBoot := boot
 	app.State = &copyBoot
 	app.Loading = false
