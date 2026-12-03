@@ -2,9 +2,12 @@ package upstream
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"net/url"
 	"strings"
+
+	"gatewaylab/internal/sailpalette"
 )
 
 type oauthCallbackState string
@@ -28,7 +31,40 @@ type oauthCallbackPageData struct {
 	ShowMeta    bool
 }
 
-var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`<!doctype html>
+var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(
+	strings.Replace(oauthCallbackPageSource, "/*sail-palette*/", oauthPaletteCSS(), 1)))
+
+// oauthPaletteCSS declares the page's CSS custom properties from the shared
+// Sail palette, following the browser's color scheme.
+func oauthPaletteCSS() string {
+	vars := func(p sailpalette.Palette, indent string) string {
+		var b strings.Builder
+		for _, v := range [][2]string{
+			{"bg-canvas", p.BgCanvas}, {"bg-surface", p.BgSurface}, {"bg-hover", p.BgHover},
+			{"ink-strong", p.InkStrong}, {"ink-body", p.InkBody}, {"ink-muted", p.InkMuted}, {"ink-faint", p.InkFaint},
+			{"divider", p.Divider}, {"border-strong", p.BorderStrong}, {"accent", p.Accent}, {"dot-success", p.SuccessDot},
+			{"danger-bg", p.DangerBg}, {"danger-border", p.DangerBorder}, {"danger-ink", p.DangerInk},
+			{"warning-bg", p.WarningBg}, {"warning-border", p.WarningBorder}, {"warning-ink", p.WarningInk},
+			{"lift-border", p.SurfaceBorder}, {"card-shadow", cssShadow(p.CardShadow)}, {"control-shadow", cssShadow(p.ControlShadow)},
+		} {
+			fmt.Fprintf(&b, "%s--%s: %s;\n", indent, v[0], v[1])
+		}
+		return b.String()
+	}
+	return ":root {\n      color-scheme: light dark;\n" + vars(sailpalette.Light, "      ") + "    }\n\n" +
+		"    @media (prefers-color-scheme: dark) {\n      :root {\n" + vars(sailpalette.Dark, "        ") + "      }\n    }"
+}
+
+// cssShadow renders elevation layers as a CSS box-shadow value.
+func cssShadow(layers []sailpalette.Shadow) string {
+	parts := make([]string, len(layers))
+	for i, l := range layers {
+		parts[i] = fmt.Sprintf("0 %gpx %gpx %s", l.Y, l.Blur, l.Color)
+	}
+	return strings.Join(parts, ", ")
+}
+
+const oauthCallbackPageSource = `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -36,54 +72,7 @@ var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`
   <title>{{.TabTitle}}</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180' fill='none'%3E%3Crect width='180' height='180' rx='36' fill='%23000'/%3E%3Cpath d='M23.6 85.25L86.2 22.65C94.85 14.01 108.86 14.01 117.5 22.65C126.15 31.29 126.15 45.31 117.5 53.95L70.23 101.23' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3Cpath d='M70.88 100.58L117.5 53.95C126.15 45.31 140.16 45.31 148.81 53.95L149.13 54.28C157.78 62.92 157.78 76.94 149.13 85.58L92.51 142.2C89.63 145.08 89.63 149.75 92.51 152.63L104.14 164.26' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3Cpath d='M101.85 38.3L55.55 84.6C46.91 93.24 46.91 107.26 55.55 115.9C64.2 124.55 78.21 124.55 86.85 115.9L133.15 69.6' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
-    :root {
-      color-scheme: light dark;
-      --bg-canvas: #ffffff;
-      --bg-surface: #ffffff;
-      --bg-hover: #f1f4f9;
-      --ink-strong: #0d253d;
-      --ink-body: #273951;
-      --ink-muted: #64748d;
-      --ink-faint: #8d9bae;
-      --divider: #edf1f5;
-      --border-strong: #a8c3de;
-      --accent: #533afd;
-      --dot-success: #16a34a;
-      --danger-bg: #fee2e2;
-      --danger-border: #fecaca;
-      --danger-ink: #b91c1c;
-      --warning-bg: #fef3c7;
-      --warning-border: #fde68a;
-      --warning-ink: #b45309;
-      --lift-border: rgba(0, 55, 112, 0.08);
-      --card-shadow: 0 1px 3px rgba(0, 55, 112, 0.08);
-      --control-shadow: 0 2px 6px rgba(0, 55, 112, 0.08);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-canvas: #1a1a1e;
-        --bg-surface: #232327;
-        --bg-hover: #2c2c33;
-        --ink-strong: #f4f4f5;
-        --ink-body: #d4d4d8;
-        --ink-muted: #a1a1aa;
-        --ink-faint: #71717a;
-        --divider: #2b2b31;
-        --border-strong: #43434c;
-        --accent: #7b68ff;
-        --dot-success: #4ade80;
-        --danger-bg: #2e161a;
-        --danger-border: #5c252c;
-        --danger-ink: #f87171;
-        --warning-bg: #2c2211;
-        --warning-border: #564019;
-        --warning-ink: #fbbf24;
-        --lift-border: rgba(255, 255, 255, 0.08);
-        --card-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
-        --control-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
-      }
-    }
+    /*sail-palette*/
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
@@ -389,7 +378,7 @@ var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`
   </script>
   {{end}}
 </body>
-</html>`))
+</html>`
 
 func oauthCallbackServiceName(server Server) string {
 	if name := strings.TrimSpace(server.Name); name != "" {

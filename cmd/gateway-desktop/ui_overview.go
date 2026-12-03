@@ -940,12 +940,8 @@ func ovRenderSlideDrawerShell(
 
 		panel.Width(460).
 			MaxWidthPercent(100).
-			FillHeight().
-			Radius(10).
-			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 12, 36, 0, SailModalShadow).
-			Clip()
+			FillHeight()
+		applyModalSurface(panel).Clip()
 
 		// Header
 		ui.Row(c).

@@ -19,6 +19,7 @@ import (
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
+	"gatewaylab/internal/sailpalette"
 )
 
 //go:embed assets/tray.png
@@ -233,7 +234,7 @@ func (d *desktopApp) showMainWindow() {
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TrafficLightPosition: &mygo.Point{X: 20, Y: 18},
 			TitleBarHeight:       50,
-			BackgroundColor:      "light-dark(#ffffff, #1a1a1e)",
+			BackgroundColor:      "light-dark(" + sailpalette.Light.BgCanvas + ", " + sailpalette.Dark.BgCanvas + ")",
 			Content:              ui.View(uiApp.View),
 		})
 

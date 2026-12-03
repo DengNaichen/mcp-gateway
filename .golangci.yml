@@ -97,6 +97,12 @@ linters:
           deny:
             - pkg: gatewaylab/internal
               desc: "i18n is a leaf package and imports no other internal package"
+        leaf-sailpalette:
+          files: ["**/internal/sailpalette/**"]
+          list-mode: lax
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "sailpalette holds the Sail colors shared by the desktop UI, terminal UI and OAuth callback page; it imports no other internal package"
         leaf-uitext:
           files: ["**/internal/uitext/**"]
           list-mode: lax
@@ -276,6 +282,7 @@ linters:
             - gatewaylab/internal/buildinfo$
             - gatewaylab/internal/clientconfig$
             - gatewaylab/internal/clientplugin$
+            - gatewaylab/internal/sailpalette$
             - gatewaylab/internal/uitext$
             - gatewaylab/internal/workspace$
             - gatewaylab/internal/pluginapitest$
@@ -303,6 +310,7 @@ linters:
             - gatewaylab/internal/clientconfig
             - gatewaylab/internal/clientplugin
             - gatewaylab/internal/i18n
+            - gatewaylab/internal/sailpalette
             - gatewaylab/internal/uitext
           deny:
             - pkg: gatewaylab/internal
