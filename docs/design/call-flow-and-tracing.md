@@ -1,0 +1,115 @@
+# MCP 调用链路与追踪边界
+
+本文档说明一次 MCP 调用从宿主 Hook 到上游执行的端到端时序，明确两个 MCP 元工具的出入参边界，并对照 `internal/tooltrace` 的实际实现列出各环节记录的 Span 与属性。
+
+相关文档：[系统架构总览](architecture.md)、[工具路由策略](routing.md)、[安全模型与信任边界](security-model.md)、[调用追踪与审计日志拆分](../../prototypes/observability-split/observability_split_design.md)。
+
+## 1. 端到端调用时序
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Agent as Agent / 宿主客户端
+    participant Hook as gateway-hook
+    participant GW as Gateway (MCP 边界 + Policy)
+    participant Route as Routing (BM25F / 路由模型)
+    participant Up as 上游服务 (MCP/HTTP/CLI)
+
+    rect rgb(245, 247, 250)
+    Note over Agent,GW: 阶段 0：会话或回合前（不进入 Trace）
+    Agent->>Hook: SessionStart / UserPromptSubmit / PreInvocation
+    Hook->>GW: GET /api/catalog/services (cwd + ETag)
+    GW-->>Hook: 当前仓库已授权 services 摘要
+    Hook-->>Agent: 注入可用服务列表到上下文
+    end
+
+    rect rgb(245, 240, 255)
+    Note over Agent,Route: 阶段 1：discover_tools（Trace Root Span #1）
+    Agent->>Hook: PreToolUse: discover_tools(intent, context?, services?)
+    Hook-->>Agent: 注入签名的 _gw_ctx*（repo / session / turn / call_id）
+    Agent->>GW: MCP tools/call discover_tools
+    GW->>GW: ensureMCPCallScope 验签剥离 _gw_ctx* + decodeMCPArgs 严格解码
+    GW->>GW: CheckExecutionScope + Policy 过滤得到 eligible 工具集
+    alt 默认本地路由
+        GW->>Route: [span: routing.bm25] BM25F 排序并最多返回 max_tools 个工具
+    else GATEWAY_ROUTING=hierarchical,bm25,refine
+        alt 未传 services 且 eligible 跨 >=2 个服务
+            GW->>Route: [span: routing.select_services] 路由模型选服务 (<=3)
+        end
+        alt len(eligible) > 30
+            GW->>Route: [span: routing.bm25] 本地 BM25F + Snowball 召回 Top 30（0 命中回退全量）
+        end
+        GW->>Route: [span: routing.score_tools] 路由模型逐工具打分 (>=0.5, Top 8)
+        GW->>Route: [span: routing.refine] 幸存工具与 none 竞争精选
+    end
+    GW-->>Agent: 精简 mcpDiscoverResult（含完整 input_schema；遥测与 trace 写入 SQLite）
+    end
+
+    rect rgb(240, 252, 245)
+    Note over Agent,Up: 阶段 2：invoke_tool（Trace Root Span #2）
+    Agent->>Hook: PreToolUse: invoke_tool(tool_id, arguments, approval_id?)
+    Hook-->>Agent: 注入 _gw_ctx*
+    Agent->>GW: MCP tools/call invoke_tool（Header 带 X-Gateway-Actor / Skill）
+    GW->>GW: 验签剥离 -> decodeMCPArgs 严格解码 -> Policy/Skill 与 Schema 校验
+    alt 命中审批策略且无 approval_id
+        GW-->>Agent: status=approval_required + approval(approval_id, expires_in, message)
+        Note over Agent,GW: 人工批准后，带完全相同的 arguments + approval_id 再次 invoke_tool
+    else 允许执行或审批已通过
+        GW->>Up: [span: upstream.call] 执行上游工具
+        Up-->>GW: 原始响应 -> RedactResponse 脱敏
+        GW-->>Agent: 精简 data 载荷（审计日志 + trace 写入 SQLite）
+    end
+    end
+```
+
+### 各阶段说明
+
+1. **阶段 0：服务目录注入（[`cmd/gateway-hook/lifecycle.go`](../../cmd/gateway-hook/lifecycle.go)）**。宿主在 `SessionStart`、Claude/Codex 的 `UserPromptSubmit` 或 Antigravity 的 `PreInvocation` 触发 Hook。`gateway-hook` 携带当前 `cwd` 请求 `GET /api/catalog/services`（带 ETag 缓存，超时 1200 ms），仅在内容变化时将当前仓库已授权的服务 ID 列表注入 Agent 上下文。主模型在 `discover_tools` 中传入 `services` 时，后续路由会跳过 `SelectServices`。
+2. **阶段 1：`discover_tools`（[`internal/api/mcp.go`](../../internal/api/mcp.go)、[`internal/gateway/discovery.go`](../../internal/gateway/discovery.go)、[`internal/routing/discovery.go`](../../internal/routing/discovery.go)）**。默认在进程内执行本地 BM25F：候选数不超过 `max_tools` 时全部返回且词法命中排在前面；超过上限时只返回命中项，零命中返回 `no_match`。本地 `routing.bm25` 的 `gateway.bm25_top_k` 记录 `max_tools`，`gateway.bm25_fallback` 标记是否补入了小候选集中的未命中项。显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 时执行模型路由：
+   - 未传 `services` 且候选覆盖至少 2 个服务时，调用 `SelectServices`（最多保留 3 个服务）。
+   - 过滤后的 `eligible` 工具数超过 `30` 时，[`internal/routing/bm25.go`](../../internal/routing/bm25.go) 按工具名/ID、标签、服务 ID、描述与两层 `InputSchema` 属性名召回 Top `30`（英文走 Snowball/Porter2 词干，中日韩走 unigram 与 bigram）；无区分性命中时回退全量候选。
+   - `SelectTools` 逐工具打分（阈值 `0.5`，最多取 `8` 个），再由 `refineSelection` 与 `none` 竞争概率分布产出最终结果，并直接附带每个命中工具的完整 `input_schema` 与 `example`。
+3. **阶段 2：`invoke_tool`（[`internal/gateway/execute.go`](../../internal/gateway/execute.go)）**。验签、严格解码、身份/Skill/策略/作用域鉴权及参数校验全部通过后才发出上游调用。命中审批规则时返回审批挑战，待人工批准后带原参数与 `approval_id` 重试；上游响应在返回前先经 `upstream.RedactResponse` 脱敏。
+
+## 2. MCP 出入参边界
+
+面向 Agent 的 `/mcp` 固定只暴露 `discover_tools` 和 `invoke_tool` 两个元工具，与面向桌面端和 CLI 的 `/api/*` 控制面 DTO 保持严格隔离。该边界由 [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) 在 `scripts/check-foundation.py` 中通过 `go/types` 静态强制检查。
+
+| 工具 | MCP 入参（严格解码，未知字段报错） | 传输层 Header / 保留字段 | MCP 出参（[`mcp_presentation.go`](../../internal/api/mcp_presentation.go)） |
+| --- | --- | --- | --- |
+| `discover_tools` | `intent`（必填）、`context`、`services` | `_gw_ctx*`（Hook 注入，服务端剥离）；`X-Gateway-Actor`、`X-Gateway-Agent` | `status`、`tools[]`（`tool_id`、`service`、`description`、`read_only`、`needs_approval?`、`input_schema?`、`example?`）；非 `selected` 时附带 `message` 或 `question` |
+| `invoke_tool` | `tool_id`（必填）、`arguments`（必填）、`approval_id` | 同上，另支持 `X-Gateway-Skill` | 正常执行：`{"data": ...}`；需审批：`{"status": ..., "approval": {"approval_id", "expires_in", "message"}}` |
+
+关键约束：
+
+- 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。直接附带完整 `input_schema` 比拆成 `summary_only` 加 `get_tool_schema` 多走一轮模型推理更快也更省总成本，因此 MCP 侧不暴露 `summary_only` 参数与 `get_tool_schema` 工具。控制面仍保留 `POST /api/discover`（含 `summary_only`）和 `GET /api/tools/{id}/schema` 供桌面端、`gatewayctl` 与路由评测使用。
+- `actor` 与 `skill_id` 不出现在 MCP 工具 Schema 中，统一由 HTTP Header 传递；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
+- 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`。[`internal/api/mcp.go`](../../internal/api/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，拒绝未知字段或错位参数。
+- `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。
+- 内部遥测（`id`、`model`、`servers`、`eligible`、`duration_ms`、`prompt_tokens`、`output_tokens`、`scope`）与注册表元数据（`adapter`、`revision`、`http`、`output_schema`、`reason`）只留在 `/api/*` 响应和 SQLite 活动日志中，不进入 Agent 上下文。
+- 元工具调用失败时，`toolError` 按 MCP 规范返回 `isError: true` 的工具结果，正文与 `StructuredContent` 均包含 HTTP 等价的 `status`、脱敏错误消息、错误 `code` 与可选 `retry_after_seconds`。
+
+## 3. 当前 Trace 模型与可观测性映射
+
+追踪采集在 [`internal/tooltrace/trace.go`](../../internal/tooltrace/trace.go)，网关入口装配在 [`internal/gateway/tool_trace.go`](../../internal/gateway/tool_trace.go) 和 [`internal/api/mcp_tracking.go`](../../internal/api/mcp_tracking.go)，路由子 Span 在 [`internal/routing/trace.go`](../../internal/routing/trace.go)，前端瀑布图聚合分别位于桌面端 [`cmd/gateway-desktop/ui_traces.go`](../../cmd/gateway-desktop/ui_traces.go) 与终端控制台 [`cmd/gatewayctl/tui/vm_traces.go`](../../cmd/gatewayctl/tui/vm_traces.go)。
+
+### 回合归组与 Span 结构
+
+- **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + actor + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + actor + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
+- **单次请求快照与导出**。每次元工具调用生成一个 Root Span，连同按开始时间排序的子 Steps 写入 SQLite `activity.detail.trace`。配置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，通过 OTLP/HTTP 异步批量导出。
+- **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
+
+| 环节 | 是否进入 Trace | Span 名称 | 当前记录的主要属性 |
+| --- | --- | --- | --- |
+| 阶段 0：`GET /api/catalog/services` | 否 | 无 | 普通 HTTP 与本地 ETag 缓存，不混入回合瀑布图 |
+| Hook `PreToolUse` / Agent 推理 / 人工审批等待 | 否（瀑布图显示为网关外时间） | 无 | 由相邻 Root Span 时间间隔计算（超过 300 ms 渲染为斜纹条并默认压缩） |
+| `discover_tools` 整体 | 是（Root） | `discover_tools` | `gen_ai.tool.name`、`gateway.agent`、`gen_ai.tool.call.id`、`gateway.outcome` |
+| 服务筛选 | 是（Child） | `routing.select_services` | `gateway.candidates`、`gateway.selected`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens` |
+| BM25F 排序或召回 | 是（Child） | `routing.bm25` | `gateway.candidates`、`gateway.selected`、`gateway.bm25_top_k`、`gateway.bm25_fallback` |
+| 工具打分 | 是（Child） | `routing.score_tools` | `gateway.candidates`、`gateway.selected`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens` |
+| 精选竞争 | 是（Child） | `routing.refine` | `gateway.candidates`、`gateway.selected`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens` |
+| `invoke_tool` 整体 | 是（Root） | `invoke_tool` | `gen_ai.tool.name`、`gateway.agent`、`gen_ai.tool.call.id`、`gateway.outcome` |
+| 上游执行 | 是（Child） | `upstream.call` | `gateway.service`、`gateway.protocol`、`gen_ai.tool.name` |
+| 传输边界被拒（Scope 失败或参数解码失败） | 是（Root，无 Child） | 原元工具名 | 通过 `RecordRejectedTool` 写入 `error` 状态；`invoke_tool` 仅持久化稳定错误码 |
+
+桌面端 `ui_traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合展示。通过控制面 `GET /api/tools/{id}/schema`（如 `gatewayctl schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。

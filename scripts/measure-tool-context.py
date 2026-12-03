@@ -5,7 +5,7 @@
 # ///
 """Read local schemas and count compact JSON tokens; never invokes downstream tools.
 
-uv run scripts/measure-tool-context.py --output docs/tool-context-measurement.json
+uv run scripts/measure-tool-context.py --output evals/context/tool-context-measurement.json
 Counts are tokenizer estimates, not a capture of a coding agent's actual prompt.
 """
 import argparse

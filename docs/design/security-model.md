@@ -1,0 +1,63 @@
+# 安全模型与信任边界
+
+本文档定义 MCP Gateway 的安全边界、密码学验证机制、策略与审批不变量、受控 CLI 隔离以及凭据脱敏规则。具体配置步骤见 [仓库作用域、策略与凭据护栏](../guides/scopes-and-guardrails.md)，并发锁与数据库结构见 [系统架构总览](architecture.md)，HTTP 线缆语义见 [HTTP API 契约](../api/README.md)。
+
+## 1. 威胁模型与本机回环边界
+
+MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI 与 Coding Agent 运行在同一本机操作系统用户下，因此网关的安全目标不是隔离恶意本机 root 或同用户进程，而是提供**本机护栏（Local Guardrail）**：防范 Agent 误操作、提示注入以及经由网关路径发生的越权或凭据泄露。
+
+- **强制回环绑定**。[`gateway.NewWithOptions`](../../internal/gateway/store.go) 在启动时解析监听地址，经 [`access.LoopbackHost`](../../internal/access/access.go) 校验主机必须是 `localhost` 或回环 IP（`127.0.0.1`、`::1`），否则拒绝启动。
+- **Host 头校验**。HTTP 层中间件 [`protectAccess`](../../internal/api/access.go) 对每个请求剥离端口后再次校验 `Host` 是否为回环地址，拒绝 DNS Rebinding 等非回环 `Host` 请求（返回 `403`）。
+- **同用户进程边界说明**。共享同一操作系统用户的其他进程在 OS 层面仍有权读取该用户文件或调用已登录的外部 CLI。要让某服务的调用完全受网关约束，需配合登出本机持有明文令牌的外部 CLI（例如 `gh auth logout`），仅把令牌交给网关凭据库托管。
+
+## 2. `scope.key` 签名与防重放模型
+
+仓库隔离由本机 [`cmd/gateway-hook`](../../cmd/gateway-hook)、[`internal/workspace`](../../internal/workspace) 与 [`internal/scope`](../../internal/scope) 协同实现：
+
+- **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，`0600` 权限），仅由网关进程与本机 Hook / `gatewayctl` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
+- **请求完整性绑定**。签发方采集会话 `cwd`、渠道身份（`channel`）、操作名（`op`）、可选宿主追踪 ID（`sid`、`turn`、`call_id`，每项上限 256 字节）以及剥离保留字段 `_gw_ctx*` 后的规范化参数哈希（`args_hash`）。MCP 入口经 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）传递并由服务端剥离；REST 入口经 `X-Gateway-Scope` 请求头传递。
+- **JTI 防重放与满载 fail-closed**。[`jtiCache`](../../internal/scope/verify.go) 跟踪有效窗口内的已消费 `jti`，上限为 `65536` 条。达到阈值或每 256 次消费时先清理已过期条目；若未过期条目仍达上限，缓存采取 fail-closed 拒绝新凭证，绝不提前淘汰未过期的 `jti`。
+- **服务端独立锚点解析**。网关不信任客户端上报的仓库 ID 或远端 URL，而是根据验签后的 `cwd` 调用 `workspace.Identify` 独立重算锚点：Git 仓库严格按本地 `common_dir` 匹配已绑定仓库，非 Git 目录按最长路径前缀匹配 `root_paths`。**未绑定的 Git 仓库绝不回退继承父级非 Git 目录的 `root_paths`**；`remote_hint` 仅作观测记录，永不作为授权依据。
+- **Hook fail-open vs 服务端 fail-closed**。Hook 在内部异常或缺少 `scope.key` 时 fail-open 返回空操作，避免阻塞宿主编辑器；当服务端 `scope_state.enforce=true` 时严格执行 fail-closed：缺少凭证返回 `403 scope_required`，多根工作区歧义返回 `403 ambiguous_workspace`，渠道不匹配、超时、`args_hash` 不符或 `jti` 重放返回 `403 scope_invalid`。管理员在 REST 调试路径可显式传入 `sim_scope` 模拟作用域，但非管理员传入会返回 `403 scope_invalid`。
+
+## 3. 策略、审批与声明式 Skill 信任边界
+
+### 3.1 策略评估与审批单绑定
+
+[`internal/policy/policy.go`](../../internal/policy/policy.go) 是零 I/O 纯函数，按 `internal -> identity -> skill -> deny -> baseline -> approve -> allow` 顺序求值并在首个终结阶段返回。
+
+当调用命中 `approve` 规则时，[`internal/gateway/approval.go`](../../internal/gateway/approval.go) 计算 SHA-256 `request_hash` 并创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
+
+- 调用主体 `actor`、客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
+- 协议 `kind`、服务 ID、工具 ID、工具 `input_schema` 的 SHA-256、剥离 `_gw_ctx*` 后的规范化参数哈希
+- 上游目标指纹：受控 CLI 绑定 `command_sha256`；HTTP 工具绑定 `endpoint`、`method`、`path`、`adapter` 与 `http` 映射；MCP 工具绑定 `endpoint`、`transport`、`command`、`args` 与 `work_dir`（改指上游目标会使旧审批自动作废）
+- 若调用声明了 `skill_id`，一并纳入哈希
+
+审批生命周期不变量：
+
+- **TTL 与上限**：待审批有效期 30 分钟，批准后可执行窗口 5 分钟，单次执行租约 2 分钟（长于上游 45 秒调用超时）；同一 `actor + agent` 最多同时存在 20 条待审批请求，超出返回 `429 rate_limited`。
+- **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`，先验证哈希与受控 CLI 二进制指纹未漂移，再以当前最新规则重新执行 `authorizeWithSkill`。若策略已收紧为 `deny` 或工具已禁用，网关主动撤销审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
+- **脱敏存储**：审批单的 `args_redacted` 与人工审批备注 `decision_note` 在落盘前均经过响应与审计脱敏器处理。
+
+### 3.2 声明式 Skill 的信任定位
+
+REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调用方声明所属 Skill。网关会核对 `skills` 表的 `enabled`、`allowed_repos` 与 `allowed_services`，但**该字段属于调用方自声明，而非加密认证的 Skill 身份**。
+
+- HMAC 签名证明的是请求体完整性与本机工作区作用域，不证明进程内究竟由哪个提示词或 Skill 发起调用。
+- 审计日志显式记录 `skill_trust: "declared"`，提醒审阅者区分「已验签的仓库上下文」与「自声明的 Skill 标签」。省略 `skill_id` 时按普通策略链评估。
+
+## 4. 受控 CLI 二进制与执行隔离
+
+受控 GitHub CLI（`kind: "cli"`）由 [`internal/cliexec`](../../internal/cliexec) 实现，用于把高权限 `GH_TOKEN` 与本机通用 Shell 隔离：
+
+- **注册期钉扎（`cliexec.Pin`）**。配置只允许指定 `command` 和唯一的 `env: {"GH_TOKEN": "${GH_TOKEN}"}`，拒绝多余参数、请求头、端点或 OAuth 配置。网关解析可执行文件绝对路径与符号链接，校验其为可执行常规文件，计算并持久化 `command_sha256`。后续更新二进制必须在保存配置时显式提交新 SHA-256；运行前检测到路径漂移、符号链接篡改或哈希不符一律返回 `409 cli_binary_changed`。
+- **每调用临时副本与 inode 校验**。每次执行在网关数据目录（须由当前网关用户拥有且权限严格为 `0700`）下创建独立临时目录 `cliexec-run-*`，用 `O_NOFOLLOW` 打开源文件并复制出 `0500` 权限的 `bin/gh` 副本，随后将 `bin` 与运行目录权限收紧为 `0500`。启动子进程前再次通过 `verifySnapshot` 验证 `os.SameFile`（设备号与 inode 一致）、文件权限 `0500` 与 SHA-256 哈希，压缩路径替换的 TOCTOU 窗口。
+- **固定能力白名单与无原始透传**。`ParseGHArgs` 仅接受 8 个固定子命令（只读：`pr.list`、`pr.view`、`issue.list`、`issue.view`、`repo.view`；写入：`issue.comment`、`pr.comment`、`pr.merge`），强制校验 `OWNER/REPO` 正则与数值/长度上限，再由 `RenderGHArgs` 从类型化参数重新渲染 `argv`，从不透传原始命令行。
+- **最小化进程环境与输出边界**。子进程通过 `procutil.ConfigureProcess` 配置进程组取消，环境变量锁定为独立临时 `HOME`/`XDG_CONFIG_HOME`/`GH_CONFIG_DIR`/`TMPDIR`、`PATH=/usr/bin:/bin`、禁用提示与分页、显式设置不存在的 `GIT_DIR` 以防发现祖先仓库 Git 配置，并只注入托管的 `GH_TOKEN`。`stderr` 丢弃到空设备避免诊断信息带出凭据；`stdout` 限制 512 KiB（超限返回 `cli_output_limit`）；输出先按固定字段白名单投影，再经 `SecretVariants` 替换原文、URL 编码与多种 Base64 变体为 `[redacted]`。
+
+## 5. 凭据托管与投影前脱敏
+
+- **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端（macOS Keychain）持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照，凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
+- **环境变量展开限制**。[`internal/gateway/credentials.go`](../../internal/gateway/credentials.go) 中的 `serverProcessEnv` 拒绝展开任何以 `GATEWAY_` 开头的进程环境变量，防止通过配置占位符探测网关自身运行配置。受控 CLI 服务走 `lookupServerSecretOnly`，只读取网关凭据库中的 `GH_TOKEN`，不回退宿主进程环境变量。
+- **脱敏严格早于字段投影**。[`Gateway.Invoke`](../../internal/gateway/execute.go) 在收到上游响应后，必须先执行 `upstream.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `upstream.Project` 字段裁剪。
+- **审计与错误净化**。审计记录写入前经 `upstream.RedactAuditDetail` 遍历全部已配置服务密钥、模型密钥与 CLI 令牌变体；返回给调用方的错误文本经 `Gateway.ErrorDetail` 替换已知密钥为 `[redacted]` 并截断至 4000 字符；`invoke` 失败写入审计日志时仅保留稳定错误码（`invokeAuditError`），不落盘原始下游错误报文或参数值。

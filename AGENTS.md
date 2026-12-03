@@ -11,6 +11,11 @@
 - `internal/*` 的分层依赖由 depguard（[.golangci.yml](.golangci.yml)）与 [scripts/check-foundation.py](scripts/check-foundation.py)（传递依赖与其他属性）共同强制；提交前运行 `golangci-lint run`（格式化用 `golangci-lint fmt`）。
 - [scripts/check-mcp-boundaries.go](scripts/check-mcp-boundaries.go) 检查面向 Agent 的 MCP 输入与输出边界。
 
+## Docs
+
+- 仓库文档分层、索引与单一事实来源规则见 [docs/README.md](docs/README.md)；只记录当前代码库已实现的事实，不在 `docs/` 中维护待办清单。
+- 所有 Markdown 本地链接必须使用仓库相对路径，提交前运行 `python3 scripts/check-doc-links.py`。
+
 ## Roster
 
 - 本仓库使用 Roster 管理任务和 Spec；MCP Server 名称为 `roster`，连接方式为远程 HTTP + OAuth，地址为 `https://jmmwgdyfcmonzqkurcly.supabase.co/functions/v1/mcp/w/mcp-gateway/mcp`。
@@ -29,10 +34,9 @@
 
 ## Release
 
-- 版本升级、tag 打标、GitHub Releases 流水线与本地 macOS 签名公证遵循 [.agents/skills/release/SKILL.md](.agents/skills/release/SKILL.md)。
-- 版本号升级与打标统一通过 [.agents/skills/release/scripts/bump-version.sh](.agents/skills/release/scripts/bump-version.sh) 完成：校验工作区干净并与 `origin/main` 同步后，更新 `internal/buildinfo/profiles.json` 中的统一版本号、提交并推送 `v<version>` tag。
-- Tag 推送后由 [.github/workflows/release.yml](.github/workflows/release.yml) 校验版本并创建 Draft Release。`build` 在 macOS 上测试、打包、签名和公证，生成 Ed25519 更新清单，并用签名归档验证安装脚本。`linux-cli` 构建 Linux amd64/arm64 命令行工具，验证安装、升级与卸载，将统一的 `install.sh` 和合并后的 `SHA256SUMS` 上传至草稿。两端验证通过且 macOS 签名产物已上传后，`publish` 才正式发布。
-- 本地签名公证与打包调试可使用 [.agents/skills/release/scripts/release-macos-local.sh](.agents/skills/release/scripts/release-macos-local.sh)（自动读取 `.env.release`、Keychain Developer ID 证书、notary profile 与 Ed25519 更新私钥并调用 `node scripts/build-channel.mjs package stable`）。
+- 应用发版、独立插件发版（`plugin-vX.Y.Z`）、GitHub Releases 流水线与本地 macOS 签名公证遵循 [.agents/skills/release/SKILL.md](.agents/skills/release/SKILL.md)。
+- 版本号升级与打标统一通过 [.agents/skills/release/scripts/bump-version.sh](.agents/skills/release/scripts/bump-version.sh) 更新 [internal/buildinfo/profiles.json](internal/buildinfo/profiles.json) 并推送 `v<version>` tag，由 [.github/workflows/release.yml](.github/workflows/release.yml) 完成双端验证后发布。
+- 本地签名公证与打包调试使用 [.agents/skills/release/scripts/release-macos-local.sh](.agents/skills/release/scripts/release-macos-local.sh)。
 
 ## Routing Eval（实验性）
 
