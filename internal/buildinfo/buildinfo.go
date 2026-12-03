@@ -31,23 +31,42 @@ type Identity struct {
 	Version string `json:"version"`
 }
 
-var current, pluginVersion = resolve()
+// PluginAPI is the app-to-plugin contract this build speaks: the MCP tool
+// schemas, the Gateway HTTP endpoints the Hook calls, the gatewayctl commands
+// the skills use, and the installer's template variables. Level is raised on
+// any change to that contract; MinLevel is raised when the app stops serving
+// plugins built against an older level.
+type PluginAPI struct {
+	Level    int `json:"level"`
+	MinLevel int `json:"minLevel"`
+}
 
-func Current() Identity     { return current }
-func PluginVersion() string { return pluginVersion }
+// Supports reports whether a plugin built against level works with this app.
+func (a PluginAPI) Supports(level int) bool { return level >= a.MinLevel && level <= a.Level }
 
-func resolve() (Identity, string) {
+var current, pluginVersion, pluginAPI = resolve()
+
+func Current() Identity         { return current }
+func PluginVersion() string     { return pluginVersion }
+func PluginAPIRange() PluginAPI { return pluginAPI }
+
+func resolve() (Identity, string, PluginAPI) {
 	var profiles struct {
-		Version       string `json:"version"`
-		PluginVersion string `json:"pluginVersion"`
+		Version       string    `json:"version"`
+		PluginVersion string    `json:"pluginVersion"`
+		PluginAPI     PluginAPI `json:"pluginApi"`
 		Stable, Dev   Profile
 	}
 	if err := json.Unmarshal(profilesJSON, &profiles); err != nil {
 		panic(err)
 	}
+	api := profiles.PluginAPI
+	if api.MinLevel < 1 || api.MinLevel > api.Level {
+		panic(fmt.Sprintf("invalid pluginApi levels: %+v", api))
+	}
 	switch channel {
 	case "stable":
-		return Identity{profiles.Stable, channel, profiles.Version}, profiles.PluginVersion
+		return Identity{profiles.Stable, channel, profiles.Version}, profiles.PluginVersion, api
 	case "dev":
 		rev := revision
 		if rev == "" {
@@ -73,7 +92,7 @@ func resolve() (Identity, string) {
 			rev = "local"
 		}
 		suffix := "-dev." + rev
-		return Identity{profiles.Dev, channel, profiles.Version + suffix}, profiles.PluginVersion + suffix
+		return Identity{profiles.Dev, channel, profiles.Version + suffix}, profiles.PluginVersion + suffix, api
 	default:
 		panic("unknown build channel: " + channel)
 	}

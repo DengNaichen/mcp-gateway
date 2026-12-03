@@ -19,6 +19,7 @@ import (
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin/github"
+	"gatewaylab/internal/i18n"
 )
 
 func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T) {
@@ -76,7 +77,7 @@ func TestPluginReleaseCheckAndExplicitUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest, err := buildRelease(version, platform, hook, private)
+	manifest, err := buildRelease(version, platform, 1, hook, private)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestPluginReleaseCheckAndExplicitUpdate(t *testing.T) {
 		Getenv: func(string) string { return "" },
 	})
 	mgr.updates = &pluginUpdates{
-		stateDir: filepath.Join(mgr.stateDir, "releases"), channel: channel, platform: platform, key: public,
+		stateDir: filepath.Join(mgr.stateDir, "releases"), channel: channel, platform: platform, key: public, api: buildinfo.PluginAPI{Level: 1, MinLevel: 1},
 		feed: github.Client{APIURL: server.URL + "/api", Assets: server.URL + "/assets/", HTTP: server.Client()},
 	}
 	ctx := context.Background()
@@ -300,5 +301,128 @@ func TestPluginActionsRespectReplacementMarketplace(t *testing.T) {
 				t.Fatal("ran a host mutation against a replacement marketplace")
 			}
 		})
+	}
+}
+
+func TestPluginReleaseRespectsAPILevels(t *testing.T) {
+	const platform = "darwin-arm64"
+	const endpoint = "http://127.0.0.1:8788/mcp"
+	hook := []byte("#!/bin/sh\nprintf '{}\\n'\n")
+	channel := buildinfo.Current().Channel
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "plugin-" + channel + "-" + platform
+	// Listed out of order; 1.0.0 predates the api_level field.
+	levels := map[string]int{"2.0.0": 3, "1.5.0": 2, "1.2.0": 1, "1.0.0": 0}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/releases", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, "[")
+		for i, v := range []string{"1.2.0", "2.0.0", "1.0.0", "1.5.0"} {
+			if i > 0 {
+				_, _ = fmt.Fprint(w, ",")
+			}
+			_, _ = fmt.Fprintf(w, `{"tag_name":"plugin-v%s","assets":[{"name":"%s.json"}]}`, v, base)
+		}
+		_, _ = fmt.Fprint(w, "]")
+	})
+	var downloads atomic.Int64
+	for version, level := range levels {
+		manifest, err := buildRelease(version, platform, level, hook, private)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux.HandleFunc("/assets/plugin-v"+version+"/"+base+".json", func(w http.ResponseWriter, _ *http.Request) {
+			downloads.Add(1)
+			_, _ = w.Write(manifest)
+		})
+		mux.HandleFunc("/assets/plugin-v"+version+"/"+base+"-hook", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(hook)
+		})
+	}
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	home := t.TempDir()
+	mgr := New(Options{
+		HomeDir: home, Runner: missingAgyRunner{inner: &fakeRunner{home: home}},
+		Getenv: func(string) string { return "" },
+	})
+	mgr.updates = &pluginUpdates{
+		stateDir: filepath.Join(mgr.stateDir, "releases"), channel: channel, platform: platform, key: public,
+		api:  buildinfo.PluginAPI{Level: 1, MinLevel: 1},
+		feed: github.Client{APIURL: server.URL + "/api", Assets: server.URL + "/assets/", HTTP: server.Client()},
+	}
+	row := func() Status {
+		t.Helper()
+		for _, row := range mgr.Statuses(endpoint) {
+			if row.ID == ClientAntigravity {
+				return row
+			}
+		}
+		t.Fatal("missing Antigravity status")
+		return Status{}
+	}
+	check := func(api buildinfo.PluginAPI) updateState {
+		t.Helper()
+		mgr.updates.api = api
+		state, _, err := mgr.updates.check(context.Background(), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+
+	// An app at level 1 skips releases built for newer apps and says so.
+	state := check(buildinfo.PluginAPI{Level: 1, MinLevel: 1})
+	if state.NeedsNewerApp != "2.0.0" {
+		t.Fatalf("newest skipped release = %q, want 2.0.0", state.NeedsNewerApp)
+	}
+	if release, err := mgr.updates.parse(state.Release); err != nil || release.Version != "1.2.0" {
+		t.Fatalf("selected %+v, %v; want 1.2.0", release, err)
+	}
+	if downloads.Load() != 3 {
+		t.Fatalf("downloaded %d manifests, want 3", downloads.Load())
+	}
+	if err := mgr.Install(ClientAntigravity, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := mgr.loadReceipt(ClientAntigravity); r == nil || r.Version != "1.2.0" || !r.Release {
+		t.Fatalf("installed %+v, want release 1.2.0", r)
+	}
+	if got := row(); got.CanUpdate || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "2.0.0") {
+		t.Fatalf("level-1 app status: %+v", got)
+	}
+
+	// A newer app that dropped level 1 offers the newest release it supports
+	// and treats the installed release as needing an update.
+	state = check(buildinfo.PluginAPI{Level: 2, MinLevel: 2})
+	if release, _ := mgr.updates.parse(state.Release); release == nil || release.Version != "1.5.0" || state.NeedsNewerApp != "2.0.0" {
+		t.Fatalf("level-2 app selected %+v, skipped %q", release, state.NeedsNewerApp)
+	}
+	if got := row(); !got.CanUpdate || got.AvailableVersion != "1.5.0" {
+		t.Fatalf("level-2 app status: %+v", got)
+	}
+	if err := mgr.Update(ClientAntigravity, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := mgr.loadReceipt(ClientAntigravity); r == nil || r.Version != "1.5.0" {
+		t.Fatalf("updated to %+v, want 1.5.0", r)
+	}
+
+	// A stale check result is ignored once the app no longer supports it.
+	mgr.updates.api = buildinfo.PluginAPI{Level: 3, MinLevel: 3}
+	if latest, _, _ := mgr.latestRelease(); latest != nil {
+		t.Fatalf("offered unsupported cached release %s", latest.Version)
+	}
+	if got := row(); !got.CanUpdate || got.State != i18n.T("client.state.update-required") {
+		t.Fatalf("unsupported installed release status: %+v", got)
+	}
+	if err := mgr.Update(ClientAntigravity, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := mgr.loadReceipt(ClientAntigravity); r == nil || r.Release || r.Version != buildinfo.PluginVersion() {
+		t.Fatalf("expected bundled plugin after dropping level 2: %+v", r)
 	}
 }

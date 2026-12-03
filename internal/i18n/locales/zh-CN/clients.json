@@ -99,5 +99,6 @@
   "client.state.update-required": "需要更新",
   "client.state.upgradable": "待升级",
   "client.warn-antigravity-legacy-path": "检测到旧版 ~/.gemini/antigravity/mcp_config.json 存在同名配置；CLI 与新版桌面端已统一使用 ~/.gemini/config/",
-  "client.warn-codex-trust-hook": "若 Codex 首次提示审查插件 Hook，请在 Codex 中确认信任"
+  "client.warn-codex-trust-hook": "若 Codex 首次提示审查插件 Hook，请在 Codex 中确认信任",
+  "client.warn-plugin-needs-newer-app": "插件 v%s 需要更新版本的 MCP Gateway 应用"
 }
