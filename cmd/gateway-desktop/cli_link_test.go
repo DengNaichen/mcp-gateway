@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func installedTestCLI(t *testing.T, home string) string {
@@ -97,10 +97,10 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 	t.Setenv("PATH", localBin+":/bin:/usr/bin")
 	i18n.WithLang(i18n.LangEN, func() {
 		u := NewDesktopUI(nil)
-		st := u.clientsState()
-		st.loginPath = "/usr/bin:" + localBin + "-other"
+		st := u.ClientsState()
+		st.LoginPath = "/usr/bin:" + localBin + "-other"
 		tester := ui.NewTester(func(c *ui.Context) {
-			defer u.enterHeadlessFrame()()
+			defer u.EnterHeadlessFrame()()
 			u.renderClientCLI(c, st)
 		}, 900, 300)
 		checkHint := func(want bool) {
@@ -124,7 +124,7 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 			t.Fatalf("copy PATH hint: %v, clipboard %q", err, tester.Clipboard())
 		}
 		for _, path := range []string{"/usr/bin:" + localBin + "/", ""} {
-			st.loginPath = path
+			st.LoginPath = path
 			tester.Frame()
 			checkHint(false)
 		}

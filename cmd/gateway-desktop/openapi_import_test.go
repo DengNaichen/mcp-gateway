@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )
@@ -44,7 +45,7 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 		_ = owned.Shutdown(stopCtx)
 	})
 	attached, conflict, err := startOrAttachGateway(ctx, owned.ListenAddr, owned.DataDir)
-	if err != nil || conflict != nil || attached.Mode != modeAttached {
+	if err != nil || conflict != nil || attached.Mode != appstate.ModeAttached {
 		t.Fatalf("attach: mode=%v conflict=%v err=%v", attached, conflict, err)
 	}
 	specHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +53,7 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	}))
 	defer specHost.Close()
 
-	client := NewDesktopUI(owned).Client
+	client := NewDesktopUI(&owned.Connection).Client
 	server := func(id string) apitypes.Server {
 		return apitypes.Server{ID: id, Name: id, Kind: "http", Transport: "http", Endpoint: "https://status.example.com", Enabled: true}
 	}

@@ -4,158 +4,22 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
-type clientsPageState struct {
-	ClientStatuses    []clientconfig.Status
-	ClientConfigError string
-	ClientsBusy       bool
-	PluginStatuses    []clientplugin.Status
-	PluginError       string
-	PluginsBusy       bool
-
-	loginPath   string
-	cliLinkBusy bool
-
-	showVerifyModal bool
-	verifyClientID  string
-}
-
-var openConfigLocation = revealClientConfig
-
-func (s *clientsPageState) isBusy() bool {
-	return s.ClientsBusy || s.PluginsBusy
-}
-
-func (s *clientsPageState) setBusy(busy bool) {
-	s.ClientsBusy = busy
-	s.PluginsBusy = busy
-}
-
-func (s *clientsPageState) installedPluginCount() int {
-	n := 0
-	installedState := i18n.T("client.state.installed")
-	for _, row := range s.PluginStatuses {
-		if row.State == installedState {
-			n++
-		}
-	}
-	return n
-}
-
-func (s *clientsPageState) clientsNavBadge() string {
-	if len(s.PluginStatuses) > 0 {
-		return countBadge(len(s.PluginStatuses))
-	}
-	if len(s.ClientStatuses) > 0 {
-		return countBadge(len(s.ClientStatuses))
-	}
-	return ""
-}
-
-func (u *DesktopUI) clientsState() *clientsPageState {
-	return &u.clientsPageState
-}
-
-func (u *DesktopUI) clientEndpoint() string {
-	if u.State != nil {
-		return u.State.MCPURL
-	}
-	if u.Runtime != nil {
-		return u.Runtime.MCPURL
-	}
-	return ""
-}
-
-// clientStatusLang records the UI language that the cached client status rows
-// were built in. Client state labels are localized when the rows are produced,
-// so a language switch must rebuild them before they are compared or rendered.
-var clientStatusLang atomic.Value
-
-// noteClientStatusLang remembers the language the cached rows were built in.
-func noteClientStatusLang(lang i18n.Lang) {
-	clientStatusLang.Store(lang)
-}
-
-// staleClientStatusLang reports whether the cached rows predate the active
-// language and therefore need a refresh.
-func staleClientStatusLang() bool {
-	lang, ok := clientStatusLang.Load().(i18n.Lang)
-	return ok && lang != i18n.Current()
-}
-
-func (u *DesktopUI) loadClientStatuses(endpoint string) ([]clientconfig.Status, []clientplugin.Status) {
-	var clientRows []clientconfig.Status
-	if u.ClientConfigs != nil {
-		clientRows = u.ClientConfigs.Statuses(endpoint)
-	}
-	var pluginRows []clientplugin.Status
-	if u.ClientPlugins != nil {
-		pluginRows = u.ClientPlugins.Statuses(endpoint)
-	}
-	return clientRows, pluginRows
-}
-
-func (u *DesktopUI) runClientAction(isPlugin bool, op func(endpoint string) error, successToast string) {
-	st := u.clientsState()
-	if st.isBusy() {
-		return
-	}
-	endpoint := u.clientEndpoint()
-	lang := i18n.Current()
-	st.setBusy(true)
-	u.RunAsync(func() error {
-		var err error
-		if op != nil {
-			err = op(endpoint)
-		}
-		clientRows, pluginRows := u.loadClientStatuses(endpoint)
-		u.updateUI(func() {
-			st.ClientStatuses = clientRows
-			st.PluginStatuses = pluginRows
-			st.setBusy(false)
-			switch {
-			case op == nil:
-				st.ClientConfigError = ""
-				st.PluginError = ""
-			case isPlugin:
-				st.PluginError = ""
-				if err != nil {
-					st.PluginError = err.Error()
-				}
-			default:
-				st.ClientConfigError = ""
-				if err != nil {
-					st.ClientConfigError = err.Error()
-				}
-			}
-			noteClientStatusLang(lang)
-		})
-		if err == nil && successToast != "" {
-			u.Notify(successToast)
-		}
-		return nil
-	})
-}
-
-func (u *DesktopUI) refreshClientConfigs() {
-	if (u.ClientConfigs == nil && u.ClientPlugins == nil) || u.clientsState().isBusy() {
-		return
-	}
-	u.runClientAction(false, nil, "")
-}
+var openConfigLocation = appstate.RevealClientConfig
 
 func (u *DesktopUI) checkClientPluginUpdates() {
-	u.runClientAction(true, func(string) error {
+	u.RunClientAction(true, func(string) error {
 		lastSuccess, err := u.ClientPlugins.CheckUpdates(context.Background())
 		if err != nil && !lastSuccess.IsZero() {
 			return errors.New(i18n.T("ops.plugin-check-failed-last-success", err.Error(), lastSuccess.Local().Format(time.DateTime)))
@@ -221,13 +85,13 @@ func clientPluginSuccessToast(action string) string {
 }
 
 func (u *DesktopUI) runClientConfig(id, action string) {
-	u.runClientAction(false, func(endpoint string) error {
+	u.RunClientAction(false, func(endpoint string) error {
 		return u.changeClientConfig(id, action, endpoint)
 	}, clientConfigSuccessToast(action))
 }
 
 func (u *DesktopUI) runClientPlugin(id, action string) {
-	u.runClientAction(true, func(endpoint string) error {
+	u.RunClientAction(true, func(endpoint string) error {
 		return u.changeClientPlugin(id, action, endpoint)
 	}, clientPluginSuccessToast(action))
 }
@@ -235,52 +99,52 @@ func (u *DesktopUI) runClientPlugin(id, action string) {
 func (u *DesktopUI) renderClients(c *ui.Context) {
 	// Client state labels are localized when the rows are built, so rebuild the
 	// cached rows when the active language changed under them.
-	if staleClientStatusLang() && !u.ClientsBusy && !u.PluginsBusy {
-		u.refreshClientConfigs()
+	if appstate.StaleClientStatusLang() && !u.ClientsBusy && !u.PluginsBusy {
+		u.RefreshClientConfigs()
 	}
-	st := u.clientsState()
-	u.renderHookSnippetModal(c)
+	st := u.ClientsState()
+	u.RenderHookSnippetModal(c)
 	u.renderClientVerifyModal(c, st)
 
 	note := ""
-	installedCount := st.installedPluginCount()
-	busy := st.isBusy()
+	installedCount := st.InstalledPluginCount()
+	busy := st.IsBusy()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(16).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Baseline).Children(func() {
-				ui.Text(c, i18n.T("ops.clients-title")).FontSize(21).Bold().LetterSpacing(-0.2).TextColor(SailInkStrong)
+				ui.Text(c, i18n.T("ops.clients-title")).FontSize(21).Bold().LetterSpacing(-0.2).TextColor(theme.SailInkStrong)
 				if u.ClientPlugins != nil && len(st.PluginStatuses) > 0 {
 					ui.Text(c, i18n.T("ops.plugins-installed-count", installedCount, len(st.PluginStatuses))).
 						FontSize(12).
-						TextColor(SailInkMuted).
+						TextColor(theme.SailInkMuted).
 						FontFeatures("tnum").
 						SingleLine()
 				}
 			})
 			if note != "" {
-				ui.Text(c, note).FontSize(12.5).TextColor(SailInkMuted)
+				ui.Text(c, note).FontSize(12.5).TextColor(theme.SailInkMuted)
 			}
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, buildinfo.Current().Slug+" · "+u.clientEndpoint()).Font("monospace").FontSize(12).TextColor(SailInkMuted).SingleLine()
+			ui.Text(c, buildinfo.Current().Slug+" · "+u.ClientEndpoint()).Font("monospace").FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 			switch {
 			case u.ClientPlugins != nil && u.ClientPlugins.SupportsReleaseUpdates():
-				if SailSmallButton(c.Key("clients-check-updates"), i18n.T("ops.check-plugin-updates")).Disabled(busy).Clicked() {
+				if theme.SailSmallButton(c.Key("clients-check-updates"), i18n.T("ops.check-plugin-updates")).Disabled(busy).Clicked() {
 					u.checkClientPluginUpdates()
 				}
-			case SailSmallButton(c.Key("clients-refresh"), i18n.T("ops.refresh-status")).Disabled(busy).Clicked():
-				u.refreshClientConfigs()
+			case theme.SailSmallButton(c.Key("clients-refresh"), i18n.T("ops.refresh-status")).Disabled(busy).Clicked():
+				u.RefreshClientConfigs()
 			}
 		})
 	})
 	if st.PluginError != "" {
-		SailAlertBox(c, ToneDanger, i18n.T("ops.plugin-action-failed"), st.PluginError)
+		theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.plugin-action-failed"), st.PluginError)
 	}
 	if st.ClientConfigError != "" {
-		SailAlertBox(c, ToneDanger, i18n.T("ops.config-action-failed"), st.ClientConfigError)
+		theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.config-action-failed"), st.ClientConfigError)
 	}
 
-	SailFlushCard(c.Key("client-list"), func() {
+	theme.SailFlushCard(c.Key("client-list"), func() {
 		if u.ClientPlugins != nil {
 			legacyMap := make(map[string]clientconfig.Status, len(st.ClientStatuses))
 			for _, cfg := range st.ClientStatuses {
@@ -302,14 +166,14 @@ func (u *DesktopUI) renderClients(c *ui.Context) {
 
 func (u *DesktopUI) renderClientRowIdentity(c *ui.Context, id, name, path string, extra func()) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-		ui.Image(c, clientIcons[id]).Size(26, 26).TextColor(SailInkStrong)
-		ui.Text(c, name).FontSize(14).Bold().TextColor(SailInkStrong).SingleLine()
+		ui.Image(c, clientIcons[id]).Size(26, 26).TextColor(theme.SailInkStrong)
+		ui.Text(c, name).FontSize(14).Bold().TextColor(theme.SailInkStrong).SingleLine()
 		reveal := ui.ButtonBase(c.Key("reveal-path")).Size(28, 28).Radius(6).Center().Cursor(ui.CursorPointer).
 			Label(i18n.T("ops.open-config-location-for", name)).Tooltip(path)
 		if reveal.Hovered() {
-			reveal.Background(SailBgMuted)
+			reveal.Background(theme.SailBgMuted)
 		}
-		reveal.Children(func() { ui.Icon(c, clientPathArrow).Size(17, 17).TextColor(SailInkMuted) })
+		reveal.Children(func() { ui.Icon(c, theme.ClientPathArrow).Size(17, 17).TextColor(theme.SailInkMuted) })
 		if reveal.Clicked() {
 			u.RunAsync(func() error { return openConfigLocation(path) })
 		}
@@ -322,26 +186,26 @@ func (u *DesktopUI) renderClientRowIdentity(c *ui.Context, id, name, path string
 func renderMoreOverflowMenu(c *ui.Context, label string, disabled bool, build func(menu *ui.Menu)) {
 	more := ui.ButtonBase(c.Key("more")).Size(28, 28).Radius(6).Center().Label(label).Disabled(disabled)
 	if more.Hovered() {
-		more.Background(SailBgMuted)
+		more.Background(theme.SailBgMuted)
 	}
-	more.Children(func() { ui.Text(c, "⋯").FontSize(18).TextColor(SailInkMuted) })
+	more.Children(func() { ui.Text(c, "⋯").FontSize(18).TextColor(theme.SailInkMuted) })
 	more.PopoverMenuButton(build)
 }
 
-func (u *DesktopUI) renderPluginRow(c *ui.Context, st *clientsPageState, row clientplugin.Status, legacy clientconfig.Status, hasLegacy, divider bool) {
+func (u *DesktopUI) renderPluginRow(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, legacy clientconfig.Status, hasLegacy, divider bool) {
 	line := ui.Row(c).FillWidth().Padding(14, 18).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if divider {
-		line.BorderWidth(1, 0, 0, 0).BorderColor(SailDivider)
+		line.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
 	}
-	busy := st.isBusy()
+	busy := st.IsBusy()
 	fullDetail := buildPluginTooltip(row)
 
 	line.Children(func() {
 		u.renderClientRowIdentity(c, row.ID, row.Name, row.Path, func() {
 			if sub, warnTone := pluginRowSubtitle(row); sub != "" {
-				col := SailInkMuted
+				col := theme.SailInkMuted
 				if warnTone {
-					col = SailWarningInk
+					col = theme.SailWarningInk
 				}
 				txt := ui.Text(c, sub).FontSize(12).TextColor(col).SingleLine()
 				if fullDetail != "" {
@@ -361,7 +225,7 @@ func (u *DesktopUI) renderPluginRow(c *ui.Context, st *clientsPageState, row cli
 
 func (u *DesktopUI) populatePluginOverflowMenu(c *ui.Context, menu *ui.Menu, row clientplugin.Status, legacy clientconfig.Status, hasLegacy bool) {
 	if menu.Item(i18n.T("ops.copy-verify-prompt")).Chosen() {
-		c.WriteClipboard(u.ClientPlugins.VerificationPrompt(row.ID, u.clientEndpoint()))
+		c.WriteClipboard(u.ClientPlugins.VerificationPrompt(row.ID, u.ClientEndpoint()))
 		u.Notify(i18n.T("ops.copied-verify-prompt-for", row.Name))
 	}
 	if menu.Item(i18n.T("ops.view-hook-config")).Chosen() {
@@ -390,10 +254,10 @@ func (u *DesktopUI) populatePluginOverflowMenu(c *ui.Context, menu *ui.Menu, row
 	}
 }
 
-func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *clientsPageState, row clientplugin.Status, busy bool, fullDetail string) {
+func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *appstate.ClientsPageState, row clientplugin.Status, busy bool, fullDetail string) {
 	switch {
 	case row.CanUpdate:
-		btn := SailSmallPrimaryButton(c.Key("update-plugin"), i18n.T("ops.update-plugin")).
+		btn := theme.SailSmallPrimaryButton(c.Key("update-plugin"), i18n.T("ops.update-plugin")).
 			Label(i18n.T("ops.update-plugin-for", row.Name)).
 			Disabled(busy)
 		if fullDetail != "" {
@@ -403,7 +267,7 @@ func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *clientsPageStat
 			u.runClientPlugin(row.ID, "update")
 		}
 	case row.CanInstall && row.HasLegacyMCP:
-		btn := SailSmallPrimaryButton(c.Key("upgrade-plugin"), i18n.T("ops.upgrade-to-plugin")).
+		btn := theme.SailSmallPrimaryButton(c.Key("upgrade-plugin"), i18n.T("ops.upgrade-to-plugin")).
 			Label(i18n.T("ops.upgrade-to-plugin-for", row.Name)).
 			Disabled(busy)
 		if fullDetail != "" {
@@ -413,7 +277,7 @@ func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *clientsPageStat
 			u.runClientPlugin(row.ID, "install")
 		}
 	case row.CanInstall:
-		btn := SailSmallPrimaryButton(c.Key("install-plugin"), i18n.T("ops.install-plugin")).
+		btn := theme.SailSmallPrimaryButton(c.Key("install-plugin"), i18n.T("ops.install-plugin")).
 			Label(i18n.T("ops.install-plugin-for", row.Name)).
 			Disabled(busy)
 		if fullDetail != "" {
@@ -427,54 +291,54 @@ func (u *DesktopUI) renderPluginPrimaryAction(c *ui.Context, st *clientsPageStat
 		if fullDetail != "" {
 			tip = fullDetail + "\n" + tip
 		}
-		btn := SailSmallButton(c.Key("verified-btn"), i18n.T("ops.installed-check")).
+		btn := theme.SailSmallButton(c.Key("verified-btn"), i18n.T("ops.installed-check")).
 			Label(i18n.T("ops.installed-check-for", row.Name)).
 			Tooltip(tip)
 		if btn.Clicked() && u.ClientPlugins != nil {
-			st.verifyClientID = row.ID
-			st.showVerifyModal = true
+			st.VerifyClientID = row.ID
+			st.ShowVerifyModal = true
 		}
 	case !row.CLIAvailable && (row.State == i18n.T("client.state.not-installed") || row.State == i18n.T("client.state.upgradable")):
 		label := i18n.T("ops.install-plugin")
 		if row.HasLegacyMCP {
 			label = i18n.T("ops.upgrade-to-plugin")
 		}
-		btn := SailSmallButton(c.Key("install-disabled"), label).Label(row.Name + " " + label).Disabled(true)
+		btn := theme.SailSmallButton(c.Key("install-disabled"), label).Label(row.Name + " " + label).Disabled(true)
 		if fullDetail != "" {
 			btn.Tooltip(fullDetail)
 		}
 	default:
-		if SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Label(i18n.T("ops.inspect-config-for", row.Name)).Tooltip(fullDetail).Disabled(busy).Clicked() {
+		if theme.SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Label(i18n.T("ops.inspect-config-for", row.Name)).Tooltip(fullDetail).Disabled(busy).Clicked() {
 			u.PluginError = i18n.T("ops.client-error-detail", row.Name, row.Detail)
 			u.RunAsync(func() error { return openConfigLocation(row.Path) })
 		}
 	}
 }
 
-func (u *DesktopUI) renderClientVerifyModal(c *ui.Context, st *clientsPageState) {
-	if !st.showVerifyModal || u.ClientPlugins == nil || st.verifyClientID == "" {
+func (u *DesktopUI) renderClientVerifyModal(c *ui.Context, st *appstate.ClientsPageState) {
+	if !st.ShowVerifyModal || u.ClientPlugins == nil || st.VerifyClientID == "" {
 		return
 	}
-	clientName := agentDisplayName(st.verifyClientID)
-	promptText := u.ClientPlugins.VerificationPrompt(st.verifyClientID, u.clientEndpoint())
+	clientName := appstate.AgentDisplayName(st.VerifyClientID)
+	promptText := u.ClientPlugins.VerificationPrompt(st.VerifyClientID, u.ClientEndpoint())
 
-	ui.DialogBase(c.Key("client-verify-dialog"), &st.showVerifyModal, func(backdrop, panel ui.Element) {
-		backdrop.Background(SailModalBackdrop).Padding(24)
+	ui.DialogBase(c.Key("client-verify-dialog"), &st.ShowVerifyModal, func(backdrop, panel ui.Element) {
+		backdrop.Background(theme.SailModalBackdrop).Padding(24)
 		panel.Width(560).
 			MaxWidthPercent(94)
-		applyModalSurface(panel).Clip()
+		theme.ApplyModalSurface(panel).Clip()
 
 		ui.Row(c).
 			FillWidth().
 			Padding(16, 20).
 			BorderWidth(0, 0, 1, 0).
-			BorderColor(SailDivider).
+			BorderColor(theme.SailDivider).
 			AlignItems(ui.Center).
 			Justify(ui.SpaceBetween).
 			Children(func() {
-				ui.Text(c, i18n.T("ops.verify-prompt-title", clientName)).FontSize(15).Bold().TextColor(SailInkStrong)
-				if SailSmallButton(c.Key("verify-modal-close"), i18n.T("ops.close")).Clicked() {
-					st.showVerifyModal = false
+				ui.Text(c, i18n.T("ops.verify-prompt-title", clientName)).FontSize(15).Bold().TextColor(theme.SailInkStrong)
+				if theme.SailSmallButton(c.Key("verify-modal-close"), i18n.T("ops.close")).Clicked() {
+					st.ShowVerifyModal = false
 				}
 			})
 
@@ -482,20 +346,20 @@ func (u *DesktopUI) renderClientVerifyModal(c *ui.Context, st *clientsPageState)
 			ui.Text(c, i18n.T("ops.verify-prompt-body")).
 				FontSize(12.5).
 				LineHeight(1.5).
-				TextColor(SailInkMuted)
+				TextColor(theme.SailInkMuted)
 
-			SailCodeBlock(c, "VERIFICATION PROMPT", promptText, func() {
+			theme.SailCodeBlock(c, "VERIFICATION PROMPT", promptText, func() {
 				u.Notify(i18n.T("ops.copied-verify-prompt-for", clientName))
 			})
 
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-				if SailButton(c.Key("verify-modal-cancel"), i18n.T("ops.close")).Clicked() {
-					st.showVerifyModal = false
+				if theme.SailButton(c.Key("verify-modal-cancel"), i18n.T("ops.close")).Clicked() {
+					st.ShowVerifyModal = false
 				}
-				if SailPrimaryButton(c.Key("verify-modal-copy-close"), i18n.T("ops.copy-and-close")).Clicked() {
+				if theme.SailPrimaryButton(c.Key("verify-modal-copy-close"), i18n.T("ops.copy-and-close")).Clicked() {
 					c.WriteClipboard(promptText)
 					u.Notify(i18n.T("ops.copied-verify-prompt-for", clientName))
-					st.showVerifyModal = false
+					st.ShowVerifyModal = false
 				}
 			})
 		})
@@ -550,12 +414,12 @@ func buildPluginTooltip(row clientplugin.Status) string {
 func (u *DesktopUI) renderClientRow(c *ui.Context, row clientconfig.Status, divider bool) {
 	line := ui.Row(c).FillWidth().Padding(14, 18).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween)
 	if divider {
-		line.BorderWidth(1, 0, 0, 0).BorderColor(SailBorder)
+		line.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder)
 	}
 	line.Children(func() {
 		u.renderClientRowIdentity(c, row.ID, row.Name, row.Path, nil)
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(0).Children(func() {
-			if SailSmallButton(c.Key("hook-snippet"), i18n.T("ops.hook-config")).
+			if theme.SailSmallButton(c.Key("hook-snippet"), i18n.T("ops.hook-config")).
 				Label(i18n.T("ops.hook-config-for", row.Name)).
 				Tooltip(i18n.T("ops.view-copy-hook-snippet-for", row.Name)).
 				Clicked() {
@@ -563,19 +427,19 @@ func (u *DesktopUI) renderClientRow(c *ui.Context, row clientconfig.Status, divi
 			}
 			switch {
 			case row.CanUpdate:
-				if SailSmallButton(c.Key("update"), i18n.T("ops.update-config")).Disabled(u.ClientsBusy).Clicked() {
+				if theme.SailSmallButton(c.Key("update"), i18n.T("ops.update-config")).Disabled(u.ClientsBusy).Clicked() {
 					u.runClientConfig(row.ID, "update")
 				}
 			case row.CanWrite:
-				if SailSmallButton(c.Key("write"), i18n.T("ops.write-config")).Disabled(u.ClientsBusy).Clicked() {
+				if theme.SailSmallButton(c.Key("write"), i18n.T("ops.write-config")).Disabled(u.ClientsBusy).Clicked() {
 					u.runClientConfig(row.ID, "write")
 				}
 			case row.CanRevoke:
-				ui.Text(c, i18n.T("ops.configured-check")).FontSize(12).TextColor(SailInkMuted).Tooltip(i18n.T("ops.config-up-to-date"))
+				ui.Text(c, i18n.T("ops.configured-check")).FontSize(12).TextColor(theme.SailInkMuted).Tooltip(i18n.T("ops.config-up-to-date"))
 			default:
-				if SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Tooltip(row.Detail).Disabled(u.ClientsBusy).Clicked() {
+				if theme.SailSmallButton(c.Key("inspect"), i18n.T("ops.inspect-config")).Tooltip(row.Detail).Disabled(u.ClientsBusy).Clicked() {
 					u.ClientConfigError = i18n.T("ops.client-error-detail", row.Name, row.Detail)
-					u.RunAsync(func() error { return revealClientConfig(row.Path) })
+					u.RunAsync(func() error { return appstate.RevealClientConfig(row.Path) })
 				}
 			}
 			if row.CanRevoke {

@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 )
@@ -35,16 +36,16 @@ func TestBuildAndFilterServiceListData(t *testing.T) {
 	tools := []apitypes.Tool{
 		{ID: "ready-1.ping", ServerID: "ready-1", Enabled: true, ReadOnly: true},
 	}
-	readinessFn := func(s apitypes.Server, _ []apitypes.Tool) serviceReadiness {
+	readinessFn := func(s apitypes.Server, _ []apitypes.Tool) appstate.ServiceReadiness {
 		switch s.ID {
 		case "ready-1":
-			return serviceReadiness{Kind: readinessReady}
+			return appstate.ServiceReadiness{Kind: appstate.ReadinessReady}
 		case "attn-1":
-			return serviceReadiness{Kind: readinessMissingCreds, MissingVars: []string{"API_TOKEN"}}
+			return appstate.ServiceReadiness{Kind: appstate.ReadinessMissingCreds, MissingVars: []string{"API_TOKEN"}}
 		case "pend-1":
-			return serviceReadiness{Kind: readinessUnverified}
+			return appstate.ServiceReadiness{Kind: appstate.ReadinessUnverified}
 		default:
-			return serviceReadiness{Kind: readinessDisabled}
+			return appstate.ServiceReadiness{Kind: appstate.ReadinessDisabled}
 		}
 	}
 
@@ -62,14 +63,14 @@ func TestBuildAndFilterServiceListData(t *testing.T) {
 	if data.enabledCount != 3 {
 		t.Fatalf("enabledCount = %d, want 3", data.enabledCount)
 	}
-	if data.bucketCounts[triageAttention] != 1 || data.bucketCounts[triagePending] != 1 || data.bucketCounts[triageReady] != 1 || data.bucketCounts[triageDisabled] != 1 {
+	if data.bucketCounts[appstate.TriageAttention] != 1 || data.bucketCounts[appstate.TriagePending] != 1 || data.bucketCounts[appstate.TriageReady] != 1 || data.bucketCounts[appstate.TriageDisabled] != 1 {
 		t.Fatalf("unexpected bucketCounts: %+v", data.bucketCounts)
 	}
 	if len(data.probeTargets) != 1 || data.probeTargets[0].ID != "pend-1" {
 		t.Fatalf("probeTargets = %+v, want [pend-1]", data.probeTargets)
 	}
 
-	byBucket := filterServiceListRows(data.rows, int(triageAttention)+1, "")
+	byBucket := filterServiceListRows(data.rows, int(appstate.TriageAttention)+1, "")
 	if len(byBucket) != 1 || byBucket[0].server.ID != "attn-1" {
 		t.Fatalf("filter by attention bucket = %+v", byBucket)
 	}
@@ -79,7 +80,7 @@ func TestBuildAndFilterServiceListData(t *testing.T) {
 		t.Fatalf("filter by missing var query = %+v", byVar)
 	}
 
-	if title := serviceListEmptyTitle(int(triageAttention)+1, ""); title != i18n.T("services.list.nothing_to_fix") {
+	if title := serviceListEmptyTitle(int(appstate.TriageAttention)+1, ""); title != i18n.T("services.list.nothing_to_fix") {
 		t.Fatalf("unexpected empty title: %q", title)
 	}
 	if title := serviceListEmptyTitle(0, "xyz"); title != i18n.T("services.list.no_match") {

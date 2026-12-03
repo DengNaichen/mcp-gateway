@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -268,21 +270,19 @@ func (s *serviceAddFormState) applyMCPServersPaste(raw map[string]any) {
 	s.tab = 1
 }
 
-// --- Add / Import Service Modal ---
-
 func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) {
 	ui.DialogBase(c.Key("add-service-dialog"), &st.add.show, func(backdrop, panel ui.Element) {
-		backdrop.Background(SailModalBackdrop)
+		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(680).
 			MaxWidthPercent(92).
 			MaxHeightPercent(88).
 			Padding(22).
 			Gap(14)
-		applyModalSurface(panel)
+		theme.ApplyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("services.action.add")).FontSize(17).Bold().TextColor(SailInkStrong)
-			if SailSmallButton(c.Key("add-modal-close"), i18n.T("common.close")).Clicked() {
+			ui.Text(c, i18n.T("services.action.add")).FontSize(17).Bold().TextColor(theme.SailInkStrong)
+			if theme.SailSmallButton(c.Key("add-modal-close"), i18n.T("common.close")).Clicked() {
 				st.add.show = false
 			}
 		})
@@ -290,10 +290,10 @@ func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) 
 		if st.add.tab == serviceAddTabCLI {
 			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					ui.Text(c, i18n.T("services.cli.preset_title")).FontSize(13.5).FontWeight(600).TextColor(SailInkStrong).SingleLine()
-					ui.Text(c, "CLI").FontSize(11.5).TextColor(SailInkFaint).SingleLine()
+					ui.Text(c, i18n.T("services.cli.preset_title")).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+					ui.Text(c, "CLI").FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
 				})
-				if SailSmallButton(c.Key("add-cli-back"), i18n.T("services.cli.other_methods")).Disabled(st.add.busy).Clicked() {
+				if theme.SailSmallButton(c.Key("add-cli-back"), i18n.T("services.cli.other_methods")).Disabled(st.add.busy).Clicked() {
 					st.add.tab = 0
 					st.add.errMsg = ""
 				}
@@ -310,7 +310,7 @@ func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) 
 		}
 
 		if st.add.errMsg != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("services.add.error_title"), st.add.errMsg)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.add.error_title"), st.add.errMsg)
 		}
 
 		ui.Scroll(c.Key("add-svc-scroll")).Grow(1).FillWidth().MaxHeight(460).Gap(12).Children(func() {
@@ -333,7 +333,7 @@ func renderAddServiceBody(c *ui.Context, add *serviceAddFormState) {
 		renderAddCLIFields(c, add)
 	case 3:
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, i18n.T("services.add.paste_label")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.add.paste_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextArea(c.Key("add-paste-json"), &add.pasteText).
 				Font("monospace").
 				FontSize(12).
@@ -345,30 +345,30 @@ func renderAddServiceBody(c *ui.Context, add *serviceAddFormState) {
 }
 
 func renderAddMCPStdioFields(c *ui.Context, add *serviceAddFormState) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Padding(8, 12).Radius(7).Background(SailBgSubtle).Children(func() {
-		ui.Text(c, i18n.T("services.cli.preset_hint")).FontSize(12).TextColor(SailInkMuted).SingleLine().MinWidth(0)
-		if SailSmallButton(c.Key("add-gh-preset"), i18n.T("services.cli.preset_button")).Shrink(0).Clicked() {
+	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Padding(8, 12).Radius(7).Background(theme.SailBgSubtle).Children(func() {
+		ui.Text(c, i18n.T("services.cli.preset_hint")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine().MinWidth(0)
+		if theme.SailSmallButton(c.Key("add-gh-preset"), i18n.T("services.cli.preset_button")).Shrink(0).Clicked() {
 			add.applyGHPreset()
 		}
 	})
 	renderAddCommonIdentityFields(c, add, "stdio")
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.command_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.field.command_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-cmd"), &add.command).
 				Font("monospace").
 				Placeholder(i18n.T("services.add.command_placeholder")).
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.workdir")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.field.workdir")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-cwd"), &add.workDir).
 				Font("monospace").
 				FillWidth()
 		})
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.field.args")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, i18n.T("services.field.args")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextArea(c.Key("add-args"), &add.argsText).
 			Font("monospace").
 			FontSize(12).
@@ -378,8 +378,8 @@ func renderAddMCPStdioFields(c *ui.Context, add *serviceAddFormState) {
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Baseline).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("services.field.env")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			ui.Text(c, i18n.T("services.add.env_only")).FontSize(11.5).TextColor(SailInkMuted)
+			ui.Text(c, i18n.T("services.field.env")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			ui.Text(c, i18n.T("services.add.env_only")).FontSize(11.5).TextColor(theme.SailInkMuted)
 		})
 		ui.TextArea(c.Key("add-env"), &add.envText).
 			Font("monospace").
@@ -394,15 +394,15 @@ func renderAddMCPRemoteFields(c *ui.Context, add *serviceAddFormState) {
 	renderAddCommonIdentityFields(c, add, "remote")
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(2).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.endpoint_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			SailTextInput(c.Key("add-url"), &add.endpoint).
+			ui.Text(c, i18n.T("services.field.endpoint_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			theme.SailTextInput(c.Key("add-url"), &add.endpoint).
 				Font("monospace").
 				Placeholder("https://api.example.com/mcp").
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("common.protocol")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			SailSelect(
+			ui.Text(c, i18n.T("common.protocol")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			theme.SailSelect(
 				c.Key("add-remote-proto"),
 				&add.remoteProto,
 				[]string{"MCP Streamable HTTP", i18n.T("services.add.proto_sse")},
@@ -411,8 +411,8 @@ func renderAddMCPRemoteFields(c *ui.Context, add *serviceAddFormState) {
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Baseline).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("services.field.headers")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			ui.Text(c, i18n.T("services.add.env_only")).FontSize(11.5).TextColor(SailInkMuted)
+			ui.Text(c, i18n.T("services.field.headers")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			ui.Text(c, i18n.T("services.add.env_only")).FontSize(11.5).TextColor(theme.SailInkMuted)
 		})
 		ui.TextArea(c.Key("add-headers"), &add.headersText).
 			Font("monospace").
@@ -424,7 +424,7 @@ func renderAddMCPRemoteFields(c *ui.Context, add *serviceAddFormState) {
 	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.Checkbox(c.Key("add-remote-oauth"), &add.remoteOAuth, i18n.T("services.add.remote_oauth"))
 		if add.remoteOAuth {
-			ui.Text(c, i18n.T("services.add.remote_oauth_hint")).FontSize(11.5).TextColor(SailInkMuted)
+			ui.Text(c, i18n.T("services.add.remote_oauth_hint")).FontSize(11.5).TextColor(theme.SailInkMuted)
 		}
 	})
 }
@@ -433,14 +433,14 @@ func renderAddOpenAPIFields(c *ui.Context, add *serviceAddFormState) {
 	renderAddCommonIdentityFields(c, add, "openapi")
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, "API Base URL *").FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, "API Base URL *").FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-oapi-base"), &add.openAPIBaseURL).
 				Font("monospace").
 				Placeholder("https://api.internal.example/v1").
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.add.doc_url")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.add.doc_url")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-oapi-url"), &add.openAPISpecURL).
 				Font("monospace").
 				Placeholder("https://api.internal.example/openapi.json").
@@ -448,7 +448,7 @@ func renderAddOpenAPIFields(c *ui.Context, add *serviceAddFormState) {
 		})
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, "OpenAPI JSON / YAML").FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, "OpenAPI JSON / YAML").FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextArea(c.Key("add-oapi-spec"), &add.openAPISpecText).
 			Font("monospace").
 			FontSize(12).
@@ -458,14 +458,14 @@ func renderAddOpenAPIFields(c *ui.Context, add *serviceAddFormState) {
 	})
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.add.filter_operations")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.add.filter_operations")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-oapi-ops"), &add.openAPIOpsText).
 				Font("monospace").
 				Placeholder(i18n.T("services.add.filter_placeholder")).
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.headers")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.field.headers")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-oapi-hdrs"), &add.openAPIHeaders).
 				Font("monospace").
 				Placeholder("{\"Authorization\": \"Bearer ${API_TOKEN}\"}").
@@ -477,11 +477,11 @@ func renderAddOpenAPIFields(c *ui.Context, add *serviceAddFormState) {
 func renderAddCommonIdentityFields(c *ui.Context, add *serviceAddFormState, keyPrefix string) {
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.name_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.field.name_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-name-"+keyPrefix), &add.name).FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.service_id")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.field.service_id")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-id-"+keyPrefix), &add.id).
 				Font("monospace").
 				Placeholder(i18n.T("services.add.id_placeholder")).
@@ -489,19 +489,19 @@ func renderAddCommonIdentityFields(c *ui.Context, add *serviceAddFormState, keyP
 		})
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.field.description")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, i18n.T("services.field.description")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextInput(c.Key("add-desc-"+keyPrefix), &add.description).FillWidth()
 	})
 }
 
 func (u *DesktopUI) renderAddServiceFooter(c *ui.Context, st *servicesPageState) {
-	ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(SailBorder).
+	ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		if SailButton(c.Key("add-reset"), i18n.T("services.add.clear_form")).Disabled(st.add.busy).Clicked() {
+		if theme.SailButton(c.Key("add-reset"), i18n.T("services.add.clear_form")).Disabled(st.add.busy).Clicked() {
 			st.add.reset()
 		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if SailButton(c.Key("add-cancel"), i18n.T("common.cancel")).Disabled(st.add.busy).Clicked() {
+			if theme.SailButton(c.Key("add-cancel"), i18n.T("common.cancel")).Disabled(st.add.busy).Clicked() {
 				st.add.show = false
 			}
 			switch st.add.tab {
@@ -510,7 +510,7 @@ func (u *DesktopUI) renderAddServiceFooter(c *ui.Context, st *servicesPageState)
 				if st.add.busy {
 					lbl = i18n.T("common.connecting")
 				}
-				if SailPrimaryButton(c.Key("add-submit-mcp"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-mcp"), lbl).Disabled(st.add.busy).Clicked() {
 					u.submitAddMCPService(st)
 				}
 			case 2:
@@ -518,7 +518,7 @@ func (u *DesktopUI) renderAddServiceFooter(c *ui.Context, st *servicesPageState)
 				if st.add.busy {
 					lbl = i18n.T("common.importing")
 				}
-				if SailPrimaryButton(c.Key("add-submit-oapi"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-oapi"), lbl).Disabled(st.add.busy).Clicked() {
 					u.submitAddOpenAPIService(st)
 				}
 			case serviceAddTabCLI:
@@ -526,11 +526,11 @@ func (u *DesktopUI) renderAddServiceFooter(c *ui.Context, st *servicesPageState)
 				if st.add.busy {
 					lbl = i18n.T("services.cli.registering")
 				}
-				if SailPrimaryButton(c.Key("add-submit-cli"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-cli"), lbl).Disabled(st.add.busy).Clicked() {
 					u.submitAddCLIService(st)
 				}
 			case 3:
-				if SailPrimaryButton(c.Key("add-parse-paste"), i18n.T("services.add.parse_into_form")).
+				if theme.SailPrimaryButton(c.Key("add-parse-paste"), i18n.T("services.add.parse_into_form")).
 					Disabled(strings.TrimSpace(st.add.pasteText) == "").
 					Clicked() {
 					st.add.parsePasteJSON()
@@ -568,7 +568,7 @@ func (u *DesktopUI) submitAddMCPService(st *servicesPageState) {
 			return u.handleAddServiceError(st, err)
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.updateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.add.busy = false })
 			return err
 		}
 		msg := check.Message
@@ -600,7 +600,7 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 			return u.handleAddServiceError(st, err)
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.updateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.add.busy = false })
 			return err
 		}
 		u.finishAddService(st, req.server.ID, fmt.Sprintf(i18n.T("services.toast.openapi_imported"), result.Imported, req.server.Name))
@@ -610,18 +610,18 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 
 func (u *DesktopUI) handleAddServiceError(st *servicesPageState, err error) error {
 	if apiclient.IsUnauthorized(err) {
-		u.updateUI(func() { st.add.busy = false })
+		u.UpdateUI(func() { st.add.busy = false })
 		return err
 	}
-	u.updateUI(func() {
+	u.UpdateUI(func() {
 		st.add.busy = false
-		st.add.errMsg = formatAPIError(err)
+		st.add.errMsg = telemetry.FormatAPIError(err)
 	})
 	return nil
 }
 
 func (u *DesktopUI) finishAddService(st *servicesPageState, serverID, msg string) {
-	u.updateUI(func() {
+	u.UpdateUI(func() {
 		st.add.busy = false
 		st.add.show = false
 		st.add.reset()

@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // cjkTextRe matches any CJK character so the ops views can be asserted to be
@@ -120,7 +121,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 	for _, view := range views {
 		t.Run(view.name, func(t *testing.T) {
 			i18n.WithLang(i18n.LangEN, func() {
-				u := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+				u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 				u.ClientConfigs = nil
 				u.ClientPlugins = nil
 				state := boot
@@ -128,7 +129,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 				u.Loading = false
 				render := view.build(u)
 				tester := ui.NewTester(func(c *ui.Context) {
-					defer u.enterHeadlessFrame()()
+					defer u.EnterHeadlessFrame()()
 					render(c)
 				}, 1400, 1600)
 				if !tester.HasText(view.title) {
@@ -200,15 +201,15 @@ func TestDesktopOpsEnglishSamples(t *testing.T) {
 func TestClientConfigStatusesLocalized(t *testing.T) {
 	root := t.TempDir()
 	m := clientconfig.New(root, filepath.Join(root, "receipts"), func(string) string { return "" })
-	u := &DesktopUI{ClientConfigs: m, Runtime: &gatewayRuntime{MCPURL: "http://localhost:8788/mcp"}}
+	u := &DesktopUI{Core: &appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}}}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "write", u.clientEndpoint()); err != nil {
+		if err := u.changeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	i18n.WithLang(i18n.LangZH, func() {
-		for _, row := range m.Statuses(u.clientEndpoint()) {
+		for _, row := range m.Statuses(u.ClientEndpoint()) {
 			if row.State != "已配置" || !row.CanRevoke {
 				t.Fatalf("zh-CN state = %+v", row)
 			}
@@ -216,16 +217,16 @@ func TestClientConfigStatusesLocalized(t *testing.T) {
 	})
 
 	i18n.WithLang(i18n.LangEN, func() {
-		for _, row := range m.Statuses(u.clientEndpoint()) {
+		for _, row := range m.Statuses(u.ClientEndpoint()) {
 			if row.State != "Configured" || !row.CanRevoke {
 				t.Fatalf("en state = %+v", row)
 			}
 		}
-		u.ClientStatuses = m.Statuses(u.clientEndpoint())
-		noteClientStatusLang(i18n.Current())
+		u.ClientStatuses = m.Statuses(u.ClientEndpoint())
+		appstate.NoteClientStatusLang(i18n.Current())
 		u.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {
-			defer u.enterHeadlessFrame()()
+			defer u.EnterHeadlessFrame()()
 			u.renderClients(c)
 		}, 1200, 1500)
 		if !tester.HasText("✓ Configured") {
@@ -235,7 +236,7 @@ func TestClientConfigStatusesLocalized(t *testing.T) {
 			t.Fatal("missing English accessible path action")
 		}
 	})
-	noteClientStatusLang(i18n.Current())
+	appstate.NoteClientStatusLang(i18n.Current())
 }
 
 // TestDesktopOpsLocaleFilesTranslated guards the locale files themselves: every
@@ -268,14 +269,14 @@ func TestDesktopOpsLocaleFilesTranslated(t *testing.T) {
 // TestClientStatusLangTracking verifies the cached client status rows are known
 // to be stale after a language switch, which is what triggers their rebuild.
 func TestClientStatusLangTracking(t *testing.T) {
-	defer i18n.WithLang(i18n.LangZH, func() { noteClientStatusLang(i18n.Current()) })
-	i18n.WithLang(i18n.LangZH, func() { noteClientStatusLang(i18n.Current()) })
+	defer i18n.WithLang(i18n.LangZH, func() { appstate.NoteClientStatusLang(i18n.Current()) })
+	i18n.WithLang(i18n.LangZH, func() { appstate.NoteClientStatusLang(i18n.Current()) })
 	i18n.WithLang(i18n.LangEN, func() {
-		if !staleClientStatusLang() {
+		if !appstate.StaleClientStatusLang() {
 			t.Fatal("rows built in zh-CN must be stale in en")
 		}
-		noteClientStatusLang(i18n.Current())
-		if staleClientStatusLang() {
+		appstate.NoteClientStatusLang(i18n.Current())
+		if appstate.StaleClientStatusLang() {
 			t.Fatal("rows built in en must not be stale in en")
 		}
 	})

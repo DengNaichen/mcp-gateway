@@ -12,7 +12,7 @@ import (
 	"gatewaylab/internal/apitypes"
 )
 
-// Readiness mirrors cmd/gateway-desktop/ui_service_readiness.go: a service
+// Readiness mirrors cmd/gateway-desktop/internal/app/service_readiness.go: a service
 // is evaluated into one state, and states fold into four triage buckets
 // ordered by urgency. A caller's own mistake (bad arguments, missing scope)
 // never marks an upstream service down.

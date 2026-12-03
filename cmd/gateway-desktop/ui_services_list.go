@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -26,8 +29,8 @@ type serviceListState struct {
 
 type serviceListRow struct {
 	server    apitypes.Server
-	readiness serviceReadiness
-	bucket    serviceTriageBucket
+	readiness appstate.ServiceReadiness
+	bucket    appstate.ServiceTriageBucket
 }
 
 type serviceListRowItem struct {
@@ -48,7 +51,7 @@ type serviceListData struct {
 	rows          []serviceListRow
 	demoServers   []apitypes.Server
 	probeTargets  []apitypes.Server
-	bucketCounts  [triageBucketCount]int
+	bucketCounts  [appstate.TriageBucketCount]int
 	enabledCount  int
 }
 
@@ -88,7 +91,7 @@ func readOnlyToolIDs(srvTools []apitypes.Tool) []string {
 func buildServiceListData(
 	servers []apitypes.Server,
 	tools []apitypes.Tool,
-	readinessFn func(apitypes.Server, []apitypes.Tool) serviceReadiness,
+	readinessFn func(apitypes.Server, []apitypes.Tool) appstate.ServiceReadiness,
 ) serviceListData {
 	data := serviceListData{
 		toolsByServer: groupToolsByServer(tools),
@@ -135,30 +138,30 @@ func filterServiceListRows(rows []serviceListRow, statusFilter int, query string
 func serviceRowMatchesQuery(row serviceListRow, lowerQuery string) bool {
 	s := row.server
 	hay := strings.ToLower(strings.Join([]string{
-		s.Name, s.ID, s.Description, ServerTargetText(s), serviceProtocolTag(s),
+		s.Name, s.ID, s.Description, telemetry.ServerTargetText(s), serviceProtocolTag(s),
 		strings.Join(row.readiness.MissingVars, " "),
 	}, " "))
 	return strings.Contains(hay, lowerQuery)
 }
 
-func serviceListFilterLabels(bucketCounts [triageBucketCount]int) []string {
-	labels := make([]string, 0, int(triageBucketCount)+1)
+func serviceListFilterLabels(bucketCounts [appstate.TriageBucketCount]int) []string {
+	labels := make([]string, 0, int(appstate.TriageBucketCount)+1)
 	labels = append(labels, i18n.T("common.all"))
-	for b := serviceTriageBucket(0); b < triageBucketCount; b++ {
+	for b := appstate.ServiceTriageBucket(0); b < appstate.TriageBucketCount; b++ {
 		labels = append(labels, fmt.Sprintf("%s %d", b.Label(), bucketCounts[b]))
 	}
 	return labels
 }
 
 func serviceListEmptyTitle(statusFilter int, query string) string {
-	if strings.TrimSpace(query) == "" && statusFilter == int(triageAttention)+1 {
+	if strings.TrimSpace(query) == "" && statusFilter == int(appstate.TriageAttention)+1 {
 		return i18n.T("services.list.nothing_to_fix")
 	}
 	return i18n.T("services.list.no_match")
 }
 
 func (u *DesktopUI) renderServiceList(c *ui.Context, st *servicesPageState) {
-	data := buildServiceListData(u.State.Registry.Servers, u.State.Registry.Tools, u.readinessForServer)
+	data := buildServiceListData(u.State.Registry.Servers, u.State.Registry.Tools, u.ReadinessForServer)
 
 	u.renderServiceListHeader(c, st, data)
 	if st.subtab == 1 {
@@ -176,23 +179,23 @@ func (u *DesktopUI) renderServiceList(c *ui.Context, st *servicesPageState) {
 func (u *DesktopUI) renderServiceListHeader(c *ui.Context, st *servicesPageState, data serviceListData) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(16).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("services.page.title")).FontSize(21).Bold().LetterSpacing(-0.2).TextColor(SailInkStrong)
+			ui.Text(c, i18n.T("services.page.title")).FontSize(21).Bold().LetterSpacing(-0.2).TextColor(theme.SailInkStrong)
 			ui.Segmented(c.Key("svc-subtab"), &st.subtab, i18n.T("common.connected"), i18n.T("services.tab.market")).
 				Label(i18n.T("services.tab.switch"))
 			if st.subtab == 0 {
-				if attention := data.bucketCounts[triageAttention]; attention > 0 {
-					ui.Text(c, fmt.Sprintf(i18n.T("services.summary.attention"), attention)).FontSize(12.5).FontWeight(600).TextColor(SailDangerInk).SingleLine()
+				if attention := data.bucketCounts[appstate.TriageAttention]; attention > 0 {
+					ui.Text(c, fmt.Sprintf(i18n.T("services.summary.attention"), attention)).FontSize(12.5).FontWeight(600).TextColor(theme.SailDangerInk).SingleLine()
 				}
-				ui.Text(c, fmt.Sprintf(i18n.T("services.summary.ready"), data.bucketCounts[triageReady], data.enabledCount, len(data.rows))).
-					FontSize(12.5).FontFeatures("tnum").TextColor(SailInkMuted).SingleLine()
+				ui.Text(c, fmt.Sprintf(i18n.T("services.summary.ready"), data.bucketCounts[appstate.TriageReady], data.enabledCount, len(data.rows))).
+					FontSize(12.5).FontFeatures("tnum").TextColor(theme.SailInkMuted).SingleLine()
 			} else {
-				SailQuietStatus(c, i18n.T("services.summary.market_hint"), SailSuccessInk, SailInkMuted)
+				theme.SailQuietStatus(c, i18n.T("services.summary.market_hint"), theme.SailSuccessInk, theme.SailInkMuted)
 			}
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
 			if st.subtab == 1 {
 				mktSt := u.marketState()
-				if SailSmallButton(c.Key("mkt-refresh"), i18n.T("common.refresh")).Disabled(mktSt.loading).Clicked() {
+				if theme.SailSmallButton(c.Key("mkt-refresh"), i18n.T("common.refresh")).Disabled(mktSt.loading).Clicked() {
 					u.fetchMarket(mktSt, mktSt.registryQuery)
 				}
 			}
@@ -203,10 +206,10 @@ func (u *DesktopUI) renderServiceListHeader(c *ui.Context, st *servicesPageState
 
 func (u *DesktopUI) renderServiceAddDropdown(c *ui.Context, st *servicesPageState) {
 	ui.Row(c).Gap(1).AlignItems(ui.Center).Shrink(0).Children(func() {
-		if SailPrimaryButton(c.Key("svc-btn-add"), i18n.T("services.action.add")).Clicked() {
+		if theme.SailPrimaryButton(c.Key("svc-btn-add"), i18n.T("services.action.add")).Clicked() {
 			st.add.open(0)
 		}
-		SailPrimaryButton(c.Key("svc-btn-add-more"), "▾").
+		theme.SailPrimaryButton(c.Key("svc-btn-add-more"), "▾").
 			Padding(0, 8).
 			Label(i18n.T("services.action.more_add")).
 			PopoverMenuButton(func(menu *ui.Menu) {
@@ -232,10 +235,10 @@ func (u *DesktopUI) renderServiceAddDropdown(c *ui.Context, st *servicesPageStat
 
 func (u *DesktopUI) renderServiceListCard(c *ui.Context, st *servicesPageState, data serviceListData) {
 	// Hairline-divided service list card, triaged by readiness.
-	SailFlushCard(c, func() {
+	theme.SailFlushCard(c, func() {
 		if len(data.rows) == 0 {
 			ui.Column(c).FillWidth().Padding(20).Children(func() {
-				SailEmptyState(c, i18n.T("services.empty.title"), "", i18n.T("services.action.add"), func() { st.add.open(0) })
+				theme.SailEmptyState(c, i18n.T("services.empty.title"), "", i18n.T("services.action.add"), func() { st.add.open(0) })
 			})
 			return
 		}
@@ -246,7 +249,7 @@ func (u *DesktopUI) renderServiceListCard(c *ui.Context, st *servicesPageState, 
 		if len(filtered) == 0 {
 			title := serviceListEmptyTitle(st.listStatusFilter, st.listQuery)
 			ui.Column(c).FillWidth().Padding(20).Children(func() {
-				SailEmptyState(c, title, "", i18n.T("services.list.view_all"), func() {
+				theme.SailEmptyState(c, title, "", i18n.T("services.list.view_all"), func() {
 					st.listQuery = ""
 					st.listStatusFilter = 0
 				})
@@ -257,7 +260,7 @@ func (u *DesktopUI) renderServiceListCard(c *ui.Context, st *servicesPageState, 
 		showGroups := st.listStatusFilter == 0
 		for idx, item := range filtered {
 			if showGroups && (idx == 0 || filtered[idx-1].bucket != item.bucket) {
-				SailGroupHeader(c, item.bucket.Label(), data.bucketCounts[item.bucket], 20, idx == 0)
+				theme.SailGroupHeader(c, item.bucket.Label(), data.bucketCounts[item.bucket], 20, idx == 0)
 			}
 			// No divider under the last row of a group: whitespace + the next header separate groups.
 			endsGroup := idx == len(filtered)-1 || (showGroups && filtered[idx+1].bucket != item.bucket)
@@ -276,26 +279,26 @@ func (u *DesktopUI) renderServiceListToolbar(c *ui.Context, st *servicesPageStat
 		Padding(12, 20).
 		Gap(10).
 		BorderWidth(0, 0, 1, 0).
-		BorderColor(SailDivider).
+		BorderColor(theme.SailDivider).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
 		Children(func() {
-			SailSegmented(c.Key("svc-status-filter"), &st.listStatusFilter, serviceListFilterLabels(data.bucketCounts)...)
+			theme.SailSegmented(c.Key("svc-status-filter"), &st.listStatusFilter, serviceListFilterLabels(data.bucketCounts)...)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Justify(ui.End).Children(func() {
 				if len(data.probeTargets) > 1 {
 					label := fmt.Sprintf(i18n.T("services.action.test_all"), len(data.probeTargets))
 					if st.bulkProbeBusy {
 						label = i18n.T("common.testing")
 					}
-					if SailButton(c.Key("svc-probe-all"), label).Disabled(st.bulkProbeBusy || st.connBusy).Clicked() {
+					if theme.SailButton(c.Key("svc-probe-all"), label).Disabled(st.bulkProbeBusy || st.connBusy).Clicked() {
 						u.probeServersBulk(st, data.probeTargets)
 					}
 				}
-				SailSearchField(c.Key("svc-list-search"), &st.listQuery).
+				theme.SailSearchField(c.Key("svc-list-search"), &st.listQuery).
 					Placeholder(i18n.T("services.search.placeholder")).
 					Width(240)
 				if strings.TrimSpace(st.listQuery) != "" || st.listStatusFilter != 0 {
-					if SailButton(c.Key("svc-filter-reset"), i18n.T("common.reset")).Clicked() {
+					if theme.SailButton(c.Key("svc-filter-reset"), i18n.T("common.reset")).Clicked() {
 						st.listQuery = ""
 						st.listStatusFilter = 0
 					}
@@ -305,7 +308,7 @@ func (u *DesktopUI) renderServiceListToolbar(c *ui.Context, st *servicesPageStat
 }
 
 func (u *DesktopUI) renderDemoServicesCard(c *ui.Context, st *servicesPageState, demoServers []apitypes.Server, toolsByServer map[string][]apitypes.Tool) {
-	SailCard(c, func() {
+	theme.SailCard(c, func() {
 		ui.Collapsible(
 			c.Key("svc-demo-collapsible"),
 			fmt.Sprintf(i18n.T("services.demo.section"), len(demoServers)),
@@ -329,17 +332,17 @@ func (u *DesktopUI) renderDemoServiceRow(c *ui.Context, st *servicesPageState, s
 		Justify(ui.SpaceBetween).
 		Gap(12)
 	if !isLast {
-		r.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		r.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	r.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, s.Name).FontSize(13.5).FontWeight(600).TextColor(SailInkStrong).SingleLine()
-				ui.Text(c, fmt.Sprintf(i18n.T("services.row.tool_count"), len(srvTools))).FontSize(11.5).TextColor(SailInkFaint).FontFeatures("tnum")
+				ui.Text(c, s.Name).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+				ui.Text(c, fmt.Sprintf(i18n.T("services.row.tool_count"), len(srvTools))).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum")
 			})
-			SailDescSummary(c, s.Description, ServerTargetText(s), 1)
+			theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1)
 		})
-		if SailSmallButton(c.Key("demo-view-"+s.ID), i18n.T("services.row.view_tools")).Clicked() {
+		if theme.SailSmallButton(c.Key("demo-view-"+s.ID), i18n.T("services.row.view_tools")).Clicked() {
 			st.enterDetail(s.ID)
 			u.OpenServiceDetail(s.ID)
 		}
@@ -353,7 +356,7 @@ func (u *DesktopUI) renderServiceListRow(c *ui.Context, st *servicesPageState, i
 	s := item.row.server
 	readiness := item.row.readiness
 	counts := summarizeServiceTools(item.tools)
-	live := readiness.Kind == readinessReady || readiness.Kind == readinessNoOpenTools
+	live := readiness.Kind == appstate.ReadinessReady || readiness.Kind == appstate.ReadinessNoOpenTools
 
 	row := ui.Row(c.Key("svc-card-"+s.ID)).
 		FillWidth().
@@ -364,25 +367,25 @@ func (u *DesktopUI) renderServiceListRow(c *ui.Context, st *servicesPageState, i
 		Cursor(ui.CursorPointer).
 		Label(i18n.T("services.row.open_detail", s.Name))
 	if !item.noDivider {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	hovered := row.Hovered()
 	if hovered {
-		row.Background(SailBgHover)
+		row.Background(theme.SailBgHover)
 	}
-	nameInk, bodyInk := SailInkStrong, SailInkMuted
+	nameInk, bodyInk := theme.SailInkStrong, theme.SailInkMuted
 	if !s.Enabled {
-		nameInk, bodyInk = SailInkFaint, SailInkFaint
+		nameInk, bodyInk = theme.SailInkFaint, theme.SailInkFaint
 	}
 
 	row.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				SailStatusDot(c, readiness.DotColor)
+				theme.SailStatusDot(c, readiness.DotColor)
 				ui.Text(c, s.Name).FontSize(13.5).FontWeight(600).TextColor(nameInk).SingleLine()
-				ui.Text(c, serviceProtocolTag(s)).FontSize(11.5).TextColor(SailInkFaint).SingleLine()
-				if serverIsCLI(s) && s.CommandSHA256 != "" {
-					ui.Text(c, "sha256:"+cliDigestShort(s.CommandSHA256)).Font("monospace").FontSize(11).TextColor(SailInkFaint).SingleLine().Tooltip(strings.ToLower(s.CommandSHA256))
+				ui.Text(c, serviceProtocolTag(s)).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
+				if appstate.ServerIsCLI(s) && s.CommandSHA256 != "" {
+					ui.Text(c, "sha256:"+cliDigestShort(s.CommandSHA256)).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine().Tooltip(strings.ToLower(s.CommandSHA256))
 				}
 			})
 			ui.Row(c).Padding(0, 0, 0, 14.5).Gap(6).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
@@ -413,20 +416,20 @@ func (u *DesktopUI) renderServiceRowTrailing(
 		if s.Enabled && counts.writable > 0 {
 			countText += fmt.Sprintf(i18n.T("services.row.writable"), counts.writable)
 		}
-		countInk, countTip := SailInkMuted, i18n.T("services.row.count_tooltip_open")
+		countInk, countTip := theme.SailInkMuted, i18n.T("services.row.count_tooltip_open")
 		if !live {
-			countInk, countTip = SailInkFaint, i18n.T("services.row.count_tooltip_stale")
+			countInk, countTip = theme.SailInkFaint, i18n.T("services.row.count_tooltip_stale")
 		}
 		ui.Text(c, countText).FontSize(12).FontFeatures("tnum").TextColor(countInk).SingleLine().Tooltip(countTip)
 
 		// Fixed-width slot keeps switches aligned whether or not a row has an action.
 		ui.Row(c).Width(94).Justify(ui.End).Children(func() {
 			action, label := readiness.RowAction()
-			if action == readinessActionNone {
+			if action == appstate.ReadinessActionNone {
 				return
 			}
 			busy := st.connBusy || st.toolBatchBusy || st.bulkProbeBusy
-			if SailSmallButton(c.Key("svc-act-"+s.ID), label).Disabled(busy).Clicked() {
+			if theme.SailSmallButton(c.Key("svc-act-"+s.ID), label).Disabled(busy).Clicked() {
 				u.runServiceRowAction(st, s, item.tools, action)
 			}
 		})
@@ -439,81 +442,81 @@ func (u *DesktopUI) renderServiceRowTrailing(
 			u.toggleServerEnabled(st, s, enabledVal)
 		}
 
-		chevronInk := SailInkFaint
+		chevronInk := theme.SailInkFaint
 		if hovered {
-			chevronInk = SailInkMuted
+			chevronInk = theme.SailInkMuted
 		}
-		ui.Icon(c, IconChevronRight).Size(14, 14).TextColor(chevronInk).Shrink(0)
+		ui.Icon(c, theme.IconChevronRight).Size(14, 14).TextColor(chevronInk).Shrink(0)
 	})
 }
 
 // renderServiceRowStatusLine expresses readiness once: a colored status word
 // plus the missing variables or failure reason, instead of dot + badge + red text.
-func renderServiceRowStatusLine(c *ui.Context, s apitypes.Server, r serviceReadiness, bodyInk ui.Color) {
+func renderServiceRowStatusLine(c *ui.Context, s apitypes.Server, r appstate.ServiceReadiness, bodyInk ui.Color) {
 	statusWord := func(label string, ink ui.Color) {
 		ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(ink).SingleLine().Shrink(0)
 	}
 	detail := func(text string, mono bool) {
 		t := ui.Text(c, text).FontSize(12.5).LineHeight(1.42).TextColor(bodyInk).SingleLine().Grow(1).MinWidth(0)
 		if mono {
-			t.Font("monospace").FontSize(12).TextColor(SailInkStrong)
+			t.Font("monospace").FontSize(12).TextColor(theme.SailInkStrong)
 		}
 	}
 	switch r.Kind {
-	case readinessMissingCreds:
-		statusWord(i18n.T("common.missing_credentials"), SailDangerInk)
-		ui.Text(c, strings.Join(r.MissingVars, ", ")).Font("monospace").FontSize(12).TextColor(SailInkStrong).SingleLine().Shrink(0)
+	case appstate.ReadinessMissingCreds:
+		statusWord(i18n.T("common.missing_credentials"), theme.SailDangerInk)
+		ui.Text(c, strings.Join(r.MissingVars, ", ")).Font("monospace").FontSize(12).TextColor(theme.SailInkStrong).SingleLine().Shrink(0)
 		if r.OAuthUpgrade != nil {
-			ui.Text(c, i18n.T("services.row.supports_oauth")).FontSize(12.5).TextColor(SailInkMuted).SingleLine().MinWidth(0)
+			ui.Text(c, i18n.T("services.row.supports_oauth")).FontSize(12.5).TextColor(theme.SailInkMuted).SingleLine().MinWidth(0)
 		} else {
-			ui.Text(c, i18n.T("services.row.agent_will_fail")).FontSize(12.5).TextColor(SailInkFaint).SingleLine().MinWidth(0)
+			ui.Text(c, i18n.T("services.row.agent_will_fail")).FontSize(12.5).TextColor(theme.SailInkFaint).SingleLine().MinWidth(0)
 		}
-	case readinessOAuthRequired:
-		ink := SailWarningInk
-		if r.BadgeTone == ToneDanger {
-			ink = SailDangerInk
+	case appstate.ReadinessOAuthRequired:
+		ink := theme.SailWarningInk
+		if r.BadgeTone == theme.ToneDanger {
+			ink = theme.SailDangerInk
 		}
 		statusWord(r.BadgeLabel, ink)
 		detail(r.RowSummary, false)
-	case readinessConnError, readinessInvokeError:
-		statusWord(r.BadgeLabel, SailDangerInk)
+	case appstate.ReadinessConnError, appstate.ReadinessInvokeError:
+		statusWord(r.BadgeLabel, theme.SailDangerInk)
 		detail(r.RowSummary, false)
-	case readinessUnverified:
-		statusWord(r.BadgeLabel, SailWarningInk)
+	case appstate.ReadinessUnverified:
+		statusWord(r.BadgeLabel, theme.SailWarningInk)
 		if strings.HasPrefix(r.RowSummary, i18n.T("readiness.unverified.row_prefix")) {
 			detail(i18n.T("readiness.unverified.row_prefix"), false)
 		} else {
 			detail(r.RowSummary, false)
 		}
-	case readinessNoOpenTools:
-		statusWord(r.BadgeLabel, SailWarningInk)
+	case appstate.ReadinessNoOpenTools:
+		statusWord(r.BadgeLabel, theme.SailWarningInk)
 		detail(r.RowSummary, false)
-	case readinessDisabled:
+	case appstate.ReadinessDisabled:
 		if len(r.MissingVars) > 0 {
-			ui.Text(c, i18n.T("services.row.missing_creds_hint")).FontSize(12.5).TextColor(SailInkFaint).SingleLine().Shrink(0)
-			ui.Text(c, strings.Join(r.MissingVars, ", ")).Font("monospace").FontSize(12).TextColor(SailInkFaint).SingleLine().MinWidth(0)
+			ui.Text(c, i18n.T("services.row.missing_creds_hint")).FontSize(12.5).TextColor(theme.SailInkFaint).SingleLine().Shrink(0)
+			ui.Text(c, strings.Join(r.MissingVars, ", ")).Font("monospace").FontSize(12).TextColor(theme.SailInkFaint).SingleLine().MinWidth(0)
 			return
 		}
-		SailDescSummary(c, s.Description, ServerTargetText(s), 1).Grow(1).MinWidth(0)
+		theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1).Grow(1).MinWidth(0)
 	default:
-		if serverIsCLI(s) {
-			ui.Text(c, ServerTargetText(s)).Font("monospace").FontSize(12).TextColor(bodyInk).SingleLine().TruncateMiddle().Grow(1).MinWidth(0).Tooltip(ServerTargetText(s))
+		if appstate.ServerIsCLI(s) {
+			ui.Text(c, telemetry.ServerTargetText(s)).Font("monospace").FontSize(12).TextColor(bodyInk).SingleLine().TruncateMiddle().Grow(1).MinWidth(0).Tooltip(telemetry.ServerTargetText(s))
 			return
 		}
-		SailDescSummary(c, s.Description, ServerTargetText(s), 1).Grow(1).MinWidth(0)
+		theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1).Grow(1).MinWidth(0)
 	}
 }
 
-func (u *DesktopUI) runServiceRowAction(st *servicesPageState, s apitypes.Server, srvTools []apitypes.Tool, action readinessActionKind) {
+func (u *DesktopUI) runServiceRowAction(st *servicesPageState, s apitypes.Server, srvTools []apitypes.Tool, action appstate.ReadinessActionKind) {
 	switch action {
-	case readinessActionFillCreds:
+	case appstate.ReadinessActionFillCreds:
 		st.enterDetail(s.ID)
 		u.OpenServiceDetail(s.ID)
 		st.detailSubtab = 1
 		st.connMode = 0
-	case readinessActionOAuthSignIn, readinessActionProbe:
+	case appstate.ReadinessActionOAuthSignIn, appstate.ReadinessActionProbe:
 		u.probeServerConnection(st, s)
-	case readinessActionEnableReadOnly:
+	case appstate.ReadinessActionEnableReadOnly:
 		u.applyServerToolWhitelist(st, s.ID, readOnlyToolIDs(srvTools), i18n.T("services.toast.opened_read_only"))
 	}
 }
@@ -532,7 +535,7 @@ func (u *DesktopUI) probeServersBulk(st *servicesPageState, targets []apitypes.S
 			check, err := u.Client.TestSource(ctx, s)
 			cancel()
 			if err != nil && apiclient.IsUnauthorized(err) {
-				u.updateUI(func() { st.bulkProbeBusy = false })
+				u.UpdateUI(func() { st.bulkProbeBusy = false })
 				return err
 			}
 			if err == nil && check.Status != "error" {
@@ -540,7 +543,7 @@ func (u *DesktopUI) probeServersBulk(st *servicesPageState, targets []apitypes.S
 			}
 		}
 		syncErr := u.RefreshSync()
-		u.updateUI(func() { st.bulkProbeBusy = false })
+		u.UpdateUI(func() { st.bulkProbeBusy = false })
 		if syncErr != nil && apiclient.IsUnauthorized(syncErr) {
 			return syncErr
 		}
@@ -557,7 +560,7 @@ func (u *DesktopUI) toggleServerEnabled(st *servicesPageState, server apitypes.S
 	updated := server
 	updated.Enabled = enabled
 	u.RunAsync(func() error {
-		defer u.updateUI(func() { st.toggleBusyID = "" })
+		defer u.UpdateUI(func() { st.toggleBusyID = "" })
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if _, err := u.Client.SaveServer(ctx, updated); err != nil {

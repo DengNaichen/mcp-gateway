@@ -22,7 +22,7 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
    - 所有 UI / 交互原型（`.html`）与配套设计规范（`*_design.md`）统一存放在 `prototypes/<topic>/` 下，并同步登记到 [prototypes/README.md](../../../prototypes/README.md)。
    - 文档与原型内所有仓库资源引用必须使用仓库相对路径，**严禁**将原型或设计稿留在 `~/.gemini`、`/tmp` 或 artifact 目录中。
 2. **设计准则（Stripe Sail / Linear 极简规范）**：
-   - 继承 [control_plane_design.md](../../../prototypes/control-plane/control_plane_design.md) 与 [ui_theme.go](../../../cmd/gateway-desktop/ui_theme.go) 的设计语言：
+   - 继承 [control_plane_design.md](../../../prototypes/control-plane/control_plane_design.md) 与 [ui_theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go) 的设计语言：
      - **砍掉冗余说明文案**：自明标题不堆砌副标题与常识性解释；
      - **Hairline Divider 替代卡片套娃**：列表行统一使用细分割线行，单行聚焦最多 3 个信息锚点，次要元数据收进右侧检视面板；
      - **徽标降噪**：常规在线/只读状态使用状态圆点 + 柔和灰字，高饱和彩色仅留给写操作风险（`RW`）与错误告警；
@@ -66,5 +66,5 @@ python3 .agents/skills/prototype/scripts/verify-prototype.py
 ## 交付到原生桌面端
 
 原型定稿后：
-1. 对照原型与设计文档在 [ui_theme.go](../../../cmd/gateway-desktop/ui_theme.go)、[ui_app.go](../../../cmd/gateway-desktop/ui_app.go) 及对应页面文件中实现原生 UI；
+1. 对照原型与设计文档在 [ui_theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[ui_app.go](../../../cmd/gateway-desktop/ui_app.go) 及对应页面文件中实现原生 UI；
 2. 切入 [desktop-dev](../desktop-dev/SKILL.md) 执行 `make package` 与 `verify-desktop-theme.py`（明暗主题与全页面截图验收）。

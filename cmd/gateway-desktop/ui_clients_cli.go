@@ -6,10 +6,12 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 const localBinHint = `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`
@@ -25,7 +27,7 @@ func cliLinked(src, dir string) bool {
 	return filepath.Clean(target) == src
 }
 
-func (u *DesktopUI) renderClientCLI(c *ui.Context, st *clientsPageState) {
+func (u *DesktopUI) renderClientCLI(c *ui.Context, st *appstate.ClientsPageState) {
 	if runtime.GOOS == "windows" {
 		return
 	}
@@ -40,34 +42,34 @@ func (u *DesktopUI) renderClientCLI(c *ui.Context, st *clientsPageState) {
 	info, err := os.Stat(src)
 	installed := err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 	linked := installed && cliLinked(src, localBin)
-	inPath := slices.ContainsFunc(filepath.SplitList(st.loginPath), func(p string) bool {
+	inPath := slices.ContainsFunc(filepath.SplitList(st.LoginPath), func(p string) bool {
 		return filepath.Clean(p) == localBin
 	})
-	SailFlushCard(c, func() {
-		SailListCardHeader(c, cli.CLI, "~/"+rel, func() {
+	theme.SailFlushCard(c, func() {
+		theme.SailListCardHeader(c, cli.CLI, "~/"+rel, func() {
 			if !installed {
-				SailQuietStatus(c, i18n.T("ops.cli-missing"), SailWarningInk, SailInkMuted)
+				theme.SailQuietStatus(c, i18n.T("ops.cli-missing"), theme.SailWarningInk, theme.SailInkMuted)
 			}
 			label := i18n.T("ops.cli-install")
 			if linked {
 				label = i18n.T("ops.cli-linked")
 			}
-			if SailSmallPrimaryButton(c.Key("cli-install"), label).Disabled(!installed || linked || st.cliLinkBusy).Clicked() {
-				st.cliLinkBusy = true
+			if theme.SailSmallPrimaryButton(c.Key("cli-install"), label).Disabled(!installed || linked || st.CliLinkBusy).Clicked() {
+				st.CliLinkBusy = true
 				u.RunAsync(func() error {
 					err := linkCLI(src, localBin)
-					u.updateUI(func() { st.cliLinkBusy = false })
+					u.UpdateUI(func() { st.CliLinkBusy = false })
 					return err
 				})
 			}
 		})
-		if linked && st.loginPath != "" && !inPath {
+		if linked && st.LoginPath != "" && !inPath {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(14, 20).Children(func() {
 				ui.Column(c).Grow(1).Gap(4).Children(func() {
-					ui.Text(c, i18n.T("ops.cli-path-missing")).FontSize(12).TextColor(SailInkMuted)
-					ui.Text(c, localBinHint).Font("monospace").FontSize(12).Selectable().TextColor(SailInkBody)
+					ui.Text(c, i18n.T("ops.cli-path-missing")).FontSize(12).TextColor(theme.SailInkMuted)
+					ui.Text(c, localBinHint).Font("monospace").FontSize(12).Selectable().TextColor(theme.SailInkBody)
 				})
-				if SailSmallButton(c.Key("cli-copy-path"), i18n.T("ops.cli-copy-zsh")).Clicked() {
+				if theme.SailSmallButton(c.Key("cli-copy-path"), i18n.T("ops.cli-copy-zsh")).Clicked() {
 					c.WriteClipboard(localBinHint)
 					c.Toast(i18n.T("theme.copied"))
 				}

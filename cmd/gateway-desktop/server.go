@@ -13,15 +13,9 @@ import (
 	"sync"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/api"
 	"gatewaylab/internal/buildinfo"
-)
-
-type instanceMode string
-
-const (
-	modeOwned    instanceMode = "owned"
-	modeAttached instanceMode = "attached"
 )
 
 // portConflictError indicates that the target listen address is already bound
@@ -38,12 +32,7 @@ func (e *portConflictError) Error() string {
 func (e *portConflictError) Unwrap() error { return e.Err }
 
 type gatewayRuntime struct {
-	Mode       instanceMode
-	ListenAddr string
-	UIURL      string
-	MCPURL     string
-	DataDir    string
-
+	appstate.Connection
 	shutdownOnce sync.Once
 	shutdownFn   func(context.Context) error
 }
@@ -182,10 +171,11 @@ func startOrAttachGateway(ctx context.Context, addr, dataDir string) (*gatewayRu
 		if probeGatewayHealth(probeCtx, candidateUI, dataDir) {
 			slog.Info("reusing existing mcp gateway instance", "url", candidateUI)
 			return &gatewayRuntime{
-				Mode:       modeAttached,
-				ListenAddr: dialAddr,
-				UIURL:      candidateUI,
-				MCPURL:     candidateUI + "/mcp",
+				Connection: appstate.Connection{Mode: appstate.ModeAttached,
+					ListenAddr: dialAddr,
+					UIURL:      candidateUI,
+					MCPURL:     candidateUI + "/mcp",
+				},
 			}, nil, nil
 		}
 		return nil, &portConflictError{Addr: addr, Err: listenErr}, nil
@@ -255,11 +245,12 @@ func startOrAttachGateway(ctx context.Context, addr, dataDir string) (*gatewayRu
 
 	slog.Info("gateway desktop server ready", "url", uiURL, "mcp", baseURL+"/mcp", "data", dataDir)
 	return &gatewayRuntime{
-		Mode:       modeOwned,
-		ListenAddr: dialAddr,
-		UIURL:      uiURL,
-		MCPURL:     baseURL + "/mcp",
-		DataDir:    dataDir,
+		Connection: appstate.Connection{Mode: appstate.ModeOwned,
+			ListenAddr: dialAddr,
+			UIURL:      uiURL,
+			MCPURL:     baseURL + "/mcp",
+			DataDir:    dataDir,
+		},
 		shutdownFn: shutdownFn,
 	}, nil, nil
 }

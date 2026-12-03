@@ -2,21 +2,17 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// approvalNow is the clock for TTL rendering; tests pin it.
-var approvalNow = time.Now
-
-const approvalStatusPending = "pending"
 
 // logsDecisionApproveIdx is the index of "approve" in logsDecisionValues.
 var logsDecisionApproveIdx = slices.Index(logsDecisionValues, "approve")
@@ -40,37 +36,6 @@ func (s *approvalsState) note(id string) *string {
 	return p
 }
 
-func parseApprovalTime(raw string) (time.Time, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return time.Time{}, false
-	}
-	t, err := time.Parse(time.RFC3339Nano, raw)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return t, true
-}
-
-// pendingApprovals returns pending approvals, newest first.
-func pendingApprovals(state *apitypes.Bootstrap) []apitypes.Approval {
-	if state == nil {
-		return nil
-	}
-	out := make([]apitypes.Approval, 0, len(state.Approvals))
-	for _, a := range state.Approvals {
-		if a.Status == approvalStatusPending {
-			out = append(out, a)
-		}
-	}
-	slices.SortStableFunc(out, func(a, b apitypes.Approval) int {
-		ta, _ := parseApprovalTime(a.CreatedAt)
-		tb, _ := parseApprovalTime(b.CreatedAt)
-		return tb.Compare(ta)
-	})
-	return out
-}
-
 func findApproval(state *apitypes.Bootstrap, id string) (apitypes.Approval, bool) {
 	if state == nil || id == "" {
 		return apitypes.Approval{}, false
@@ -83,95 +48,21 @@ func findApproval(state *apitypes.Bootstrap, id string) (apitypes.Approval, bool
 	return apitypes.Approval{}, false
 }
 
-// approvalDeadline is the moment the current approval stage lapses: the
-// pending window for pending approvals, the use window once approved.
-func approvalDeadline(a apitypes.Approval) (time.Time, bool) {
-	switch a.Status {
-	case approvalStatusPending:
-		return parseApprovalTime(a.PendingExpiresAt)
-	case "approved":
-		return parseApprovalTime(a.ExpiresAt)
-	}
-	return time.Time{}, false
-}
-
-func approvalExpired(a apitypes.Approval, now time.Time) bool {
-	if a.Status == "expired" {
-		return true
-	}
-	deadline, ok := approvalDeadline(a)
-	return ok && !now.Before(deadline)
-}
-
-// approvalTTLLabel renders the remaining time ("4m 12s left") or "expired".
-func approvalTTLLabel(a apitypes.Approval, now time.Time) string {
-	if approvalExpired(a, now) {
-		return i18n.T("approval.expired")
-	}
-	deadline, ok := approvalDeadline(a)
-	if !ok {
-		return ""
-	}
-	left := deadline.Sub(now).Round(time.Second)
-	var span string
-	switch {
-	case left >= time.Hour:
-		span = fmt.Sprintf("%dh %dm", int(left.Hours()), int(left.Minutes())%60)
-	case left >= time.Minute:
-		span = fmt.Sprintf("%dm %ds", int(left.Minutes()), int(left.Seconds())%60)
-	default:
-		span = fmt.Sprintf("%ds", int(left.Seconds()))
-	}
-	return i18n.T("approval.ttl-left", span)
-}
-
-func approvalRepoLabel(a apitypes.Approval) string {
-	if a.RepoName != "" {
-		return a.RepoName
-	}
-	if a.RepoID != "" {
-		return a.RepoID
-	}
-	return i18n.T("policy.repo-unbound")
-}
-
-// approvalSourceLine is the redacted one-line origin: client / repo / service / action.
-func approvalSourceLine(a apitypes.Approval) string {
-	var parts []string
-	if a.Agent != "" {
-		parts = append(parts, a.Agent)
-	}
-	parts = append(parts, approvalRepoLabel(a))
-	for _, p := range []string{a.ServiceID, a.Action} {
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	return strings.Join(parts, " / ")
-}
-
 // approvalBlock explains why the current operator cannot decide an approval;
 // "" means the decision buttons are live.
 func approvalBlock(a apitypes.Approval, now time.Time) string {
 	switch {
-	case a.Status != approvalStatusPending:
+	case a.Status != appstate.ApprovalStatusPending:
 		return i18n.T("approval.block-decided", a.Status)
-	case approvalExpired(a, now):
+	case appstate.ApprovalExpired(a, now):
 		return i18n.T("approval.block-expired")
 	}
 	return ""
 }
 
-// OpenLogsApproval jumps to Logs filtered to decision=approve with the given
-// approval selected in the review queue.
-func (u *DesktopUI) OpenLogsApproval(approvalID string) {
-	u.ViewMode = ViewLogs
-	u.nav.openLogsApproval(approvalID)
-}
-
 // applyPendingApproval consumes an Overview handoff on the Logs page.
 func (u *DesktopUI) applyPendingApproval(st *logsPageState) {
-	id, ok := u.nav.consumeApprovalID()
+	id, ok := u.Nav.ConsumeApprovalID()
 	if !ok {
 		return
 	}
@@ -194,7 +85,7 @@ func (u *DesktopUI) decideApproval(id string, approve bool, note string) {
 	st.approvals.deciding = id
 	client := u.Client
 	u.RunAsync(func() error {
-		defer u.updateUI(func() { st.approvals.deciding = "" })
+		defer u.UpdateUI(func() { st.approvals.deciding = "" })
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		req := apitypes.ApprovalDecisionRequest{Note: strings.TrimSpace(note)}
@@ -211,65 +102,61 @@ func (u *DesktopUI) decideApproval(id string, approve bool, note string) {
 		if approve {
 			msg = i18n.T("approval.toast-approved", id)
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			delete(st.approvals.notes, id)
-			u.toasts.push(msg)
+			u.Toasts.Push(msg)
 		})
 		return u.RefreshSync()
 	})
 }
 
-// --- Overview: pending approvals inbox strip ---
-
 func (u *DesktopUI) renderOverviewApprovalStrip(c *ui.Context) {
-	pending := pendingApprovals(u.State)
+	pending := appstate.PendingApprovals(u.State)
 	if u.State.PendingApprovals <= 0 || len(pending) == 0 {
 		return
 	}
 	latest := pending[0]
-	now := approvalNow()
-	applyCardElevation(
+	now := appstate.ApprovalNow()
+	theme.ApplyCardElevation(
 		ui.Row(c.Key("ov-approval-strip")).
 			FillWidth().
 			Padding(12, 16).
 			Gap(12).
 			AlignItems(ui.Center).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Children(func() {
-		SailStatusDot(c, SailWarningInk)
+		theme.SailStatusDot(c, theme.SailWarningInk)
 		ui.Text(c, i18n.T("approval.strip-title", u.State.PendingApprovals)).
 			FontSize(13).
 			FontWeight(600).
-			TextColor(SailInkStrong).
+			TextColor(theme.SailInkStrong).
 			Shrink(0).
 			SingleLine()
-		ui.Text(c, approvalSourceLine(latest)).
+		ui.Text(c, appstate.ApprovalSourceLine(latest)).
 			Grow(1).
 			MinWidth(0).
 			Font("monospace").
 			FontSize(12).
-			TextColor(SailInkBody).
+			TextColor(theme.SailInkBody).
 			SingleLine()
-		ui.Text(c, approvalTTLLabel(latest, now)).
+		ui.Text(c, appstate.ApprovalTTLLabel(latest, now)).
 			FontSize(12).
 			FontFeatures("tnum").
-			TextColor(SailWarningInk).
+			TextColor(theme.SailWarningInk).
 			Shrink(0).
 			SingleLine()
-		if SailSmallPrimaryButton(c.Key("ov-approval-go"), i18n.T("approval.strip-go")).Clicked() {
+		if theme.SailSmallPrimaryButton(c.Key("ov-approval-go"), i18n.T("approval.strip-go")).Clicked() {
 			u.OpenLogsApproval(latest.ID)
 		}
 	})
 }
 
-// --- Logs: review queue + inspector ---
-
 func (u *DesktopUI) renderLogsApprovalQueue(c *ui.Context, st *logsPageState) {
-	pending := pendingApprovals(u.State)
+	pending := appstate.PendingApprovals(u.State)
 	if len(pending) == 0 {
 		if st.decisionIdx == logsDecisionApproveIdx {
-			ui.Text(c, i18n.T("approval.queue-empty")).FontSize(12.5).TextColor(SailInkMuted)
+			ui.Text(c, i18n.T("approval.queue-empty")).FontSize(12.5).TextColor(theme.SailInkMuted)
 		}
 		return
 	}
@@ -281,17 +168,17 @@ func (u *DesktopUI) renderLogsApprovalQueue(c *ui.Context, st *logsPageState) {
 		}
 	}
 	st.approvals.selectedID = selected.ID
-	now := approvalNow()
+	now := appstate.ApprovalNow()
 
 	ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(22).Children(func() {
-		applyCardElevation(
+		theme.ApplyCardElevation(
 			ui.Column(c.Key("approval-queue-card")).
 				Width(376).
 				Shrink(0).
 				Radius(10).
-				Background(SailBgSurface),
+				Background(theme.SailBgSurface),
 		).Clip().Children(func() {
-			SailListCardHeader(c, i18n.T("approval.queue-title"), i18n.T("approval.queue-count", len(pending)), nil)
+			theme.SailListCardHeader(c, i18n.T("approval.queue-title"), i18n.T("approval.queue-count", len(pending)), nil)
 			for i, a := range pending {
 				renderApprovalQueueRow(c, st, a, a.ID == selected.ID, i == len(pending)-1, now)
 			}
@@ -301,9 +188,9 @@ func (u *DesktopUI) renderLogsApprovalQueue(c *ui.Context, st *logsPageState) {
 }
 
 func renderApprovalQueueRow(c *ui.Context, st *logsPageState, a apitypes.Approval, selected, isLast bool, now time.Time) {
-	rowBg := SailBgSurface
+	rowBg := theme.SailBgSurface
 	if selected {
-		rowBg = SailAccentSoft
+		rowBg = theme.SailAccentSoft
 	}
 	row := ui.ButtonBase(c.Key("approval-row-"+a.ID)).
 		Column().
@@ -314,32 +201,32 @@ func renderApprovalQueueRow(c *ui.Context, st *logsPageState, a apitypes.Approva
 		Background(rowBg).
 		Cursor(ui.CursorPointer)
 	if !isLast {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	if row.Hovered() && !selected {
-		row.Background(SailBgHover)
+		row.Background(theme.SailBgHover)
 	}
 	row.Children(func() {
 		// Anchor 1: decision dot + source; anchor 3: TTL.
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				SailStatusDot(c, SailWarningInk)
-				ui.Text(c, approvalSourceLine(a)).Font("monospace").FontSize(11.5).TextColor(SailInkMuted).SingleLine()
+				theme.SailStatusDot(c, theme.SailWarningInk)
+				ui.Text(c, appstate.ApprovalSourceLine(a)).Font("monospace").FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine()
 			})
-			ttlInk := SailWarningInk
-			if approvalExpired(a, now) {
-				ttlInk = SailDangerInk
+			ttlInk := theme.SailWarningInk
+			if appstate.ApprovalExpired(a, now) {
+				ttlInk = theme.SailDangerInk
 			}
-			ui.Text(c, approvalTTLLabel(a, now)).FontSize(11).FontFeatures("tnum").TextColor(ttlInk).Shrink(0).SingleLine()
+			ui.Text(c, appstate.ApprovalTTLLabel(a, now)).FontSize(11).FontFeatures("tnum").TextColor(ttlInk).Shrink(0).SingleLine()
 		})
 		// Anchor 2: what will run.
 		title := a.Summary
 		if title == "" {
 			title = a.Action
 		}
-		titleInk := SailInkStrong
+		titleInk := theme.SailInkStrong
 		if selected {
-			titleInk = SailAccent
+			titleInk = theme.SailAccent
 		}
 		ui.Text(c, title).FontSize(13).FontWeight(500).TextColor(titleInk).SingleLine()
 	})
@@ -352,39 +239,39 @@ func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, 
 	block := approvalBlock(a, now)
 	busy := st.approvals.deciding == a.ID
 
-	applyCardElevation(
+	theme.ApplyCardElevation(
 		ui.Column(c.Key("approval-review-"+a.ID)).
 			Grow(1).
 			MinWidth(0).
 			Padding(20, 22).
 			Gap(16).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				policyEffectBadge(c, "approve")
-				ui.Text(c, i18n.T("approval.review-title")).FontSize(15).Bold().TextColor(SailInkStrong).SingleLine()
-				ui.Text(c, a.ID).Font("monospace").FontSize(11.5).TextColor(SailInkFaint).Selectable().SingleLine()
+				theme.PolicyEffectBadge(c, "approve")
+				ui.Text(c, i18n.T("approval.review-title")).FontSize(15).Bold().TextColor(theme.SailInkStrong).SingleLine()
+				ui.Text(c, a.ID).Font("monospace").FontSize(11.5).TextColor(theme.SailInkFaint).Selectable().SingleLine()
 			})
-			ttlInk := SailWarningInk
-			if approvalExpired(a, now) {
-				ttlInk = SailDangerInk
+			ttlInk := theme.SailWarningInk
+			if appstate.ApprovalExpired(a, now) {
+				ttlInk = theme.SailDangerInk
 			}
-			ui.Text(c, approvalTTLLabel(a, now)).FontSize(12.5).FontWeight(600).FontFeatures("tnum").TextColor(ttlInk).Shrink(0).SingleLine()
+			ui.Text(c, appstate.ApprovalTTLLabel(a, now)).FontSize(12.5).FontWeight(600).FontFeatures("tnum").TextColor(ttlInk).Shrink(0).SingleLine()
 		})
 
 		if a.Summary != "" {
-			ui.Text(c, a.Summary).FontSize(13.5).LineHeight(1.5).TextColor(SailInkStrong).Selectable()
+			ui.Text(c, a.Summary).FontSize(13.5).LineHeight(1.5).TextColor(theme.SailInkStrong).Selectable()
 		}
 		if args := strings.TrimSpace(a.ArgsRedacted); args != "" {
-			SailCodeBlock(c.Key("approval-args-"+a.ID), i18n.T("approval.args"), args, func() {
+			theme.SailCodeBlock(c.Key("approval-args-"+a.ID), i18n.T("approval.args"), args, func() {
 				u.Notify(i18n.T("approval.args-copied"))
 			})
 		}
 
-		SailSubtleCard(c, func() {
-			ui.Text(c, i18n.T("approval.source")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
+		theme.SailSubtleCard(c, func() {
+			ui.Text(c, i18n.T("approval.source")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
 			repo := a.RepoName
 			if a.RepoID != "" && a.RepoID != repo {
 				repo = strings.TrimSpace(repo + " (" + a.RepoID + ")")
@@ -401,19 +288,19 @@ func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, 
 			}
 			for _, row := range rows {
 				if row.value != "" {
-					SailKeyValueRow(c, row.key, row.value, true)
+					theme.SailKeyValueRow(c, row.key, row.value, true)
 				}
 			}
 		})
 
-		ui.Text(c, i18n.T("approval.local-mode-hint")).FontSize(12.5).TextColor(SailInkMuted)
+		ui.Text(c, i18n.T("approval.local-mode-hint")).FontSize(12.5).TextColor(theme.SailInkMuted)
 		if block != "" {
-			ui.Text(c, block).FontSize(12.5).TextColor(SailInkMuted)
+			ui.Text(c, block).FontSize(12.5).TextColor(theme.SailInkMuted)
 		}
 
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, i18n.T("approval.note-label")).FontSize(12).TextColor(SailInkMuted).SingleLine()
-			SailTextInput(c.Key("approval-note-"+a.ID), st.approvals.note(a.ID)).
+			ui.Text(c, i18n.T("approval.note-label")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+			theme.SailTextInput(c.Key("approval-note-"+a.ID), st.approvals.note(a.ID)).
 				Placeholder(i18n.T("approval.note-placeholder")).
 				FillWidth().
 				Disabled(block != "" || busy)
@@ -421,10 +308,10 @@ func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, 
 
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			disabled := block != "" || busy
-			if SailPrimaryButton(c.Key("approval-approve-"+a.ID), i18n.T("approval.approve")).Disabled(disabled).Clicked() && !disabled {
+			if theme.SailPrimaryButton(c.Key("approval-approve-"+a.ID), i18n.T("approval.approve")).Disabled(disabled).Clicked() && !disabled {
 				u.decideApproval(a.ID, true, *st.approvals.note(a.ID))
 			}
-			if SailDangerButton(c.Key("approval-deny-"+a.ID), i18n.T("approval.deny")).Disabled(disabled).Clicked() && !disabled {
+			if theme.SailDangerButton(c.Key("approval-deny-"+a.ID), i18n.T("approval.deny")).Disabled(disabled).Clicked() && !disabled {
 				u.decideApproval(a.ID, false, *st.approvals.note(a.ID))
 			}
 			if busy {
@@ -440,17 +327,17 @@ func (u *DesktopUI) renderLogsLinkedApproval(c *ui.Context, st *logsPageState, e
 		return
 	}
 	a, ok := findApproval(u.State, ev.ApprovalID)
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("approval.linked-title")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
-			if ok && a.Status == approvalStatusPending {
-				if SailSmallButton(c.Key("logs-linked-approval-"+ev.ID), i18n.T("approval.linked-review")).Clicked() {
+			ui.Text(c, i18n.T("approval.linked-title")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
+			if ok && a.Status == appstate.ApprovalStatusPending {
+				if theme.SailSmallButton(c.Key("logs-linked-approval-"+ev.ID), i18n.T("approval.linked-review")).Clicked() {
 					st.approvals.selectedID = a.ID
 				}
 			}
 		})
 		if !ok {
-			ui.Text(c, i18n.T("approval.linked-missing", ev.ApprovalID)).FontSize(12.5).TextColor(SailInkMuted)
+			ui.Text(c, i18n.T("approval.linked-missing", ev.ApprovalID)).FontSize(12.5).TextColor(theme.SailInkMuted)
 			return
 		}
 		rows := []struct{ key, value string }{
@@ -463,7 +350,7 @@ func (u *DesktopUI) renderLogsLinkedApproval(c *ui.Context, st *logsPageState, e
 		}
 		for _, row := range rows {
 			if row.value != "" {
-				SailKeyValueRow(c, row.key, row.value, true)
+				theme.SailKeyValueRow(c, row.key, row.value, true)
 			}
 		}
 	})

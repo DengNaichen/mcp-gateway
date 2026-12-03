@@ -11,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo"
 )
 
 func writeControlJSON(w http.ResponseWriter, code int, v any) {
@@ -135,7 +136,7 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			return
 		}
 		win.Update(func() {
-			uiApp.Navigate(ViewID(in.View))
+			uiApp.Navigate(appstate.ViewID(in.View))
 		})
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "view": in.View})
 	})
@@ -166,7 +167,7 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
-		app.updateUI(func() { app.refreshClientConfigs() })
+		app.UpdateUI(func() { app.RefreshClientConfigs() })
 		writeControlJSON(w, http.StatusOK, app.ClientConfigs.Statuses(rt.MCPURL))
 	})
 
@@ -194,7 +195,7 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
-		app.updateUI(func() { app.refreshClientConfigs() })
+		app.UpdateUI(func() { app.RefreshClientConfigs() })
 		writeControlJSON(w, http.StatusOK, app.ClientPlugins.Statuses(rt.MCPURL))
 	})
 }

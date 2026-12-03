@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -10,45 +10,47 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type serviceReadinessKind uint8
 
 const (
-	readinessReady serviceReadinessKind = iota
-	readinessDisabled
+	ReadinessReady serviceReadinessKind = iota
+	ReadinessDisabled
 	readinessDemo
-	readinessMissingCreds
-	readinessOAuthRequired
-	readinessConnError
-	readinessInvokeError
-	readinessUnverified
-	readinessNoOpenTools
+	ReadinessMissingCreds
+	ReadinessOAuthRequired
+	ReadinessConnError
+	ReadinessInvokeError
+	ReadinessUnverified
+	ReadinessNoOpenTools
 )
 
 type serviceCheckDisplay uint8
 
 const (
-	checkDisplayNone serviceCheckDisplay = iota
-	checkDisplaySuccess
+	CheckDisplayNone serviceCheckDisplay = iota
+	CheckDisplaySuccess
 	checkDisplaySubtle
-	checkDisplayWarn
-	checkDisplayDanger
+	CheckDisplayWarn
+	CheckDisplayDanger
 )
 
-type readinessActionKind uint8
+type ReadinessActionKind uint8
 
 const (
-	readinessActionNone readinessActionKind = iota
-	readinessActionFillCreds
-	readinessActionOAuthSignIn
-	readinessActionProbe
-	readinessActionEnableReadOnly
+	ReadinessActionNone ReadinessActionKind = iota
+	ReadinessActionFillCreds
+	ReadinessActionOAuthSignIn
+	ReadinessActionProbe
+	ReadinessActionEnableReadOnly
 )
 
 type serverInvokeFailure struct {
@@ -57,11 +59,11 @@ type serverInvokeFailure struct {
 	Detail string
 }
 
-type serviceReadiness struct {
+type ServiceReadiness struct {
 	Kind             serviceReadinessKind
 	DotColor         ui.Color
 	BadgeLabel       string
-	BadgeTone        BadgeTone
+	BadgeTone        theme.BadgeTone
 	StatusLabel      string
 	RowSummary       string
 	ReferencedVars   []string
@@ -71,27 +73,27 @@ type serviceReadiness struct {
 	OAuthUpgrade     *apitypes.OAuthUpgradeInfo
 	CheckLabel       string
 	CheckDisplay     serviceCheckDisplay
-	AlertTone        BadgeTone
+	AlertTone        theme.BadgeTone
 	AlertTitle       string
 	AlertDetail      string
-	AlertAction      readinessActionKind
+	AlertAction      ReadinessActionKind
 	AlertActionLabel string
 }
 
-func (r serviceReadiness) IsHealthyReady() bool {
-	return r.Kind == readinessReady
+func (r ServiceReadiness) IsHealthyReady() bool {
+	return r.Kind == ReadinessReady
 }
 
-func (r serviceReadiness) HasError() bool {
-	return r.Kind == readinessMissingCreds || r.Kind == readinessOAuthRequired || r.Kind == readinessConnError || r.Kind == readinessInvokeError
+func (r ServiceReadiness) HasError() bool {
+	return r.Kind == ReadinessMissingCreds || r.Kind == ReadinessOAuthRequired || r.Kind == ReadinessConnError || r.Kind == ReadinessInvokeError
 }
 
-func (r serviceReadiness) NeedsAttention() bool {
-	return r.Kind == readinessUnverified || r.Kind == readinessNoOpenTools
+func (r ServiceReadiness) NeedsAttention() bool {
+	return r.Kind == ReadinessUnverified || r.Kind == ReadinessNoOpenTools
 }
 
 // serverReferencedEnvVars extracts sorted unique ${VAR} names referenced by a server's Headers and Env.
-func serverReferencedEnvVars(s apitypes.Server) []string {
+func ServerReferencedEnvVars(s apitypes.Server) []string {
 	found := map[string]bool{}
 	for _, values := range []map[string]string{s.Headers, s.Env} {
 		for _, value := range values {
@@ -114,7 +116,7 @@ func serverReferencedEnvVars(s apitypes.Server) []string {
 	return names
 }
 
-func serverUsesOAuth(s apitypes.Server) bool {
+func ServerUsesOAuth(s apitypes.Server) bool {
 	return s.Kind == "mcp" && s.Transport != "stdio" && s.OAuth && strings.TrimSpace(s.Headers["Authorization"]) == ""
 }
 
@@ -122,16 +124,16 @@ func serverNeedsCredentialCheck(s apitypes.Server) bool {
 	if s.Demo {
 		return false
 	}
-	return len(serverReferencedEnvVars(s)) > 0 || serverUsesOAuth(s) || (s.Kind == "mcp" && s.Transport == "stdio")
+	return len(ServerReferencedEnvVars(s)) > 0 || ServerUsesOAuth(s) || (s.Kind == "mcp" && s.Transport == "stdio")
 }
 
 func serverRefsSignature(s apitypes.Server) string {
 	if !serverNeedsCredentialCheck(s) {
 		return ""
 	}
-	refs := strings.Join(serverReferencedEnvVars(s), ",")
+	refs := strings.Join(ServerReferencedEnvVars(s), ",")
 	return fmt.Sprintf("t=%s|ep=%s|cmd=%s|args=%s|oauth=%v|refs=%s",
-		s.Transport, s.Endpoint, s.Command, strings.Join(s.Args, "\x00"), serverUsesOAuth(s), refs)
+		s.Transport, s.Endpoint, s.Command, strings.Join(s.Args, "\x00"), ServerUsesOAuth(s), refs)
 }
 
 const missingEnvErrorMarker = "gateway process environment is missing:"
@@ -263,25 +265,25 @@ func checkIsPassing(check apitypes.ConnectionCheck, hasCheck bool) bool {
 	return hasCheck && check.Status != "" && check.Status != "error"
 }
 
-func evaluateServiceReadiness(
+func EvaluateServiceReadiness(
 	s apitypes.Server,
 	srvTools []apitypes.Tool,
 	check apitypes.ConnectionCheck,
 	hasCheck bool,
 	creds *apitypes.ServerCredentials,
 	events []apitypes.Event,
-) serviceReadiness {
+) ServiceReadiness {
 	if s.Demo {
-		return serviceReadiness{
+		return ServiceReadiness{
 			Kind:        readinessDemo,
-			DotColor:    SailInkFaint,
+			DotColor:    theme.SailInkFaint,
 			BadgeLabel:  i18n.T("common.demo"),
-			BadgeTone:   ToneNeutral,
+			BadgeTone:   theme.ToneNeutral,
 			StatusLabel: i18n.T("readiness.demo.status"),
 		}
 	}
 
-	refs := serverReferencedEnvVars(s)
+	refs := ServerReferencedEnvVars(s)
 	var missingVars []string
 	credLoaded := creds != nil && len(creds.Credentials) > 0
 	if credLoaded {
@@ -343,7 +345,7 @@ func evaluateServiceReadiness(
 		default:
 			credSummary = fmt.Sprintf(i18n.T("readiness.cred.referenced"), len(refs))
 		}
-	} else if serverUsesOAuth(s) {
+	} else if ServerUsesOAuth(s) {
 		if creds != nil && creds.OAuth != nil && creds.OAuth.Enabled {
 			if creds.OAuth.Authorized {
 				credSummary = i18n.T("readiness.oauth.authorized")
@@ -358,18 +360,18 @@ func evaluateServiceReadiness(
 
 	if !s.Enabled {
 		chkLabel := ""
-		chkDisp := checkDisplayNone
+		chkDisp := CheckDisplayNone
 		if hasCheck {
-			chkLabel = i18n.T("readiness.check.history", FormatTime(check.CheckedAt))
+			chkLabel = i18n.T("readiness.check.history", telemetry.FormatTime(check.CheckedAt))
 			chkDisp = checkDisplaySubtle
 		}
 		rowSum := ""
 		if len(missingVars) > 0 {
 			rowSum = i18n.T("readiness.cred.disabled_missing", strings.Join(missingVars, ", "))
 		}
-		return serviceReadiness{
-			Kind:           readinessDisabled,
-			DotColor:       SailInkFaint,
+		return ServiceReadiness{
+			Kind:           ReadinessDisabled,
+			DotColor:       theme.SailInkFaint,
 			StatusLabel:    i18n.T("common.disabled"),
 			RowSummary:     rowSum,
 			ReferencedVars: refs,
@@ -388,9 +390,9 @@ func evaluateServiceReadiness(
 		chkLabel := i18n.T("readiness.check.unchecked")
 		if hasCheck {
 			if check.Status == "error" {
-				chkLabel = i18n.T("readiness.check.error_at", FormatTime(check.CheckedAt))
+				chkLabel = i18n.T("readiness.check.error_at", telemetry.FormatTime(check.CheckedAt))
 			} else {
-				chkLabel = i18n.T("readiness.check.passed_at", FormatTime(check.CheckedAt))
+				chkLabel = i18n.T("readiness.check.passed_at", telemetry.FormatTime(check.CheckedAt))
 			}
 		}
 		rowSummary := i18n.T("readiness.alert.missing_creds", joined)
@@ -407,7 +409,7 @@ func evaluateServiceReadiness(
 				i18n.T("readiness.cred.detail_missing_recent"),
 				joined,
 				invFail.ToolID,
-				FormatTime(invFail.Time),
+				telemetry.FormatTime(invFail.Time),
 			)
 		}
 		if oauthUpgrade != nil {
@@ -418,11 +420,11 @@ func evaluateServiceReadiness(
 				oauthUpgrade.Endpoint,
 			)
 		}
-		return serviceReadiness{
-			Kind:             readinessMissingCreds,
-			DotColor:         SailDangerInk,
+		return ServiceReadiness{
+			Kind:             ReadinessMissingCreds,
+			DotColor:         theme.SailDangerInk,
 			BadgeLabel:       i18n.T("common.missing_credentials"),
-			BadgeTone:        ToneDanger,
+			BadgeTone:        theme.ToneDanger,
 			StatusLabel:      i18n.T("common.missing_credentials"),
 			RowSummary:       rowSummary,
 			ReferencedVars:   refs,
@@ -432,36 +434,36 @@ func evaluateServiceReadiness(
 			OAuthUpgrade:     oauthUpgrade,
 			CheckLabel:       chkLabel,
 			CheckDisplay:     checkDisplaySubtle,
-			AlertTone:        ToneDanger,
+			AlertTone:        theme.ToneDanger,
 			AlertTitle:       i18n.T("readiness.alert.missing_creds_prefix", joined),
 			AlertDetail:      detailMsg,
-			AlertAction:      readinessActionFillCreds,
+			AlertAction:      ReadinessActionFillCreds,
 			AlertActionLabel: i18n.T("readiness.action.fill_creds"),
 		}
 	}
 
 	// 1b. OAuth enabled on remote HTTP MCP but not authorized yet.
-	if serverUsesOAuth(s) && creds != nil && creds.OAuth != nil && creds.OAuth.Enabled && !creds.OAuth.Authorized {
-		dot := SailWarningInk
-		tone := ToneWarning
+	if ServerUsesOAuth(s) && creds != nil && creds.OAuth != nil && creds.OAuth.Enabled && !creds.OAuth.Authorized {
+		dot := theme.SailWarningInk
+		tone := theme.ToneWarning
 		badge := i18n.T("readiness.oauth.status_unauthorized")
 		chkLabel := i18n.T("readiness.check.unauthorized")
 		chkDisp := checkDisplaySubtle
 		alertTitle := i18n.T("readiness.alert.oauth_required")
 		alertDetail := i18n.T("readiness.oauth.detail_required", s.Name)
 		if hasCheck && check.Status == "error" {
-			dot = SailDangerInk
-			tone = ToneDanger
+			dot = theme.SailDangerInk
+			tone = theme.ToneDanger
 			badge = i18n.T("readiness.oauth.status_failed")
-			chkLabel = i18n.T("readiness.check.error_at", FormatTime(check.CheckedAt))
-			chkDisp = checkDisplayDanger
+			chkLabel = i18n.T("readiness.check.error_at", telemetry.FormatTime(check.CheckedAt))
+			chkDisp = CheckDisplayDanger
 			alertTitle = i18n.T("readiness.alert.oauth_failed")
 			if strings.TrimSpace(check.Detail) != "" {
 				alertDetail = i18n.T("readiness.oauth.detail_failed", strings.TrimSpace(check.Detail))
 			}
 		}
-		return serviceReadiness{
-			Kind:             readinessOAuthRequired,
+		return ServiceReadiness{
+			Kind:             ReadinessOAuthRequired,
 			DotColor:         dot,
 			BadgeLabel:       badge,
 			BadgeTone:        tone,
@@ -475,7 +477,7 @@ func evaluateServiceReadiness(
 			AlertTone:        tone,
 			AlertTitle:       alertTitle,
 			AlertDetail:      alertDetail,
-			AlertAction:      readinessActionOAuthSignIn,
+			AlertAction:      ReadinessActionOAuthSignIn,
 			AlertActionLabel: i18n.T("readiness.action.oauth_sign_in"),
 		}
 	}
@@ -490,21 +492,21 @@ func evaluateServiceReadiness(
 		if title == "" {
 			title = i18n.T("readiness.conn.failed_title")
 		}
-		return serviceReadiness{
-			Kind:             readinessConnError,
-			DotColor:         SailDangerInk,
+		return ServiceReadiness{
+			Kind:             ReadinessConnError,
+			DotColor:         theme.SailDangerInk,
 			BadgeLabel:       i18n.T("readiness.conn.error"),
-			BadgeTone:        ToneDanger,
+			BadgeTone:        theme.ToneDanger,
 			StatusLabel:      i18n.T("readiness.conn.error"),
 			RowSummary:       summary,
 			ReferencedVars:   refs,
 			CredSummary:      credSummary,
-			CheckLabel:       i18n.T("readiness.check.error_at", FormatTime(check.CheckedAt)),
-			CheckDisplay:     checkDisplayDanger,
-			AlertTone:        ToneDanger,
+			CheckLabel:       i18n.T("readiness.check.error_at", telemetry.FormatTime(check.CheckedAt)),
+			CheckDisplay:     CheckDisplayDanger,
+			AlertTone:        theme.ToneDanger,
 			AlertTitle:       title,
 			AlertDetail:      strings.TrimSpace(check.Detail),
-			AlertAction:      readinessActionProbe,
+			AlertAction:      ReadinessActionProbe,
 			AlertActionLabel: i18n.T("readiness.action.retest"),
 		}
 	}
@@ -513,23 +515,23 @@ func evaluateServiceReadiness(
 	if invFail != nil {
 		chkLabel := i18n.T("readiness.check.unchecked")
 		if hasCheck {
-			chkLabel = i18n.T("readiness.check.passed_at", FormatTime(check.CheckedAt))
+			chkLabel = i18n.T("readiness.check.passed_at", telemetry.FormatTime(check.CheckedAt))
 		}
-		return serviceReadiness{
-			Kind:             readinessInvokeError,
-			DotColor:         SailDangerInk,
+		return ServiceReadiness{
+			Kind:             ReadinessInvokeError,
+			DotColor:         theme.SailDangerInk,
 			BadgeLabel:       i18n.T("readiness.invoke.failed_badge"),
-			BadgeTone:        ToneDanger,
+			BadgeTone:        theme.ToneDanger,
 			StatusLabel:      i18n.T("readiness.invoke.failed_status"),
 			RowSummary:       fmt.Sprintf(i18n.T("readiness.invoke.row_summary"), invFail.ToolID, invFail.Detail),
 			ReferencedVars:   refs,
 			CredSummary:      credSummary,
 			CheckLabel:       chkLabel,
 			CheckDisplay:     checkDisplaySubtle,
-			AlertTone:        ToneDanger,
-			AlertTitle:       fmt.Sprintf(i18n.T("readiness.invoke.alert_title"), invFail.ToolID, FormatTime(invFail.Time)),
+			AlertTone:        theme.ToneDanger,
+			AlertTitle:       fmt.Sprintf(i18n.T("readiness.invoke.alert_title"), invFail.ToolID, telemetry.FormatTime(invFail.Time)),
 			AlertDetail:      invFail.Detail,
-			AlertAction:      readinessActionProbe,
+			AlertAction:      ReadinessActionProbe,
 			AlertActionLabel: i18n.T("readiness.action.probe_now"),
 		}
 	}
@@ -537,39 +539,39 @@ func evaluateServiceReadiness(
 	// 4. Never checked or connection/credential fingerprint changed (Stale).
 	if !hasCheck || check.Stale {
 		if hasCheck && check.Stale {
-			return serviceReadiness{
-				Kind:             readinessUnverified,
-				DotColor:         SailWarningInk,
+			return ServiceReadiness{
+				Kind:             ReadinessUnverified,
+				DotColor:         theme.SailWarningInk,
 				BadgeLabel:       i18n.T("readiness.unverified.badge"),
-				BadgeTone:        ToneWarning,
+				BadgeTone:        theme.ToneWarning,
 				StatusLabel:      i18n.T("readiness.stale.status"),
-				RowSummary:       fmt.Sprintf(i18n.T("readiness.stale.row_summary"), FormatTime(check.CheckedAt)),
+				RowSummary:       fmt.Sprintf(i18n.T("readiness.stale.row_summary"), telemetry.FormatTime(check.CheckedAt)),
 				ReferencedVars:   refs,
 				CredSummary:      credSummary,
-				CheckLabel:       i18n.T("readiness.check.stale_at", FormatTime(check.CheckedAt)),
-				CheckDisplay:     checkDisplayWarn,
-				AlertTone:        ToneWarning,
+				CheckLabel:       i18n.T("readiness.check.stale_at", telemetry.FormatTime(check.CheckedAt)),
+				CheckDisplay:     CheckDisplayWarn,
+				AlertTone:        theme.ToneWarning,
 				AlertTitle:       i18n.T("readiness.stale.alert_title"),
-				AlertDetail:      fmt.Sprintf(i18n.T("readiness.stale.alert_detail"), FormatTime(check.CheckedAt)),
-				AlertAction:      readinessActionProbe,
+				AlertDetail:      fmt.Sprintf(i18n.T("readiness.stale.alert_detail"), telemetry.FormatTime(check.CheckedAt)),
+				AlertAction:      ReadinessActionProbe,
 				AlertActionLabel: i18n.T("common.test_connection"),
 			}
 		}
-		return serviceReadiness{
-			Kind:             readinessUnverified,
-			DotColor:         SailWarningInk,
+		return ServiceReadiness{
+			Kind:             ReadinessUnverified,
+			DotColor:         theme.SailWarningInk,
 			BadgeLabel:       i18n.T("readiness.unverified.badge"),
-			BadgeTone:        ToneWarning,
+			BadgeTone:        theme.ToneWarning,
 			StatusLabel:      i18n.T("readiness.unverified.status"),
 			RowSummary:       i18n.T("readiness.unverified.row_summary"),
 			ReferencedVars:   refs,
 			CredSummary:      credSummary,
 			CheckLabel:       i18n.T("readiness.check.unchecked"),
 			CheckDisplay:     checkDisplaySubtle,
-			AlertTone:        ToneWarning,
+			AlertTone:        theme.ToneWarning,
 			AlertTitle:       i18n.T("readiness.unverified.row_prefix"),
 			AlertDetail:      i18n.T("readiness.unverified.alert_detail"),
-			AlertAction:      readinessActionProbe,
+			AlertAction:      ReadinessActionProbe,
 			AlertActionLabel: i18n.T("common.test_connection"),
 		}
 	}
@@ -581,7 +583,7 @@ func evaluateServiceReadiness(
 		rowSum := fmt.Sprintf(i18n.T("readiness.no_tools.row_summary"), len(srvTools))
 		alertTitle := i18n.T("readiness.no_tools.alert_title")
 		alertDetail := i18n.T("readiness.no_tools.alert_detail")
-		action := readinessActionEnableReadOnly
+		action := ReadinessActionEnableReadOnly
 		actionLbl := i18n.T("readiness.action.enable_read_only")
 		if len(srvTools) == 0 {
 			badge = i18n.T("readiness.empty_tools.badge")
@@ -589,21 +591,21 @@ func evaluateServiceReadiness(
 			rowSum = i18n.T("readiness.empty_tools.row_summary")
 			alertTitle = i18n.T("readiness.empty_tools.alert_title")
 			alertDetail = i18n.T("readiness.empty_tools.alert_detail")
-			action = readinessActionNone
+			action = ReadinessActionNone
 			actionLbl = ""
 		}
-		return serviceReadiness{
-			Kind:             readinessNoOpenTools,
-			DotColor:         SailWarningInk,
+		return ServiceReadiness{
+			Kind:             ReadinessNoOpenTools,
+			DotColor:         theme.SailWarningInk,
 			BadgeLabel:       badge,
-			BadgeTone:        ToneWarning,
+			BadgeTone:        theme.ToneWarning,
 			StatusLabel:      statusLbl,
 			RowSummary:       rowSum,
 			ReferencedVars:   refs,
 			CredSummary:      credSummary,
-			CheckLabel:       FormatTime(check.CheckedAt),
-			CheckDisplay:     checkDisplaySuccess,
-			AlertTone:        ToneWarning,
+			CheckLabel:       telemetry.FormatTime(check.CheckedAt),
+			CheckDisplay:     CheckDisplaySuccess,
+			AlertTone:        theme.ToneWarning,
 			AlertTitle:       alertTitle,
 			AlertDetail:      alertDetail,
 			AlertAction:      action,
@@ -612,20 +614,20 @@ func evaluateServiceReadiness(
 	}
 
 	// 6. Truly Ready!
-	return serviceReadiness{
-		Kind:           readinessReady,
-		DotColor:       SailSuccessInk,
+	return ServiceReadiness{
+		Kind:           ReadinessReady,
+		DotColor:       theme.SailSuccessInk,
 		StatusLabel:    i18n.T("readiness.ready.status"),
 		ReferencedVars: refs,
 		CredSummary:    credSummary,
-		CheckLabel:     FormatTime(check.CheckedAt),
-		CheckDisplay:   checkDisplaySuccess,
+		CheckLabel:     telemetry.FormatTime(check.CheckedAt),
+		CheckDisplay:   CheckDisplaySuccess,
 	}
 }
 
 // fetchReferencedServerCredentials loads credential availability metadata (without secret values)
 // for every non-demo server that references ${ENV_VAR} placeholders.
-func (u *DesktopUI) fetchReferencedServerCredentials(ctx context.Context, servers []apitypes.Server) map[string]apitypes.ServerCredentials {
+func (u *Core) fetchReferencedServerCredentials(ctx context.Context, servers []apitypes.Server) map[string]apitypes.ServerCredentials {
 	if u.Client == nil {
 		return nil
 	}
@@ -710,22 +712,22 @@ func (c *serverCredentialCache) finishFetch(serverID, sig string, cred *apitypes
 	c.entries[serverID] = serverCredentialEntry{creds: *cred, sig: sig}
 }
 
-func (u *DesktopUI) applyServerCredentialsSnapshot(servers []apitypes.Server, fetched map[string]apitypes.ServerCredentials) {
+func (u *Core) ApplyServerCredentialsSnapshot(servers []apitypes.Server, fetched map[string]apitypes.ServerCredentials) {
 	u.credCache.applySnapshot(servers, fetched)
-	if u.services == nil || u.services.credentialServerID == "" {
+	if u.SelectedCredentials == nil || u.SelectedCredentials.CredentialServerID == "" {
 		return
 	}
-	if cred, ok := fetched[u.services.credentialServerID]; ok {
+	if cred, ok := fetched[u.SelectedCredentials.CredentialServerID]; ok {
 		for _, s := range servers {
-			if s.ID == u.services.credentialServerID && !s.Demo && serverRefsSignature(s) != "" {
-				u.services.credentialState = cred
+			if s.ID == u.SelectedCredentials.CredentialServerID && !s.Demo && serverRefsSignature(s) != "" {
+				u.SelectedCredentials.CredentialState = cred
 				break
 			}
 		}
 	}
 }
 
-func (u *DesktopUI) cachedServerCredentials(s apitypes.Server) *apitypes.ServerCredentials {
+func (u *Core) CachedServerCredentials(s apitypes.Server) *apitypes.ServerCredentials {
 	sig := serverRefsSignature(s)
 	if s.Demo || sig == "" {
 		return nil
@@ -733,9 +735,9 @@ func (u *DesktopUI) cachedServerCredentials(s apitypes.Server) *apitypes.ServerC
 	if cred, ok := u.credCache.get(s.ID, sig); ok {
 		return &cred
 	}
-	if u.services != nil && u.services.credentialServerID == s.ID &&
-		(len(u.services.credentialState.Credentials) > 0 || u.services.credentialState.OAuth != nil || u.services.credentialState.OAuthUpgrade != nil) {
-		copyCred := u.services.credentialState
+	if u.SelectedCredentials != nil && u.SelectedCredentials.CredentialServerID == s.ID &&
+		(len(u.SelectedCredentials.CredentialState.Credentials) > 0 || u.SelectedCredentials.CredentialState.OAuth != nil || u.SelectedCredentials.CredentialState.OAuthUpgrade != nil) {
+		copyCred := u.SelectedCredentials.CredentialState
 		return &copyCred
 	}
 	return nil
@@ -743,7 +745,7 @@ func (u *DesktopUI) cachedServerCredentials(s apitypes.Server) *apitypes.ServerC
 
 // ensureServerCredentialsLoaded lazily fetches credential metadata when u.State was hydrated
 // without going through Refresh/RefreshSync (or after server config edits).
-func (u *DesktopUI) ensureServerCredentialsLoaded(s apitypes.Server) {
+func (u *Core) ensureServerCredentialsLoaded(s apitypes.Server) {
 	sig := serverRefsSignature(s)
 	if u.Client == nil || s.Demo || sig == "" {
 		return
@@ -757,7 +759,7 @@ func (u *DesktopUI) ensureServerCredentialsLoaded(s apitypes.Server) {
 		defer cancel()
 		cred, err := u.Client.ServerCredentials(ctx, serverID)
 		if err != nil {
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				u.credCache.finishFetch(serverID, sig, nil)
 			})
 			if apiclient.IsUnauthorized(err) {
@@ -765,17 +767,17 @@ func (u *DesktopUI) ensureServerCredentialsLoaded(s apitypes.Server) {
 			}
 			return nil
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			u.credCache.finishFetch(serverID, sig, &cred)
-			if u.services != nil && u.services.credentialServerID == serverID {
-				u.services.credentialState = cred
+			if u.SelectedCredentials != nil && u.SelectedCredentials.CredentialServerID == serverID {
+				u.SelectedCredentials.CredentialState = cred
 			}
 		})
 		return nil
 	})
 }
 
-func (u *DesktopUI) readinessForServer(s apitypes.Server, srvTools []apitypes.Tool) serviceReadiness {
+func (u *Core) ReadinessForServer(s apitypes.Server, srvTools []apitypes.Tool) ServiceReadiness {
 	var check apitypes.ConnectionCheck
 	hasCheck := false
 	var events []apitypes.Event
@@ -784,14 +786,14 @@ func (u *DesktopUI) readinessForServer(s apitypes.Server, srvTools []apitypes.To
 		events = u.State.Events
 	}
 	u.ensureServerCredentialsLoaded(s)
-	return evaluateServiceReadiness(s, srvTools, check, hasCheck, u.cachedServerCredentials(s), events)
+	return EvaluateServiceReadiness(s, srvTools, check, hasCheck, u.CachedServerCredentials(s), events)
 }
 
-func renderReadinessActionBanner(c *ui.Context, keyPrefix string, r serviceReadiness, busy bool, onAction func(), onSwitchOAuth func(apitypes.OAuthUpgradeInfo)) {
+func RenderReadinessActionBanner(c *ui.Context, keyPrefix string, r ServiceReadiness, busy bool, onAction func(), onSwitchOAuth func(apitypes.OAuthUpgradeInfo)) {
 	if r.AlertTitle == "" && r.AlertDetail == "" {
 		return
 	}
-	tc := colorsForTone(r.AlertTone)
+	tc := theme.ColorsForTone(r.AlertTone)
 	ui.Row(c).
 		FillWidth().
 		Padding(12, 16).
@@ -812,7 +814,7 @@ func renderReadinessActionBanner(c *ui.Context, keyPrefix string, r serviceReadi
 			})
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
 				if r.OAuthUpgrade != nil && onSwitchOAuth != nil {
-					if SailPrimaryButton(c.Key(keyPrefix+"-oauth-switch"), i18n.T("readiness.action.switch_oauth")).
+					if theme.SailPrimaryButton(c.Key(keyPrefix+"-oauth-switch"), i18n.T("readiness.action.switch_oauth")).
 						Padding(5, 11).
 						FontSize(12).
 						Disabled(busy).
@@ -821,9 +823,9 @@ func renderReadinessActionBanner(c *ui.Context, keyPrefix string, r serviceReadi
 						onSwitchOAuth(*r.OAuthUpgrade)
 					}
 				}
-				if r.AlertAction != readinessActionNone && r.AlertActionLabel != "" && onAction != nil {
-					if r.AlertTone == ToneDanger && r.OAuthUpgrade == nil {
-						if SailPrimaryButton(c.Key(keyPrefix+"-act"), r.AlertActionLabel).
+				if r.AlertAction != ReadinessActionNone && r.AlertActionLabel != "" && onAction != nil {
+					if r.AlertTone == theme.ToneDanger && r.OAuthUpgrade == nil {
+						if theme.SailPrimaryButton(c.Key(keyPrefix+"-act"), r.AlertActionLabel).
 							Padding(5, 11).
 							FontSize(12).
 							Disabled(busy).
@@ -832,7 +834,7 @@ func renderReadinessActionBanner(c *ui.Context, keyPrefix string, r serviceReadi
 							onAction()
 						}
 					} else {
-						if SailSmallButton(c.Key(keyPrefix+"-act"), r.AlertActionLabel).
+						if theme.SailSmallButton(c.Key(keyPrefix+"-act"), r.AlertActionLabel).
 							Disabled(busy).
 							Shrink(0).
 							Clicked() {
@@ -846,66 +848,66 @@ func renderReadinessActionBanner(c *ui.Context, keyPrefix string, r serviceReadi
 
 // serviceTriageBucket groups the readiness kinds into the four buckets the
 // services list sorts and filters by, ordered by how urgently they need action.
-type serviceTriageBucket uint8
+type ServiceTriageBucket uint8
 
 const (
-	triageAttention serviceTriageBucket = iota
-	triagePending
-	triageReady
-	triageDisabled
-	triageBucketCount
+	TriageAttention ServiceTriageBucket = iota
+	TriagePending
+	TriageReady
+	TriageDisabled
+	TriageBucketCount
 )
 
 // triageBucketLabelKeys lists the label keys per triage bucket in bucket order.
-var triageBucketLabelKeys = [triageBucketCount]string{
+var triageBucketLabelKeys = [TriageBucketCount]string{
 	"readiness.bucket.attention",
 	"readiness.unverified.badge",
 	"readiness.ready.status",
 	"common.disabled",
 }
 
-func (b serviceTriageBucket) Label() string { return i18n.T(triageBucketLabelKeys[b]) }
+func (b ServiceTriageBucket) Label() string { return i18n.T(triageBucketLabelKeys[b]) }
 
-func (r serviceReadiness) TriageBucket() serviceTriageBucket {
+func (r ServiceReadiness) TriageBucket() ServiceTriageBucket {
 	switch {
-	case r.Kind == readinessDisabled || r.Kind == readinessDemo:
-		return triageDisabled
+	case r.Kind == ReadinessDisabled || r.Kind == readinessDemo:
+		return TriageDisabled
 	case r.HasError():
-		return triageAttention
+		return TriageAttention
 	case r.NeedsAttention():
-		return triagePending
+		return TriagePending
 	default:
-		return triageReady
+		return TriageReady
 	}
 }
 
 // RowAction is the single in-row fix offered by the services list, or
 // readinessActionNone when the service needs nothing.
-func (r serviceReadiness) RowAction() (readinessActionKind, string) {
+func (r ServiceReadiness) RowAction() (ReadinessActionKind, string) {
 	switch r.Kind {
-	case readinessMissingCreds:
-		return readinessActionFillCreds, i18n.T("readiness.row_action.fill_creds")
-	case readinessOAuthRequired:
-		return readinessActionOAuthSignIn, i18n.T("readiness.row_action.oauth_sign_in")
-	case readinessConnError, readinessInvokeError:
-		return readinessActionProbe, i18n.T("readiness.row_action.retest")
-	case readinessUnverified:
-		return readinessActionProbe, i18n.T("common.test_connection")
-	case readinessNoOpenTools:
-		if r.AlertAction == readinessActionEnableReadOnly {
-			return readinessActionEnableReadOnly, i18n.T("readiness.row_action.enable_read_only")
+	case ReadinessMissingCreds:
+		return ReadinessActionFillCreds, i18n.T("readiness.row_action.fill_creds")
+	case ReadinessOAuthRequired:
+		return ReadinessActionOAuthSignIn, i18n.T("readiness.row_action.oauth_sign_in")
+	case ReadinessConnError, ReadinessInvokeError:
+		return ReadinessActionProbe, i18n.T("readiness.row_action.retest")
+	case ReadinessUnverified:
+		return ReadinessActionProbe, i18n.T("common.test_connection")
+	case ReadinessNoOpenTools:
+		if r.AlertAction == ReadinessActionEnableReadOnly {
+			return ReadinessActionEnableReadOnly, i18n.T("readiness.row_action.enable_read_only")
 		}
 	}
-	return readinessActionNone, ""
+	return ReadinessActionNone, ""
 }
 
 // Probeable reports whether a bulk "test all" should include this service.
-func (r serviceReadiness) Probeable() bool {
-	return r.Kind == readinessUnverified || r.Kind == readinessConnError || r.Kind == readinessInvokeError
+func (r ServiceReadiness) Probeable() bool {
+	return r.Kind == ReadinessUnverified || r.Kind == ReadinessConnError || r.Kind == ReadinessInvokeError
 }
 
 // servicesNeedingAttention counts real services in the 需处理 bucket.
-func (u *DesktopUI) servicesNeedingAttention() int {
+func (u *Core) ServicesNeedingAttention() int {
 	if u.State == nil {
 		return 0
 	}
@@ -918,7 +920,7 @@ func (u *DesktopUI) servicesNeedingAttention() int {
 		if s.Demo {
 			continue
 		}
-		if u.readinessForServer(s, toolsByServer[s.ID]).TriageBucket() == triageAttention {
+		if u.ReadinessForServer(s, toolsByServer[s.ID]).TriageBucket() == TriageAttention {
 			n++
 		}
 	}

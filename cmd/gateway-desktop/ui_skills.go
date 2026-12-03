@@ -7,15 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// Skill admission allowlist, embedded at the bottom of the Services page.
-// This is a declarative guardrail (skill_trust = declared): it is only checked
-// when a call explicitly declares a skill_id. It is not a skill marketplace.
 
 type skillDraft struct {
 	id       string
@@ -158,10 +156,10 @@ func (u *DesktopUI) renderSkillAllowlistSection(c *ui.Context, st *servicesPageS
 		}
 	}
 
-	SailFlushCard(c.Key("skills-card"), func() {
-		SailListCardHeader(c, i18n.T("skills.title"), i18n.T("skills.note"), func() {
+	theme.SailFlushCard(c.Key("skills-card"), func() {
+		theme.SailListCardHeader(c, i18n.T("skills.title"), i18n.T("skills.note"), func() {
 			if !ks.adding {
-				if SailSmallButton(c.Key("skills-add-btn"), i18n.T("skills.add")).Disabled(u.Client == nil).Clicked() {
+				if theme.SailSmallButton(c.Key("skills-add-btn"), i18n.T("skills.add")).Disabled(u.Client == nil).Clicked() {
 					ks.adding = true
 					ks.formErr = ""
 					ks.draft = newSkillDraft()
@@ -175,7 +173,7 @@ func (u *DesktopUI) renderSkillAllowlistSection(c *ui.Context, st *servicesPageS
 
 		if len(skills) == 0 && !ks.adding {
 			ui.Row(c).FillWidth().Padding(16, 20).Children(func() {
-				ui.Text(c, i18n.T("skills.empty")).FontSize(12.5).TextColor(SailInkMuted)
+				ui.Text(c, i18n.T("skills.empty")).FontSize(12.5).TextColor(theme.SailInkMuted)
 			})
 			return
 		}
@@ -186,27 +184,27 @@ func (u *DesktopUI) renderSkillAllowlistSection(c *ui.Context, st *servicesPageS
 }
 
 func (u *DesktopUI) renderSkillForm(c *ui.Context, ks *skillsAdmissionState) {
-	ui.Column(c.Key("skills-form")).FillWidth().Padding(14, 20).Gap(12).Background(SailBgSubtle).
-		BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Children(func() {
+	ui.Column(c.Key("skills-form")).FillWidth().Padding(14, 20).Gap(12).Background(theme.SailBgSubtle).
+		BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			SailTextInput(c.Key("skills-form-id"), &ks.draft.id).
+			theme.SailTextInput(c.Key("skills-form-id"), &ks.draft.id).
 				Font("monospace").
 				Placeholder("skill_id").
 				Label("skill_id").
 				Width(170)
-			SailTextInput(c.Key("skills-form-name"), &ks.draft.name).
+			theme.SailTextInput(c.Key("skills-form-name"), &ks.draft.name).
 				Placeholder(i18n.T("skills.name-placeholder")).
 				Label(i18n.T("skills.name")).
 				Width(170)
-			policyFormField(c, i18n.T("ops.repo-label"), func() {
-				SailTextInput(c.Key("skills-form-repos"), &ks.draft.repos).
+			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
+				theme.SailTextInput(c.Key("skills-form-repos"), &ks.draft.repos).
 					Font("monospace").
 					Placeholder(i18n.T("skills.allowlist-placeholder")).
 					Label(i18n.T("ops.repo-label")).
 					Width(150)
 			})
-			policyFormField(c, i18n.T("ops.services"), func() {
-				SailTextInput(c.Key("skills-form-services"), &ks.draft.services).
+			theme.PolicyFormField(c, i18n.T("ops.services"), func() {
+				theme.SailTextInput(c.Key("skills-form-services"), &ks.draft.services).
 					Font("monospace").
 					Placeholder(i18n.T("skills.allowlist-placeholder")).
 					Label(i18n.T("ops.services")).
@@ -214,12 +212,12 @@ func (u *DesktopUI) renderSkillForm(c *ui.Context, ks *skillsAdmissionState) {
 			})
 		})
 		if ks.formErr != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("skills.save-failed"), ks.formErr)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("skills.save-failed"), ks.formErr)
 		}
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("skills.allowlist-hint")).FontSize(11.5).TextColor(SailInkFaint).SingleLine().MinWidth(0)
+			ui.Text(c, i18n.T("skills.allowlist-hint")).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine().MinWidth(0)
 			ui.Row(c).Gap(8).Shrink(0).Children(func() {
-				if SailSmallButton(c.Key("skills-form-cancel"), i18n.T("common.cancel")).Disabled(ks.saving).Clicked() {
+				if theme.SailSmallButton(c.Key("skills-form-cancel"), i18n.T("common.cancel")).Disabled(ks.saving).Clicked() {
 					ks.adding = false
 					ks.formErr = ""
 				}
@@ -227,7 +225,7 @@ func (u *DesktopUI) renderSkillForm(c *ui.Context, ks *skillsAdmissionState) {
 				if ks.saving {
 					lbl = i18n.T("ops.saving")
 				}
-				if SailSmallPrimaryButton(c.Key("skills-form-save"), lbl).Disabled(ks.saving || u.Client == nil).Clicked() {
+				if theme.SailSmallPrimaryButton(c.Key("skills-form-save"), lbl).Disabled(ks.saving || u.Client == nil).Clicked() {
 					skill, err := buildSkillFromDraft(ks.draft)
 					if err != nil {
 						ks.formErr = err.Error()
@@ -243,19 +241,19 @@ func (u *DesktopUI) renderSkillForm(c *ui.Context, ks *skillsAdmissionState) {
 func (u *DesktopUI) renderSkillRow(c *ui.Context, ks *skillsAdmissionState, s apitypes.Skill, isLast bool) {
 	row := ui.Row(c.Key("skill-row-"+s.ID)).FillWidth().Padding(12, 20).Gap(14).AlignItems(ui.Center)
 	if !isLast {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	busy := ks.busy[s.ID]
-	idInk, scopeInk := SailInkStrong, SailInkMuted
+	idInk, scopeInk := theme.SailInkStrong, theme.SailInkMuted
 	if !s.Enabled {
-		idInk, scopeInk = SailInkFaint, SailInkFaint
+		idInk, scopeInk = theme.SailInkFaint, theme.SailInkFaint
 	}
 	row.Children(func() {
 		// Anchor 1: ID / Name.
 		ui.Row(c).Width(240).Shrink(0).Gap(8).AlignItems(ui.Baseline).Children(func() {
 			ui.Text(c, s.ID).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(idInk).SingleLine().Selectable()
 			if s.Name != "" && s.Name != s.ID {
-				ui.Text(c, s.Name).FontSize(12).TextColor(SailInkMuted).SingleLine().MinWidth(0)
+				ui.Text(c, s.Name).FontSize(12).TextColor(theme.SailInkMuted).SingleLine().MinWidth(0)
 			}
 		})
 		// Anchor 2: admitted repositories · services.
@@ -271,7 +269,7 @@ func (u *DesktopUI) renderSkillRow(c *ui.Context, ks *skillsAdmissionState, s ap
 			next.Enabled = enabled
 			u.saveSkillAsync(ks, next)
 		}
-		if SailSmallButton(c.Key("skill-del-"+s.ID), i18n.T("skills.delete")).
+		if theme.SailSmallButton(c.Key("skill-del-"+s.ID), i18n.T("skills.delete")).
 			Label(i18n.T("skills.delete-label", s.ID)).
 			Disabled(busy || u.Client == nil).
 			Clicked() {
@@ -291,14 +289,14 @@ func (u *DesktopUI) createSkillAsync(ks *skillsAdmissionState, skill apitypes.Sk
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if _, err := u.Client.SaveSkill(ctx, skill); err != nil {
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				ks.saving = false
-				ks.formErr = formatAPIError(err)
+				ks.formErr = telemetry.FormatAPIError(err)
 			})
 			return nil
 		}
 		_ = u.RefreshSync()
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			ks.saving = false
 			ks.adding = false
 		})
@@ -319,7 +317,7 @@ func (u *DesktopUI) saveSkillAsync(ks *skillsAdmissionState, skill apitypes.Skil
 		if err == nil {
 			_ = u.RefreshSync()
 		}
-		u.updateUI(func() { delete(ks.busy, skill.ID) })
+		u.UpdateUI(func() { delete(ks.busy, skill.ID) })
 		return err
 	})
 }
@@ -336,7 +334,7 @@ func (u *DesktopUI) deleteSkillAsync(ks *skillsAdmissionState, id string) {
 		if err == nil {
 			_ = u.RefreshSync()
 		}
-		u.updateUI(func() { delete(ks.busy, id) })
+		u.UpdateUI(func() { delete(ks.busy, id) })
 		if err == nil {
 			u.Notify(i18n.T("skills.deleted", id))
 		}

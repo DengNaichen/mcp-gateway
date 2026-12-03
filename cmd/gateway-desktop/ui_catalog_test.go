@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestBuildCatalogViewModelTableDriven(t *testing.T) {
@@ -156,22 +157,22 @@ func TestToolMatchesApproveRule(t *testing.T) {
 		{ID: "a", Effect: "approve", Enabled: true, RepoKey: "repo-1", ServiceID: "gh", Access: "rw"},
 		{ID: "b", Effect: "deny", Enabled: true, RepoKey: "*", ServiceID: "*", Access: "*"},
 	}
-	if !toolMatchesApproveRule(merge, rules) || toolMatchesApproveRule(view, rules) {
+	if !appstate.ToolMatchesApproveRule(merge, rules) || appstate.ToolMatchesApproveRule(view, rules) {
 		t.Fatal("rw approve rule must match writes only")
 	}
-	if toolMatchesApproveRule(merge, []apitypes.PolicyRule{{Effect: "approve", Enabled: false, ServiceID: "gh", Access: "*"}}) {
+	if appstate.ToolMatchesApproveRule(merge, []apitypes.PolicyRule{{Effect: "approve", Enabled: false, ServiceID: "gh", Access: "*"}}) {
 		t.Fatal("disabled rules must be ignored")
 	}
-	if !toolMatchesApproveRule(view, []apitypes.PolicyRule{{Effect: "approve", Enabled: true, ServiceID: "*", ToolIDs: []string{"gh.pr.view"}, Access: "*"}}) {
+	if !appstate.ToolMatchesApproveRule(view, []apitypes.PolicyRule{{Effect: "approve", Enabled: true, ServiceID: "*", ToolIDs: []string{"gh.pr.view"}, Access: "*"}}) {
 		t.Fatal("wildcard service + explicit tool must match")
 	}
-	if toolMatchesApproveRule(view, []apitypes.PolicyRule{{Effect: "approve", Enabled: true, ServiceID: "github", Access: "*"}}) {
+	if appstate.ToolMatchesApproveRule(view, []apitypes.PolicyRule{{Effect: "approve", Enabled: true, ServiceID: "github", Access: "*"}}) {
 		t.Fatal("other services must not match")
 	}
 }
 
 func TestCatalogRendersControlledCLIToolsIsomorphically(t *testing.T) {
-	app := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 	boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp"}
 	boot.Registry.Servers = []apitypes.Server{ghTestServer()}
 	boot.Registry.Tools = ghTestTools()
@@ -183,7 +184,7 @@ func TestCatalogRendersControlledCLIToolsIsomorphically(t *testing.T) {
 	st.detailTab = 1
 	render := func() *ui.Tester {
 		return ui.NewTester(func(c *ui.Context) {
-			defer app.enterHeadlessFrame()()
+			defer app.EnterHeadlessFrame()()
 			app.renderCatalog(c)
 		}, 1500, 1400)
 	}

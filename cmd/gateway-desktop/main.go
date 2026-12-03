@@ -11,15 +11,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
 	"gatewaylab/internal/sailpalette"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/plugins/updater/native"
+	"github.com/egoist/mygo/ui"
 )
 
 //go:embed assets/tray.png
@@ -165,7 +166,7 @@ func (d *desktopApp) updateTrayReady(rt *gatewayRuntime) {
 	}
 
 	statusLabel := fmt.Sprintf(i18n.T("app.tray.status.running"), rt.ListenAddr)
-	if rt.Mode == modeAttached {
+	if rt.Mode == appstate.ModeAttached {
 		statusLabel = fmt.Sprintf(i18n.T("app.tray.status.reused"), rt.ListenAddr)
 	}
 
@@ -200,8 +201,8 @@ func (d *desktopApp) showMainWindow() {
 		win := d.win
 		uiApp := d.ui
 		if rt != nil && uiApp == nil {
-			uiApp = NewDesktopUI(rt)
-			uiApp.clientsState().loginPath = d.loginPath
+			uiApp = NewDesktopUI(&rt.Connection)
+			uiApp.ClientsState().LoginPath = d.loginPath
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {
 					d.refreshLocalizedMenus()

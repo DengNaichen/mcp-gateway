@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -29,11 +31,12 @@ var (
 )
 
 type matrixRepoDrag struct{ ID string }
+
 type matrixServiceDrag struct{ ID string }
 
 // Matrix cells resolve the effective repository rule (explicit repo rule or global default).
 func repoMatrixGrants(scopes apitypes.ScopeOverview, repoKey string) []apitypes.ServiceGrant {
-	grants, _, _ := resolveEffectiveScopeRule(scopes, repoKey)
+	grants, _, _ := appstate.ResolveEffectiveScopeRule(scopes, repoKey)
 	return grants
 }
 
@@ -145,19 +148,19 @@ func (u *DesktopUI) renderRepoMatrixToolbar(c *ui.Context, st *reposPageState, s
 		Gap(6).
 		Radius(6).
 		AlignItems(ui.Center).
-		Background(SailBgControl).
-		Border(1, SailBorder).
+		Background(theme.SailBgControl).
+		Border(1, theme.SailBorder).
 		Cursor(ui.CursorPointer).
 		Label(label)
 	if st.columnsPopoverOpen {
-		btn.Background(SailAccentSoft).Border(1, SailAccentBorder)
+		btn.Background(theme.SailAccentSoft).Border(1, theme.SailAccentBorder)
 	} else if btn.Hovered() {
-		btn.Background(SailBgHover).Border(1, SailBorderStrong)
+		btn.Background(theme.SailBgHover).Border(1, theme.SailBorderStrong)
 	}
 	btn.Children(func() {
-		ink := SailInkBody
+		ink := theme.SailInkBody
 		if st.columnsPopoverOpen {
-			ink = SailAccent
+			ink = theme.SailAccent
 		}
 		ui.Icon(c, iconMatrixColumns).Size(13, 13).TextColor(ink).Shrink(0)
 		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(ink).FontFeatures("tnum").SingleLine()
@@ -184,11 +187,11 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 	market := u.marketState()
 
 	ui.Popover(c, anchor, &st.columnsPopoverOpen, func() {
-		applyShadow(ui.Column(c).
+		theme.ApplyShadow(ui.Column(c).
 			Width(304).
 			Radius(10).
-			Background(SailBgSurface).
-			Border(1, SailBorder), SailFloatingShadow).
+			Background(theme.SailBgSurface).
+			Border(1, theme.SailBorder), theme.SailFloatingShadow).
 			Clip().
 			Children(func() {
 				// Popover header with quick actions.
@@ -196,23 +199,23 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 					FillWidth().
 					Padding(9, 12).
 					Gap(8).
-					Background(SailBgSubtle).
+					Background(theme.SailBgSubtle).
 					BorderWidth(0, 0, 1, 0).
-					BorderColor(SailDivider).
+					BorderColor(theme.SailDivider).
 					AlignItems(ui.Center).
 					Justify(ui.SpaceBetween).
 					Children(func() {
 						ui.Text(c, i18n.T("ops.matrix-customize-columns")).
-							FontSize(12).FontWeight(600).TextColor(SailInkStrong).SingleLine()
+							FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
 							onlyUsedBtn := ui.ButtonBase(c.Key("only-used")).
 								Padding(2, 4).Radius(4).Cursor(ui.CursorPointer).
 								Disabled(st.matrixBusy || u.Client == nil)
 							if onlyUsedBtn.Hovered() {
-								onlyUsedBtn.Background(SailBgHover)
+								onlyUsedBtn.Background(theme.SailBgHover)
 							}
 							onlyUsedBtn.Children(func() {
-								ui.Text(c, i18n.T("ops.matrix-only-used")).FontSize(11.5).FontWeight(500).TextColor(SailAccent).SingleLine()
+								ui.Text(c, i18n.T("ops.matrix-only-used")).FontSize(11.5).FontWeight(500).TextColor(theme.SailAccent).SingleLine()
 							})
 							if onlyUsedBtn.Clicked() {
 								var nextHidden []string
@@ -228,10 +231,10 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 								Padding(2, 4).Radius(4).Cursor(ui.CursorPointer).
 								Disabled(st.matrixBusy || u.Client == nil)
 							if showAllBtn.Hovered() {
-								showAllBtn.Background(SailBgHover)
+								showAllBtn.Background(theme.SailBgHover)
 							}
 							showAllBtn.Children(func() {
-								ui.Text(c, i18n.T("ops.matrix-show-all")).FontSize(11.5).FontWeight(500).TextColor(SailAccent).SingleLine()
+								ui.Text(c, i18n.T("ops.matrix-show-all")).FontSize(11.5).FontWeight(500).TextColor(theme.SailAccent).SingleLine()
 							})
 							if showAllBtn.Clicked() {
 								u.updateMatrixLayout(st, state, nil, currentServerIDs(allOrdered), []string{}, true)
@@ -255,9 +258,9 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 								row.Drag(matrixServiceDrag{ID: srv.ID})
 							}
 							if drag, over := ui.DragOver[matrixServiceDrag](row); over && drag.ID != srv.ID {
-								row.BorderWidth(2, 0, 0, 0).BorderColor(SailAccent)
+								row.BorderWidth(2, 0, 0, 0).BorderColor(theme.SailAccent)
 							} else if row.Hovered() {
-								row.Background(SailBgHover)
+								row.Background(theme.SailBgHover)
 							}
 							if drop, ok := ui.Drop[matrixServiceDrag](row); ok {
 								if nextOrder, changed := reorderIDs(currentServerIDs(allOrdered), drop.ID, srv.ID); changed {
@@ -265,7 +268,7 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 								}
 							}
 							row.Children(func() {
-								ui.Icon(c, iconMatrixDragGrip).Size(11, 11).TextColor(SailInkFaint).Shrink(0)
+								ui.Icon(c, iconMatrixDragGrip).Size(11, 11).TextColor(theme.SailInkFaint).Shrink(0)
 								chk := ui.Checkbox(c.Key("chk-"+srv.ID), &shown, "").
 									Label(srv.Name).
 									Disabled(st.matrixBusy || u.Client == nil)
@@ -279,12 +282,12 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 								}
 								u.renderRepoMatrixServiceIcon(c, market, srv)
 								ui.Text(c, srv.Name).Grow(1).MinWidth(0).SingleLine().Tooltip(srv.Name).
-									FontSize(12).FontWeight(500).TextColor(SailInkStrong)
+									FontSize(12).FontWeight(500).TextColor(theme.SailInkStrong)
 								usageText := i18n.T("ops.matrix-usage-unused")
 								if count := usage[srv.ID]; count > 0 {
 									usageText = i18n.T("ops.matrix-usage-repos", count)
 								}
-								ui.Text(c, usageText).FontSize(11).FontFeatures("tnum").TextColor(SailInkFaint).Shrink(0).SingleLine()
+								ui.Text(c, usageText).FontSize(11).FontFeatures("tnum").TextColor(theme.SailInkFaint).Shrink(0).SingleLine()
 
 								upBtn := matrixTinyIconButton(c.Key("up-"+srv.ID), "↑", i18n.T("ops.matrix-move-service-up", srv.Name), idx == 0 || st.matrixBusy || u.Client == nil)
 								if upBtn.Clicked() {
@@ -316,12 +319,12 @@ func matrixTinyIconButton(c *ui.Context, glyph, label string, disabled bool) ui.
 	if !disabled {
 		btn.Cursor(ui.CursorPointer)
 		if btn.Hovered() {
-			btn.Background(SailBgMuted)
+			btn.Background(theme.SailBgMuted)
 		}
 	}
-	ink := SailInkMuted
+	ink := theme.SailInkMuted
 	if disabled {
-		ink = SailInkFaint
+		ink = theme.SailInkFaint
 	}
 	btn.Children(func() {
 		ui.Text(c, glyph).FontSize(11).TextColor(ink).SingleLine()
@@ -339,21 +342,21 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 	}
 	for i, obs := range state.Scopes.Observed {
 		ui.Row(c.Key(fmt.Sprintf("observed-%d", i))).FillWidth().Padding(10, 16).Gap(12).
-			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Children(func() {
-			ui.Text(c, i18n.T("ops.recent-request-unbound")).FontSize(12).TextColor(SailInkMuted).Shrink(0)
-			ui.Text(c, obs.Name).FontSize(13).TextColor(SailInkStrong).Grow(1).MinWidth(0).SingleLine().Tooltip(obs.Root)
-			if SailSmallButton(c, i18n.T("ops.bind-and-add")).Disabled(st.repoBusy).Clicked() {
+			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
+			ui.Text(c, i18n.T("ops.recent-request-unbound")).FontSize(12).TextColor(theme.SailInkMuted).Shrink(0)
+			ui.Text(c, obs.Name).FontSize(13).TextColor(theme.SailInkStrong).Grow(1).MinWidth(0).SingleLine().Tooltip(obs.Root)
+			if theme.SailSmallButton(c, i18n.T("ops.bind-and-add")).Disabled(st.repoBusy).Clicked() {
 				u.bindObservedRepo(st, obs)
 			}
 		})
 	}
 	if len(allServers) == 0 {
-		ui.Text(c, i18n.T("ops.no-mcp-services")).FontSize(13).TextColor(SailInkMuted)
+		ui.Text(c, i18n.T("ops.no-mcp-services")).FontSize(13).TextColor(theme.SailInkMuted)
 	}
 
 	// Keep header and cells in one horizontal scroller so every column stays aligned,
 	// with sticky left repo column and sticky right action column.
-	SailFlushCard(c, func() {
+	theme.SailFlushCard(c, func() {
 		scroll := ui.ScrollHorizontal(c.Key("scroll")).FillWidth()
 		viewportWidth := scroll.Bounds().W
 		if viewportWidth == 0 {
@@ -377,21 +380,21 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 		scroll.Children(func() {
 			ui.Column(c).Width(width).Shrink(0).Children(func() {
 				// Header row.
-				ui.Row(c).FillWidth().Height(repoMatrixHeaderHeight).AlignItems(ui.Center).Background(SailBgSubtle).
-					BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Children(func() {
+				ui.Row(c).FillWidth().Height(repoMatrixHeaderHeight).AlignItems(ui.Center).Background(theme.SailBgSubtle).
+					BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
 					repoHdr := ui.Row(c).
 						Width(repoMatrixRepoWidth).
 						FillHeight().
 						Shrink(0).
 						Padding(0, 10, 0, 28).
 						AlignItems(ui.Center).
-						Background(SailBgSubtle).
+						Background(theme.SailBgSubtle).
 						Sticky().Left(0)
 					if hasOverflow {
-						repoHdr.BorderWidth(0, 1, 0, 0).BorderColor(SailDivider)
+						repoHdr.BorderWidth(0, 1, 0, 0).BorderColor(theme.SailDivider)
 					}
 					repoHdr.Children(func() {
-						ui.Text(c, i18n.T("ops.repo-label")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
+						ui.Text(c, i18n.T("ops.repo-label")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
 					})
 
 					for colIdx, srvItem := range servers {
@@ -408,9 +411,9 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 							hdr.Drag(matrixServiceDrag{ID: s.ID})
 						}
 						if drag, over := ui.DragOver[matrixServiceDrag](hdr); over && drag.ID != s.ID {
-							hdr.BorderWidth(0, 0, 0, 2).BorderColor(SailAccent)
+							hdr.BorderWidth(0, 0, 0, 2).BorderColor(theme.SailAccent)
 						} else if hdr.Hovered() {
-							hdr.Background(SailBgHover)
+							hdr.Background(theme.SailBgHover)
 						}
 						if drop, ok := ui.Drop[matrixServiceDrag](hdr); ok {
 							if nextOrder, changed := reorderIDs(currentServerIDs(allServers), drop.ID, s.ID); changed {
@@ -440,7 +443,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 						hdr.Children(func() {
 							u.renderRepoMatrixServiceIcon(c, market, s)
 							ui.Text(c, s.Name).Shrink(1).MinWidth(0).SingleLine().Tooltip(s.Name).
-								FontSize(12).FontWeight(600).TextColor(SailInkStrong)
+								FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong)
 							if hovered && u.Client != nil {
 								hideBtn := ui.ButtonBase(c.Key("hide-"+s.ID)).
 									Absolute().Top(2).Right(2).
@@ -452,10 +455,10 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 									Label(i18n.T("ops.matrix-hide-col", s.Name)).
 									Tooltip(i18n.T("ops.matrix-hide-col", s.Name))
 								if hideBtn.Hovered() {
-									hideBtn.Background(SailBgMuted)
+									hideBtn.Background(theme.SailBgMuted)
 								}
 								hideBtn.Children(func() {
-									ui.Text(c, "×").FontSize(12).TextColor(SailInkMuted).SingleLine()
+									ui.Text(c, "×").FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 								})
 								if hideBtn.Clicked() {
 									u.hideMatrixService(st, state, allServers, s.ID)
@@ -470,15 +473,15 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 								Size(24, 24).
 								Radius(6).
 								Center().
-								Border(1, SailBorderStrong).
+								Border(1, theme.SailBorderStrong).
 								Cursor(ui.CursorPointer).
 								Label(i18n.T("ops.matrix-add-col")).
 								Tooltip(i18n.T("ops.matrix-add-col"))
 							if addColBtn.Hovered() {
-								addColBtn.Background(SailAccentSoft).Border(1, SailAccent)
+								addColBtn.Background(theme.SailAccentSoft).Border(1, theme.SailAccent)
 							}
 							addColBtn.Children(func() {
-								ui.Text(c, "+").FontSize(13).FontWeight(500).TextColor(SailInkMuted).SingleLine()
+								ui.Text(c, "+").FontSize(13).FontWeight(500).TextColor(theme.SailInkMuted).SingleLine()
 							})
 							if addColBtn.Clicked() {
 								st.columnsPopoverOpen = !st.columnsPopoverOpen
@@ -495,22 +498,22 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 						Gap(4).
 						AlignItems(ui.Center).
 						Justify(ui.End).
-						Background(SailBgSubtle).
+						Background(theme.SailBgSubtle).
 						Sticky().Right(0)
 					if hasOverflow {
-						actHdr.BorderWidth(0, 0, 0, 1).BorderColor(SailDivider)
+						actHdr.BorderWidth(0, 0, 0, 1).BorderColor(theme.SailDivider)
 					}
 					actHdr.Children(func() {
 						ui.Row(c).Width(repoMatrixDetailsWidth).Center().Shrink(0).Children(func() {
-							ui.Text(c, i18n.T("ops.matrix-actions")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
+							ui.Text(c, i18n.T("ops.matrix-actions")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
 						})
 						ui.Box(c).Size(repoMatrixActionSlotWidth, repoMatrixActionSlotWidth).Shrink(0)
 					})
 				})
 
 				if len(allServers) > 0 && len(servers) == 0 {
-					ui.Row(c).FillWidth().Padding(16, 16).Background(SailBgSurface).Children(func() {
-						ui.Text(c, i18n.T("ops.matrix-all-hidden")).FontSize(12.5).TextColor(SailInkMuted)
+					ui.Row(c).FillWidth().Padding(16, 16).Background(theme.SailBgSurface).Children(func() {
+						ui.Text(c, i18n.T("ops.matrix-all-hidden")).FontSize(12.5).TextColor(theme.SailInkMuted)
 					})
 				}
 
@@ -538,18 +541,18 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 						}
 					}
 
-					rowBg := SailBgSurface
+					rowBg := theme.SailBgSurface
 					if row.Hovered() {
-						rowBg = SailBgHover
+						rowBg = theme.SailBgHover
 					}
 					row.Background(rowBg)
 					switch {
 					case dropHighlight && rowIndex < totalRows-1:
-						row.BorderWidth(2, 0, 1, 0).BorderColor(SailAccent)
+						row.BorderWidth(2, 0, 1, 0).BorderColor(theme.SailAccent)
 					case dropHighlight:
-						row.BorderWidth(2, 0, 0, 0).BorderColor(SailAccent)
+						row.BorderWidth(2, 0, 0, 0).BorderColor(theme.SailAccent)
 					case rowIndex < totalRows-1:
-						row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+						row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 					}
 
 					row.Children(func() {
@@ -564,16 +567,16 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 							Background(rowBg).
 							Sticky().Left(0)
 						if hasOverflow {
-							leftCell.BorderWidth(0, 1, 0, 0).BorderColor(SailDivider)
+							leftCell.BorderWidth(0, 1, 0, 0).BorderColor(theme.SailDivider)
 						}
 						leftCell.Children(func() {
 							ui.Row(c).Size(16, 20).Center().Shrink(0).Children(func() {
 								if pinned {
-									ui.Text(c, "★").FontSize(10).TextColor(SailInkFaint).SingleLine()
+									ui.Text(c, "★").FontSize(10).TextColor(theme.SailInkFaint).SingleLine()
 								} else {
-									gripCol := SailInkFaint
+									gripCol := theme.SailInkFaint
 									if row.Hovered() {
-										gripCol = SailInkMuted
+										gripCol = theme.SailInkMuted
 									}
 									ui.Icon(c, iconMatrixDragGrip).Size(11, 11).TextColor(gripCol)
 								}
@@ -581,13 +584,13 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 								ui.Row(c).FillWidth().Gap(5).AlignItems(ui.Center).Children(func() {
 									ui.Text(c, name).Shrink(1).MinWidth(0).FontSize(12.5).FontWeight(600).
-										TextColor(SailInkStrong).SingleLine().Tooltip(name)
+										TextColor(theme.SailInkStrong).SingleLine().Tooltip(name)
 									if len(grants) > 0 {
 										ui.Textf(c, "%d", len(grants)).FontSize(10.5).FontFeatures("tnum").
-											TextColor(SailInkFaint).Shrink(0).SingleLine()
+											TextColor(theme.SailInkFaint).Shrink(0).SingleLine()
 									}
 								})
-								ui.Text(c, hint).FontSize(11).TextColor(SailInkMuted).SingleLine().Tooltip(hint)
+								ui.Text(c, hint).FontSize(11).TextColor(theme.SailInkMuted).SingleLine().Tooltip(hint)
 							})
 						})
 
@@ -623,7 +626,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 							Background(rowBg).
 							Sticky().Right(0)
 						if hasOverflow {
-							rightCell.BorderWidth(0, 0, 0, 1).BorderColor(SailDivider)
+							rightCell.BorderWidth(0, 0, 0, 1).BorderColor(theme.SailDivider)
 						}
 						rightCell.Children(func() {
 							detailBtn := ui.ButtonBase(c.Key("details-" + repoKey)).
@@ -634,10 +637,10 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 								Cursor(ui.CursorPointer).
 								Label(i18n.T("ops.details-for", name))
 							if detailBtn.Hovered() {
-								detailBtn.Background(SailBgMuted)
+								detailBtn.Background(theme.SailBgMuted)
 							}
 							detailBtn.Children(func() {
-								ui.Text(c, i18n.T("ops.details")).FontSize(12).FontWeight(500).TextColor(SailInkBody).SingleLine()
+								ui.Text(c, i18n.T("ops.details")).FontSize(12).FontWeight(500).TextColor(theme.SailInkBody).SingleLine()
 							})
 							if detailBtn.Clicked() {
 								st.selectedRepoKey = repoKey
@@ -657,7 +660,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 				for i := range repos {
 					repo := repos[i]
 					hint := shortRemoteHint(repo.RemoteHint)
-					if _, ok := findScopeRule(state.Scopes.Rules, repo.ID); !ok {
+					if _, ok := appstate.FindScopeRule(state.Scopes.Rules, repo.ID); !ok {
 						hint += i18n.T("ops.inherits-global-default")
 					}
 					renderRow(i+1, i, &repo, repo.ID, repo.Name, hint)
@@ -670,9 +673,9 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 			FillWidth().
 			Padding(7, 12).
 			Gap(12).
-			Background(SailBgSubtle).
+			Background(theme.SailBgSubtle).
 			BorderWidth(1, 0, 0, 0).
-			BorderColor(SailDivider).
+			BorderColor(theme.SailDivider).
 			AlignItems(ui.Center).
 			Justify(ui.SpaceBetween).
 			Children(func() {
@@ -682,16 +685,16 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 					Cursor(ui.CursorPointer).
 					Disabled(st.repoBusy || u.Client == nil)
 				if addBtn.Hovered() && !st.repoBusy {
-					addBtn.Background(SailBgHover)
+					addBtn.Background(theme.SailBgHover)
 				}
 				addBtn.Children(func() {
 					lbl := i18n.T("ops.matrix-add-repo-inline")
 					if st.repoBusy {
 						lbl = i18n.T("ops.adding")
 					}
-					ink := SailInkBody
+					ink := theme.SailInkBody
 					if addBtn.Hovered() && !st.repoBusy {
-						ink = SailAccent
+						ink = theme.SailAccent
 					}
 					ui.Text(c, lbl).FontSize(12).FontWeight(500).TextColor(ink).SingleLine()
 				})
@@ -703,7 +706,7 @@ func (u *DesktopUI) renderReposMatrix(c *ui.Context, st *reposPageState, state *
 				if hiddenCount > 0 {
 					note = i18n.T("ops.matrix-hidden-cols-note", hiddenCount) + " · " + note
 				}
-				ui.Text(c, note).FontSize(11.5).TextColor(SailInkFaint).SingleLine()
+				ui.Text(c, note).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
 			})
 	})
 }
@@ -723,10 +726,10 @@ func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
 		Cursor(ui.CursorPointer).
 		Label(i18n.T("ops.more-actions-for", repo.Name))
 	if moreBtn.Hovered() {
-		moreBtn.Background(SailBgMuted)
+		moreBtn.Background(theme.SailBgMuted)
 	}
 	moreBtn.Children(func() {
-		ui.Text(c, "⋯").FontSize(15).TextColor(SailInkMuted)
+		ui.Text(c, "⋯").FontSize(15).TextColor(theme.SailInkMuted)
 	})
 	repoPath := primaryRepoPath(repo)
 	moreBtn.PopoverMenuButton(func(menu *ui.Menu) {
@@ -746,7 +749,7 @@ func (u *DesktopUI) renderRepoMatrixMoreMenuButton(
 		}
 		if repoPath != "" {
 			if menu.Item(i18n.T("ops.reveal-in-finder")).Chosen() {
-				u.RunAsync(func() error { return revealClientConfig(repoPath) })
+				u.RunAsync(func() error { return appstate.RevealClientConfig(repoPath) })
 			}
 		}
 		if menu.Item(i18n.T("ops.remove-repo-binding")).Chosen() {
@@ -777,7 +780,7 @@ func (u *DesktopUI) renderRepoMatrixServiceIcon(c *ui.Context, st *marketPageSta
 		}
 		break
 	}
-	ui.Icon(c, IconServer).Size(15, 15).Shrink(0).TextColor(SailInkMuted)
+	ui.Icon(c, theme.IconServer).Size(15, 15).Shrink(0).TextColor(theme.SailInkMuted)
 }
 
 func (u *DesktopUI) hideMatrixService(st *reposPageState, state *apitypes.Bootstrap, allServers []apitypes.Server, serverID string) {
@@ -831,7 +834,7 @@ func (u *DesktopUI) updateMatrixLayout(
 		if err == nil {
 			err = u.RefreshSync()
 		}
-		u.updateUI(func() { st.matrixBusy = false })
+		u.UpdateUI(func() { st.matrixBusy = false })
 		return err
 	})
 }
@@ -859,7 +862,7 @@ func (u *DesktopUI) toggleRepoMatrixGrant(st *reposPageState, repoKey, serverID 
 		if err == nil {
 			err = u.RefreshSync()
 		}
-		u.updateUI(func() { draft.saving = false })
+		u.UpdateUI(func() { draft.saving = false })
 		return err
 	})
 }

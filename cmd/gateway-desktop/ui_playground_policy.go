@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -74,21 +75,21 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 		ps.repoLabel = vm.repoOptions[0]
 	}
 
-	SailCard(c.Key("pg-policy-card"), func() {
-		SailCardTitle(c, i18n.T("policy.sim-title"), i18n.T("policy.sim-subtitle"), nil)
+	theme.SailCard(c.Key("pg-policy-card"), func() {
+		theme.SailCardTitle(c, i18n.T("policy.sim-title"), i18n.T("policy.sim-subtitle"), nil)
 
 		ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
-			policyFormField(c, i18n.T("policy.sim-tool"), func() {
+			theme.PolicyFormField(c, i18n.T("policy.sim-tool"), func() {
 				if len(tools) == 0 {
-					ui.Text(c, i18n.T("policy.sim-no-tools")).FontSize(12.5).TextColor(SailInkFaint).SingleLine()
+					ui.Text(c, i18n.T("policy.sim-no-tools")).FontSize(12.5).TextColor(theme.SailInkFaint).SingleLine()
 					return
 				}
-				if SailSelect(c.Key("pg-policy-tool"), &ps.toolID, tools).MinWidth(200).Changed() {
+				if theme.SailSelect(c.Key("pg-policy-tool"), &ps.toolID, tools).MinWidth(200).Changed() {
 					ps.result = nil
 				}
 			})
-			policyFormField(c, i18n.T("ops.repo-label"), func() {
-				if SailSelect(c.Key("pg-policy-repo"), &ps.repoLabel, vm.repoOptions).MinWidth(156).Changed() {
+			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
+				if theme.SailSelect(c.Key("pg-policy-repo"), &ps.repoLabel, vm.repoOptions).MinWidth(156).Changed() {
 					ps.result = nil
 				}
 			})
@@ -99,7 +100,7 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 			if ps.evaluating {
 				lbl = i18n.T("policy.sim-running")
 			}
-			if SailPrimaryButton(c.Key("pg-policy-run"), lbl).
+			if theme.SailPrimaryButton(c.Key("pg-policy-run"), lbl).
 				Disabled(ps.evaluating || ps.toolID == "" || u.Client == nil).
 				Clicked() {
 				u.runPlaygroundPolicyEval(ps, pgPolicyRequest(ps, vm.repoLabelToKey))
@@ -107,7 +108,7 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 		})
 
 		if ps.err != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("policy.sim-failed"), ps.err)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("policy.sim-failed"), ps.err)
 		}
 		if ps.result != nil {
 			renderPlaygroundPolicyResult(c, *ps.result)
@@ -116,18 +117,18 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 }
 
 func renderPlaygroundPolicyResult(c *ui.Context, res apitypes.PolicyEvaluateResult) {
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				ui.Text(c, i18n.T("policy.sim-verdict")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
-				policyEffectBadge(c, res.Effect)
+				ui.Text(c, i18n.T("policy.sim-verdict")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
+				theme.PolicyEffectBadge(c, res.Effect)
 				if res.RuleID != "" {
-					ui.Text(c, res.RuleID).Font("monospace").FontSize(12).TextColor(SailInkBody).Selectable().SingleLine()
+					ui.Text(c, res.RuleID).Font("monospace").FontSize(12).TextColor(theme.SailInkBody).Selectable().SingleLine()
 				}
 			})
 		})
 		if res.Reason != "" {
-			ui.Text(c, res.Reason).FontSize(12.5).LineHeight(1.45).TextColor(SailInkBody).Selectable()
+			ui.Text(c, res.Reason).FontSize(12.5).LineHeight(1.45).TextColor(theme.SailInkBody).Selectable()
 		}
 
 		trace := res.Trace
@@ -138,15 +139,15 @@ func renderPlaygroundPolicyResult(c *ui.Context, res apitypes.PolicyEvaluateResu
 			for i, step := range trace {
 				row := ui.Row(c.Key(fmt.Sprintf("pg-policy-step-%d", i))).FillWidth().Padding(8, 0).Gap(10).AlignItems(ui.Center)
 				if i < len(trace)-1 {
-					row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+					row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 				}
 				row.Children(func() {
-					dot := SailBorderStrong
+					dot := theme.SailBorderStrong
 					if step.Matched {
 						dot = policyEffectInk(step.Effect)
 					}
-					SailStatusDot(c, dot)
-					ui.Text(c, pgPolicyStageLabel(step.Stage)).Width(120).Shrink(0).FontSize(12.5).FontWeight(500).TextColor(SailInkStrong).SingleLine()
+					theme.SailStatusDot(c, dot)
+					ui.Text(c, pgPolicyStageLabel(step.Stage)).Width(120).Shrink(0).FontSize(12.5).FontWeight(500).TextColor(theme.SailInkStrong).SingleLine()
 					detail := i18n.T("policy.step-pass")
 					if step.Matched {
 						detail = step.Effect
@@ -157,7 +158,7 @@ func renderPlaygroundPolicyResult(c *ui.Context, res apitypes.PolicyEvaluateResu
 					if step.Reason != "" {
 						detail += " · " + step.Reason
 					}
-					ui.Text(c, detail).Grow(1).MinWidth(0).Font("monospace").FontSize(12).TextColor(SailInkMuted).SingleLine().Tooltip(detail)
+					ui.Text(c, detail).Grow(1).MinWidth(0).Font("monospace").FontSize(12).TextColor(theme.SailInkMuted).SingleLine().Tooltip(detail)
 				})
 			}
 		})
@@ -167,11 +168,11 @@ func renderPlaygroundPolicyResult(c *ui.Context, res apitypes.PolicyEvaluateResu
 func policyEffectInk(effect string) ui.Color {
 	switch effect {
 	case "deny":
-		return SailDangerInk
+		return theme.SailDangerInk
 	case "approve":
-		return SailWarningInk
+		return theme.SailWarningInk
 	default:
-		return SailSuccessInk
+		return theme.SailSuccessInk
 	}
 }
 
@@ -187,10 +188,10 @@ func (u *DesktopUI) runPlaygroundPolicyEval(ps *pgPolicyState, req apitypes.Poli
 		defer cancel()
 		res, err := u.Client.EvaluatePolicy(ctx, req)
 		if apiclient.IsUnauthorized(err) {
-			u.updateUI(func() { ps.evaluating = false })
+			u.UpdateUI(func() { ps.evaluating = false })
 			return err
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			ps.evaluating = false
 			if err != nil {
 				ps.err = err.Error()

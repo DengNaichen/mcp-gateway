@@ -7,8 +7,12 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
+	"gatewaylab/internal/uitext"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -389,22 +393,22 @@ func (u *DesktopUI) renderCatalog(c *ui.Context) {
 	hitCounts := u.Telemetry.ToolHitCounts
 
 	serverByID, _, _, _ := catalogIndexServers(servers)
-	if toolID, serverID, ok := u.consumePendingCatalogTool(); ok {
+	if toolID, serverID, ok := u.ConsumePendingCatalogTool(); ok {
 		st.focusTool(toolID, serverID, serverByID)
 	}
-	if filterServerID, filterAccess, ok := u.consumePendingCatalogFilter(); ok {
+	if filterServerID, filterAccess, ok := u.ConsumePendingCatalogFilter(); ok {
 		st.applyFilterIntent(filterServerID, filterAccess, serverByID)
 	}
 
 	vm := buildCatalogViewModel(servers, tools, hitCounts, st)
 
 	// 1. Page Header.
-	SailSectionHeader(c, i18n.T("ops.catalog-title"), "", func() {
-		if SailSmallButton(c.Key("cat-nav-services"), i18n.T("ops.services")).Clicked() {
-			u.Navigate(ViewServices)
+	theme.SailSectionHeader(c, i18n.T("ops.catalog-title"), "", func() {
+		if theme.SailSmallButton(c.Key("cat-nav-services"), i18n.T("ops.services")).Clicked() {
+			u.Navigate(appstate.ViewServices)
 		}
-		if SailSmallButton(c.Key("cat-nav-playground"), i18n.T("ops.playground")).Clicked() {
-			u.Navigate(ViewPlayground)
+		if theme.SailSmallButton(c.Key("cat-nav-playground"), i18n.T("ops.playground")).Clicked() {
+			u.Navigate(appstate.ViewPlayground)
 		}
 	})
 
@@ -429,16 +433,16 @@ func (u *DesktopUI) renderCatalog(c *ui.Context) {
 }
 
 func renderCatalogKPIRow(c *ui.Context, st *catalogPageState, stats catalogGovernanceStats) {
-	rwTone := ToneNeutral
+	rwTone := theme.ToneNeutral
 	if stats.rwEnabledCount > 0 {
-		rwTone = ToneWarning
+		rwTone = theme.ToneWarning
 	}
 	ui.Row(c).FillWidth().Wrap().Gap(16).AlignItems(ui.Stretch).Children(func() {
-		SailKPICard(c.Key("cat-kpi-open"), SailKPICardSpec{
+		theme.SailKPICard(c.Key("cat-kpi-open"), theme.SailKPICardSpec{
 			Label: i18n.T("ops.enabled-over-total"),
 			Value: fmt.Sprintf("%d / %d", stats.enabledRealCount, stats.realToolCount),
 			Hint:  i18n.T("ops.disabled-count", stats.closedRealCount),
-			Tone:  ToneNeutral,
+			Tone:  theme.ToneNeutral,
 			OnClick: func() {
 				if st.statusIdx == 1 {
 					st.statusIdx = 0
@@ -447,10 +451,10 @@ func renderCatalogKPIRow(c *ui.Context, st *catalogPageState, stats catalogGover
 				}
 			},
 		})
-		SailKPICard(c.Key("cat-kpi-ro"), SailKPICardSpec{
+		theme.SailKPICard(c.Key("cat-kpi-ro"), theme.SailKPICardSpec{
 			Label: i18n.T("ops.read-only-tools"),
 			Value: fmt.Sprintf("%d", stats.roEnabledCount),
-			Tone:  ToneNeutral,
+			Tone:  theme.ToneNeutral,
 			OnClick: func() {
 				if st.accessIdx == 1 {
 					st.accessIdx = 0
@@ -459,7 +463,7 @@ func renderCatalogKPIRow(c *ui.Context, st *catalogPageState, stats catalogGover
 				}
 			},
 		})
-		SailKPICard(c.Key("cat-kpi-rw"), SailKPICardSpec{
+		theme.SailKPICard(c.Key("cat-kpi-rw"), theme.SailKPICardSpec{
 			Label: i18n.T("ops.write-tools"),
 			Value: fmt.Sprintf("%d", stats.rwEnabledCount),
 			Tone:  rwTone,
@@ -471,10 +475,10 @@ func renderCatalogKPIRow(c *ui.Context, st *catalogPageState, stats catalogGover
 				}
 			},
 		})
-		SailKPICard(c.Key("cat-kpi-hits"), SailKPICardSpec{
+		theme.SailKPICard(c.Key("cat-kpi-hits"), theme.SailKPICardSpec{
 			Label: i18n.T("ops.recent-hits"),
 			Value: fmt.Sprintf("%d", stats.hitRealToolCount),
-			Tone:  ToneNeutral,
+			Tone:  theme.ToneNeutral,
 			OnClick: func() {
 				st.sortIdx = 0
 			},
@@ -483,26 +487,26 @@ func renderCatalogKPIRow(c *ui.Context, st *catalogPageState, stats catalogGover
 }
 
 func renderCatalogFilterBar(c *ui.Context, st *catalogPageState, vm catalogViewModel) {
-	SailCard(c.Key("cat-filter-card"), func() {
+	theme.SailCard(c.Key("cat-filter-card"), func() {
 		ui.Row(c).FillWidth().Wrap().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-				SailSearchField(c.Key("cat-search"), &st.query).
+				theme.SailSearchField(c.Key("cat-search"), &st.query).
 					Placeholder(i18n.T("ops.search-tools-placeholder")).
 					Label(i18n.T("ops.search-catalog")).
 					Width(230)
 
 				catalogRenderSelect(c, "cat-srv-select", &st.serverFilter, vm.serverOptions, 156)
 
-				SailSegmented(c.Key("cat-status-seg"), &st.statusIdx, i18n.T("ops.filter-all"), i18n.T("ops.filter-enabled"), i18n.T("ops.filter-disabled")).
+				theme.SailSegmented(c.Key("cat-status-seg"), &st.statusIdx, i18n.T("ops.filter-all"), i18n.T("ops.filter-enabled"), i18n.T("ops.filter-disabled")).
 					Label(i18n.T("ops.enabled-filter"))
 
-				SailSegmented(c.Key("cat-access-seg"), &st.accessIdx, i18n.T("ops.filter-all"), i18n.T("ops.read-only"), i18n.T("ops.write-access")).
+				theme.SailSegmented(c.Key("cat-access-seg"), &st.accessIdx, i18n.T("ops.filter-all"), i18n.T("ops.read-only"), i18n.T("ops.write-access")).
 					Label(i18n.T("ops.access-filter"))
 			})
 
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 
-				SailSegmented(c.Key("cat-sort-seg"), &st.sortIdx, i18n.T("ops.sort-by-hits"), i18n.T("ops.sort-by-name")).
+				theme.SailSegmented(c.Key("cat-sort-seg"), &st.sortIdx, i18n.T("ops.sort-by-hits"), i18n.T("ops.sort-by-name")).
 					Label(i18n.T("ops.sort-mode"))
 
 				if len(vm.demoServers) > 0 {
@@ -510,12 +514,12 @@ func renderCatalogFilterBar(c *ui.Context, st *catalogPageState, vm catalogViewM
 				}
 
 				if st.hasActiveFilters() {
-					if SailButton(c.Key("cat-reset-filters"), i18n.T("ops.reset")).Clicked() {
+					if theme.SailButton(c.Key("cat-reset-filters"), i18n.T("ops.reset")).Clicked() {
 						st.resetFilters()
 					}
 				}
 				if st.panelCollapsed && len(vm.filtered) > 0 {
-					if SailButton(c.Key("cat-reopen-panel"), i18n.T("ops.expand-details")).Clicked() {
+					if theme.SailButton(c.Key("cat-reopen-panel"), i18n.T("ops.expand-details")).Clicked() {
 						st.panelCollapsed = false
 					}
 				}
@@ -526,7 +530,7 @@ func renderCatalogFilterBar(c *ui.Context, st *catalogPageState, vm catalogViewM
 
 func renderCatalogEmptyState(c *ui.Context, st *catalogPageState, totalTools, realToolCount int) {
 	if !st.showDemo && realToolCount == 0 && totalTools > 0 {
-		SailEmptyState(c, i18n.T("ops.no-real-upstream-tools"), "", i18n.T("ops.show-demo-tools"), func() {
+		theme.SailEmptyState(c, i18n.T("ops.no-real-upstream-tools"), "", i18n.T("ops.show-demo-tools"), func() {
 			st.showDemo = true
 		})
 		return
@@ -537,7 +541,7 @@ func renderCatalogEmptyState(c *ui.Context, st *catalogPageState, totalTools, re
 		actionLbl = i18n.T("ops.clear-filters")
 		actionFn = st.resetFilters
 	}
-	SailEmptyState(c, i18n.T("ops.no-matching-tools"), "", actionLbl, actionFn)
+	theme.SailEmptyState(c, i18n.T("ops.no-matching-tools"), "", actionLbl, actionFn)
 }
 
 type catalogToolRowProps struct {
@@ -556,14 +560,14 @@ func (u *DesktopUI) renderCatalogTableCard(
 	vm catalogViewModel,
 	hitCounts map[string]int,
 ) {
-	applyCardElevation(
+	theme.ApplyCardElevation(
 		ui.Column(c.Key("cat-table-card")).
 			Grow(1).
 			MinWidth(0).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Clip().Children(func() {
-		SailListCardHeader(c, i18n.T("ops.tool-list"), i18n.T("ops.items-count", len(vm.filtered)), nil)
+		theme.SailListCardHeader(c, i18n.T("ops.tool-list"), i18n.T("ops.items-count", len(vm.filtered)), nil)
 
 		maxDescLines := 1
 		if vm.selectedTool == nil {
@@ -596,9 +600,9 @@ func (u *DesktopUI) renderCatalogTableCard(
 
 func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p catalogToolRowProps) {
 	t := p.tool
-	rowBg := SailBgSurface
+	rowBg := theme.SailBgSurface
 	if p.isSelected {
-		rowBg = SailAccentSoft
+		rowBg = theme.SailAccentSoft
 	}
 
 	row := ui.Row(c.Key("cat-row-"+p.rowKey)).
@@ -609,10 +613,10 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 		Justify(ui.SpaceBetween).
 		Background(rowBg)
 	if !p.isLast {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	if row.Hovered() && !p.isSelected {
-		row.Background(SailBgHover)
+		row.Background(theme.SailBgHover)
 	}
 
 	row.Children(func() {
@@ -625,9 +629,9 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 			Cursor(ui.CursorPointer)
 		infoBtn.Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-				nameColor := SailInkStrong
+				nameColor := theme.SailInkStrong
 				if p.isSelected {
-					nameColor = SailAccent
+					nameColor = theme.SailAccent
 				}
 				ui.Text(c, t.Name).
 					Font("monospace").
@@ -642,18 +646,18 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 				}
 				ui.Text(c, srvName).
 					FontSize(11.5).
-					TextColor(SailInkFaint).
+					TextColor(theme.SailInkFaint).
 					SingleLine()
 
 				if !t.ReadOnly {
-					SailBadge(c, i18n.T("ops.write-access"), ToneWarning)
+					theme.SailBadge(c, i18n.T("ops.write-access"), theme.ToneWarning)
 				}
-				if u.State != nil && toolMatchesApproveRule(t, u.State.Policies.Rules) {
-					SailBadge(c, i18n.T("policy.needs-approval"), ToneWarning)
+				if u.State != nil && appstate.ToolMatchesApproveRule(t, u.State.Policies.Rules) {
+					theme.SailBadge(c, i18n.T("policy.needs-approval"), theme.ToneWarning)
 				}
 			})
 
-			SailDescSummary(c, t.Description, i18n.T("ops.no-description"), p.maxDescLines).FillWidth()
+			theme.SailDescSummary(c, t.Description, i18n.T("ops.no-description"), p.maxDescLines).FillWidth()
 		})
 		if infoBtn.Clicked() {
 			st.selectedToolID = t.ID
@@ -664,7 +668,7 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 			if p.hits > 0 {
 				ui.Text(c, i18n.T("ops.hits-count", p.hits)).
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					FontFeatures("tnum").
 					SingleLine()
 			}
@@ -681,7 +685,7 @@ func (u *DesktopUI) renderCatalogToolRow(c *ui.Context, st *catalogPageState, p 
 			if p.isSelected {
 				btnLabel = i18n.T("ops.collapse")
 			}
-			if SailSmallButton(c.Key("cat-inspect-"+p.rowKey), btnLabel).Clicked() {
+			if theme.SailSmallButton(c.Key("cat-inspect-"+p.rowKey), btnLabel).Clicked() {
 				if p.isSelected {
 					st.panelCollapsed = true
 				} else {
@@ -702,18 +706,18 @@ func renderCatalogPagination(c *ui.Context, st *catalogPageState, vm catalogView
 		Children(func() {
 			ui.Textf(c, "%d–%d / %d", vm.startIdx+1, vm.endIdx, len(vm.filtered)).
 				FontSize(12).
-				TextColor(SailInkMuted).
+				TextColor(theme.SailInkMuted).
 				FontFeatures("tnum")
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("ops.page-indicator", st.page, vm.totalPages)).
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					FontFeatures("tnum")
-				if SailSmallButton(c.Key("cat-prev-page"), i18n.T("ops.prev-page")).Disabled(st.page <= 1).Clicked() {
+				if theme.SailSmallButton(c.Key("cat-prev-page"), i18n.T("ops.prev-page")).Disabled(st.page <= 1).Clicked() {
 					st.page--
 				}
-				if SailSmallButton(c.Key("cat-next-page"), i18n.T("ops.next-page")).Disabled(st.page >= vm.totalPages).Clicked() {
+				if theme.SailSmallButton(c.Key("cat-next-page"), i18n.T("ops.next-page")).Disabled(st.page >= vm.totalPages).Clicked() {
 					st.page++
 				}
 			})
@@ -729,34 +733,34 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 ) {
 	st.edit.sync(tool)
 
-	applyCardElevation(
+	theme.ApplyCardElevation(
 		ui.Column(c.Key("cat-detail-"+tool.ID)).
 			Width(420).
 			Shrink(0).
 			Padding(20, 22).
 			Gap(16).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Children(func() {
 		// Top Status Row + Collapse Button (Badge Diet).
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 				if tool.Enabled {
-					SailQuietStatus(c, i18n.T("ops.filter-enabled"), SailSuccessInk, SailInkStrong)
+					theme.SailQuietStatus(c, i18n.T("ops.filter-enabled"), theme.SailSuccessInk, theme.SailInkStrong)
 				} else {
-					SailQuietStatus(c, i18n.T("ops.filter-disabled"), SailInkFaint, SailInkMuted)
+					theme.SailQuietStatus(c, i18n.T("ops.filter-disabled"), theme.SailInkFaint, theme.SailInkMuted)
 				}
 				if tool.ReadOnly {
-					ui.Text(c, i18n.T("ops.read-only")).FontSize(12).TextColor(SailInkMuted).SingleLine()
+					ui.Text(c, i18n.T("ops.read-only")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 				} else {
-					SailBadge(c, i18n.T("ops.write-access"), ToneWarning)
+					theme.SailBadge(c, i18n.T("ops.write-access"), theme.ToneWarning)
 				}
 				if srv.Demo {
-					ui.Text(c, i18n.T("ops.demo-badge")).FontSize(12).TextColor(SailInkFaint).SingleLine()
+					ui.Text(c, i18n.T("ops.demo-badge")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
 				}
 			})
 
-			if SailSmallButton(c.Key("cat-detail-close"), i18n.T("ops.collapse")).Clicked() {
+			if theme.SailSmallButton(c.Key("cat-detail-close"), i18n.T("ops.collapse")).Clicked() {
 				st.panelCollapsed = true
 			}
 		})
@@ -767,7 +771,7 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 				Font("monospace").
 				FontSize(16).
 				Bold().
-				TextColor(SailInkStrong).
+				TextColor(theme.SailInkStrong).
 				Selectable()
 
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -776,11 +780,11 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 					MinWidth(0).
 					Font("monospace").
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					Selectable().
 					SingleLine()
 
-				if SailSmallButton(c.Key("cat-copy-id-"+tool.ID), i18n.T("ops.copy-id")).Padding(2, 8).FontSize(11).Clicked() {
+				if theme.SailSmallButton(c.Key("cat-copy-id-"+tool.ID), i18n.T("ops.copy-id")).Padding(2, 8).FontSize(11).Clicked() {
 					c.WriteClipboard(tool.ID)
 					u.Notify(i18n.T("ops.copied-tool-id", tool.ID))
 				}
@@ -788,9 +792,9 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 		})
 
 		// Borderless Quick Governance Switch + Sandbox Jump Surface.
-		SailSubtleCard(c, func() {
+		theme.SailSubtleCard(c, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(10).Children(func() {
-				ui.Text(c, i18n.T("ops.allowlist")).FontSize(12.5).FontWeight(600).TextColor(SailInkStrong)
+				ui.Text(c, i18n.T("ops.allowlist")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkStrong)
 				enabledVal := tool.Enabled
 				if ui.Switch(c.Key("cat-detail-sw-"+tool.ID), &enabledVal).
 					Disabled(st.togglingIDs[tool.ID]).
@@ -801,11 +805,11 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 			})
 
 			ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-				if SailSmallPrimaryButton(c.Key("cat-sandbox-jump-"+tool.ID), i18n.T("ops.sandbox-test")).Grow(1).Clicked() {
+				if theme.SailSmallPrimaryButton(c.Key("cat-sandbox-jump-"+tool.ID), i18n.T("ops.sandbox-test")).Grow(1).Clicked() {
 					intent := catalogBuildTestIntent(tool)
 					u.OpenPlaygroundReplay(intent)
 				}
-				if SailSmallButton(c.Key("cat-open-srv-"+tool.ID), i18n.T("ops.owning-service")).Clicked() {
+				if theme.SailSmallButton(c.Key("cat-open-srv-"+tool.ID), i18n.T("ops.owning-service")).Clicked() {
 					u.OpenServiceDetail(tool.ServerID)
 				}
 			})
@@ -818,13 +822,13 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 
 		switch st.detailTab {
 		case 1:
-			if serverIsCLI(srv) {
-				ui.Text(c, i18n.T("ops.cli-contract-locked")).FontSize(12.5).LineHeight(1.5).TextColor(SailInkMuted)
+			if appstate.ServerIsCLI(srv) {
+				ui.Text(c, i18n.T("ops.cli-contract-locked")).FontSize(12.5).LineHeight(1.5).TextColor(theme.SailInkMuted)
 			} else {
 				u.renderCatalogEditTab(c, st, tool)
 			}
 		case 2:
-			SailCodeBlock(c, "TOOL CONTRACT JSON", PrettyJSON(tool), func() {
+			theme.SailCodeBlock(c, "TOOL CONTRACT JSON", telemetry.PrettyJSON(tool), func() {
 				u.Notify(i18n.T("ops.copied-contract-json"))
 			})
 		default:
@@ -848,23 +852,23 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 
 	// Structured Description Section (prominent lead + bullets + params + collapsible raw).
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
-		ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
-		SailDescriptionDetail(c, "cat-desc-"+tool.ID, tool.Description)
+		ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
+		theme.SailDescriptionDetail(c, "cat-desc-"+tool.ID, tool.Description)
 	})
 
-	ui.Box(c).FillWidth().Height(1).Background(SailDivider)
+	ui.Box(c).FillWidth().Height(1).Background(theme.SailDivider)
 
 	// Metadata rows (progressive disclosure of secondary fields).
 	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		SailKeyValueRow(c, i18n.T("ops.full-tool-id"), tool.ID, true)
-		SailKeyValueRow(c, i18n.T("ops.owning-service"), srvDisplay, false)
-		SailKeyValueRow(c, i18n.T("ops.access-mode"), accessDisplay, false)
-		SailKeyValueRow(c, i18n.T("ops.recent-hits"), i18n.T("ops.hits-count", hits), false)
+		theme.SailKeyValueRow(c, i18n.T("ops.full-tool-id"), tool.ID, true)
+		theme.SailKeyValueRow(c, i18n.T("ops.owning-service"), srvDisplay, false)
+		theme.SailKeyValueRow(c, i18n.T("ops.access-mode"), accessDisplay, false)
+		theme.SailKeyValueRow(c, i18n.T("ops.recent-hits"), i18n.T("ops.hits-count", hits), false)
 		if tool.Method != "" || tool.Path != "" {
-			SailKeyValueRow(c, i18n.T("ops.http-mapping"), strings.TrimSpace(tool.Method+" "+tool.Path), true)
+			theme.SailKeyValueRow(c, i18n.T("ops.http-mapping"), strings.TrimSpace(tool.Method+" "+tool.Path), true)
 		}
-		if serverIsCLI(srv) {
-			SailKeyValueRow(c, i18n.T("ops.cli-subcommand"), cliCommandSummary(srv.ID, tool.ID), true)
+		if appstate.ServerIsCLI(srv) {
+			theme.SailKeyValueRow(c, i18n.T("ops.cli-subcommand"), appstate.CliCommandSummary(srv.ID, tool.ID), true)
 		}
 		if len(tool.Tags) > 0 {
 			var cleanTags []string
@@ -874,27 +878,27 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 				}
 			}
 			if len(cleanTags) > 0 {
-				SailKeyValueRow(c, i18n.T("ops.tags"), strings.Join(cleanTags, "  "), true)
+				theme.SailKeyValueRow(c, i18n.T("ops.tags"), strings.Join(cleanTags, "  "), true)
 			}
 		}
 	})
 
 	// input_schema formatted JSON preview with one-click copy.
 	ui.Column(c).FillWidth().Gap(6).Children(func() {
-		ui.Text(c, i18n.T("ops.input-schema")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
+		ui.Text(c, i18n.T("ops.input-schema")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
 		schemaObj := any(tool.InputSchema)
 		if len(tool.InputSchema) == 0 {
 			schemaObj = map[string]any{"type": "object", "properties": map[string]any{}}
 		}
-		SailCodeBlock(c, "INPUT SCHEMA", PrettyJSON(schemaObj), func() {
+		theme.SailCodeBlock(c, "INPUT SCHEMA", telemetry.PrettyJSON(schemaObj), func() {
 			u.Notify(i18n.T("ops.copied-input-schema"))
 		})
 	})
 
 	if len(tool.Example) > 0 {
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, i18n.T("ops.param-example")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
-			SailCodeBlock(c, "EXAMPLE", PrettyJSON(tool.Example), func() {
+			ui.Text(c, i18n.T("ops.param-example")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
+			theme.SailCodeBlock(c, "EXAMPLE", telemetry.PrettyJSON(tool.Example), func() {
 				u.Notify(i18n.T("ops.copied-example-args"))
 			})
 		})
@@ -904,33 +908,33 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 func (u *DesktopUI) renderCatalogEditTab(c *ui.Context, st *catalogPageState, tool apitypes.Tool) {
 	ui.Column(c).FillWidth().Gap(12).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("ops.read-only-mode")).FontSize(12.5).FontWeight(600).TextColor(SailInkStrong)
+			ui.Text(c, i18n.T("ops.read-only-mode")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkStrong)
 			ui.Switch(c.Key("cat-edit-ro-"+tool.ID), &st.edit.readOnly).Label(i18n.T("ops.read-only-mode"))
 		})
 
 		ui.Column(c).FillWidth().Gap(5).Children(func() {
-			ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextArea(c.Key("cat-edit-desc-"+tool.ID), &st.edit.desc).
 				Lines(4, 8).
 				FillWidth()
 		})
 
 		ui.Column(c).FillWidth().Gap(5).Children(func() {
-			ui.Text(c, i18n.T("ops.tags-label")).FontSize(12).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("ops.tags-label")).FontSize(12).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("cat-edit-tags-"+tool.ID), &st.edit.tags).
 				Placeholder("github, pr").
 				FillWidth()
 		})
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-			if SailButton(c.Key("cat-edit-reset-"+tool.ID), i18n.T("ops.reset")).Disabled(st.edit.savingContract).Clicked() {
+			if theme.SailButton(c.Key("cat-edit-reset-"+tool.ID), i18n.T("ops.reset")).Disabled(st.edit.savingContract).Clicked() {
 				st.edit.reset(tool)
 			}
 			saveLabel := i18n.T("ops.save-contract")
 			if st.edit.savingContract {
 				saveLabel = i18n.T("ops.saving")
 			}
-			if SailPrimaryButton(c.Key("cat-edit-save-"+tool.ID), saveLabel).Disabled(st.edit.savingContract).Clicked() {
+			if theme.SailPrimaryButton(c.Key("cat-edit-save-"+tool.ID), saveLabel).Disabled(st.edit.savingContract).Clicked() {
 				u.catalogSaveToolMetadata(st, tool)
 			}
 		})
@@ -963,7 +967,7 @@ func (u *DesktopUI) catalogToggleToolWhitelist(st *catalogPageState, target apit
 	serverID := target.ServerID
 
 	u.RunAsync(func() error {
-		defer u.updateUI(func() {
+		defer u.UpdateUI(func() {
 			delete(st.togglingIDs, toolID)
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -994,7 +998,7 @@ func (u *DesktopUI) catalogSaveToolMetadata(st *catalogPageState, baseTool apity
 
 	st.edit.savingContract = true
 	u.RunAsync(func() error {
-		defer u.updateUI(func() {
+		defer u.UpdateUI(func() {
 			st.edit.savingContract = false
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -1005,7 +1009,7 @@ func (u *DesktopUI) catalogSaveToolMetadata(st *catalogPageState, baseTool apity
 		if err := u.RefreshSync(); err != nil {
 			return err
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.detailTab = 0
 		})
 		u.Notify(i18n.T("ops.contract-saved-toast", updated.Name))
@@ -1030,7 +1034,7 @@ func catalogSplitCSV(raw string) []string {
 }
 
 func catalogBuildTestIntent(tool apitypes.Tool) string {
-	desc := CleanDescriptionSummary(tool.Description)
+	desc := uitext.CleanDescriptionSummary(tool.Description)
 	if desc != "" {
 		return i18n.T("ops.test-intent-with-desc", tool.Name, desc)
 	}
@@ -1048,21 +1052,21 @@ func catalogRenderSelect(c *ui.Context, key string, selected *string, options []
 	sel := ui.SelectBase(c.Key(key), selected)
 	sel.Trigger.
 		Width(width).
-		Height(SailControlHeightMd).
+		Height(theme.SailControlHeightMd).
 		Padding(0, 10).
 		Gap(6).
 		Radius(6).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
-		Background(SailBgSurface).
-		Border(1, SailBorder).
+		Background(theme.SailBgSurface).
+		Border(1, theme.SailBorder).
 		Cursor(ui.CursorPointer)
 	if sel.Trigger.Hovered() {
-		sel.Trigger.Background(SailBgHover).Border(1, SailBorderStrong)
+		sel.Trigger.Background(theme.SailBgHover).Border(1, theme.SailBorderStrong)
 	}
 	sel.Trigger.Children(func() {
-		ui.Text(c, currentLabel).Grow(1).MinWidth(0).FontSize(12.5).TextColor(SailInkStrong).SingleLine()
-		ui.Icon(c, catalogIconChevron).Size(13, 13).TextColor(SailInkMuted).Shrink(0)
+		ui.Text(c, currentLabel).Grow(1).MinWidth(0).FontSize(12.5).TextColor(theme.SailInkStrong).SingleLine()
+		ui.Icon(c, catalogIconChevron).Size(13, 13).TextColor(theme.SailInkMuted).Shrink(0)
 	})
 	sel.Popup(func(panel ui.Element) {
 		panel.
@@ -1070,19 +1074,19 @@ func catalogRenderSelect(c *ui.Context, key string, selected *string, options []
 			Margin(4, 0, 0, 0).
 			Padding(4).
 			Radius(8).
-			Background(SailBgSurface).
-			Border(1, SailBorder)
-		applyShadow(panel, SailFloatingShadow)
+			Background(theme.SailBgSurface).
+			Border(1, theme.SailBorder)
+		theme.ApplyShadow(panel, theme.SailFloatingShadow)
 		for _, opt := range options {
 			o := opt
 			item := sel.Item(o.Value).Padding(6, 10).Radius(5).Cursor(ui.CursorPointer)
-			txtColor := SailInkBody
+			txtColor := theme.SailInkBody
 			if item.Highlighted() {
-				item.Background(SailAccent)
-				txtColor = SailOnAccent
+				item.Background(theme.SailAccent)
+				txtColor = theme.SailOnAccent
 			} else if o.Value == *selected {
-				item.Background(SailAccentSoft)
-				txtColor = SailAccent
+				item.Background(theme.SailAccentSoft)
+				txtColor = theme.SailAccent
 			}
 			item.Children(func() {
 				ui.Text(c, o.Label).FontSize(12.5).TextColor(txtColor).SingleLine()

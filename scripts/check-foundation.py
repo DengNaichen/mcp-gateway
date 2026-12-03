@@ -164,7 +164,7 @@ while output.strip():
         assert name == "gatewaylab/scripts" or name.startswith("gatewaylab/cmd/"), f"clientplugin must stay local-only: {name}"
     if name == "gatewaylab/internal/maintenance/sandbox":
         assert "gatewaylab/internal/upstream" not in package.get("Deps", []), "sandbox must not depend on upstream"
-    if name == "gatewaylab/cmd/gateway-desktop":
+    if name == "gatewaylab/cmd/gateway-desktop" or name.startswith("gatewaylab/cmd/gateway-desktop/"):
         # The desktop UI reaches the backend over the /api HTTP contract only.
         # depguard additionally limits internal/api to server.go (hosting).
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))

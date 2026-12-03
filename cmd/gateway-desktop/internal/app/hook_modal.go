@@ -1,10 +1,11 @@
-package main
+package app
 
 import (
 	"context"
 	"strings"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -20,7 +21,7 @@ type hookSnippetModalState struct {
 	snippets     map[string]apitypes.ScopeSnippetResponse
 }
 
-func (u *DesktopUI) hookModalState() *hookSnippetModalState {
+func (u *Core) hookModalState() *hookSnippetModalState {
 	if u.hookModal == nil {
 		u.hookModal = &hookSnippetModalState{
 			snippets: make(map[string]apitypes.ScopeSnippetResponse),
@@ -30,7 +31,7 @@ func (u *DesktopUI) hookModalState() *hookSnippetModalState {
 }
 
 // OpenHookSnippetModal opens the manual Hook configuration modal pre-selected to agentID.
-func (u *DesktopUI) OpenHookSnippetModal(agentID string) {
+func (u *Core) OpenHookSnippetModal(agentID string) {
 	st := u.hookModalState()
 	if agentID == "" {
 		agentID = "claude"
@@ -41,7 +42,7 @@ func (u *DesktopUI) OpenHookSnippetModal(agentID string) {
 	u.ensureHookSnippetLoaded(st, scopeAgents[st.agentIdx].ID, false)
 }
 
-func (u *DesktopUI) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID string, force bool) {
+func (u *Core) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID string, force bool) {
 	if u.Client == nil || agentID == "" {
 		return
 	}
@@ -60,7 +61,7 @@ func (u *DesktopUI) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID s
 		defer cancel()
 		snip, err := u.Client.GetHookSnippet(ctx, agentID)
 		if err != nil {
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				if st.loadingAgent == agentID {
 					st.loadingAgent = ""
 				}
@@ -73,7 +74,7 @@ func (u *DesktopUI) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID s
 			}
 			return nil
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			if st.loadingAgent == agentID {
 				st.loadingAgent = ""
 			}
@@ -86,24 +87,24 @@ func (u *DesktopUI) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID s
 	})
 }
 
-func (u *DesktopUI) renderHookSnippetModal(c *ui.Context) {
+func (u *Core) RenderHookSnippetModal(c *ui.Context) {
 	st := u.hookModalState()
 	if !st.show {
 		return
 	}
 
 	ui.DialogBase(c.Key("hook-snippet-dialog"), &st.show, func(backdrop, panel ui.Element) {
-		backdrop.Background(SailModalBackdrop)
+		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(700).
 			MaxWidthPercent(92).
 			MaxHeightPercent(88).
 			Padding(22).
 			Gap(14)
-		applyModalSurface(panel)
+		theme.ApplyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("ops.manual-hook-config")).FontSize(17).Bold().TextColor(SailInkStrong)
-			if SailSmallButton(c.Key("hook-modal-close"), i18n.T("ops.close")).Clicked() {
+			ui.Text(c, i18n.T("ops.manual-hook-config")).FontSize(17).Bold().TextColor(theme.SailInkStrong)
+			if theme.SailSmallButton(c.Key("hook-modal-close"), i18n.T("ops.close")).Clicked() {
 				st.show = false
 			}
 		})
@@ -127,7 +128,7 @@ func (u *DesktopUI) renderHookSnippetModal(c *ui.Context) {
 		}
 
 		if st.errMsg != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("ops.hook-config-failed"), st.errMsg)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.hook-config-failed"), st.errMsg)
 		}
 
 		u.renderHookModalBody(c, st, activeAgent, snip, hasSnip, hookBin)
@@ -135,7 +136,7 @@ func (u *DesktopUI) renderHookSnippetModal(c *ui.Context) {
 	})
 }
 
-func (u *DesktopUI) renderHookModalBody(
+func (u *Core) renderHookModalBody(
 	c *ui.Context,
 	st *hookSnippetModalState,
 	activeAgent scopeAgentMeta,
@@ -147,7 +148,7 @@ func (u *DesktopUI) renderHookModalBody(
 		if st.loadingAgent == activeAgent.ID && !hasSnip {
 			ui.Row(c).FillWidth().Padding(24).Gap(8).Center().Children(func() {
 				ui.Spinner(c).Label(i18n.T("ops.loading-snippet"))
-				ui.Text(c, i18n.T("ops.generating-hook-config")).FontSize(13).TextColor(SailInkMuted)
+				ui.Text(c, i18n.T("ops.generating-hook-config")).FontSize(13).TextColor(theme.SailInkMuted)
 			})
 			return
 		}
@@ -155,52 +156,52 @@ func (u *DesktopUI) renderHookModalBody(
 		u.renderHookMetaCard(c, snip, hookBin)
 
 		if instr := strings.TrimSpace(snip.Instructions); instr != "" {
-			ui.Text(c, instr).FontSize(12.5).LineHeight(1.5).TextColor(SailInkBody).Selectable()
+			ui.Text(c, instr).FontSize(12.5).LineHeight(1.5).TextColor(theme.SailInkBody).Selectable()
 		}
 
 		code := snip.Snippet
 		if code == "" && !hasSnip {
 			code = i18n.T("ops.no-hook-snippet")
 		}
-		SailCodeBlock(c, strings.ToUpper(activeAgent.ID)+" HOOK", code, func() {
+		theme.SailCodeBlock(c, strings.ToUpper(activeAgent.ID)+" HOOK", code, func() {
 			u.Notify(i18n.T("ops.copied-hook-config-for", activeAgent.Name))
 		})
 	})
 }
 
-func (u *DesktopUI) renderHookMetaCard(c *ui.Context, snip apitypes.ScopeSnippetResponse, hookBin string) {
-	SailSubtleCard(c, func() {
+func (u *Core) renderHookMetaCard(c *ui.Context, snip apitypes.ScopeSnippetResponse, hookBin string) {
+	theme.SailSubtleCard(c, func() {
 		if snip.ConfigPath != "" {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					SailKeyValueRow(c, i18n.T("ops.config-file"), snip.ConfigPath, true)
+					theme.SailKeyValueRow(c, i18n.T("ops.config-file"), snip.ConfigPath, true)
 				})
-				if SailSmallButton(c.Key("hook-reveal-cfg"), i18n.T("ops.reveal")).Clicked() {
+				if theme.SailSmallButton(c.Key("hook-reveal-cfg"), i18n.T("ops.reveal")).Clicked() {
 					cfgPath := snip.ConfigPath
-					u.RunAsync(func() error { return revealClientConfig(cfgPath) })
+					u.RunAsync(func() error { return RevealClientConfig(cfgPath) })
 				}
 			})
 		}
 		if hookBin != "" {
-			SailKeyValueRow(c, i18n.T("ops.hook-program"), hookBin, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.hook-program"), hookBin, true)
 		}
 		if snip.MCPURL != "" {
-			SailKeyValueRow(c, i18n.T("ops.mcp-endpoint"), snip.MCPURL, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.mcp-endpoint"), snip.MCPURL, true)
 		}
 	})
 }
 
-func (u *DesktopUI) renderHookModalFooter(
+func (u *Core) renderHookModalFooter(
 	c *ui.Context,
 	st *hookSnippetModalState,
 	activeAgent scopeAgentMeta,
 	snip apitypes.ScopeSnippetResponse,
 ) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-		if SailButton(c.Key("hook-refresh-btn"), i18n.T("ops.refetch")).Disabled(st.loadingAgent != "").Clicked() {
+		if theme.SailButton(c.Key("hook-refresh-btn"), i18n.T("ops.refetch")).Disabled(st.loadingAgent != "").Clicked() {
 			u.ensureHookSnippetLoaded(st, activeAgent.ID, true)
 		}
-		if SailPrimaryButton(c.Key("hook-copy-primary"), i18n.T("ops.copy-snippet")).
+		if theme.SailPrimaryButton(c.Key("hook-copy-primary"), i18n.T("ops.copy-snippet")).
 			Disabled(strings.TrimSpace(snip.Snippet) == "").
 			Clicked() {
 			c.WriteClipboard(snip.Snippet)

@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestLogsParseEventDetail(t *testing.T) {
@@ -36,12 +37,12 @@ func TestLogsParseEventDetail(t *testing.T) {
 	tests := []struct {
 		name  string
 		ev    apitypes.Event
-		check func(t *testing.T, got logsParsedDetail)
+		check func(t *testing.T, got appstate.LogsParsedDetail)
 	}{
 		{
 			name: "emptyDetail",
 			ev:   apitypes.Event{ID: "ev-1", Time: now, Kind: "discover", Status: "selected"},
-			check: func(t *testing.T, got logsParsedDetail) {
+			check: func(t *testing.T, got appstate.LogsParsedDetail) {
 				if got.DetailJSON != "{}" {
 					t.Fatalf("DetailJSON = %q, want {}", got.DetailJSON)
 				}
@@ -53,7 +54,7 @@ func TestLogsParseEventDetail(t *testing.T) {
 		{
 			name: "invalidJSONDetailPreservedRaw",
 			ev:   apitypes.Event{ID: "ev-2", Time: now, Detail: json.RawMessage(`not-json`)},
-			check: func(t *testing.T, got logsParsedDetail) {
+			check: func(t *testing.T, got appstate.LogsParsedDetail) {
 				if got.DetailJSON != "not-json" {
 					t.Fatalf("DetailJSON = %q, want not-json", got.DetailJSON)
 				}
@@ -96,7 +97,7 @@ func TestLogsParseEventDetail(t *testing.T) {
 					]
 				}`),
 			},
-			check: func(t *testing.T, got logsParsedDetail) {
+			check: func(t *testing.T, got appstate.LogsParsedDetail) {
 				if got.Model != "gpt-5" || got.Summary != "routed" || got.Question != "which repo?" || got.Error != "boom" {
 					t.Fatalf("unexpected scalar strings: %+v", got)
 				}
@@ -137,7 +138,7 @@ func TestLogsParseEventDetail(t *testing.T) {
 		{
 			name: "emptyScopeFieldsReturnsNilScope",
 			ev:   apitypes.Event{ID: "ev-4", Time: now, Detail: json.RawMessage(`{"scope":{"kind":"git"}}`)},
-			check: func(t *testing.T, got logsParsedDetail) {
+			check: func(t *testing.T, got appstate.LogsParsedDetail) {
 				if got.Scope != nil {
 					t.Fatalf("expected nil Scope when only kind is set, got %+v", got.Scope)
 				}
@@ -147,7 +148,7 @@ func TestLogsParseEventDetail(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := logsParseEventDetail(tt.ev, toolByID)
+			got := appstate.LogsParseEventDetail(tt.ev, toolByID)
 			tt.check(t, got)
 		})
 	}
@@ -172,49 +173,49 @@ func TestLogsMatchedBoundRepoAndReplayKey(t *testing.T) {
 	tests := []struct {
 		name      string
 		state     *apitypes.Bootstrap
-		scope     logsParsedScope
+		scope     appstate.LogsParsedScope
 		wantID    string
 		wantReply string
 	}{
 		{
 			name:      "nilState",
 			state:     nil,
-			scope:     logsParsedScope{RepoID: "repo-id"},
+			scope:     appstate.LogsParsedScope{RepoID: "repo-id"},
 			wantID:    "",
 			wantReply: "repo-id",
 		},
 		{
 			name:      "exactRepoID",
 			state:     state,
-			scope:     logsParsedScope{RepoID: "repo-id"},
+			scope:     appstate.LogsParsedScope{RepoID: "repo-id"},
 			wantID:    "repo-id",
 			wantReply: "repo-id",
 		},
 		{
 			name:      "observedGitCommonDirMatch",
 			state:     state,
-			scope:     logsParsedScope{RepoID: "*", Root: "/ws/obs-wt"},
+			scope:     appstate.LogsParsedScope{RepoID: "*", Root: "/ws/obs-wt"},
 			wantID:    "repo-git",
 			wantReply: "repo-git",
 		},
 		{
 			name:      "dotGitFallbackMatch",
 			state:     state,
-			scope:     logsParsedScope{Kind: "git", Root: "/ws/dotgit"},
+			scope:     appstate.LogsParsedScope{Kind: "git", Root: "/ws/dotgit"},
 			wantID:    "repo-dotgit",
 			wantReply: "repo-dotgit",
 		},
 		{
 			name:      "longestRootPrefixMatch",
 			state:     state,
-			scope:     logsParsedScope{Root: "/ws/app/sub"},
+			scope:     appstate.LogsParsedScope{Root: "/ws/app/sub"},
 			wantID:    "repo-long",
 			wantReply: "repo-long",
 		},
 		{
 			name:      "unmatchedWildcardFallsBackToStar",
 			state:     state,
-			scope:     logsParsedScope{Root: "/elsewhere"},
+			scope:     appstate.LogsParsedScope{Root: "/elsewhere"},
 			wantID:    "",
 			wantReply: "*",
 		},
@@ -222,7 +223,7 @@ func TestLogsMatchedBoundRepoAndReplayKey(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := logsMatchedBoundRepo(tt.state, tt.scope)
+			got := appstate.LogsMatchedBoundRepo(tt.state, tt.scope)
 			gotID := ""
 			if got != nil {
 				gotID = got.ID
@@ -230,7 +231,7 @@ func TestLogsMatchedBoundRepoAndReplayKey(t *testing.T) {
 			if gotID != tt.wantID {
 				t.Fatalf("logsMatchedBoundRepo() ID = %q, want %q", gotID, tt.wantID)
 			}
-			if reply := logsResolveReplayRepoKey(tt.state, tt.scope); reply != tt.wantReply {
+			if reply := appstate.LogsResolveReplayRepoKey(tt.state, tt.scope); reply != tt.wantReply {
 				t.Fatalf("logsResolveReplayRepoKey() = %q, want %q", reply, tt.wantReply)
 			}
 		})
@@ -324,7 +325,7 @@ func waitForUI(t *testing.T, tester *ui.Tester, u *DesktopUI, cond func() bool) 
 	for {
 		tester.Frame()
 		ok := func() bool {
-			leave := u.enterHeadlessFrame()
+			leave := u.EnterHeadlessFrame()
 			defer leave()
 			return cond()
 		}()
@@ -378,11 +379,11 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	u := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
 	u.State = &boot
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
-		defer u.enterHeadlessFrame()()
+		defer u.EnterHeadlessFrame()()
 		u.renderLogs(c)
 	}, 1400, 1200)
 
@@ -421,13 +422,13 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 func TestLogsUnboundFilterAndOfflineFallback(t *testing.T) {
 	boot := logsLedgerBootstrap()
 	// Unreachable backend: filtered views fall back to Bootstrap.Events.
-	u := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+	u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 	u.State = &boot
 	u.Loading = false
 	st := u.logsState()
 	st.repoLabel = "未绑定仓库"
 	tester := ui.NewTester(func(c *ui.Context) {
-		defer u.enterHeadlessFrame()()
+		defer u.EnterHeadlessFrame()()
 		u.renderLogs(c)
 	}, 1400, 1200)
 	waitForUI(t, tester, u, func() bool { return !st.remote.loading && st.remote.err != "" })
@@ -483,13 +484,13 @@ func TestLogsCLIAndSkillAuditDisplay(t *testing.T) {
 	}
 
 	// Timeline row: protocol label plus a quiet skill marker.
-	app := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 	boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp", Events: []apitypes.Event{ev}}
 	boot.Registry.Servers = []apitypes.Server{{ID: "gh", Name: "GitHub CLI", Kind: "cli", Enabled: true}}
 	app.State = &boot
 	app.Loading = false
 	tester = ui.NewTester(func(c *ui.Context) {
-		defer app.enterHeadlessFrame()()
+		defer app.EnterHeadlessFrame()()
 		app.renderLogs(c)
 	}, 1400, 1000)
 	for _, want := range []string{"skill:release-notes", "gh.pr.view", "CLI"} {

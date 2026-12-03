@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 
@@ -441,17 +443,17 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	}
 	t.Setenv("GATEWAY_CLIENT_CONFIG_HOME", cfgRoot)
 
-	rt := &gatewayRuntime{
+	rt := &appstate.Connection{
 		UIURL:  mockSrv.URL,
 		MCPURL: boot.MCPURL,
-		Mode:   modeAttached,
+		Mode:   appstate.ModeAttached,
 	}
 	uiApp := NewDesktopUI(rt)
 	stateMu.Lock()
 	bootCopy := boot
 	stateMu.Unlock()
 	uiApp.State = &bootCopy
-	uiApp.Telemetry = ComputeGatewayTelemetry(bootCopy)
+	uiApp.Telemetry = telemetry.ComputeGatewayTelemetry(bootCopy)
 	uiApp.Loading = false
 
 	tester := ui.NewTester(uiApp.View, 1400, 920)
@@ -634,7 +636,7 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	if err := tester.Click("沙盒重放"); err != nil {
 		t.Fatalf("click 沙盒重放 in logs: %v", err)
 	}
-	if uiApp.CurrentView() != ViewPlayground {
+	if uiApp.CurrentView() != appstate.ViewPlayground {
 		t.Fatalf("expected ViewPlayground after logs replay, got %s", uiApp.CurrentView())
 	}
 	if pgSt.simRepoKey != "repo-unconfigured-svc" {
@@ -732,13 +734,13 @@ func TestReposRuleEditingAndEnforceToggle(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	mu.Lock()
 	bootCopy := boot
 	mu.Unlock()
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
-	uiApp.ViewMode = ViewRepos
+	uiApp.ViewMode = appstate.ViewRepos
 
 	tester := ui.NewTester(uiApp.View, 1400, 920)
 	waitAsyncIdle(t, tester, uiApp)
@@ -824,7 +826,7 @@ func waitAsyncIdle(t *testing.T, tester *ui.Tester, uiApp *DesktopUI) {
 	for {
 		tester.Frame()
 		done := func() bool {
-			leave := uiApp.enterHeadlessFrame()
+			leave := uiApp.EnterHeadlessFrame()
 			defer leave()
 			return uiApp.BusyCount == 0
 		}()
@@ -948,13 +950,13 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	mu.Lock()
 	bootCopy := boot
 	mu.Unlock()
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
-	uiApp.ViewMode = ViewRepos
+	uiApp.ViewMode = appstate.ViewRepos
 	tester := ui.NewTester(uiApp.View, 1400, 1400)
 	waitAsyncIdle(t, tester, uiApp)
 

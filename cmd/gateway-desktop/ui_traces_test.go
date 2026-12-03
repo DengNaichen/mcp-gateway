@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -65,12 +66,12 @@ func TestCallTracesPage(t *testing.T) {
 			{kind: "invoke", id: "cursor-call", title: "catalog.list_services", status: "success", offset: 20 * time.Second, duration: 30 * time.Millisecond},
 		})
 
-		u := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+		u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 		u.State = &apitypes.Bootstrap{Events: events}
 		u.Loading = false
-		u.ViewMode = ViewTraces
+		u.ViewMode = appstate.ViewTraces
 		tester := ui.NewTester(func(c *ui.Context) {
-			defer u.enterHeadlessFrame()()
+			defer u.EnterHeadlessFrame()()
 			u.renderActivePage(c)
 		}, 1400, 1100)
 		click := func(label string) {
@@ -116,11 +117,11 @@ func TestCallTracesPage(t *testing.T) {
 		click("github.get_latest_release") // the schema row; the legend also says "Read schema"
 		want("Read schema · github.get_latest_release")
 		click("View this request in the audit log")
-		if u.CurrentView() != ViewLogs {
+		if u.CurrentView() != appstate.ViewLogs {
 			t.Fatalf("view = %s, want logs", u.CurrentView())
 		}
 		tester = ui.NewTester(func(c *ui.Context) {
-			defer u.enterHeadlessFrame()()
+			defer u.EnterHeadlessFrame()()
 			u.renderActivePage(c)
 		}, 1400, 1100)
 		if u.logsState().selectedID != "schema" {
@@ -130,7 +131,7 @@ func TestCallTracesPage(t *testing.T) {
 			t.Fatal("audit log should hide connection handshakes by default")
 		}
 		click("View in call traces")
-		if st := u.tracesState(); u.CurrentView() != ViewTraces || st.turnID != "turn-one" || st.spanID != "schema" {
+		if st := u.tracesState(); u.CurrentView() != appstate.ViewTraces || st.turnID != "turn-one" || st.spanID != "schema" {
 			t.Fatalf("returned to %s turn=%q span=%q", u.CurrentView(), st.turnID, st.spanID)
 		}
 	})

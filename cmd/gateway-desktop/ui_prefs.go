@@ -2,42 +2,27 @@ package main
 
 import (
 	"encoding/json"
-	"log/slog"
 	"os"
-	"path/filepath"
-	"strings"
+
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
+	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
-
-	"gatewaylab/internal/i18n"
 )
 
-const desktopPrefsFilename = "desktop-prefs.json"
-
-type desktopPrefs struct {
-	Lang string `json:"lang"`
-}
-
-func desktopPrefsPath(dataDir string) string {
-	dir := strings.TrimSpace(dataDir)
-	if dir == "" {
-		return ""
-	}
-	return filepath.Join(dir, desktopPrefsFilename)
-}
-
-func loadDesktopPrefs(dataDir string) desktopPrefs {
-	path := desktopPrefsPath(dataDir)
+func loadDesktopPrefs(dataDir string) appstate.DesktopPrefs {
+	path := appstate.DesktopPrefsPath(dataDir)
 	if path == "" {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
+		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
 	}
 	raw, err := os.ReadFile(path) //nolint:gosec // G304: path is resolved inside the user's local desktop data directory
 	if err != nil {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
+		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
 	}
-	var prefs desktopPrefs
+	var prefs appstate.DesktopPrefs
 	if err := json.Unmarshal(raw, &prefs); err != nil {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
+		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
 	}
 	if norm, ok := i18n.NormalizeLang(prefs.Lang); ok {
 		prefs.Lang = string(norm)
@@ -45,26 +30,6 @@ func loadDesktopPrefs(dataDir string) desktopPrefs {
 		prefs.Lang = string(i18n.LangZH)
 	}
 	return prefs
-}
-
-func saveDesktopPrefs(dataDir string, prefs desktopPrefs) error {
-	path := desktopPrefsPath(dataDir)
-	if path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	if norm, ok := i18n.NormalizeLang(prefs.Lang); ok {
-		prefs.Lang = string(norm)
-	} else {
-		prefs.Lang = string(i18n.LangZH)
-	}
-	raw, err := json.MarshalIndent(prefs, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(raw, '\n'), 0o600)
 }
 
 func applyDesktopPrefs(dataDir string) i18n.Lang {
@@ -77,26 +42,6 @@ func applyDesktopPrefs(dataDir string) i18n.Lang {
 	return lang
 }
 
-// SetLanguage updates the active UI language, persists it to desktop-prefs.json
-// when a runtime data directory is available, notifies listeners (such as menus),
-// and requests a UI re-render.
-func (u *DesktopUI) SetLanguage(lang i18n.Lang) {
-	norm, ok := i18n.NormalizeLang(string(lang))
-	if !ok || norm == i18n.Current() {
-		return
-	}
-	i18n.Set(norm)
-	if u.Runtime != nil && strings.TrimSpace(u.Runtime.DataDir) != "" {
-		if err := saveDesktopPrefs(u.Runtime.DataDir, desktopPrefs{Lang: string(norm)}); err != nil {
-			slog.Warn("save desktop language preference", "error", err)
-		}
-	}
-	if u.OnLanguageChanged != nil {
-		u.OnLanguageChanged(norm)
-	}
-	u.updateUI(func() {})
-}
-
 func (u *DesktopUI) renderSidebarLanguageSwitcher(c *ui.Context) {
 	activeLang := i18n.Current()
 	ui.Column(c).FillWidth().Padding(8, 12, 12, 12).Gap(6).Children(func() {
@@ -105,12 +50,12 @@ func (u *DesktopUI) renderSidebarLanguageSwitcher(c *ui.Context) {
 				Grow(1).
 				FontSize(11.5).
 				FontWeight(500).
-				TextColor(SailInkMuted).
+				TextColor(theme.SailInkMuted).
 				SingleLine()
 
 			ui.Row(c).
-				Background(SailBgMuted).
-				Border(1, SailBorder).
+				Background(theme.SailBgMuted).
+				Border(1, theme.SailBorder).
 				Radius(6).
 				Padding(2).
 				Gap(2).
@@ -121,19 +66,19 @@ func (u *DesktopUI) renderSidebarLanguageSwitcher(c *ui.Context) {
 							Padding(3, 8).
 							Radius(4).
 							Cursor(ui.CursorPointer)
-						textColor := SailInkMuted
+						textColor := theme.SailInkMuted
 						weight := 500
 						if selected {
-							applyControlElevation(
-								btn.Background(SailBgSurface).
-									Border(SailElevationBorderWidth, SailSurfaceBorder),
+							theme.ApplyControlElevation(
+								btn.Background(theme.SailBgSurface).
+									Border(theme.SailElevationBorderWidth, theme.SailSurfaceBorder),
 								true,
 							)
-							textColor = SailInkStrong
+							textColor = theme.SailInkStrong
 							weight = 600
 						} else if btn.Hovered() {
-							btn.Background(SailBgHover)
-							textColor = SailInkBody
+							btn.Background(theme.SailBgHover)
+							textColor = theme.SailInkBody
 						}
 						btn.Children(func() {
 							ui.Text(c, i18n.T(labelKey)).

@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -149,7 +152,7 @@ func pgCountEligibleTools(
 ) int {
 	var simGrants []apitypes.ServiceGrant
 	if st.simRepoKey != "" {
-		simGrants, _, _ = resolveEffectiveScopeRule(state.Scopes, st.simRepoKey)
+		simGrants, _, _ = appstate.ResolveEffectiveScopeRule(state.Scopes, st.simRepoKey)
 	}
 
 	eligibleCount := 0
@@ -164,7 +167,7 @@ func pgCountEligibleTools(
 		if st.selectedServiceID != "" && t.ServerID != st.selectedServiceID {
 			continue
 		}
-		if st.simRepoKey != "" && !scopeGrantAllowsTool(simGrants, t) {
+		if st.simRepoKey != "" && !appstate.ScopeGrantAllowsTool(simGrants, t) {
 			continue
 		}
 		eligibleCount++
@@ -190,17 +193,17 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 	state := u.State
 	st := u.playgroundState()
 
-	if replay, ok := u.consumePendingReplay(); ok {
+	if replay, ok := u.ConsumePendingReplay(); ok {
 		pgApplyReplayHandoff(st, state, replay)
 	}
 
 	vm := buildPlaygroundViewModel(state, st)
 
-	SailSectionHeader(c, i18n.T("ops.playground"), "", func() {
+	theme.SailSectionHeader(c, i18n.T("ops.playground"), "", func() {
 		ui.Text(c, i18n.T("ops.candidates", vm.eligibleCount)).
 			FontSize(12.5).
 			FontFeatures("tnum").
-			TextColor(SailInkMuted).
+			TextColor(theme.SailInkMuted).
 			SingleLine()
 	})
 
@@ -216,9 +219,9 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 	})
 }
 
-func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay playgroundReplayIntent) {
-	if replay.intent != "" {
-		st.intent = replay.intent
+func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay appstate.PlaygroundReplayIntent) {
+	if replay.Intent != "" {
+		st.intent = replay.Intent
 	}
 	applyPlaygroundReplayScope(st, replay)
 	st.includeDemo = false
@@ -229,9 +232,9 @@ func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay pla
 	st.invokeError = ""
 }
 
-func applyPlaygroundReplayScope(st *playgroundState, replay playgroundReplayIntent) {
-	if replay.hasScope {
-		st.simRepoKey = replay.repoKey
+func applyPlaygroundReplayScope(st *playgroundState, replay appstate.PlaygroundReplayIntent) {
+	if replay.HasScope {
+		st.simRepoKey = replay.RepoKey
 	} else {
 		st.simRepoKey = ""
 	}
@@ -249,9 +252,9 @@ func (u *DesktopUI) renderPlaygroundComposer(
 	state *apitypes.Bootstrap,
 	vm playgroundViewModel,
 ) {
-	SailCard(c, func() {
-		SailCardTitle(c, i18n.T("ops.task-intent"), "", func() {
-			ui.Text(c, "⌘+Enter").FontSize(11.5).Font("monospace").TextColor(SailInkFaint).SingleLine()
+	theme.SailCard(c, func() {
+		theme.SailCardTitle(c, i18n.T("ops.task-intent"), "", func() {
+			ui.Text(c, "⌘+Enter").FontSize(11.5).Font("monospace").TextColor(theme.SailInkFaint).SingleLine()
 		})
 
 		ui.TextArea(c.Key("pg-intent"), &st.intent).
@@ -270,7 +273,7 @@ func (u *DesktopUI) renderPlaygroundComposer(
 
 		if st.showContext {
 			ui.Column(c).FillWidth().Gap(5).Children(func() {
-				ui.Text(c, i18n.T("ops.extra-context")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
+				ui.Text(c, i18n.T("ops.extra-context")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
 				ui.TextArea(c.Key("pg-context"), &st.context).
 					Placeholder(i18n.T("ops.extra-context-placeholder")).
 					Lines(2, 4).
@@ -279,7 +282,7 @@ func (u *DesktopUI) renderPlaygroundComposer(
 		}
 
 		pgRenderComposerDemoRow(c, st)
-		ui.Box(c).FillWidth().Height(1).Background(SailDivider)
+		ui.Box(c).FillWidth().Height(1).Background(theme.SailDivider)
 		pgRenderComposerScopeSelectors(c, st, state, vm)
 		u.pgRenderComposerFooter(c, st)
 	})
@@ -291,13 +294,13 @@ func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
 		if st.showContext {
 			ctxLabel = i18n.T("ops.context-close")
 		}
-		if SailSmallButton(c.Key("pg-toggle-context"), ctxLabel).Clicked() {
+		if theme.SailSmallButton(c.Key("pg-toggle-context"), ctxLabel).Clicked() {
 			st.showContext = !st.showContext
 		}
 
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 			for i, ex := range playgroundDemoExamples() {
-				if SailSmallButton(c.Key(fmt.Sprintf("pg-demo-%d", i)), ex.Short).Clicked() {
+				if theme.SailSmallButton(c.Key(fmt.Sprintf("pg-demo-%d", i)), ex.Short).Clicked() {
 					st.intent = ex.Intent
 					st.includeDemo = true
 					st.selectedServiceID = ""
@@ -316,7 +319,7 @@ func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
 func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
 	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("ops.services")).FontSize(12).TextColor(SailInkMuted).SingleLine()
+			ui.Text(c, i18n.T("ops.services")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 			if ui.Select(c.Key("pg-scope"), &st.serviceScopeLabel, vm.scopeOptions).MinWidth(164).Changed() {
 				st.selectedServiceID = vm.scopeLabelToID[st.serviceScopeLabel]
 				st.clearSelection()
@@ -324,7 +327,7 @@ func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *a
 		})
 
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("ops.repo-label")).FontSize(12).TextColor(SailInkMuted).SingleLine()
+			ui.Text(c, i18n.T("ops.repo-label")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 			if ui.Select(c.Key("pg-sim-repo"), &st.simRepoLabel, vm.repoOptions).MinWidth(156).Changed() {
 				st.simRepoKey = vm.repoLabelToKey[st.simRepoLabel]
 				st.clearSelection()
@@ -343,7 +346,7 @@ func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
 		if st.routing {
 			btnLabel = i18n.T("ops.routing-in-progress")
 		}
-		if SailPrimaryButton(c.Key("pg-discover-btn"), btnLabel).
+		if theme.SailPrimaryButton(c.Key("pg-discover-btn"), btnLabel).
 			Disabled(strings.TrimSpace(st.intent) == "" || st.routing).
 			Clicked() {
 			u.runPlaygroundDiscover(st, st.intent)
@@ -352,18 +355,18 @@ func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
 }
 
 func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, vm playgroundViewModel) {
-	SailFlushCard(c, func() {
+	theme.SailFlushCard(c, func() {
 		pgRenderResultsHeader(c, st.result)
 
 		if st.routeError != "" {
 			ui.Column(c).FillWidth().Padding(16, 20).Children(func() {
-				SailAlertBox(c, ToneDanger, i18n.T("ops.routing-failed"), st.routeError)
+				theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.routing-failed"), st.routeError)
 			})
 		}
 		if st.routing {
 			ui.Column(c).FillWidth().Padding(32, 20).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Spinner(c).Label(i18n.T("ops.discovering-tools"))
-				ui.Text(c, i18n.T("ops.evaluating-candidates")).FontSize(13).TextColor(SailInkMuted)
+				ui.Text(c, i18n.T("ops.evaluating-candidates")).FontSize(13).TextColor(theme.SailInkMuted)
 			})
 			return
 		}
@@ -372,7 +375,7 @@ func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, 
 		if res == nil {
 			if st.routeError == "" {
 				ui.Column(c).FillWidth().Padding(20).Children(func() {
-					SailEmptyState(c, i18n.T("ops.no-routing-yet"), "", "", nil)
+					theme.SailEmptyState(c, i18n.T("ops.no-routing-yet"), "", "", nil)
 				})
 			}
 			return
@@ -383,7 +386,7 @@ func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, 
 		}
 		if len(res.Tools) == 0 {
 			ui.Column(c).FillWidth().Padding(20).Children(func() {
-				SailEmptyState(c, i18n.T("ops.no-tool-matched"), "", "", nil)
+				theme.SailEmptyState(c, i18n.T("ops.no-tool-matched"), "", "", nil)
 			})
 			return
 		}
@@ -412,19 +415,19 @@ func pgRenderResultsHeader(c *ui.Context, res *apitypes.DiscoverResult) {
 			headerNote += fmt.Sprintf(" · %d tok", res.PromptTokens+res.OutputTokens)
 		}
 	}
-	SailListCardHeader(c, i18n.T("ops.routing-result"), headerNote, func() {
+	theme.SailListCardHeader(c, i18n.T("ops.routing-result"), headerNote, func() {
 		if res == nil {
 			return
 		}
 		switch res.Status {
 		case "selected":
-			SailQuietStatus(c, i18n.T("ops.routing-matched"), SailSuccessInk, SailInkStrong)
+			theme.SailQuietStatus(c, i18n.T("ops.routing-matched"), theme.SailSuccessInk, theme.SailInkStrong)
 		case "needs_context":
-			SailBadge(c, i18n.T("ops.routing-needs-more"), ToneWarning)
+			theme.SailBadge(c, i18n.T("ops.routing-needs-more"), theme.ToneWarning)
 		case "error", "failed":
-			SailBadge(c, discoveryStatusLabel(res.Status), ToneDanger)
+			theme.SailBadge(c, discoveryStatusLabel(res.Status), theme.ToneDanger)
 		default:
-			SailQuietStatus(c, discoveryStatusLabel(res.Status), SailInkFaint, SailInkMuted)
+			theme.SailQuietStatus(c, discoveryStatusLabel(res.Status), theme.SailInkFaint, theme.SailInkMuted)
 		}
 	})
 }
@@ -434,15 +437,15 @@ func pgRenderResultsSummaryBanner(c *ui.Context, res *apitypes.DiscoverResult) {
 		FillWidth().
 		Padding(14, 20).
 		Gap(4).
-		Background(SailBgSubtle).
+		Background(theme.SailBgSubtle).
 		BorderWidth(0, 0, 1, 0).
-		BorderColor(SailDivider).
+		BorderColor(theme.SailDivider).
 		Children(func() {
 			if res.Summary != "" {
-				ui.Text(c, res.Summary).FontSize(13).LineHeight(1.48).FontWeight(500).TextColor(SailInkStrong)
+				ui.Text(c, res.Summary).FontSize(13).LineHeight(1.48).FontWeight(500).TextColor(theme.SailInkStrong)
 			}
 			if res.Question != "" {
-				ui.Text(c, i18n.T("ops.suggested-followup", res.Question)).FontSize(12.5).TextColor(SailWarningInk)
+				ui.Text(c, i18n.T("ops.suggested-followup", res.Question)).FontSize(12.5).TextColor(theme.SailWarningInk)
 			}
 		})
 }
@@ -465,35 +468,35 @@ func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgRe
 		Justify(ui.SpaceBetween).
 		Cursor(ui.CursorPointer)
 	if !p.isLast {
-		rowBtn.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		rowBtn.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	if p.isSelected {
-		rowBtn.Background(SailAccentSoft)
+		rowBtn.Background(theme.SailAccentSoft)
 	} else if rowBtn.Hovered() {
-		rowBtn.Background(SailBgHover)
+		rowBtn.Background(theme.SailBgHover)
 	}
 
 	rowBtn.Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Textf(c, "#%d", p.idx+1).Font("monospace").FontSize(11.5).FontWeight(600).TextColor(SailInkFaint).SingleLine()
-				nameCol := SailInkStrong
+				ui.Textf(c, "#%d", p.idx+1).Font("monospace").FontSize(11.5).FontWeight(600).TextColor(theme.SailInkFaint).SingleLine()
+				nameCol := theme.SailInkStrong
 				if p.isSelected {
-					nameCol = SailAccent
+					nameCol = theme.SailAccent
 				}
 				ui.Text(c, sel.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(nameCol).SingleLine()
-				ui.Text(c, p.srvName).FontSize(11.5).TextColor(SailInkFaint).SingleLine()
+				ui.Text(c, p.srvName).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
 			})
 
 			if sel.Reason != "" {
-				ui.Text(c, sel.Reason).FontSize(12.5).LineHeight(1.42).TextColor(SailInkMuted).MaxLines(2)
+				ui.Text(c, sel.Reason).FontSize(12.5).LineHeight(1.42).TextColor(theme.SailInkMuted).MaxLines(2)
 			} else {
-				SailDescSummary(c, sel.Description, "", 1)
+				theme.SailDescSummary(c, sel.Description, "", 1)
 			}
 		})
 
 		if !sel.ReadOnly {
-			SailBadge(c, i18n.T("ops.write-access"), ToneWarning).Shrink(0)
+			theme.SailBadge(c, i18n.T("ops.write-access"), theme.ToneWarning).Shrink(0)
 		}
 	})
 
@@ -503,41 +506,41 @@ func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgRe
 }
 
 func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState) {
-	SailCard(c, func() {
-		SailCardTitle(c, i18n.T("ops.tool-inspector"), "", func() {
+	theme.SailCard(c, func() {
+		theme.SailCardTitle(c, i18n.T("ops.tool-inspector"), "", func() {
 			if st.selectedTool != nil {
 				if st.selectedTool.ReadOnly {
-					ui.Text(c, i18n.T("ops.read-only")).FontSize(12).TextColor(SailInkMuted).SingleLine()
+					ui.Text(c, i18n.T("ops.read-only")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 				} else {
-					SailBadge(c, i18n.T("ops.write-access"), ToneWarning)
+					theme.SailBadge(c, i18n.T("ops.write-access"), theme.ToneWarning)
 				}
 			}
 		})
 
 		sel := st.selectedTool
 		if sel == nil {
-			SailEmptyState(c, i18n.T("ops.no-tool-selected"), "", "", nil)
+			theme.SailEmptyState(c, i18n.T("ops.no-tool-selected"), "", "", nil)
 			return
 		}
 
 		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			ui.Text(c, sel.ID).Font("monospace").FontSize(14).Bold().TextColor(SailInkStrong).Selectable()
+			ui.Text(c, sel.ID).Font("monospace").FontSize(14).Bold().TextColor(theme.SailInkStrong).Selectable()
 			if sel.Reason != "" {
-				ui.Text(c, sel.Reason).FontSize(12.5).LineHeight(1.45).TextColor(SailAccent)
+				ui.Text(c, sel.Reason).FontSize(12.5).LineHeight(1.45).TextColor(theme.SailAccent)
 			}
 			if strings.TrimSpace(sel.Description) != "" {
-				SailDescriptionDetail(c, "pg-desc-"+sel.ID, sel.Description)
+				theme.SailDescriptionDetail(c, "pg-desc-"+sel.ID, sel.Description)
 			}
 		})
 
 		ui.Segmented(c.Key("pg-inspector-tab"), &st.inspectorTab, "Input Schema", i18n.T("ops.start-trial-call")).Label(i18n.T("ops.inspector-mode"))
 
 		if st.inspectorTab == 0 {
-			SailCodeBlock(c, "INPUT SCHEMA", PrettyJSON(sel.InputSchema), func() {
+			theme.SailCodeBlock(c, "INPUT SCHEMA", telemetry.PrettyJSON(sel.InputSchema), func() {
 				u.Notify(i18n.T("ops.copied-schema"))
 			})
 
-			if SailPrimaryButton(c.Key("pg-goto-invoke"), i18n.T("ops.try-this-tool")).Clicked() {
+			if theme.SailPrimaryButton(c.Key("pg-goto-invoke"), i18n.T("ops.try-this-tool")).Clicked() {
 				st.inspectorTab = 1
 			}
 			return
@@ -546,8 +549,8 @@ func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState
 		// Tab 1: Direct Invoke Workbench.
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, i18n.T("ops.arguments-json")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-				if SailSmallButton(c.Key("pg-reset-args"), i18n.T("ops.example-args")).Clicked() {
+				ui.Text(c, i18n.T("ops.arguments-json")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+				if theme.SailSmallButton(c.Key("pg-reset-args"), i18n.T("ops.example-args")).Clicked() {
 					st.argsText = initialArgsForTool(sel.Tool)
 					st.invokeError = ""
 				}
@@ -559,7 +562,7 @@ func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState
 		})
 
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, i18n.T("ops.field-trimming")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("ops.field-trimming")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("pg-fields"), &st.fieldsText).
 				Font("monospace").
 				Placeholder(i18n.T("ops.field-trimming-placeholder")).
@@ -571,18 +574,18 @@ func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState
 			if st.invoking {
 				invokeLabel = i18n.T("ops.invoking")
 			}
-			if SailPrimaryButton(c.Key("pg-invoke-btn"), invokeLabel).Disabled(st.invoking).Clicked() {
+			if theme.SailPrimaryButton(c.Key("pg-invoke-btn"), invokeLabel).Disabled(st.invoking).Clicked() {
 				u.runPlaygroundInvoke(st, sel.ID)
 			}
 		})
 
 		if st.invokeError != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("ops.invoke-failed"), st.invokeError)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.invoke-failed"), st.invokeError)
 		}
 
 		if inv := st.invocation; inv != nil {
 			title := fmt.Sprintf("RESPONSE · %s · %d ms", inv.Protocol, inv.DurationMS)
-			SailCodeBlock(c, title, PrettyJSON(inv.Data), func() {
+			theme.SailCodeBlock(c, title, telemetry.PrettyJSON(inv.Data), func() {
 				u.Notify(i18n.T("ops.copied-invoke-result"))
 			})
 		}
@@ -600,10 +603,10 @@ func (st *playgroundState) selectTool(sel apitypes.Selection) {
 
 func initialArgsForTool(t apitypes.Tool) string {
 	if len(t.Example) > 0 {
-		return PrettyJSON(t.Example)
+		return telemetry.PrettyJSON(t.Example)
 	}
 	if len(t.InputSchema) > 0 {
-		return PrettyJSON(ExampleFromSchema(t.InputSchema))
+		return telemetry.PrettyJSON(telemetry.ExampleFromSchema(t.InputSchema))
 	}
 	return "{}"
 }
@@ -643,18 +646,18 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 		res, err := u.Client.DiscoverScoped(ctx, req, simScope)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.updateUI(func() { st.routing = false })
+				u.UpdateUI(func() { st.routing = false })
 				return err
 			}
 			_ = u.RefreshSync()
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				st.routing = false
 				st.routeError = err.Error()
 			})
 			return nil
 		}
 
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.routing = false
 			st.result = &res
 			if len(res.Tools) > 0 {
@@ -708,18 +711,18 @@ func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID string) {
 		res, err := u.Client.Invoke(ctx, req)
 		if err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.updateUI(func() { st.invoking = false })
+				u.UpdateUI(func() { st.invoking = false })
 				return err
 			}
 			_ = u.RefreshSync()
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				st.invoking = false
 				st.invokeError = err.Error()
 			})
 			return nil
 		}
 
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.invoking = false
 			st.invocation = &res
 		})

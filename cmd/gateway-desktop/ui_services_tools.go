@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -35,7 +38,7 @@ func (s *serviceToolEditState) open(t apitypes.Tool) {
 		desc:     t.Description,
 		enabled:  t.Enabled,
 		readOnly: t.ReadOnly,
-		rawJSON:  PrettyJSON(t),
+		rawJSON:  telemetry.PrettyJSON(t),
 	}
 }
 
@@ -195,10 +198,8 @@ func buildWhitelistWithToolToggled(srvTools []apitypes.Tool, targetID string, en
 	return ids
 }
 
-// --- Detail Subtab 0: Tool Whitelist ---
-
 func (u *DesktopUI) renderServiceToolsTab(c *ui.Context, st *servicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int) {
-	SailFlushCard(c, func() {
+	theme.SailFlushCard(c, func() {
 		u.renderServiceToolsToolbar(c, st, server, srvTools, enabledCount)
 
 		visible := filterServiceTools(srvTools, st.toolFilter, st.toolQuery)
@@ -234,20 +235,20 @@ func (u *DesktopUI) renderServiceToolsToolbar(
 		Padding(14, 20).
 		Gap(10).
 		BorderWidth(0, 0, 1, 0).
-		BorderColor(SailDivider).
+		BorderColor(theme.SailDivider).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
 		Wrap().
 		Children(func() {
 			ui.Row(c).Grow(1).MinWidth(240).Gap(10).AlignItems(ui.Center).Children(func() {
-				if SailSearchField(c.Key("detail-tool-search"), &st.toolQuery).
+				if theme.SailSearchField(c.Key("detail-tool-search"), &st.toolQuery).
 					Placeholder(i18n.T("services.tools.search")).
 					Grow(1).
 					MinWidth(0).
 					Changed() {
 					st.toolPage = 1
 				}
-				if SailSegmented(
+				if theme.SailSegmented(
 					c.Key("detail-tool-filter"),
 					&st.toolFilter,
 					fmt.Sprintf(i18n.T("services.tools.filter_all"), len(srvTools)),
@@ -267,17 +268,17 @@ func (u *DesktopUI) renderServiceToolsToolbar(
 
 func (u *DesktopUI) renderServiceToolsBatchButtons(c *ui.Context, st *servicesPageState, serverID string, srvTools []apitypes.Tool) {
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		if SailSmallButton(c.Key("batch-ro"), i18n.T("services.tools.batch_read_only")).
+		if theme.SailSmallButton(c.Key("batch-ro"), i18n.T("services.tools.batch_read_only")).
 			Disabled(st.toolBatchBusy).
 			Clicked() {
 			u.applyServerToolWhitelist(st, serverID, readOnlyToolIDs(srvTools), i18n.T("services.toast.opened_read_only"))
 		}
-		if SailSmallButton(c.Key("batch-all-on"), i18n.T("services.tools.batch_open_all")).
+		if theme.SailSmallButton(c.Key("batch-all-on"), i18n.T("services.tools.batch_open_all")).
 			Disabled(st.toolBatchBusy).
 			Clicked() {
 			u.applyServerToolWhitelist(st, serverID, allToolIDs(srvTools), i18n.T("services.toast.opened_all_tools"))
 		}
-		if SailSmallButton(c.Key("batch-all-off"), i18n.T("services.tools.batch_close_all")).
+		if theme.SailSmallButton(c.Key("batch-all-off"), i18n.T("services.tools.batch_close_all")).
 			Disabled(st.toolBatchBusy).
 			Clicked() {
 			u.applyServerToolWhitelist(st, serverID, []string{}, i18n.T("services.toast.closed_all_tools"))
@@ -288,7 +289,7 @@ func (u *DesktopUI) renderServiceToolsBatchButtons(c *ui.Context, st *servicesPa
 func (u *DesktopUI) renderServiceToolsEmptyState(c *ui.Context, st *servicesPageState, server apitypes.Server, hasTools bool) {
 	ui.Column(c).FillWidth().Padding(20).Children(func() {
 		if hasTools {
-			SailEmptyState(c, i18n.T("services.tools.no_match"), "", i18n.T("services.tools.clear_filters"), func() {
+			theme.SailEmptyState(c, i18n.T("services.tools.no_match"), "", i18n.T("services.tools.clear_filters"), func() {
 				st.toolQuery = ""
 				st.toolFilter = 0
 				st.toolPage = 1
@@ -296,10 +297,10 @@ func (u *DesktopUI) renderServiceToolsEmptyState(c *ui.Context, st *servicesPage
 			return
 		}
 		if server.Kind == "http" && !server.Demo {
-			SailEmptyState(c, i18n.T("services.tools.empty"), "", i18n.T("services.detail.add_http_tool"), func() { st.httpTool.open() })
+			theme.SailEmptyState(c, i18n.T("services.tools.empty"), "", i18n.T("services.detail.add_http_tool"), func() { st.httpTool.open() })
 			return
 		}
-		SailEmptyState(c, i18n.T("services.tools.not_synced"), "", i18n.T("services.detail.sync_tools"), func() { u.syncServerTools(st, server) })
+		theme.SailEmptyState(c, i18n.T("services.tools.not_synced"), "", i18n.T("services.detail.sync_tools"), func() { u.syncServerTools(st, server) })
 	})
 }
 
@@ -318,10 +319,10 @@ func (u *DesktopUI) renderServiceToolRow(
 		Justify(ui.SpaceBetween).
 		Gap(16)
 	if !isLast {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	if row.Hovered() {
-		row.Background(SailBgHover)
+		row.Background(theme.SailBgHover)
 	}
 	row.Children(func() {
 		// Anchor 1 & 2: Name (+ RW risk badge if write) + Cleaned 1-sentence summary
@@ -329,19 +330,19 @@ func (u *DesktopUI) renderServiceToolRow(
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				nameBtn := ui.ButtonBase(c.Key("tool-open-" + t.ID)).Cursor(ui.CursorPointer)
 				nameBtn.Children(func() {
-					ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(SailInkStrong).SingleLine()
+					ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 				})
 				if nameBtn.Clicked() {
 					st.toolEdit.open(t)
 				}
 				if !t.ReadOnly {
-					SailBadge(c, i18n.T("common.write_operation"), ToneWarning)
+					theme.SailBadge(c, i18n.T("common.write_operation"), theme.ToneWarning)
 				}
-				if u.State != nil && toolMatchesApproveRule(t, u.State.Policies.Rules) {
-					SailBadge(c, i18n.T("policy.needs-approval"), ToneWarning)
+				if u.State != nil && appstate.ToolMatchesApproveRule(t, u.State.Policies.Rules) {
+					theme.SailBadge(c, i18n.T("policy.needs-approval"), theme.ToneWarning)
 				}
 			})
-			SailDescSummary(c, t.Description, i18n.T("services.tools.no_description"), 1)
+			theme.SailDescSummary(c, t.Description, i18n.T("services.tools.no_description"), 1)
 		})
 
 		// Anchor 3: Enable Switch + Edit
@@ -355,10 +356,10 @@ func (u *DesktopUI) renderServiceToolRow(
 					u.toggleSingleToolWhitelist(st, server.ID, srvTools, t.ID, swVal)
 				}
 			}
-			if serverIsCLI(server) {
+			if appstate.ServerIsCLI(server) {
 				return // controlled CLI contracts are gateway-generated; only enablement is editable
 			}
-			if SailSmallButton(c.Key("tool-edit-"+t.ID), i18n.T("common.edit")).Clicked() {
+			if theme.SailSmallButton(c.Key("tool-edit-"+t.ID), i18n.T("common.edit")).Clicked() {
 				st.toolEdit.open(t)
 			}
 		})
@@ -370,41 +371,39 @@ func renderServiceToolsPagination(c *ui.Context, st *servicesPageState, pg servi
 		ui.Text(c, fmt.Sprintf("%d–%d / %d", pg.start+1, pg.end, totalVisible)).
 			FontSize(12).
 			FontFeatures("tnum").
-			TextColor(SailInkMuted)
+			TextColor(theme.SailInkMuted)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("services.tools.pager"), st.toolPage, pg.totalPages)).
 				FontSize(12).
 				FontFeatures("tnum").
-				TextColor(SailInkMuted)
-			if SailSmallButton(c.Key("tool-prev"), i18n.T("common.prev_page")).Disabled(st.toolPage <= 1).Clicked() {
+				TextColor(theme.SailInkMuted)
+			if theme.SailSmallButton(c.Key("tool-prev"), i18n.T("common.prev_page")).Disabled(st.toolPage <= 1).Clicked() {
 				st.toolPage--
 			}
-			if SailSmallButton(c.Key("tool-next"), i18n.T("common.next_page")).Disabled(st.toolPage >= pg.totalPages).Clicked() {
+			if theme.SailSmallButton(c.Key("tool-next"), i18n.T("common.next_page")).Disabled(st.toolPage >= pg.totalPages).Clicked() {
 				st.toolPage++
 			}
 		})
 	})
 }
 
-// --- Tool Edit Modal & Add HTTP Tool Modal ---
-
 func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
 	t := *st.toolEdit.tool
 	ui.DialogBase(c.Key("tool-edit-dialog-"+t.ID), &st.toolEdit.show, func(backdrop, panel ui.Element) {
-		backdrop.Background(SailModalBackdrop)
+		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(640).
 			MaxWidthPercent(92).
 			MaxHeightPercent(88).
 			Padding(22).
 			Gap(14)
-		applyModalSurface(panel)
+		theme.ApplyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, t.Name).Font("monospace").FontSize(16).Bold().TextColor(SailInkStrong)
-				ui.Text(c, t.ID).Font("monospace").FontSize(12).TextColor(SailInkMuted)
+				ui.Text(c, t.Name).Font("monospace").FontSize(16).Bold().TextColor(theme.SailInkStrong)
+				ui.Text(c, t.ID).Font("monospace").FontSize(12).TextColor(theme.SailInkMuted)
 			})
-			if SailSmallButton(c.Key("tool-modal-close"), i18n.T("common.close")).Clicked() {
+			if theme.SailSmallButton(c.Key("tool-modal-close"), i18n.T("common.close")).Clicked() {
 				st.toolEdit.show = false
 			}
 		})
@@ -414,11 +413,11 @@ func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
 			updated.Description = st.toolEdit.desc
 			updated.Enabled = st.toolEdit.enabled
 			updated.ReadOnly = st.toolEdit.readOnly
-			st.toolEdit.rawJSON = PrettyJSON(updated)
+			st.toolEdit.rawJSON = telemetry.PrettyJSON(updated)
 		}
 
 		if st.toolEdit.errMsg != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("services.tool.error_title"), st.toolEdit.errMsg)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.tool.error_title"), st.toolEdit.errMsg)
 		}
 
 		ui.Scroll(c.Key("tool-edit-scroll")).Grow(1).FillWidth().MaxHeight(460).Gap(14).Children(func() {
@@ -433,16 +432,16 @@ func (u *DesktopUI) renderToolEditModal(c *ui.Context, st *servicesPageState) {
 			}
 		})
 
-		ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(SailBorder).
+		ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder).
 			AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-			if SailButton(c.Key("tool-edit-cancel"), i18n.T("common.cancel")).Disabled(st.toolEdit.busy).Clicked() {
+			if theme.SailButton(c.Key("tool-edit-cancel"), i18n.T("common.cancel")).Disabled(st.toolEdit.busy).Clicked() {
 				st.toolEdit.show = false
 			}
 			lbl := i18n.T("services.tool.save")
 			if st.toolEdit.busy {
 				lbl = i18n.T("common.saving")
 			}
-			if SailPrimaryButton(c.Key("tool-edit-save"), lbl).Disabled(st.toolEdit.busy).Clicked() {
+			if theme.SailPrimaryButton(c.Key("tool-edit-save"), lbl).Disabled(st.toolEdit.busy).Clicked() {
 				u.saveEditedTool(st, t)
 			}
 		})
@@ -453,26 +452,26 @@ func (u *DesktopUI) renderToolEditFormFields(c *ui.Context, st *servicesPageStat
 	ui.Row(c).FillWidth().Gap(14).Children(func() {
 		subtlePanel(c, 160, 1, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, i18n.T("services.tool.open_section")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+				ui.Text(c, i18n.T("services.tool.open_section")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 				ui.Switch(c.Key("tool-edit-enabled"), &st.toolEdit.enabled).Label(i18n.T("services.field.open_tools"))
 			})
 		})
 		subtlePanel(c, 160, 1, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, i18n.T("services.tool.read_only_section")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+				ui.Text(c, i18n.T("services.tool.read_only_section")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 				ui.Switch(c.Key("tool-edit-ro"), &st.toolEdit.readOnly).Label(i18n.T("services.tool.read_only_label"))
 			})
 		})
 	})
 
 	if t.Method != "" && t.Path != "" {
-		SailKeyValueRow(c, i18n.T("services.tool.http_endpoint"), t.Method+" "+t.Path, true)
+		theme.SailKeyValueRow(c, i18n.T("services.tool.http_endpoint"), t.Method+" "+t.Path, true)
 	}
 
 	if strings.TrimSpace(st.toolEdit.desc) != "" {
-		SailSubtleCard(c, func() {
-			ui.Text(c, i18n.T("services.tool.preview")).FontSize(11.5).FontWeight(600).TextColor(SailInkMuted)
-			SailDescriptionDetail(c, "modal-desc-"+t.ID, st.toolEdit.desc)
+		theme.SailSubtleCard(c, func() {
+			ui.Text(c, i18n.T("services.tool.preview")).FontSize(11.5).FontWeight(600).TextColor(theme.SailInkMuted)
+			theme.SailDescriptionDetail(c, "modal-desc-"+t.ID, st.toolEdit.desc)
 		})
 	}
 
@@ -480,52 +479,52 @@ func (u *DesktopUI) renderToolEditFormFields(c *ui.Context, st *servicesPageStat
 		ui.Text(c, i18n.T("services.tool.description")).
 			FontSize(12.5).
 			FontWeight(600).
-			TextColor(SailInkBody)
+			TextColor(theme.SailInkBody)
 		ui.TextArea(c.Key("tool-edit-desc"), &st.toolEdit.desc).
 			Height(88).
 			FillWidth()
 	})
 
-	SailCodeBlock(c, "INPUT SCHEMA", PrettyJSON(t.InputSchema), func() {
+	theme.SailCodeBlock(c, "INPUT SCHEMA", telemetry.PrettyJSON(t.InputSchema), func() {
 		u.Notify(i18n.T("services.tool.schema_copied"))
 	})
 }
 
 func (u *DesktopUI) renderAddHTTPToolModal(c *ui.Context, st *servicesPageState, server apitypes.Server) {
 	ui.DialogBase(c.Key("add-http-tool-dialog-"+server.ID), &st.httpTool.show, func(backdrop, panel ui.Element) {
-		backdrop.Background(SailModalBackdrop)
+		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(600).
 			MaxWidthPercent(92).
 			MaxHeightPercent(88).
 			Padding(22).
 			Gap(14)
-		applyModalSurface(panel)
+		theme.ApplyModalSurface(panel)
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, i18n.T("services.detail.add_http_tool")).FontSize(17).Bold().TextColor(SailInkStrong)
-			if SailSmallButton(c.Key("http-tool-close"), i18n.T("common.close")).Clicked() {
+			ui.Text(c, i18n.T("services.detail.add_http_tool")).FontSize(17).Bold().TextColor(theme.SailInkStrong)
+			if theme.SailSmallButton(c.Key("http-tool-close"), i18n.T("common.close")).Clicked() {
 				st.httpTool.show = false
 			}
 		})
 
 		if st.httpTool.errMsg != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("services.http_tool.error_title"), st.httpTool.errMsg)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.http_tool.error_title"), st.httpTool.errMsg)
 		}
 
 		ui.Scroll(c.Key("http-tool-scroll")).Grow(1).FillWidth().MaxHeight(440).Gap(10).Children(func() {
 			renderAddHTTPToolFields(c, st)
 		})
 
-		ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(SailBorder).
+		ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder).
 			AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-			if SailButton(c.Key("http-tool-cancel"), i18n.T("common.cancel")).Disabled(st.httpTool.busy).Clicked() {
+			if theme.SailButton(c.Key("http-tool-cancel"), i18n.T("common.cancel")).Disabled(st.httpTool.busy).Clicked() {
 				st.httpTool.show = false
 			}
 			lbl := i18n.T("services.http_tool.save")
 			if st.httpTool.busy {
 				lbl = i18n.T("common.saving")
 			}
-			if SailPrimaryButton(c.Key("http-tool-submit"), lbl).Disabled(st.httpTool.busy).Clicked() {
+			if theme.SailPrimaryButton(c.Key("http-tool-submit"), lbl).Disabled(st.httpTool.busy).Clicked() {
 				u.submitAddHTTPTool(st, server.ID)
 			}
 		})
@@ -535,15 +534,15 @@ func (u *DesktopUI) renderAddHTTPToolModal(c *ui.Context, st *servicesPageState,
 func renderAddHTTPToolFields(c *ui.Context, st *servicesPageState) {
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(2).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.http_tool.name_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			SailTextInput(c.Key("http-tool-name"), &st.httpTool.name).
+			ui.Text(c, i18n.T("services.http_tool.name_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			theme.SailTextInput(c.Key("http-tool-name"), &st.httpTool.name).
 				Font("monospace").
 				Placeholder("search_documents").
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.http_tool.method")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			if SailSelect(c.Key("http-tool-method"), &st.httpTool.method, []string{"GET", "POST", "PUT", "PATCH", "DELETE"}).
+			ui.Text(c, i18n.T("services.http_tool.method")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			if theme.SailSelect(c.Key("http-tool-method"), &st.httpTool.method, []string{"GET", "POST", "PUT", "PATCH", "DELETE"}).
 				FillWidth().
 				Changed() {
 				st.httpTool.readOnly = st.httpTool.method == "GET"
@@ -552,7 +551,7 @@ func renderAddHTTPToolFields(c *ui.Context, st *servicesPageState) {
 	})
 
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.http_tool.path_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, i18n.T("services.http_tool.path_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextInput(c.Key("http-tool-path"), &st.httpTool.path).
 			Font("monospace").
 			Placeholder("/documents/search").
@@ -560,12 +559,12 @@ func renderAddHTTPToolFields(c *ui.Context, st *servicesPageState) {
 	})
 
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.http_tool.description_required")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, i18n.T("services.http_tool.description_required")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextInput(c.Key("http-tool-desc"), &st.httpTool.desc).FillWidth()
 	})
 
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.http_tool.schema")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+		ui.Text(c, i18n.T("services.http_tool.schema")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 		ui.TextArea(c.Key("http-tool-schema"), &st.httpTool.schema).
 			Font("monospace").
 			FontSize(12).
@@ -582,7 +581,7 @@ func (u *DesktopUI) syncServerTools(st *servicesPageState, server apitypes.Serve
 	}
 	st.syncingServerID = server.ID
 	u.RunAsync(func() error {
-		defer u.updateUI(func() { st.syncingServerID = "" })
+		defer u.UpdateUI(func() { st.syncingServerID = "" })
 		timeout := 35 * time.Second
 		if server.OAuth {
 			timeout = 305 * time.Second
@@ -610,7 +609,7 @@ func (u *DesktopUI) applyServerToolWhitelist(st *servicesPageState, serverID str
 		ids = []string{}
 	}
 	u.RunAsync(func() error {
-		defer u.updateUI(func() { st.toolBatchBusy = false })
+		defer u.UpdateUI(func() { st.toolBatchBusy = false })
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := u.Client.EnableServerTools(ctx, serverID, ids); err != nil {
@@ -650,22 +649,22 @@ func (u *DesktopUI) saveEditedTool(st *servicesPageState, orig apitypes.Tool) {
 		defer cancel()
 		if _, err := u.Client.SaveTool(ctx, payload); err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.updateUI(func() { st.toolEdit.busy = false })
+				u.UpdateUI(func() { st.toolEdit.busy = false })
 				return err
 			}
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				st.toolEdit.busy = false
-				st.toolEdit.errMsg = formatAPIError(err)
+				st.toolEdit.errMsg = telemetry.FormatAPIError(err)
 			})
 			return nil
 		}
 		if err := u.RefreshSync(); err != nil {
-			u.updateUI(func() { st.toolEdit.busy = false })
+			u.UpdateUI(func() { st.toolEdit.busy = false })
 			if apiclient.IsUnauthorized(err) {
 				return err
 			}
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.toolEdit.busy = false
 			st.toolEdit.show = false
 		})
@@ -691,22 +690,22 @@ func (u *DesktopUI) submitAddHTTPTool(st *servicesPageState, serverID string) {
 		defer cancel()
 		if _, err := u.Client.SaveTool(ctx, payload); err != nil {
 			if apiclient.IsUnauthorized(err) {
-				u.updateUI(func() { st.httpTool.busy = false })
+				u.UpdateUI(func() { st.httpTool.busy = false })
 				return err
 			}
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				st.httpTool.busy = false
-				st.httpTool.errMsg = formatAPIError(err)
+				st.httpTool.errMsg = telemetry.FormatAPIError(err)
 			})
 			return nil
 		}
 		if err := u.RefreshSync(); err != nil {
-			u.updateUI(func() { st.httpTool.busy = false })
+			u.UpdateUI(func() { st.httpTool.busy = false })
 			if apiclient.IsUnauthorized(err) {
 				return err
 			}
 		}
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.httpTool.busy = false
 			st.httpTool.show = false
 		})

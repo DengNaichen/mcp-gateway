@@ -1,4 +1,4 @@
-package main
+package telemetry
 
 import (
 	"encoding/json"
@@ -171,12 +171,12 @@ func (a *telemetryAccumulator) recordStatus(ev apitypes.Event) {
 }
 
 func (a *telemetryAccumulator) recordDetailMetrics(ev apitypes.Event, detailMap map[string]any) {
-	if elig, ok := jsonFloat(detailMap["eligible"]); ok && elig > 0 {
+	if elig, ok := JsonFloat(detailMap["eligible"]); ok && elig > 0 {
 		a.eligibleSum += elig
 		a.eligibleSamples++
 	}
-	if pt, ok := jsonFloat(detailMap["prompt_tokens"]); ok {
-		ot, _ := jsonFloat(detailMap["output_tokens"])
+	if pt, ok := JsonFloat(detailMap["prompt_tokens"]); ok {
+		ot, _ := JsonFloat(detailMap["output_tokens"])
 		a.totalTokens += int(pt + ot)
 	}
 	rawTools, ok := detailMap["tools"].([]any)
@@ -554,7 +554,7 @@ func PrettyJSON(v any) string {
 	return string(b)
 }
 
-func jsonFloat(v any) (float64, bool) {
+func JsonFloat(v any) (float64, bool) {
 	switch n := v.(type) {
 	case float64:
 		return n, true
@@ -578,7 +578,7 @@ func truncateRunes(s string, max int) string {
 	return string(runes[:max])
 }
 
-func formatAPIError(err error) string {
+func FormatAPIError(err error) string {
 	if err == nil {
 		return ""
 	}
@@ -589,7 +589,7 @@ func formatAPIError(err error) string {
 	return err.Error()
 }
 
-func splitAPIError(err error) (string, string) {
+func SplitAPIError(err error) (string, string) {
 	var apiErr *apiclient.APIError
 	if errors.As(err, &apiErr) {
 		return apiErr.Error(), apiErr.Detail

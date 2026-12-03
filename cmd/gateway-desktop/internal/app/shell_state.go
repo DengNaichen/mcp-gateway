@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -20,11 +20,11 @@ type catalogToolIntent struct {
 	serverID string
 }
 
-type playgroundReplayIntent struct {
-	intent string
+type PlaygroundReplayIntent struct {
+	Intent string
 
-	repoKey  string
-	hasScope bool
+	RepoKey  string
+	HasScope bool
 }
 
 // windowHost owns the attached mygo.Window reference, background polling
@@ -71,7 +71,7 @@ func (h *windowHost) wake() {
 	}
 }
 
-func (h *windowHost) setHidden(hidden bool) {
+func (h *windowHost) SetHidden(hidden bool) {
 	h.winHidden.Store(hidden)
 }
 
@@ -82,28 +82,28 @@ func (h *windowHost) isHidden() bool {
 // toastQueue collects toast messages from any goroutine and drains them on the UI thread.
 type toastQueue struct {
 	mu      sync.Mutex
-	pending []string
+	Pending []string
 }
 
-func (q *toastQueue) push(msg string) bool {
+func (q *toastQueue) Push(msg string) bool {
 	msg = strings.TrimSpace(msg)
 	if msg == "" {
 		return false
 	}
 	q.mu.Lock()
-	q.pending = append(q.pending, msg)
+	q.Pending = append(q.Pending, msg)
 	q.mu.Unlock()
 	return true
 }
 
 func (q *toastQueue) drain(c *ui.Context) {
 	q.mu.Lock()
-	if len(q.pending) == 0 {
+	if len(q.Pending) == 0 {
 		q.mu.Unlock()
 		return
 	}
-	msgs := q.pending
-	q.pending = nil
+	msgs := q.Pending
+	q.Pending = nil
 	q.mu.Unlock()
 
 	for _, msg := range msgs {
@@ -160,14 +160,14 @@ func (h *headlessSync) drainLocked() {
 // navIntent holds cross-page navigation handoffs and the thread-safe active ViewID snapshot.
 type navIntent struct {
 	viewAtomic    atomic.Value // stores ViewID
-	serviceID     string
+	ServiceID     string
 	eventID       string
 	approvalID    *string
 	repoKey       string
 	addService    bool
 	catalogFilter *catalogFilterIntent
 	catalogTool   *catalogToolIntent
-	replay        *playgroundReplayIntent
+	replay        *PlaygroundReplayIntent
 }
 
 func (n *navIntent) currentView() ViewID {
@@ -183,7 +183,7 @@ func (n *navIntent) setView(view ViewID) {
 
 func (n *navIntent) navigate(view ViewID) {
 	if view != ViewServices {
-		n.serviceID = ""
+		n.ServiceID = ""
 	}
 	if view != ViewLogs {
 		n.eventID = ""
@@ -193,13 +193,13 @@ func (n *navIntent) navigate(view ViewID) {
 }
 
 func (n *navIntent) openService(serverID string) {
-	n.serviceID = serverID
+	n.ServiceID = serverID
 	n.setView(ViewServices)
 }
 
 func (n *navIntent) openAddService() {
 	n.addService = true
-	n.serviceID = ""
+	n.ServiceID = ""
 	n.setView(ViewServices)
 }
 
@@ -232,12 +232,12 @@ func (n *navIntent) openCatalogTool(toolID, serverID string) {
 func (n *navIntent) openReplay(intent string, scope ...string) {
 	hasScope := len(scope) > 0
 	if intent != "" || hasScope {
-		next := &playgroundReplayIntent{
-			intent:   intent,
-			hasScope: hasScope,
+		next := &PlaygroundReplayIntent{
+			Intent:   intent,
+			HasScope: hasScope,
 		}
 		if len(scope) >= 1 {
-			next.repoKey = scope[0]
+			next.RepoKey = scope[0]
 		}
 		n.replay = next
 	}
@@ -268,7 +268,7 @@ func (n *navIntent) openLogsApproval(approvalID string) {
 	n.setView(ViewLogs)
 }
 
-func (n *navIntent) consumeApprovalID() (string, bool) {
+func (n *navIntent) ConsumeApprovalID() (string, bool) {
 	return takeIntent(&n.approvalID)
 }
 

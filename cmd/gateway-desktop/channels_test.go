@@ -80,6 +80,7 @@ func TestProbeRejectsAuthGatedGateway(t *testing.T) {
 		t.Fatal("rejected compatible local-only gateway")
 	}
 }
+
 func TestUpdateChannel(t *testing.T) {
 	if buildinfo.Current().Channel == "stable" {
 		return

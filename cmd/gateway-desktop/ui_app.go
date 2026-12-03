@@ -1,79 +1,42 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-
-	"gatewaylab/internal/apiclient"
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
-// ViewID identifies a top-level control plane page.
-type ViewID string
-
-const (
-	ViewOverview   ViewID = "overview"
-	ViewServices   ViewID = "services"
-	ViewCatalog    ViewID = "catalog"
-	ViewRepos      ViewID = "repos"
-	ViewPlayground ViewID = "playground"
-	ViewTraces     ViewID = "traces"
-	ViewLogs       ViewID = "logs"
-	ViewClients    ViewID = "clients"
-)
-
-func viewTitle(v ViewID) string {
+func viewTitle(v appstate.ViewID) string {
 	switch v {
-	case ViewOverview:
+	case appstate.ViewOverview:
 		return i18n.T("nav.overview")
-	case ViewServices:
+	case appstate.ViewServices:
 		return i18n.T("nav.services")
-	case ViewCatalog:
+	case appstate.ViewCatalog:
 		return i18n.T("nav.catalog")
-	case ViewRepos:
+	case appstate.ViewRepos:
 		return i18n.T("nav.repos")
-	case ViewPlayground:
+	case appstate.ViewPlayground:
 		return i18n.T("nav.playground")
-	case ViewTraces:
+	case appstate.ViewTraces:
 		return i18n.T("nav.traces")
-	case ViewLogs:
+	case appstate.ViewLogs:
 		return i18n.T("nav.logs")
-	case ViewClients:
+	case appstate.ViewClients:
 		return i18n.T("nav.clients")
 	default:
 		return i18n.T("nav.overview")
 	}
 }
 
-// DesktopUI owns the native mygo/ui application state, API client, routing,
-// background polling, and thread-safe async updates for the desktop window.
 type DesktopUI struct {
-	ClientConfigs     *clientconfig.Manager
-	ClientPlugins     *clientplugin.Manager
-	Runtime           *gatewayRuntime
-	Client            *apiclient.Client
-	OnLanguageChanged func(i18n.Lang)
-
-	window windowHost
-
-	// Core application data (read/written on the UI thread via win.Update).
-	State     *apitypes.Bootstrap
-	Telemetry GatewayTelemetry
-	ViewMode  ViewID
-
-	// Encapsulated cross-page navigation & handoff intents.
-	nav navIntent
-
+	*appstate.Core
 	// Per-page UI state owned directly by this DesktopUI instance.
 	overview   *overviewLocalState
 	services   *servicesPageState
@@ -83,358 +46,33 @@ type DesktopUI struct {
 	playground *playgroundState
 	logs       *logsPageState
 	traces     *tracePageState
-	clientsPageState
-	hookModal *hookSnippetModalState
-	credCache serverCredentialCache
-
-	// Auth & bootstrap lifecycle state.
-	sessionState
-
-	// Per-page scroll state so switching tabs preserves scroll position.
-	scrollStates map[ViewID]*ui.ScrollState
-
-	// Pending toast messages and headless frame synchronization.
-	toasts   toastQueue
-	headless headlessSync
 }
 
-// NewDesktopUI constructs a DesktopUI wired to the given gatewayRuntime.
-func NewDesktopUI(rt *gatewayRuntime) *DesktopUI {
-	var uiURL string
-	if rt != nil {
-		uiURL = rt.UIURL
-	}
-	d := &DesktopUI{
-		Runtime:      rt,
-		Client:       apiclient.New(uiURL),
-		ViewMode:     ViewOverview,
-		sessionState: sessionState{Loading: true},
-		scrollStates: make(map[ViewID]*ui.ScrollState),
-	}
-	home, err := os.UserHomeDir()
-	configEnv := os.Getenv
-	if testHome := os.Getenv("GATEWAY_CLIENT_CONFIG_HOME"); testHome != "" {
-		home, err = testHome, nil
-		configEnv = func(string) string { return "" }
-	}
-	if err == nil {
-		d.ClientConfigs = clientconfig.New(home, filepath.Join(home, "."+buildinfo.Current().Slug, "client-config"), configEnv)
-		dataDir := ""
-		if rt != nil {
-			dataDir = rt.DataDir
-		}
-		d.ClientPlugins = clientplugin.New(clientplugin.Options{
-			HomeDir:       home,
-			StateDir:      filepath.Join(home, "."+buildinfo.Current().Slug, "plugins"),
-			DataDir:       dataDir,
-			Getenv:        configEnv,
-			ClientConfigs: d.ClientConfigs,
-		})
-	} else {
-		d.ClientConfigError = err.Error()
-		d.PluginError = err.Error()
-	}
-	d.nav.setView(ViewOverview)
-	return d
+func NewDesktopUI(rt *appstate.Connection) *DesktopUI {
+	return &DesktopUI{Core: appstate.NewCore(rt)}
 }
-
-// AttachWindow binds the mygo.Window to DesktopUI, triggers initial bootstrap,
-// and starts a low-overhead background refresh loop.
-func (u *DesktopUI) AttachWindow(win *mygo.Window) {
-	pollCtx := u.window.attach(win)
-
-	u.Refresh()
-	u.refreshClientConfigs()
-
-	go u.pollLoop(pollCtx)
-	if u.ClientPlugins != nil && os.Getenv("GATEWAY_CLIENT_CONFIG_HOME") == "" {
-		go u.ClientPlugins.WatchUpdates(pollCtx, func() {
-			u.updateUI(func() { u.refreshClientConfigs() })
-		})
-	}
-}
-
-// DetachWindow stops background polling when the window is destroyed.
-func (u *DesktopUI) DetachWindow() {
-	u.window.detach()
-}
-
-// CurrentView returns the active page ID safely from any goroutine.
-func (u *DesktopUI) CurrentView() ViewID {
-	return u.nav.currentView()
-}
-
-func (u *DesktopUI) currentWindow() *mygo.Window {
-	return u.window.current()
-}
-
-// updateUI executes fn on the main UI thread and triggers a window redraw when attached.
-func (u *DesktopUI) updateUI(fn func()) {
-	if win := u.window.current(); win != nil {
-		win.Update(fn)
-		return
-	}
-	u.headless.runOrQueue(fn)
-}
-
-func (u *DesktopUI) enterHeadlessFrame() func() {
-	if u.window.current() != nil {
-		return func() {}
-	}
-	return u.headless.enterFrame()
-}
-
-// Notify queues a toast message and wakes the UI to display it.
-// Safe to call from both UI handlers and background goroutines.
-func (u *DesktopUI) Notify(msg string) {
-	if u.toasts.push(msg) {
-		u.window.wake()
-	}
-}
-
-func (u *DesktopUI) drainToasts(c *ui.Context) {
-	u.toasts.drain(c)
-}
-
-// RunAsync executes fn in a background goroutine, tracks busy state,
-// surfaces errors via Notify, and triggers a thread-safe window redraw on completion.
-func (u *DesktopUI) RunAsync(fn func() error) {
-	u.updateUI(func() {
-		u.beginBusy()
-	})
-	go func() {
-		err := fn()
-		u.updateUI(func() {
-			u.endBusy()
-			if err != nil {
-				u.toasts.push(err.Error())
-			}
-		})
-	}()
-}
-
-// Refresh fetches the latest bootstrap state asynchronously and updates the UI.
-func (u *DesktopUI) Refresh() {
-	if u.Client == nil {
-		return
-	}
-	u.updateUI(func() {
-		u.beginRefresh(u.State != nil)
-	})
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		data, tel, creds, err := u.fetchBootstrapSnapshot(ctx)
-		u.updateUI(func() {
-			u.finishRefresh()
-			if err != nil {
-				if u.State == nil {
-					u.BootError = err.Error()
-				} else {
-					u.toasts.push(i18n.T("app.toast.refresh_failed", err.Error()))
-				}
-				return
-			}
-			u.applyBootstrapSnapshot(data, tel, creds)
-		})
-	}()
-}
-
-// RefreshSync fetches bootstrap synchronously (suitable inside RunAsync) and updates UI state.
-func (u *DesktopUI) RefreshSync() error {
-	if u.Client == nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	data, tel, creds, err := u.fetchBootstrapSnapshot(ctx)
-	if err != nil {
-		return err
-	}
-	u.updateUI(func() {
-		u.applyBootstrapSnapshot(data, tel, creds)
-	})
-	return nil
-}
-
-func (u *DesktopUI) fetchBootstrapSnapshot(ctx context.Context) (apitypes.Bootstrap, GatewayTelemetry, map[string]apitypes.ServerCredentials, error) {
-	data, err := u.Client.Bootstrap(ctx)
-	if err != nil {
-		return apitypes.Bootstrap{}, GatewayTelemetry{}, nil, err
-	}
-	tel := ComputeGatewayTelemetry(data)
-	creds := u.fetchReferencedServerCredentials(ctx, data.Registry.Servers)
-	return data, tel, creds, nil
-}
-
-func (u *DesktopUI) applyBootstrapSnapshot(data apitypes.Bootstrap, tel GatewayTelemetry, creds map[string]apitypes.ServerCredentials) {
-	u.State = &data
-	u.Telemetry = tel
-	u.applyServerCredentialsSnapshot(data.Registry.Servers, creds)
-	u.markReady()
-}
-
-func (u *DesktopUI) pollLoop(ctx context.Context) {
-	ticker := time.NewTicker(4 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			u.pollOnce(ctx)
-		}
-	}
-}
-
-func (u *DesktopUI) pollOnce(ctx context.Context) {
-	if u.window.isHidden() || u.Client == nil {
-		return
-	}
-	view := u.CurrentView()
-	if view == ViewClients {
-		u.updateUI(func() { u.refreshClientConfigs() })
-		return
-	}
-	if view != ViewOverview && view != ViewServices && view != ViewTraces && view != ViewLogs && view != ViewRepos {
-		return
-	}
-	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	data, tel, creds, err := u.fetchBootstrapSnapshot(reqCtx)
-	cancel()
-	if err != nil {
-		return
-	}
-	u.updateUI(func() {
-		u.applyBootstrapSnapshot(data, tel, creds)
-	})
-}
-
-// --- Cross-page navigation helpers ---
-
-func (u *DesktopUI) Navigate(view ViewID) {
-	if view == ViewClients {
-		u.refreshClientConfigs()
-	}
-	u.ViewMode = view
-	u.nav.navigate(view)
-}
-
-func (u *DesktopUI) OpenServiceDetail(serverID string) {
-	u.ViewMode = ViewServices
-	u.nav.openService(serverID)
-}
-
-func (u *DesktopUI) activeServiceID() string {
-	return u.nav.serviceID
-}
-
-func (u *DesktopUI) clearActiveService() {
-	u.nav.serviceID = ""
-}
-
-func (u *DesktopUI) OpenAddServiceModal() {
-	u.ViewMode = ViewServices
-	u.nav.openAddService()
-}
-
-func (u *DesktopUI) consumePendingAddService() bool {
-	return u.nav.consumeAddService()
-}
-
-func (u *DesktopUI) OpenCatalogFilter(serverID, access string) {
-	u.ViewMode = ViewCatalog
-	u.nav.openCatalogFilter(serverID, access)
-}
-
-func (u *DesktopUI) consumePendingCatalogFilter() (string, string, bool) {
-	intent, ok := takeIntent(&u.nav.catalogFilter)
-	if !ok {
-		return "", "", false
-	}
-	return intent.serverID, intent.access, true
-}
-
-// OpenCatalogTool navigates to the Catalog page focused on a specific tool and service.
-func (u *DesktopUI) OpenCatalogTool(toolID, serverID string) {
-	u.ViewMode = ViewCatalog
-	u.nav.openCatalogTool(toolID, serverID)
-}
-
-func (u *DesktopUI) consumePendingCatalogTool() (string, string, bool) {
-	intent, ok := takeIntent(&u.nav.catalogTool)
-	if !ok {
-		return "", "", false
-	}
-	return intent.toolID, intent.serverID, true
-}
-
-func (u *DesktopUI) OpenPlaygroundReplay(intent string, scope ...string) {
-	u.ViewMode = ViewPlayground
-	u.nav.openReplay(intent, scope...)
-}
-
-func (u *DesktopUI) consumePendingReplay() (playgroundReplayIntent, bool) {
-	return takeIntent(&u.nav.replay)
-}
-
-func (u *DesktopUI) OpenRepos(repoKey string) {
-	u.ViewMode = ViewRepos
-	u.nav.openRepos(repoKey)
-}
-
-func (u *DesktopUI) consumePendingRepoKey() string {
-	return u.nav.consumeRepoKey()
-}
-
-func (u *DesktopUI) OpenLogsEvent(eventID string) {
-	u.ViewMode = ViewLogs
-	u.nav.openLogsEvent(eventID)
-}
-
-func (u *DesktopUI) consumePendingEventID() string {
-	return u.nav.consumeEventID()
-}
-
-func (u *DesktopUI) OpenClients() {
-	u.Navigate(ViewClients)
-}
-
-func (u *DesktopUI) scrollState(view ViewID) *ui.ScrollState {
-	if u.scrollStates == nil {
-		u.scrollStates = make(map[ViewID]*ui.ScrollState)
-	}
-	s, ok := u.scrollStates[view]
-	if !ok {
-		s = &ui.ScrollState{}
-		u.scrollStates[view] = s
-	}
-	return s
-}
-
-// --- Root View ---
 
 // View renders the entire native mygo/ui window.
 func (u *DesktopUI) View(c *ui.Context) {
-	defer u.enterHeadlessFrame()()
-	applySailTheme(c)
-	u.window.setHidden(c.WindowHidden())
-	u.drainToasts(c)
+	defer u.EnterHeadlessFrame()()
+	theme.ApplySailTheme(c)
+	u.Window.SetHidden(c.WindowHidden())
+	u.DrainToasts(c)
 
 	if u.State == nil {
 		u.renderBootView(c)
-		u.drainToasts(c)
+		u.DrainToasts(c)
 		return
 	}
 
 	bar := c.TitleBar()
 
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(SailBgCanvas).Children(func() {
+	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.SailBgCanvas).Children(func() {
 		u.renderSidebar(c, bar)
 		u.renderMainWorkspace(c, bar)
 	})
 
-	u.drainToasts(c)
+	u.DrainToasts(c)
 }
 
 // renderBrandLogo renders the rounded full-color brand mark.
@@ -442,18 +80,18 @@ func renderBrandLogo(c *ui.Context, size, radius float32) {
 	ui.Box(c).
 		Size(size, size).
 		Radius(radius).
-		Border(1, SailSurfaceBorder).
+		Border(1, theme.SailSurfaceBorder).
 		Clip().
 		Center().
 		Shrink(0).
 		Children(func() {
-			ui.Image(c, IconLogo).Size(size, size)
+			ui.Image(c, theme.IconLogo).Size(size, size)
 		})
 }
 
 func (u *DesktopUI) renderBootView(c *ui.Context) {
 	bar := c.TitleBar()
-	ui.Column(c).Fill().Background(SailBgSidebar).Children(func() {
+	ui.Column(c).Fill().Background(theme.SailBgSidebar).Children(func() {
 		if bar.Height > 0 {
 			ui.Box(c).FillWidth().Height(bar.Height).DragWindow()
 		}
@@ -463,21 +101,21 @@ func (u *DesktopUI) renderBootView(c *ui.Context) {
 				Padding(28).
 				Gap(14).
 				Radius(10).
-				Background(SailBgSurface).
-				Border(1, SailBorder).
+				Background(theme.SailBgSurface).
+				Border(1, theme.SailBorder).
 				AlignItems(ui.Center).
 				Children(func() {
 					renderBrandLogo(c, 36, 8)
 					if u.BootError != "" {
-						ui.Text(c, i18n.T("app.connect.failed_title")).FontSize(15.5).Bold().TextColor(SailInkStrong)
-						ui.Text(c, u.BootError).FontSize(12.5).TextColor(SailInkMuted).TextAlign(ui.Center)
-						if SailPrimaryButton(c, i18n.T("app.connect.retry")).Clicked() {
+						ui.Text(c, i18n.T("app.connect.failed_title")).FontSize(15.5).Bold().TextColor(theme.SailInkStrong)
+						ui.Text(c, u.BootError).FontSize(12.5).TextColor(theme.SailInkMuted).TextAlign(ui.Center)
+						if theme.SailPrimaryButton(c, i18n.T("app.connect.retry")).Clicked() {
 							u.Refresh()
 						}
 					} else {
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 							ui.Spinner(c).Label(i18n.T("app.connect.loading_label"))
-							ui.Text(c, i18n.T("app.connect.loading")).FontSize(13.5).TextColor(SailInkMuted)
+							ui.Text(c, i18n.T("app.connect.loading")).FontSize(13.5).TextColor(theme.SailInkMuted)
 						})
 					}
 				})
@@ -517,9 +155,9 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 		Width(228).
 		Shrink(0).
 		FillHeight().
-		Background(SailBgSidebar).
+		Background(theme.SailBgSidebar).
 		BorderWidth(0, 1, 0, 0).
-		BorderColor(SailBorder).
+		BorderColor(theme.SailBorder).
 		Children(func() {
 			// Top draggable brand header clearing macOS traffic lights.
 			ui.Row(c).
@@ -530,33 +168,33 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 				DragWindow().
 				Children(func() {
 					renderBrandLogo(c, 24, 6)
-					ui.Text(c, buildinfo.Current().Name).FontSize(13.5).Bold().TextColor(SailInkStrong).SingleLine()
+					ui.Text(c, buildinfo.Current().Name).FontSize(13.5).Bold().TextColor(theme.SailInkStrong).SingleLine()
 				})
 
 			// Scrollable navigation sections.
 			ui.Scroll(c).Grow(1).FillWidth().Padding(4, 10, 10, 10).Gap(18).Children(func() {
 				u.renderNavGroup(c, i18n.T("nav.group.workspace"), []navItem{
-					{id: ViewOverview, label: i18n.T("nav.overview"), icon: IconHome},
-					servicesNavItem(activeRealServers, u.servicesNeedingAttention()),
-					{id: ViewCatalog, label: i18n.T("nav.catalog"), icon: IconLayers, badge: fmt.Sprintf("%d/%d", state.Setup.EnabledTools, realToolCount)},
-					{id: ViewRepos, label: i18n.T("nav.repos"), icon: IconFolderGit, badge: reposNavBadge(state.Scopes)},
-					{id: ViewClients, label: i18n.T("nav.clients"), icon: IconServer, badge: u.clientsNavBadge()},
+					{id: appstate.ViewOverview, label: i18n.T("nav.overview"), icon: theme.IconHome},
+					servicesNavItem(activeRealServers, u.ServicesNeedingAttention()),
+					{id: appstate.ViewCatalog, label: i18n.T("nav.catalog"), icon: theme.IconLayers, badge: fmt.Sprintf("%d/%d", state.Setup.EnabledTools, realToolCount)},
+					{id: appstate.ViewRepos, label: i18n.T("nav.repos"), icon: theme.IconFolderGit, badge: reposNavBadge(state.Scopes)},
+					{id: appstate.ViewClients, label: i18n.T("nav.clients"), icon: theme.IconServer, badge: u.ClientsNavBadge()},
 				})
 				u.renderNavGroup(c, i18n.T("nav.group.observability"), []navItem{
-					{id: ViewTraces, label: i18n.T("nav.traces"), icon: IconGantt},
+					{id: appstate.ViewTraces, label: i18n.T("nav.traces"), icon: theme.IconGantt},
 					logsNavItem(state.PendingApprovals),
-					{id: ViewPlayground, label: i18n.T("nav.playground"), icon: IconWaypoints},
+					{id: appstate.ViewPlayground, label: i18n.T("nav.playground"), icon: theme.IconWaypoints},
 				})
 			})
 
-			ui.Box(c).FillWidth().Height(1).Background(SailDivider)
+			ui.Box(c).FillWidth().Height(1).Background(theme.SailDivider)
 			u.renderSidebarLanguageSwitcher(c)
 
 		})
 }
 
 type navItem struct {
-	id    ViewID
+	id    appstate.ViewID
 	label string
 	icon  *ui.SVG
 	badge string
@@ -567,9 +205,9 @@ type navItem struct {
 // servicesNavItem shows how many services need action when any do, otherwise
 // how many are enabled, so the sidebar count never reads as "all healthy".
 func servicesNavItem(enabled, attention int) navItem {
-	item := navItem{id: ViewServices, label: i18n.T("nav.services"), icon: IconServer, badge: countBadge(enabled)}
+	item := navItem{id: appstate.ViewServices, label: i18n.T("nav.services"), icon: theme.IconServer, badge: appstate.CountBadge(enabled)}
 	if attention > 0 {
-		item.badge = countBadge(attention)
+		item.badge = appstate.CountBadge(attention)
 		item.badgeDanger = true
 	}
 	return item
@@ -578,24 +216,17 @@ func servicesNavItem(enabled, attention int) navItem {
 // logsNavItem badges the audit log only with pending approvals, the one
 // count there that asks for action.
 func logsNavItem(pendingApprovals int) navItem {
-	item := navItem{id: ViewLogs, label: i18n.T("nav.logs"), icon: IconActivity}
+	item := navItem{id: appstate.ViewLogs, label: i18n.T("nav.logs"), icon: theme.IconActivity}
 	if pendingApprovals > 0 {
-		item.badge = countBadge(pendingApprovals)
+		item.badge = appstate.CountBadge(pendingApprovals)
 		item.badgeDanger = true
 	}
 	return item
 }
 
-func countBadge(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return fmt.Sprintf("%d", n)
-}
-
 func reposNavBadge(scopes apitypes.ScopeOverview) string {
 	if len(scopes.Repositories) > 0 {
-		return countBadge(len(scopes.Repositories))
+		return appstate.CountBadge(len(scopes.Repositories))
 	}
 	if len(scopes.Observed) > 0 {
 		return fmt.Sprintf("+%d", len(scopes.Observed))
@@ -609,7 +240,7 @@ func (u *DesktopUI) renderNavGroup(c *ui.Context, heading string, items []navIte
 			Padding(2, 10).
 			FontSize(11).
 			FontWeight(600).
-			TextColor(SailInkFaint)
+			TextColor(theme.SailInkFaint)
 		for _, item := range items {
 			u.renderNavItem(c, item)
 		}
@@ -626,19 +257,19 @@ func (u *DesktopUI) renderNavItem(c *ui.Context, item navItem) {
 		AlignItems(ui.Center).
 		Cursor(ui.CursorPointer)
 	if active {
-		applyControlElevation(
-			btn.Background(SailBgSurface).
-				Border(SailElevationBorderWidth, SailSurfaceBorder),
+		theme.ApplyControlElevation(
+			btn.Background(theme.SailBgSurface).
+				Border(theme.SailElevationBorderWidth, theme.SailSurfaceBorder),
 			true,
 		)
 	} else if btn.Hovered() {
-		btn.Background(SailBgMuted)
+		btn.Background(theme.SailBgMuted)
 	}
 
-	iconColor, textColor := SailInkMuted, SailInkBody
+	iconColor, textColor := theme.SailInkMuted, theme.SailInkBody
 	lblWeight := 500
 	if active {
-		iconColor, textColor = SailAccent, SailInkStrong
+		iconColor, textColor = theme.SailAccent, theme.SailInkStrong
 		lblWeight = 600
 	}
 
@@ -646,12 +277,12 @@ func (u *DesktopUI) renderNavItem(c *ui.Context, item navItem) {
 		ui.Icon(c, item.icon).Size(15, 15).TextColor(iconColor).Shrink(0)
 		ui.Text(c, item.label).Grow(1).FontSize(13).FontWeight(lblWeight).TextColor(textColor).SingleLine()
 		if item.badge != "" {
-			badgeInk, badgeWeight := SailInkFaint, 500
+			badgeInk, badgeWeight := theme.SailInkFaint, 500
 			if active {
-				badgeInk = SailAccent
+				badgeInk = theme.SailAccent
 			}
 			if item.badgeDanger {
-				badgeInk, badgeWeight = SailDangerInk, 600
+				badgeInk, badgeWeight = theme.SailDangerInk, 600
 			}
 			ui.Text(c, item.badge).
 				FontSize(11.5).
@@ -668,11 +299,11 @@ func (u *DesktopUI) renderNavItem(c *ui.Context, item navItem) {
 }
 
 func (u *DesktopUI) activeBreadcrumbServerName(state *apitypes.Bootstrap) string {
-	if u.ViewMode != ViewServices || u.nav.serviceID == "" {
+	if u.ViewMode != appstate.ViewServices || u.Nav.ServiceID == "" {
 		return ""
 	}
 	for _, s := range state.Registry.Servers {
-		if s.ID == u.nav.serviceID {
+		if s.ID == u.Nav.ServiceID {
 			return s.Name
 		}
 	}
@@ -680,12 +311,12 @@ func (u *DesktopUI) activeBreadcrumbServerName(state *apitypes.Bootstrap) string
 }
 
 func (u *DesktopUI) renderMainWorkspace(c *ui.Context, bar ui.TitleBar) {
-	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(SailBgCanvas).Children(func() {
+	ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(theme.SailBgCanvas).Children(func() {
 		u.renderTopBar(c, bar)
 
 		// Main scrollable page viewport with generous breathing room.
 		ui.Scroll(c.Key("main-scroll-"+string(u.ViewMode))).
-			TrackScroll(u.scrollState(u.ViewMode)).
+			TrackScroll(u.ScrollState(u.ViewMode)).
 			Grow(1).
 			FillWidth().
 			Padding(28, 32).
@@ -713,9 +344,9 @@ func (u *DesktopUI) renderTopBar(c *ui.Context, bar ui.TitleBar) {
 		Gap(12).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
-		Background(SailBgCanvas).
+		Background(theme.SailBgCanvas).
 		BorderWidth(0, 0, 1, 0).
-		BorderColor(SailDivider).
+		BorderColor(theme.SailDivider).
 		DragWindow().
 		Children(func() {
 			u.renderBreadcrumbs(c, activeServerName)
@@ -726,28 +357,28 @@ func (u *DesktopUI) renderTopBar(c *ui.Context, bar ui.TitleBar) {
 func (u *DesktopUI) renderBreadcrumbs(c *ui.Context, activeServerName string) {
 	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 		if activeServerName == "" {
-			ui.Text(c, viewTitle(u.ViewMode)).FontSize(13).FontWeight(500).TextColor(SailInkMuted).SingleLine()
+			ui.Text(c, viewTitle(u.ViewMode)).FontSize(13).FontWeight(500).TextColor(theme.SailInkMuted).SingleLine()
 			return
 		}
 		svcLink := ui.ButtonBase(c.Key("bc-services")).Padding(2, 4).Radius(4).Cursor(ui.CursorPointer)
 		if svcLink.Hovered() {
-			svcLink.Background(SailBgHover)
+			svcLink.Background(theme.SailBgHover)
 		}
 		svcLink.Children(func() {
-			ui.Text(c, i18n.T("app.topbar.services")).FontSize(13).TextColor(SailInkMuted).SingleLine()
+			ui.Text(c, i18n.T("app.topbar.services")).FontSize(13).TextColor(theme.SailInkMuted).SingleLine()
 		})
 		if svcLink.Clicked() {
-			u.Navigate(ViewServices)
+			u.Navigate(appstate.ViewServices)
 		}
-		ui.Text(c, "/").FontSize(13).TextColor(SailInkFaint)
-		ui.Text(c, activeServerName).FontSize(13).FontWeight(600).TextColor(SailInkStrong).SingleLine()
+		ui.Text(c, "/").FontSize(13).TextColor(theme.SailInkFaint)
+		ui.Text(c, activeServerName).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 	})
 }
 
 func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) {
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		refreshBtn := SailButton(c.Key("top-refresh-btn"), "").
-			Height(SailControlHeightSm).
+		refreshBtn := theme.SailButton(c.Key("top-refresh-btn"), "").
+			Height(theme.SailControlHeightSm).
 			Padding(0, 10).
 			Radius(6).
 			Gap(5).
@@ -755,12 +386,12 @@ func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) 
 			Disabled(u.Refreshing).
 			Cursor(ui.CursorPointer)
 		refreshBtn.Children(func() {
-			ui.Icon(c, IconRefresh).Size(12.5, 12.5).TextColor(SailInkMuted)
+			ui.Icon(c, theme.IconRefresh).Size(12.5, 12.5).TextColor(theme.SailInkMuted)
 			lbl := i18n.T("app.topbar.refresh")
 			if u.Refreshing {
 				lbl = i18n.T("app.topbar.syncing")
 			}
-			ui.Text(c, lbl).FontSize(12).TextColor(SailInkBody).SingleLine()
+			ui.Text(c, lbl).FontSize(12).TextColor(theme.SailInkBody).SingleLine()
 		})
 		if refreshBtn.Clicked() {
 			u.Refresh()
@@ -770,21 +401,21 @@ func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) 
 
 func (u *DesktopUI) renderActivePage(c *ui.Context) {
 	switch u.ViewMode {
-	case ViewOverview:
+	case appstate.ViewOverview:
 		u.renderOverview(c)
-	case ViewServices:
+	case appstate.ViewServices:
 		u.renderServices(c)
-	case ViewCatalog:
+	case appstate.ViewCatalog:
 		u.renderCatalog(c)
-	case ViewRepos:
+	case appstate.ViewRepos:
 		u.renderRepos(c)
-	case ViewPlayground:
+	case appstate.ViewPlayground:
 		u.renderPlayground(c)
-	case ViewTraces:
+	case appstate.ViewTraces:
 		u.renderTraces(c)
-	case ViewLogs:
+	case appstate.ViewLogs:
 		u.renderLogs(c)
-	case ViewClients:
+	case appstate.ViewClients:
 		u.renderClients(c)
 	default:
 		u.renderOverview(c)

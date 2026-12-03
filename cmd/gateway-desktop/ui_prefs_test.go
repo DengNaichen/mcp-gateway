@@ -3,9 +3,11 @@ package main
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestDesktopPrefsRoundTrip(t *testing.T) {
@@ -13,7 +15,7 @@ func TestDesktopPrefsRoundTrip(t *testing.T) {
 	if got := loadDesktopPrefs(dir).Lang; got != string(i18n.LangZH) {
 		t.Fatalf("default lang = %q, want %q", got, i18n.LangZH)
 	}
-	if err := saveDesktopPrefs(dir, desktopPrefs{Lang: "en-US"}); err != nil {
+	if err := appstate.SaveDesktopPrefs(dir, appstate.DesktopPrefs{Lang: "en-US"}); err != nil {
 		t.Fatalf("saveDesktopPrefs: %v", err)
 	}
 	if got := loadDesktopPrefs(dir).Lang; got != string(i18n.LangEN) {
@@ -29,7 +31,7 @@ func TestDesktopPrefsRoundTrip(t *testing.T) {
 func TestDesktopUISetLanguagePersistsAndNotifies(t *testing.T) {
 	dir := t.TempDir()
 	i18n.WithLang(i18n.LangZH, func() {
-		u := NewDesktopUI(&gatewayRuntime{DataDir: dir})
+		u := NewDesktopUI(&appstate.Connection{DataDir: dir})
 		var notified i18n.Lang
 		u.OnLanguageChanged = func(lang i18n.Lang) {
 			notified = lang
@@ -47,7 +49,7 @@ func TestDesktopUISetLanguagePersistsAndNotifies(t *testing.T) {
 		}
 
 		tester := ui.NewTester(func(c *ui.Context) {
-			applySailTheme(c)
+			theme.ApplySailTheme(c)
 			u.renderSidebarLanguageSwitcher(c)
 		}, 240, 80)
 		if !tester.HasText("Language") {

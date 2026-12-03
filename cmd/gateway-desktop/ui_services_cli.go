@@ -3,20 +3,17 @@ package main
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// Controlled CLI (Kind = "cli") services. The gateway pins the resolved
-// executable by SHA-256 at registration and only reads GH_TOKEN from its own
-// credential store (system keychain), never from the host environment.
 
 const (
 	serviceAddTabCLI = 4
@@ -28,8 +25,6 @@ const (
 
 	cliDigestPrefixLen = 12
 )
-
-func serverIsCLI(s apitypes.Server) bool { return s.Kind == "cli" }
 
 // ghPresetEnv is the only environment shape the gateway accepts for CLI sources.
 func ghPresetEnv() map[string]string {
@@ -43,37 +38,6 @@ func cliDigestShort(sum string) string {
 		return sum[:cliDigestPrefixLen]
 	}
 	return sum
-}
-
-// cliCommandSummary renders a controlled CLI action ("gh.pr.view") as the
-// subcommand it executes ("gh pr view"). Non-CLI actions are returned as-is.
-func cliCommandSummary(serviceID, action string) string {
-	action = strings.TrimSpace(action)
-	if action == "" {
-		return ""
-	}
-	rest, ok := strings.CutPrefix(action, serviceID+".")
-	if !ok || serviceID == "" {
-		return action
-	}
-	return "gh " + strings.ReplaceAll(rest, ".", " ")
-}
-
-// toolMatchesApproveRule reports whether any enabled Approve rule can match the
-// tool regardless of repository, i.e. the call may be held for human review.
-func toolMatchesApproveRule(t apitypes.Tool, rules []apitypes.PolicyRule) bool {
-	return slices.ContainsFunc(rules, func(r apitypes.PolicyRule) bool {
-		if !r.Enabled || r.Effect != "approve" {
-			return false
-		}
-		if r.ServiceID != "*" && r.ServiceID != t.ServerID {
-			return false
-		}
-		if len(r.ToolIDs) > 0 && !slices.Contains(r.ToolIDs, t.ID) {
-			return false
-		}
-		return r.Access == "*" || r.Access == "ro" && t.ReadOnly || r.Access == "rw" && !t.ReadOnly
-	})
 }
 
 func (s *serviceAddFormState) applyGHPreset() {
@@ -121,18 +85,18 @@ func isHexDigest(s string) bool {
 }
 
 func renderAddCLIFields(c *ui.Context, add *serviceAddFormState) {
-	ui.Text(c, i18n.T("services.cli.preset_note")).FontSize(12).LineHeight(1.45).TextColor(SailInkMuted)
+	ui.Text(c, i18n.T("services.cli.preset_note")).FontSize(12).LineHeight(1.45).TextColor(theme.SailInkMuted)
 	renderAddCommonIdentityFields(c, add, "cli")
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.cli.command_label")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.cli.command_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-cli-cmd"), &add.cliCommand).
 				Font("monospace").
 				Placeholder("gh  /  /opt/homebrew/bin/gh").
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.cli.sha_label")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
+			ui.Text(c, i18n.T("services.cli.sha_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.TextInput(c.Key("add-cli-sha"), &add.cliSHA).
 				Font("monospace").
 				Placeholder(i18n.T("services.cli.sha_placeholder")).
@@ -141,10 +105,10 @@ func renderAddCLIFields(c *ui.Context, add *serviceAddFormState) {
 	})
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Baseline).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, ghTokenEnv).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-			ui.Text(c, i18n.T("services.cli.token_hint")).FontSize(11.5).TextColor(SailInkMuted)
+			ui.Text(c, ghTokenEnv).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+			ui.Text(c, i18n.T("services.cli.token_hint")).FontSize(11.5).TextColor(theme.SailInkMuted)
 		})
-		SailTextInput(c.Key("add-cli-token"), &add.cliToken).
+		theme.SailTextInput(c.Key("add-cli-token"), &add.cliToken).
 			Password().
 			Placeholder(i18n.T("services.cli.token_placeholder")).
 			FillWidth()
@@ -181,16 +145,16 @@ func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
 			check, probeErr := u.Client.TestSource(ctx, saved)
 			switch {
 			case probeErr != nil && apiclient.IsUnauthorized(probeErr):
-				u.updateUI(func() { st.add.busy = false })
+				u.UpdateUI(func() { st.add.busy = false })
 				return probeErr
 			case probeErr != nil:
-				msg = i18n.T("ops.credentials-saved-probe-failed", formatAPIError(probeErr))
+				msg = i18n.T("ops.credentials-saved-probe-failed", telemetry.FormatAPIError(probeErr))
 			case check.Message != "":
 				msg = check.Message
 			}
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.updateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.add.busy = false })
 			return err
 		}
 		u.finishAddService(st, saved.ID, msg)
@@ -202,11 +166,11 @@ func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
 // gateway rejects any change that does not match the registered digest.
 func (u *DesktopUI) renderServiceConnectionCLIFields(c *ui.Context, server apitypes.Server) {
 	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		SailKeyValueRow(c, i18n.T("services.cli.command_label"), ServerTargetText(server), true)
-		SailKeyValueRow(c, "SHA-256", strings.ToLower(server.CommandSHA256), true)
-		SailKeyValueRow(c, i18n.T("services.field.env"), ghTokenEnv+" = ${"+ghTokenEnv+"}", true)
+		theme.SailKeyValueRow(c, i18n.T("services.cli.command_label"), telemetry.ServerTargetText(server), true)
+		theme.SailKeyValueRow(c, "SHA-256", strings.ToLower(server.CommandSHA256), true)
+		theme.SailKeyValueRow(c, i18n.T("services.field.env"), ghTokenEnv+" = ${"+ghTokenEnv+"}", true)
 	})
-	ui.Text(c, i18n.T("services.cli.pin_note")).FontSize(11.5).LineHeight(1.45).TextColor(SailInkMuted)
+	ui.Text(c, i18n.T("services.cli.pin_note")).FontSize(11.5).LineHeight(1.45).TextColor(theme.SailInkMuted)
 }
 
 // renderServiceCLIDigest renders the 12-character digest prefix with a copy
@@ -214,14 +178,14 @@ func (u *DesktopUI) renderServiceConnectionCLIFields(c *ui.Context, server apity
 func (u *DesktopUI) renderServiceCLIDigest(c *ui.Context, server apitypes.Server) {
 	full := strings.ToLower(strings.TrimSpace(server.CommandSHA256))
 	ui.Column(c).Gap(3).Children(func() {
-		ui.Text(c, "SHA-256").FontSize(11.5).TextColor(SailInkMuted)
+		ui.Text(c, "SHA-256").FontSize(11.5).TextColor(theme.SailInkMuted)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if full == "" {
-				ui.Text(c, i18n.T("services.cli.unpinned")).FontSize(12.5).TextColor(SailDangerInk).SingleLine()
+				ui.Text(c, i18n.T("services.cli.unpinned")).FontSize(12.5).TextColor(theme.SailDangerInk).SingleLine()
 				return
 			}
-			ui.Text(c, cliDigestShort(full)).Font("monospace").FontSize(12.5).TextColor(SailInkStrong).SingleLine().Tooltip(full).Selectable()
-			if SailSmallButton(c.Key("detail-copy-sha-"+server.ID), i18n.T("common.copy")).Padding(2, 7).FontSize(11).Clicked() {
+			ui.Text(c, cliDigestShort(full)).Font("monospace").FontSize(12.5).TextColor(theme.SailInkStrong).SingleLine().Tooltip(full).Selectable()
+			if theme.SailSmallButton(c.Key("detail-copy-sha-"+server.ID), i18n.T("common.copy")).Padding(2, 7).FontSize(11).Clicked() {
 				c.WriteClipboard(full)
 				u.Notify(i18n.T("services.cli.toast_sha_copied"))
 			}
