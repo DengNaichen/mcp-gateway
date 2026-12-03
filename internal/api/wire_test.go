@@ -105,6 +105,7 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		{model.ModelProfile{}, apitypes.ModelProfile{}, nil},
 		{model.PingModelResult{}, apitypes.PingModelResult{}, nil},
 		{scope.ScopeOverview{}, apitypes.ScopeOverview{}, nil},
+		{scope.ScopeMatrixLayout{}, apitypes.ScopeMatrixLayout{}, nil},
 		{scope.ScopeRule{}, apitypes.ScopeRule{}, nil},
 		{scope.ScopeSnippetResponse{}, apitypes.ScopeSnippetResponse{}, nil},
 		{scope.SaveRepositoryRequest{}, apitypes.SaveRepositoryRequest{}, nil},

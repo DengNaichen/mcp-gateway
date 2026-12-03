@@ -87,6 +87,7 @@ var apiRoutes = []route{
 
 	{Method: "GET", Path: "/api/scopes", Summary: "Repository scopes, rules and observed repositories", Responses: ok(apitypes.ScopeOverview{})},
 	{Method: "PUT", Path: "/api/scopes/mode", Summary: "Turn scope enforcement on or off", Request: apitypes.ScopeModeRequest{}, Responses: ok(apitypes.ScopeModeRequest{})},
+	{Method: "PUT", Path: "/api/scopes/matrix", Summary: "Save repository matrix row/column order and hidden service columns", Request: apitypes.ScopeMatrixLayout{}, Responses: ok(apitypes.ScopeMatrixLayout{})},
 	{Method: "PUT", Path: "/api/scopes/repositories", Summary: "Create or update a repository", Request: apitypes.SaveRepositoryRequest{}, Responses: ok(apitypes.Repository{})},
 	{Method: "DELETE", Path: "/api/scopes/repositories/{id}", Summary: "Delete a repository", Responses: ok(apitypes.Deleted{})},
 	{Method: "PUT", Path: "/api/scopes/rules", Summary: "Create or replace a scope rule", Request: apitypes.ScopeRule{}, Responses: ok(apitypes.ScopeRule{})},

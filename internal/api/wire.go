@@ -209,10 +209,27 @@ func domainRule(r apitypes.ScopeRule) scope.ScopeRule {
 	return scope.ScopeRule{RepoKey: r.RepoKey, Grants: mapSlice(r.Grants, domainGrant), UpdatedAt: r.UpdatedAt}
 }
 
+func wireMatrixLayout(m scope.ScopeMatrixLayout) apitypes.ScopeMatrixLayout {
+	return apitypes.ScopeMatrixLayout{
+		RepoOrder:        m.RepoOrder,
+		ServiceOrder:     m.ServiceOrder,
+		HiddenServiceIDs: m.HiddenServiceIDs,
+	}
+}
+
+func domainMatrixLayout(m apitypes.ScopeMatrixLayout) scope.ScopeMatrixLayout {
+	return scope.ScopeMatrixLayout{
+		RepoOrder:        m.RepoOrder,
+		ServiceOrder:     m.ServiceOrder,
+		HiddenServiceIDs: m.HiddenServiceIDs,
+	}
+}
+
 func wireScopeOverview(o scope.ScopeOverview) apitypes.ScopeOverview {
 	return apitypes.ScopeOverview{
 		Enforce: o.Enforce, HookBinPath: o.HookBinPath, Repositories: mapSlice(o.Repositories, wireRepository),
 		Rules: mapSlice(o.Rules, wireRule), Observed: mapSlice(o.Observed, wireObserved),
+		Matrix: wireMatrixLayout(o.Matrix),
 	}
 }
 

@@ -24,6 +24,19 @@ func (g *server) registerScopes(mux *http.ServeMux) {
 		}
 		respond(w, http.StatusOK, in)
 	})
+	mux.HandleFunc("PUT /api/scopes/matrix", func(w http.ResponseWriter, r *http.Request) {
+		var in apitypes.ScopeMatrixLayout
+		if err := decode(w, r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		saved, err := g.scope.SetMatrixLayout(domainMatrixLayout(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, http.StatusOK, wireMatrixLayout(saved))
+	})
 	mux.HandleFunc("PUT /api/scopes/repositories", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.SaveRepositoryRequest
 		if err := decode(w, r, &in); err != nil {

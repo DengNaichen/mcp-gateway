@@ -2610,6 +2610,44 @@
         ],
         "type": "object"
       },
+      "ScopeMatrixLayout": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden_service_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "repo_order": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "service_order": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hidden_service_ids",
+          "repo_order",
+          "service_order"
+        ],
+        "type": "object"
+      },
       "ScopeModeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2630,6 +2668,9 @@
           },
           "hook_bin_path": {
             "type": "string"
+          },
+          "matrix": {
+            "$ref": "#/components/schemas/ScopeMatrixLayout"
           },
           "observed": {
             "items": {
@@ -2662,6 +2703,7 @@
         "required": [
           "enforce",
           "hook_bin_path",
+          "matrix",
           "observed",
           "repositories",
           "rules"
@@ -5400,6 +5442,48 @@
           }
         },
         "summary": "Repository scopes, rules and observed repositories",
+        "tags": [
+          "scopes"
+        ]
+      }
+    },
+    "/api/scopes/matrix": {
+      "put": {
+        "description": "Local loopback management route.",
+        "operationId": "put_scopes_matrix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScopeMatrixLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopeMatrixLayout"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Save repository matrix row/column order and hidden service columns",
         "tags": [
           "scopes"
         ]
