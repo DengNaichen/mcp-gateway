@@ -12,10 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
+	"gatewaylab/internal/uitext"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestParseDesktopFlagsAndPSNFiltering(t *testing.T) {
@@ -93,7 +97,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 		_ = owned.Shutdown(stopCtx)
 	}()
 
-	if owned.Mode != modeOwned {
+	if owned.Mode != appstate.ModeOwned {
 		t.Fatalf("expected modeOwned, got %s", owned.Mode)
 	}
 
@@ -107,7 +111,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	if err != nil || conflict != nil {
 		t.Fatalf("attach gateway failed: conflict=%v err=%v", conflict, err)
 	}
-	if attached.Mode != modeAttached || attached.UIURL != owned.UIURL {
+	if attached.Mode != appstate.ModeAttached || attached.UIURL != owned.UIURL {
 		t.Fatalf("unexpected attached runtime: %+v", attached)
 	}
 
@@ -122,7 +126,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	}
 
 	// Verify the DesktopUI client against the live owned gateway.
-	uiApp := NewDesktopUI(owned)
+	uiApp := NewDesktopUI(&owned.Connection)
 	boot, err := uiApp.Client.Bootstrap(ctx)
 	if err != nil {
 		t.Fatalf("client.Bootstrap failed: %v", err)
@@ -133,7 +137,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 
 	// Verify headless mygo/ui rendering across all navigation tabs.
 	uiApp.State = &boot
-	uiApp.Telemetry = ComputeGatewayTelemetry(boot)
+	uiApp.Telemetry = telemetry.ComputeGatewayTelemetry(boot)
 	uiApp.Loading = false
 
 	tester := ui.NewTester(uiApp.View, 1280, 820)
@@ -206,7 +210,7 @@ func TestComputeGatewayTelemetry(t *testing.T) {
 		},
 	}
 
-	tel := ComputeGatewayTelemetry(boot)
+	tel := telemetry.ComputeGatewayTelemetry(boot)
 	if tel.DiscoverCount != 2 || tel.InvokeCount != 1 || tel.SelectedCount != 1 || tel.NoMatchCount != 1 || tel.ErrorCount != 1 {
 		t.Fatalf("unexpected telemetry counts: %+v", tel)
 	}
@@ -437,14 +441,14 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	}))
 	defer mockSrv.Close()
 
-	rt := &gatewayRuntime{
+	rt := &appstate.Connection{
 		UIURL:  mockSrv.URL,
 		MCPURL: boot.MCPURL,
-		Mode:   modeAttached,
+		Mode:   appstate.ModeAttached,
 	}
 	uiApp := NewDesktopUI(rt)
 	uiApp.State = &boot
-	uiApp.Telemetry = ComputeGatewayTelemetry(boot)
+	uiApp.Telemetry = telemetry.ComputeGatewayTelemetry(boot)
 	uiApp.Loading = false
 
 	tester := ui.NewTester(uiApp.View, 1360, 860)
@@ -474,7 +478,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if err := tester.Click("连接客户端"); err != nil {
 		t.Fatalf("open clients page: %v", err)
 	}
-	if uiApp.CurrentView() != ViewClients {
+	if uiApp.CurrentView() != appstate.ViewClients {
 		t.Fatal("expected client configuration page")
 	}
 
@@ -649,25 +653,25 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 func TestDescriptionCleaningAndStructuredRendering(t *testing.T) {
 	raw := "## search_issues\n\n搜索 GitHub Issues 与 Pull Requests，支持按状态和标签过滤。更多细节请参考上游文档。\n\n- 支持 `is:open` 与 `label:bug` 语法\n- 自动分页返回前 50 条\n\nArgs:\n  query (string): 搜索关键词表达式\n  limit (int): 最大返回条数\n"
 
-	gotSummary := CleanDescriptionSummary(raw)
+	gotSummary := uitext.CleanDescriptionSummary(raw)
 	wantSummary := "搜索 GitHub Issues 与 Pull Requests，支持按状态和标签过滤。"
 	if gotSummary != wantSummary {
 		t.Fatalf("CleanDescriptionSummary = %q, want %q", gotSummary, wantSummary)
 	}
 
 	inlineArgs := "Fetch repository commits from default branch. Args: owner (str), repo (str)"
-	if got := CleanDescriptionSummary(inlineArgs); got != "Fetch repository commits from default branch." {
+	if got := uitext.CleanDescriptionSummary(inlineArgs); got != "Fetch repository commits from default branch." {
 		t.Fatalf("inline Args tail not stripped: %q", got)
 	}
 
-	parsed := ParseStructuredDescription(raw)
+	parsed := uitext.ParseStructuredDescription(raw)
 	if parsed.Lead == "" || len(parsed.Bullets) != 2 || len(parsed.Params) != 2 || !parsed.HasMoreRaw {
 		t.Fatalf("unexpected ParseStructuredDescription: %+v", parsed)
 	}
 
 	tester := ui.NewTester(func(c *ui.Context) {
-		applySailTheme(c)
-		SailDescriptionDetail(c, "test-desc", raw)
+		theme.ApplySailTheme(c)
+		theme.SailDescriptionDetail(c, "test-desc", raw)
 	}, 640, 480)
 
 	if !tester.HasText("参数说明") || !tester.HasText("展开完整原始描述") {
@@ -687,7 +691,7 @@ func waitSettingsIdle(t *testing.T, tester *ui.Tester, uiApp *DesktopUI) {
 	for {
 		tester.Frame()
 		done := func() bool {
-			leave := uiApp.enterHeadlessFrame()
+			leave := uiApp.EnterHeadlessFrame()
 			defer leave()
 			return uiApp.BusyCount == 0
 		}()

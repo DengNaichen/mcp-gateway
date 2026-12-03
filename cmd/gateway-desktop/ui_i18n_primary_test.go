@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // primaryI18nBootstrap is the minimal state the primary screens need to render
@@ -147,7 +148,7 @@ func newPrimaryI18nTester(t *testing.T) (*DesktopUI, *ui.Tester) {
 	}))
 	t.Cleanup(srv.Close)
 
-	app := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	if err := app.RefreshSync(); err != nil {
 		t.Fatalf("initial RefreshSync: %v", err)
 	}
@@ -176,7 +177,7 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		}
 
 		// Services list.
-		app.Navigate(ViewServices)
+		app.Navigate(appstate.ViewServices)
 		tester.Frame()
 		for _, want := range []string{"Services", "Connected", "Market", "Add service", "Billing REST API", "1 ready"} {
 			if !tester.HasText(want) {
@@ -285,8 +286,8 @@ func TestReadinessCopyEnglish(t *testing.T) {
 			ReadOnly: true,
 		}}
 
-		r := evaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
-		if r.Kind != readinessMissingCreds {
+		r := appstate.EvaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
+		if r.Kind != appstate.ReadinessMissingCreds {
 			t.Fatalf("expected readinessMissingCreds, got %v", r.Kind)
 		}
 		if r.BadgeLabel != "Missing credentials" {
@@ -301,17 +302,17 @@ func TestReadinessCopyEnglish(t *testing.T) {
 		if _, label := r.RowAction(); label != "Add credentials" {
 			t.Fatalf("RowAction label = %q, want Add credentials", label)
 		}
-		if got := triageAttention.Label(); got != "Needs attention" {
+		if got := appstate.TriageAttention.Label(); got != "Needs attention" {
 			t.Fatalf("triage label = %q, want Needs attention", got)
 		}
-		if got := triagePending.Label(); got != "Unverified" {
+		if got := appstate.TriagePending.Label(); got != "Unverified" {
 			t.Fatalf("triage label = %q, want Unverified", got)
 		}
 
 		// The zh-CN catalog must still be the faithful default for tests that
 		// assert on Chinese copy.
 		i18n.Set(i18n.LangZH)
-		rZH := evaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
+		rZH := appstate.EvaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
 		if rZH.BadgeLabel != "缺少凭据" {
 			t.Fatalf("zh BadgeLabel = %q, want 缺少凭据", rZH.BadgeLabel)
 		}
@@ -359,13 +360,13 @@ func TestPrimaryCatalogEnglishHasNoCJK(t *testing.T) {
 // the CLI service detail and its keychain credential card in English.
 func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
-		app := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+		app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 		boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp"}
 		boot.Registry.Servers = []apitypes.Server{ghTestServer()}
 		boot.Registry.Tools = ghTestTools()
 		app.State = &boot
 		app.Loading = false
-		app.applyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
+		app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 			Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Environment: true}},
 		}})
 		st := app.servicesState()
@@ -385,7 +386,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 
 		st.add.open(0)
 		tester := ui.NewTester(func(c *ui.Context) {
-			defer app.enterHeadlessFrame()()
+			defer app.EnterHeadlessFrame()()
 			app.renderAddServiceModal(c, st)
 		}, 1200, 900)
 		assertEnglish(tester, "Use gh preset")
@@ -398,7 +399,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 		st.enterDetail(server.ID)
 		st.detailSubtab = 1
 		tester = ui.NewTester(func(c *ui.Context) {
-			defer app.enterHeadlessFrame()()
+			defer app.EnterHeadlessFrame()()
 			app.renderServiceDetail(c, st, server)
 		}, 1400, 1400)
 		assertEnglish(tester, "CLI", "SHA-256", "0123456789ab", "Not stored (host environment ignored)",

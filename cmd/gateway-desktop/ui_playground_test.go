@@ -8,9 +8,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
@@ -70,10 +71,10 @@ func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
 	// Replay handoff resets demo and result state.
 	st.includeDemo = true
 	st.result = &apitypes.DiscoverResult{Status: "selected"}
-	pgApplyReplayHandoff(st, state, playgroundReplayIntent{
-		intent:   "list issues",
-		repoKey:  "r2",
-		hasScope: true,
+	pgApplyReplayHandoff(st, state, appstate.PlaygroundReplayIntent{
+		Intent:   "list issues",
+		RepoKey:  "r2",
+		HasScope: true,
 	})
 	if st.intent != "list issues" || st.simRepoKey != "r2" || st.includeDemo || st.result != nil {
 		t.Fatalf("unexpected state after replay handoff: %+v", st)
@@ -119,13 +120,13 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 		},
 		Scopes: apitypes.ScopeOverview{Repositories: []apitypes.Repository{{ID: "repo-1", Name: "alpha-repo"}}},
 	}
-	u := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
 	u.State = &boot
 	u.Loading = false
 	ps := u.playgroundState().policyState()
 	ps.repoLabel = "alpha-repo"
 	tester := ui.NewTester(func(c *ui.Context) {
-		defer u.enterHeadlessFrame()()
+		defer u.EnterHeadlessFrame()()
 		u.renderPlayground(c)
 	}, 1400, 1600)
 	tester.Frame()

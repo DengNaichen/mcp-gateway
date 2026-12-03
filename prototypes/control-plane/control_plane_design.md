@@ -1,7 +1,7 @@
 # MCP Gateway Control Plane 极简重构设计规范
 
 配套交互原型：[control-plane-prototype.html](control-plane-prototype.html)  
-原生主题底座：[ui_theme.go](../../cmd/gateway-desktop/ui_theme.go) · 应用外壳：[ui_app.go](../../cmd/gateway-desktop/ui_app.go)
+原生主题底座：[ui_theme.go](../../cmd/gateway-desktop/internal/theme/theme.go) · 应用外壳：[ui_app.go](../../cmd/gateway-desktop/ui_app.go)
 
 ---
 

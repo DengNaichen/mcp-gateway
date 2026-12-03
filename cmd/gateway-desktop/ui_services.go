@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -28,13 +31,10 @@ type servicesPageState struct {
 	httpTool serviceHTTPToolState
 	skills   *skillsAdmissionState
 
-	// Kept directly on servicesPageState because sibling credentials files
-	// construct &servicesPageState{credentialServerID: ...} and access these directly.
-	credentialServerID string
-	credentialState    apitypes.ServerCredentials
-	credentialValues   map[string]string
-	credentialBusy     bool
-	credentialError    string
+	appstate.CredentialSelection
+	credentialValues map[string]string
+	credentialBusy   bool
+	credentialError  string
 }
 
 func (u *DesktopUI) servicesState() *servicesPageState {
@@ -44,6 +44,7 @@ func (u *DesktopUI) servicesState() *servicesPageState {
 			add:               defaultServiceAddFormState(),
 			httpTool:          defaultServiceHTTPToolState(),
 		}
+		u.SelectedCredentials = &u.services.CredentialSelection
 	}
 	return u.services
 }
@@ -79,12 +80,12 @@ func (u *DesktopUI) renderServices(c *ui.Context) {
 	st := u.servicesState()
 
 	// Consume cross-page trigger to open Add Service modal.
-	if u.consumePendingAddService() {
+	if u.ConsumePendingAddService() {
 		st.add.open(0)
 	}
 
 	var selectedServer *apitypes.Server
-	if activeID := u.activeServiceID(); activeID != "" {
+	if activeID := u.ActiveServiceID(); activeID != "" {
 		for i := range u.State.Registry.Servers {
 			if u.State.Registry.Servers[i].ID == activeID {
 				selectedServer = &u.State.Registry.Servers[i]
@@ -92,7 +93,7 @@ func (u *DesktopUI) renderServices(c *ui.Context) {
 			}
 		}
 		if selectedServer == nil {
-			u.clearActiveService()
+			u.ClearActiveService()
 		}
 	}
 
@@ -127,8 +128,6 @@ func (st *servicesPageState) enterDetail(serverID string) {
 		st.selectedRunID = ""
 	}
 }
-
-// --- Parsing helpers ---
 
 func parseStringSliceJSON(raw string) ([]string, error) {
 	trimmed := strings.TrimSpace(raw)
@@ -201,7 +200,7 @@ func marshalMapOrDefault(v any) string {
 	for _, k := range keys {
 		strMap[k] = fmt.Sprint(m[k])
 	}
-	return PrettyJSON(strMap)
+	return telemetry.PrettyJSON(strMap)
 }
 
 func marshalSliceOrDefault(v any) string {
@@ -213,7 +212,7 @@ func marshalSliceOrDefault(v any) string {
 	for _, item := range arr {
 		strSlice = append(strSlice, fmt.Sprint(item))
 	}
-	return PrettyJSON(strSlice)
+	return telemetry.PrettyJSON(strSlice)
 }
 
 func subtlePanel(c *ui.Context, minWidth, grow float32, fn func()) ui.Element {
@@ -223,6 +222,6 @@ func subtlePanel(c *ui.Context, minWidth, grow float32, fn func()) ui.Element {
 		Padding(14, 16).
 		Gap(8).
 		Radius(8).
-		Background(SailBgSubtle).
+		Background(theme.SailBgSubtle).
 		Children(fn)
 }

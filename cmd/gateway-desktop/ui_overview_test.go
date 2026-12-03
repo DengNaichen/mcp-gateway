@@ -4,9 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
@@ -31,8 +33,8 @@ func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
 		},
 	}
 	uiApp.State = state
-	tel := GatewayTelemetry{
-		TopTools: []TopToolItem{{ID: "gh.list", Hits: 7}},
+	tel := telemetry.GatewayTelemetry{
+		TopTools: []telemetry.TopToolItem{{ID: "gh.list", Hits: 7}},
 	}
 	snap := uiApp.buildOverviewSnapshot(state, tel)
 	if len(snap.realServers) != 1 || len(snap.realTools) != 2 || len(snap.toolByID) != 3 {
@@ -90,7 +92,7 @@ func TestOverviewApprovalStripAndHandoff(t *testing.T) {
 	}
 	tester.Frame()
 	st := u.logsState()
-	if u.CurrentView() != ViewLogs || st.decisionIdx != logsDecisionApproveIdx {
+	if u.CurrentView() != appstate.ViewLogs || st.decisionIdx != logsDecisionApproveIdx {
 		t.Fatalf("handoff should land on Logs filtered to approve: view=%s decision=%d", u.CurrentView(), st.decisionIdx)
 	}
 	if st.approvals.selectedID != "apv-1" || st.selectedID != "ev-approve" {

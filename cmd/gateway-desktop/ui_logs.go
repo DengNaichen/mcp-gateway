@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -60,48 +61,6 @@ func (st *logsPageState) resetFilters() {
 	st.timelineLimit = logsDefaultTimelineLimit
 }
 
-type logsMatchedTool struct {
-	ID          string
-	Name        string
-	ServerID    string
-	Description string
-	Reason      string
-	ReadOnly    bool
-	HasReadOnly bool
-}
-
-type logsParsedScope struct {
-	Agent        string
-	RepoID       string
-	RepoName     string
-	Kind         string
-	Root         string
-	GitCommonDir string
-	RemoteHint   string
-	MatchedRule  string
-	Status       string
-}
-
-type logsParsedDetail struct {
-	Model         string
-	Summary       string
-	Question      string
-	Error         string
-	Eligible      *int
-	PromptTokens  *int
-	OutputTokens  *int
-	Servers       []string
-	Tools         []logsMatchedTool
-	ToolID        string
-	Fields        []string
-	Client        string
-	Method        string
-	AgentToolName string
-	Scope         *logsParsedScope
-	DetailJSON    string
-	FullEventJSON string
-}
-
 func (u *DesktopUI) renderLogs(c *ui.Context) {
 	if u.State == nil {
 		return
@@ -112,7 +71,7 @@ func (u *DesktopUI) renderLogs(c *ui.Context) {
 	toolByID := logsBuildToolIndex(u.State.Registry.Tools)
 
 	// Consume cross-page navigation handoff (e.g. from Overview blind-spot row).
-	if targetID := u.consumePendingEventID(); targetID != "" {
+	if targetID := u.ConsumePendingEventID(); targetID != "" {
 		logsApplyPendingEvent(u.State.Events, st, targetID)
 		st.syncLabels(opts)
 	}
@@ -122,17 +81,17 @@ func (u *DesktopUI) renderLogs(c *ui.Context) {
 	filtered, errCount, activeEvent := logsPrepareEventsView(events, st)
 
 	// 1. Page Header.
-	SailSectionHeader(
+	theme.SailSectionHeader(
 		c,
 		i18n.T("ops.logs-title"),
 		"",
 		func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				SailQuietStatus(c, i18n.T("ops.auto-sync"), SailSuccessInk, SailInkMuted)
+				theme.SailQuietStatus(c, i18n.T("ops.auto-sync"), theme.SailSuccessInk, theme.SailInkMuted)
 				if errCount > 0 {
-					SailBadge(c, i18n.T("ops.error-count", errCount), ToneDanger)
+					theme.SailBadge(c, i18n.T("ops.error-count", errCount), theme.ToneDanger)
 				}
-				if SailSmallButton(c.Key("logs-refresh-btn"), i18n.T("ops.refresh")).Disabled(u.Refreshing).Clicked() {
+				if theme.SailSmallButton(c.Key("logs-refresh-btn"), i18n.T("ops.refresh")).Disabled(u.Refreshing).Clicked() {
 					u.Refresh()
 				}
 			})
@@ -190,7 +149,7 @@ func logsPrepareEventsView(events []apitypes.Event, st *logsPageState) ([]apityp
 	var errCount int
 	filtered := make([]apitypes.Event, 0, len(events))
 	for _, ev := range events {
-		if logsIsErrorStatus(ev.Status) {
+		if appstate.LogsIsErrorStatus(ev.Status) {
 			errCount++
 		}
 		if logsMatchesFilters(ev, st) {
@@ -216,13 +175,13 @@ func logsPrepareEventsView(events []apitypes.Event, st *logsPageState) ([]apityp
 
 func (u *DesktopUI) renderLogsEmptyState(c *ui.Context, st *logsPageState, totalCount int) {
 	if totalCount == 0 {
-		SailEmptyState(
+		theme.SailEmptyState(
 			c,
 			i18n.T("ops.no-requests"),
 			"",
 			i18n.T("ops.goto-playground"),
 			func() {
-				u.Navigate(ViewPlayground)
+				u.Navigate(appstate.ViewPlayground)
 			},
 		)
 		return
@@ -233,7 +192,7 @@ func (u *DesktopUI) renderLogsEmptyState(c *ui.Context, st *logsPageState, total
 		resetLbl = i18n.T("ops.clear-filters")
 		resetFn = st.resetFilters
 	}
-	SailEmptyState(c, i18n.T("ops.no-matching-logs"), "", resetLbl, resetFn)
+	theme.SailEmptyState(c, i18n.T("ops.no-matching-logs"), "", resetLbl, resetFn)
 }
 
 type logsTimelineRowProps struct {
@@ -259,14 +218,14 @@ func (u *DesktopUI) renderLogsTimelinePane(
 		visibleCount = st.timelineLimit
 	}
 
-	applyCardElevation(
+	theme.ApplyCardElevation(
 		ui.Column(c.Key("logs-timeline-card")).
 			Width(376).
 			Shrink(0).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Clip().Children(func() {
-		SailListCardHeader(c, i18n.T("ops.timeline"), i18n.T("ops.entries-count", len(filtered)), nil)
+		theme.SailListCardHeader(c, i18n.T("ops.timeline"), i18n.T("ops.entries-count", len(filtered)), nil)
 
 		// Scrollable Hairline Timeline Rows (max 3 anchors per row, zero per-row borders).
 		ui.Scroll(c.Key("logs-timeline-scroll")).
@@ -292,13 +251,13 @@ func (u *DesktopUI) renderLogsTimelinePane(
 
 				if hasMore {
 					ui.Row(c).FillWidth().Padding(10, 16).Justify(ui.Center).Children(func() {
-						if SailSmallButton(c.Key("logs-load-more"), i18n.T("ops.load-more", len(filtered)-visibleCount)).Clicked() {
+						if theme.SailSmallButton(c.Key("logs-load-more"), i18n.T("ops.load-more", len(filtered)-visibleCount)).Clicked() {
 							st.timelineLimit += logsDefaultTimelineLimit
 						}
 					})
 				} else if remote && st.remote.hasMore {
 					ui.Row(c).FillWidth().Padding(10, 16).Justify(ui.Center).Children(func() {
-						if SailSmallButton(c.Key("logs-load-older"), i18n.T("policy.load-older")).Disabled(st.remote.loading).Clicked() {
+						if theme.SailSmallButton(c.Key("logs-load-older"), i18n.T("policy.load-older")).Disabled(st.remote.loading).Clicked() {
 							filter, _ := logsServerFilter(st)
 							u.fetchLogsPage(st, filter, st.remote.key, true)
 						}
@@ -310,9 +269,9 @@ func (u *DesktopUI) renderLogsTimelinePane(
 
 func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowProps) {
 	ev := p.ev
-	rowBg := SailBgSurface
+	rowBg := theme.SailBgSurface
 	if p.selected {
-		rowBg = SailAccentSoft
+		rowBg = theme.SailAccentSoft
 	}
 
 	rowBtn := ui.ButtonBase(c.Key("logs-item-"+p.rowKey)).
@@ -324,33 +283,33 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 		Background(rowBg).
 		Cursor(ui.CursorPointer)
 	if !p.isLast {
-		rowBtn.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		rowBtn.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	if rowBtn.Hovered() && !p.selected {
-		rowBtn.Background(SailBgHover)
+		rowBtn.Background(theme.SailBgHover)
 	}
 
 	rowBtn.Children(func() {
 		// Anchor 1 & 3: Status dot + quiet kind (+ Error badge if error) on left; latency + time on right.
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-				SailStatusDot(c, logsRowDotColor(ev))
+				theme.SailStatusDot(c, logsRowDotColor(ev))
 				ui.Text(c, traceVerb(ev.Kind)).
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					SingleLine()
 				if ev.SkillID != "" {
 					ui.Text(c, "skill:"+ev.SkillID).
 						Font("monospace").
 						FontSize(11).
-						TextColor(SailInkFaint).
+						TextColor(theme.SailInkFaint).
 						SingleLine().
 						MinWidth(0)
 				}
 				if ev.Decision == "deny" || ev.Decision == "approve" {
-					policyEffectBadge(c, ev.Decision)
-				} else if logsIsErrorStatus(ev.Status) {
-					SailBadge(c, i18n.T("ops.status-error"), ToneDanger)
+					theme.PolicyEffectBadge(c, ev.Decision)
+				} else if appstate.LogsIsErrorStatus(ev.Status) {
+					theme.SailBadge(c, i18n.T("ops.status-error"), theme.ToneDanger)
 				}
 			})
 
@@ -358,12 +317,12 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 				ui.Textf(c, "%d ms", ev.DurationMS).
 					Font("monospace").
 					FontSize(11).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					FontFeatures("tnum").
 					SingleLine()
-				ui.Text(c, FormatTime(ev.Time)).
+				ui.Text(c, telemetry.FormatTime(ev.Time)).
 					FontSize(11).
-					TextColor(SailInkFaint).
+					TextColor(theme.SailInkFaint).
 					FontFeatures("tnum").
 					SingleLine()
 			})
@@ -374,9 +333,9 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 		if titleText == "" {
 			titleText = ev.ID
 		}
-		titleColor := SailInkStrong
+		titleColor := theme.SailInkStrong
 		if p.selected {
-			titleColor = SailAccent
+			titleColor = theme.SailAccent
 		}
 		titleElem := ui.Text(c, titleText).
 			FontSize(13).
@@ -399,16 +358,16 @@ func (u *DesktopUI) renderLogsInspectorPane(
 	ev apitypes.Event,
 	toolByID map[string]apitypes.Tool,
 ) {
-	parsed := logsParseEventDetail(ev, toolByID)
+	parsed := appstate.LogsParseEventDetail(ev, toolByID)
 
-	applyCardElevation(
+	theme.ApplyCardElevation(
 		ui.Column(c.Key("logs-inspector-"+ev.ID)).
 			Grow(1).
 			MinWidth(0).
 			Padding(20, 22).
 			Gap(18).
 			Radius(10).
-			Background(SailBgSurface),
+			Background(theme.SailBgSurface),
 	).Children(func() {
 		u.renderLogsInspectorHeader(c, ev, parsed, toolByID)
 		renderLogsInspectorMetrics(c, ev, parsed)
@@ -421,15 +380,15 @@ func (u *DesktopUI) renderLogsInspectorPane(
 		}
 
 		if parsed.Summary != "" {
-			SailSubtleCard(c, func() {
-				ui.Text(c, parsed.Summary).FontSize(13).LineHeight(1.5).TextColor(SailInkStrong).Selectable()
+			theme.SailSubtleCard(c, func() {
+				ui.Text(c, parsed.Summary).FontSize(13).LineHeight(1.5).TextColor(theme.SailInkStrong).Selectable()
 			})
 		}
 		if parsed.Question != "" {
-			SailAlertBox(c, ToneWarning, i18n.T("ops.needs-context"), parsed.Question)
+			theme.SailAlertBox(c, theme.ToneWarning, i18n.T("ops.needs-context"), parsed.Question)
 		}
 		if parsed.Error != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("ops.execution-error"), parsed.Error)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.execution-error"), parsed.Error)
 		}
 
 		u.renderLogsMatchedToolsCard(c, ev, parsed, toolByID)
@@ -440,27 +399,27 @@ func (u *DesktopUI) renderLogsInspectorPane(
 func (u *DesktopUI) renderLogsInspectorHeader(
 	c *ui.Context,
 	ev apitypes.Event,
-	parsed logsParsedDetail,
+	parsed appstate.LogsParsedDetail,
 	toolByID map[string]apitypes.Tool,
 ) {
 	ui.Row(c).FillWidth().AlignItems(ui.Start).Justify(ui.SpaceBetween).Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 			ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-				if logsIsErrorStatus(ev.Status) {
-					SailBadgeDot(c, ev.Status, ToneDanger)
+				if appstate.LogsIsErrorStatus(ev.Status) {
+					theme.SailBadgeDot(c, ev.Status, theme.ToneDanger)
 				} else if ev.Status == "needs_context" {
-					SailBadgeDot(c, ev.Status, ToneWarning)
+					theme.SailBadgeDot(c, ev.Status, theme.ToneWarning)
 				} else {
-					SailQuietStatus(c, ev.Status, logsStatusDotColor(ev.Status), SailInkStrong)
+					theme.SailQuietStatus(c, ev.Status, appstate.LogsStatusDotColor(ev.Status), theme.SailInkStrong)
 				}
 				ui.Text(c, traceVerb(ev.Kind)).
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					SingleLine()
 				ui.Text(c, ev.ID).
 					Font("monospace").
 					FontSize(11.5).
-					TextColor(SailInkFaint).
+					TextColor(theme.SailInkFaint).
 					Selectable().
 					SingleLine()
 			})
@@ -472,7 +431,7 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 			titleElem := ui.Text(c, titleText).
 				FontSize(16.5).
 				Bold().
-				TextColor(SailInkStrong).
+				TextColor(theme.SailInkStrong).
 				Selectable()
 			if ev.Kind == "invoke" {
 				titleElem.Font("monospace").FontSize(15.5)
@@ -481,14 +440,14 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 
 		ui.Row(c).Shrink(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 			if req, ok := readTraceRequest(ev); ok && req.Trace.Group != "" {
-				if SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
+				if theme.SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
 					u.OpenTrace(req.Trace.Group, req.Trace.Root.ID)
 				}
 			}
 			if ev.Kind == "discover" && strings.TrimSpace(ev.Title) != "" {
-				if SailSmallButton(c.Key("logs-replay-"+ev.ID), i18n.T("ops.replay-in-sandbox")).Clicked() {
+				if theme.SailSmallButton(c.Key("logs-replay-"+ev.ID), i18n.T("ops.replay-in-sandbox")).Clicked() {
 					if parsed.Scope != nil {
-						replayRepo := logsResolveReplayRepoKey(u.State, *parsed.Scope)
+						replayRepo := appstate.LogsResolveReplayRepoKey(u.State, *parsed.Scope)
 						u.OpenPlaygroundReplay(ev.Title, replayRepo)
 					} else {
 						u.OpenPlaygroundReplay(ev.Title)
@@ -501,12 +460,12 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 					targetToolID = ev.Title
 				}
 				if regTool, ok := toolByID[targetToolID]; ok {
-					if SailSmallButton(c.Key("logs-jump-cat-"+ev.ID), i18n.T("ops.view-contract")).Clicked() {
+					if theme.SailSmallButton(c.Key("logs-jump-cat-"+ev.ID), i18n.T("ops.view-contract")).Clicked() {
 						u.OpenCatalogTool(regTool.ID, regTool.ServerID)
 					}
 				}
 			}
-			if SailSmallButton(c.Key("logs-copy-json-"+ev.ID), i18n.T("ops.copy-json")).Clicked() {
+			if theme.SailSmallButton(c.Key("logs-copy-json-"+ev.ID), i18n.T("ops.copy-json")).Clicked() {
 				c.WriteClipboard(parsed.FullEventJSON)
 				u.Notify(i18n.T("ops.copied-event-json"))
 			}
@@ -514,9 +473,9 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 	})
 }
 
-func renderLogsInspectorMetrics(c *ui.Context, ev apitypes.Event, parsed logsParsedDetail) {
+func renderLogsInspectorMetrics(c *ui.Context, ev apitypes.Event, parsed appstate.LogsParsedDetail) {
 	ui.Row(c).FillWidth().Wrap().Gap(12).Children(func() {
-		logsMetricTile(c, i18n.T("ops.duration"), fmt.Sprintf("%d ms", ev.DurationMS), "", true)
+		theme.LogsMetricTile(c, i18n.T("ops.duration"), fmt.Sprintf("%d ms", ev.DurationMS), "", true)
 
 		tokMain := "—"
 		tokSub := ""
@@ -531,13 +490,13 @@ func renderLogsInspectorMetrics(c *ui.Context, ev apitypes.Event, parsed logsPar
 			tokMain = fmt.Sprintf("%d tok", pt+ot)
 			tokSub = fmt.Sprintf("%d in · %d out", pt, ot)
 		}
-		logsMetricTile(c, "Token", tokMain, tokSub, true)
+		theme.LogsMetricTile(c, "Token", tokMain, tokSub, true)
 
-		logsMetricTile(c, i18n.T("ops.time"), FormatTime(ev.Time), ev.Time.Local().Format("2006-01-02"), true)
+		theme.LogsMetricTile(c, i18n.T("ops.time"), telemetry.FormatTime(ev.Time), ev.Time.Local().Format("2006-01-02"), true)
 	})
 }
 
-func renderLogsInspectorMetaCard(c *ui.Context, parsed logsParsedDetail) {
+func renderLogsInspectorMetaCard(c *ui.Context, parsed appstate.LogsParsedDetail) {
 	hasExtraMeta := parsed.Model != "" ||
 		parsed.Eligible != nil ||
 		len(parsed.Servers) > 0 ||
@@ -547,27 +506,27 @@ func renderLogsInspectorMetaCard(c *ui.Context, parsed logsParsedDetail) {
 	if !hasExtraMeta {
 		return
 	}
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		if parsed.Model != "" {
-			SailKeyValueRow(c, i18n.T("ops.routing-model"), parsed.Model, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.routing-model"), parsed.Model, true)
 		}
 		if parsed.Eligible != nil {
-			SailKeyValueRow(c, i18n.T("ops.candidate-narrowing"), fmt.Sprintf("%d → %d", *parsed.Eligible, len(parsed.Tools)), true)
+			theme.SailKeyValueRow(c, i18n.T("ops.candidate-narrowing"), fmt.Sprintf("%d → %d", *parsed.Eligible, len(parsed.Tools)), true)
 		}
 		if len(parsed.Servers) > 0 {
-			SailKeyValueRow(c, i18n.T("ops.matched-services"), strings.Join(parsed.Servers, ", "), true)
+			theme.SailKeyValueRow(c, i18n.T("ops.matched-services"), strings.Join(parsed.Servers, ", "), true)
 		}
 		if parsed.Method != "" {
-			SailKeyValueRow(c, i18n.T("ops.protocol-method"), parsed.Method, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.protocol-method"), parsed.Method, true)
 		}
 		if parsed.AgentToolName != "" {
-			SailKeyValueRow(c, i18n.T("ops.meta-tool"), parsed.AgentToolName, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.meta-tool"), parsed.AgentToolName, true)
 		}
 		if parsed.Client != "" {
-			SailKeyValueRow(c, i18n.T("ops.client-label"), parsed.Client, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.client-label"), parsed.Client, true)
 		}
 		if len(parsed.Fields) > 0 {
-			SailKeyValueRow(c, i18n.T("ops.trimmed-fields"), strings.Join(parsed.Fields, ", "), true)
+			theme.SailKeyValueRow(c, i18n.T("ops.trimmed-fields"), strings.Join(parsed.Fields, ", "), true)
 		}
 	})
 }
@@ -575,7 +534,7 @@ func renderLogsInspectorMetaCard(c *ui.Context, parsed logsParsedDetail) {
 type logsMatchedToolRowProps struct {
 	evID           string
 	idx            int
-	item           logsMatchedTool
+	item           appstate.LogsMatchedTool
 	isLast         bool
 	hasCatalogTool bool
 }
@@ -583,23 +542,23 @@ type logsMatchedToolRowProps struct {
 func (u *DesktopUI) renderLogsMatchedToolsCard(
 	c *ui.Context,
 	ev apitypes.Event,
-	parsed logsParsedDetail,
+	parsed appstate.LogsParsedDetail,
 	toolByID map[string]apitypes.Tool,
 ) {
 	if len(parsed.Tools) == 0 {
 		if ev.Kind == "discover" && parsed.Error == "" {
-			SailSubtleCard(c, func() {
-				ui.Text(c, i18n.T("ops.no-candidate-tools")).FontSize(12.5).TextColor(SailInkMuted)
+			theme.SailSubtleCard(c, func() {
+				ui.Text(c, i18n.T("ops.no-candidate-tools")).FontSize(12.5).TextColor(theme.SailInkMuted)
 			})
 		}
 		return
 	}
 
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		ui.Text(c, i18n.T("ops.matched-tools-count", len(parsed.Tools))).
 			FontSize(12).
 			FontWeight(600).
-			TextColor(SailInkMuted)
+			TextColor(theme.SailInkMuted)
 
 		ui.Column(c).FillWidth().Children(func() {
 			for idx, mt := range parsed.Tools {
@@ -623,7 +582,7 @@ func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRow
 		Padding(10, 0).
 		Gap(4)
 	if !p.isLast {
-		r.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		r.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	r.Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -636,16 +595,16 @@ func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRow
 					Font("monospace").
 					FontSize(12.5).
 					FontWeight(600).
-					TextColor(SailInkStrong).
+					TextColor(theme.SailInkStrong).
 					Selectable()
 
 				if item.HasReadOnly && !item.ReadOnly {
-					SailBadge(c, i18n.T("ops.write-access"), ToneWarning)
+					theme.SailBadge(c, i18n.T("ops.write-access"), theme.ToneWarning)
 				}
 			})
 
 			if p.hasCatalogTool {
-				if SailSmallButton(c.Key(fmt.Sprintf("logs-open-tool-%s-%d", p.evID, p.idx)), i18n.T("ops.catalog-detail")).Clicked() {
+				if theme.SailSmallButton(c.Key(fmt.Sprintf("logs-open-tool-%s-%d", p.evID, p.idx)), i18n.T("ops.catalog-detail")).Clicked() {
 					u.OpenCatalogTool(item.ID, item.ServerID)
 				}
 			}
@@ -655,20 +614,20 @@ func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRow
 			ui.Text(c, item.Reason).
 				FontSize(12.5).
 				LineHeight(1.48).
-				TextColor(SailInkBody).
+				TextColor(theme.SailInkBody).
 				Selectable()
 		} else if item.Description != "" {
-			SailDescSummary(c, item.Description, "", 2)
+			theme.SailDescSummary(c, item.Description, "", 2)
 		}
 	})
 }
 
-func (u *DesktopUI) renderLogsPayloadViewer(c *ui.Context, st *logsPageState, parsed logsParsedDetail) {
+func (u *DesktopUI) renderLogsPayloadViewer(c *ui.Context, st *logsPageState, parsed appstate.LogsParsedDetail) {
 	label := i18n.T("ops.raw-show")
 	if st.showRaw {
 		label = i18n.T("ops.raw-hide")
 	}
-	if SailSmallButton(c.Key("logs-raw-toggle"), label).Clicked() {
+	if theme.SailSmallButton(c.Key("logs-raw-toggle"), label).Clicked() {
 		st.showRaw = !st.showRaw
 	}
 	if !st.showRaw {
@@ -681,399 +640,15 @@ func (u *DesktopUI) renderLogsPayloadViewer(c *ui.Context, st *logsPageState, pa
 		})
 
 		if st.payloadTab == 1 {
-			SailCodeBlock(c, "DETAIL PAYLOAD", parsed.DetailJSON, func() {
+			theme.SailCodeBlock(c, "DETAIL PAYLOAD", parsed.DetailJSON, func() {
 				u.Notify(i18n.T("ops.copied-detail-payload"))
 			})
 		} else {
-			SailCodeBlock(c, "EVENT TRACE", parsed.FullEventJSON, func() {
+			theme.SailCodeBlock(c, "EVENT TRACE", parsed.FullEventJSON, func() {
 				u.Notify(i18n.T("ops.copied-full-event-json"))
 			})
 		}
 	})
-}
-
-func logsMetricTile(c *ui.Context, label, value, sub string, mono bool) {
-	ui.Column(c).
-		Grow(1).
-		MinWidth(136).
-		Padding(12, 14).
-		Gap(4).
-		Radius(8).
-		Background(SailBgSubtle).
-		Children(func() {
-			ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(SailInkMuted).SingleLine()
-			valElem := ui.Text(c, value).
-				FontSize(15).
-				Bold().
-				TextColor(SailInkStrong).
-				FontFeatures("tnum").
-				SingleLine()
-			if mono {
-				valElem.Font("monospace")
-			}
-			if sub != "" {
-				ui.Text(c, sub).FontSize(11).TextColor(SailInkFaint).SingleLine()
-			}
-		})
-}
-
-func logsIsErrorStatus(status string) bool {
-	return status == "error" || status == "failed"
-}
-
-func logsIsUnmatchedStatus(status string) bool {
-	return status == "no_match" || status == "needs_context"
-}
-
-func logsStatusDotColor(status string) ui.Color {
-	switch {
-	case logsIsErrorStatus(status):
-		return SailDangerInk
-	case logsIsUnmatchedStatus(status):
-		return SailWarningInk
-	default:
-		return SailSuccessInk
-	}
-}
-
-func logsParseEventDetail(ev apitypes.Event, toolByID map[string]apitypes.Tool) logsParsedDetail {
-	var out logsParsedDetail
-
-	detailAny := logsParseDetailPayload(ev.Detail)
-	if len(ev.Detail) == 0 {
-		out.DetailJSON = "{}"
-	} else if detailAny != nil {
-		out.DetailJSON = PrettyJSON(detailAny)
-	} else {
-		out.DetailJSON = string(ev.Detail)
-	}
-	out.FullEventJSON = logsBuildFullEventJSON(ev, detailAny)
-
-	m, ok := detailAny.(map[string]any)
-	if !ok || m == nil {
-		return out
-	}
-
-	logsParseDetailScalars(m, &out)
-	out.Scope = logsParseDetailScope(m["scope"])
-	out.Servers = logsParseStringList(m, "servers")
-	out.Fields = logsParseStringList(m, "fields")
-	if rawTools, ok := m["tools"].([]any); ok {
-		out.Tools = logsParseMatchedTools(rawTools, toolByID)
-	}
-
-	return out
-}
-
-func logsParseDetailPayload(raw []byte) any {
-	if len(raw) == 0 {
-		return nil
-	}
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil
-	}
-	return v
-}
-
-func logsBuildFullEventJSON(ev apitypes.Event, detailAny any) string {
-	fullEnvelope := map[string]any{
-		"id":          ev.ID,
-		"time":        ev.Time,
-		"kind":        ev.Kind,
-		"status":      ev.Status,
-		"title":       ev.Title,
-		"duration_ms": ev.DurationMS,
-	}
-	for k, v := range map[string]string{
-		"repo_id":     ev.RepoID,
-		"service_id":  ev.ServiceID,
-		"protocol":    ev.Protocol,
-		"action":      ev.Action,
-		"decision":    ev.Decision,
-		"rule_id":     ev.RuleID,
-		"approval_id": ev.ApprovalID,
-		"skill_id":    ev.SkillID,
-	} {
-		if v != "" {
-			fullEnvelope[k] = v
-		}
-	}
-	if detailAny != nil {
-		fullEnvelope["detail"] = detailAny
-	}
-	return PrettyJSON(fullEnvelope)
-}
-
-func logsStringField(m map[string]any, key string) string {
-	if v, ok := m[key].(string); ok {
-		return strings.TrimSpace(v)
-	}
-	return ""
-}
-
-func logsParseDetailScalars(m map[string]any, out *logsParsedDetail) {
-	out.Model = logsStringField(m, "model")
-	out.Summary = logsStringField(m, "summary")
-	out.Question = logsStringField(m, "question")
-	if v, ok := m["error"]; ok && v != nil {
-		errStr := strings.TrimSpace(fmt.Sprint(v))
-		if errStr != "" && errStr != "<nil>" {
-			out.Error = errStr
-		}
-	}
-	if v, ok := jsonFloat(m["eligible"]); ok {
-		iv := int(v)
-		out.Eligible = &iv
-	}
-	if v, ok := jsonFloat(m["prompt_tokens"]); ok {
-		iv := int(v)
-		out.PromptTokens = &iv
-	}
-	if v, ok := jsonFloat(m["output_tokens"]); ok {
-		iv := int(v)
-		out.OutputTokens = &iv
-	}
-	out.ToolID = logsStringField(m, "tool_id")
-	out.Client = logsStringField(m, "client")
-	out.Method = logsStringField(m, "method")
-	out.AgentToolName = logsStringField(m, "tool")
-}
-
-func logsParseDetailScope(raw any) *logsParsedScope {
-	rawScope, ok := raw.(map[string]any)
-	if !ok || len(rawScope) == 0 {
-		return nil
-	}
-	sc := &logsParsedScope{
-		Agent:        logsStringField(rawScope, "agent"),
-		RepoID:       logsStringField(rawScope, "repo_id"),
-		RepoName:     logsStringField(rawScope, "repo_name"),
-		Kind:         logsStringField(rawScope, "kind"),
-		Root:         logsStringField(rawScope, "root"),
-		GitCommonDir: logsStringField(rawScope, "git_common_dir"),
-		RemoteHint:   logsStringField(rawScope, "remote_hint"),
-		MatchedRule:  logsStringField(rawScope, "matched_rule"),
-		Status:       logsStringField(rawScope, "status"),
-	}
-	if sc.Root == "" {
-		sc.Root = logsStringField(rawScope, "cwd")
-	}
-	if sc.Status == "" {
-		sc.Status = logsStringField(rawScope, "context_status")
-	}
-	if sc.Agent != "" || sc.RepoID != "" || sc.RepoName != "" || sc.Root != "" || sc.MatchedRule != "" || sc.Status != "" {
-		return sc
-	}
-	return nil
-}
-
-func logsParseStringList(m map[string]any, key string) []string {
-	raw, ok := m[key].([]any)
-	if !ok {
-		return nil
-	}
-	var out []string
-	for _, item := range raw {
-		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-			out = append(out, strings.TrimSpace(s))
-		}
-	}
-	return out
-}
-
-func logsParseMatchedTools(rawTools []any, toolByID map[string]apitypes.Tool) []logsMatchedTool {
-	out := make([]logsMatchedTool, 0, len(rawTools))
-	for _, raw := range rawTools {
-		switch item := raw.(type) {
-		case string:
-			if mt, ok := logsParseMatchedToolString(item, toolByID); ok {
-				out = append(out, mt)
-			}
-		case map[string]any:
-			if mt, ok := logsParseMatchedToolMap(item, toolByID); ok {
-				out = append(out, mt)
-			}
-		}
-	}
-	return out
-}
-
-func logsEnrichMatchedTool(mt *logsMatchedTool, toolByID map[string]apitypes.Tool) {
-	if reg, exists := toolByID[mt.ID]; exists {
-		if mt.Name == "" {
-			mt.Name = reg.Name
-		}
-		if mt.ServerID == "" {
-			mt.ServerID = reg.ServerID
-		}
-		if mt.Description == "" {
-			mt.Description = reg.Description
-		}
-		if !mt.HasReadOnly {
-			mt.ReadOnly = reg.ReadOnly
-			mt.HasReadOnly = true
-		}
-		return
-	}
-	if mt.ServerID == "" && strings.Contains(mt.ID, ".") {
-		parts := strings.SplitN(mt.ID, ".", 2)
-		mt.ServerID = parts[0]
-		if mt.Name == "" {
-			mt.Name = parts[1]
-		}
-	}
-}
-
-func logsParseMatchedToolString(raw string, toolByID map[string]apitypes.Tool) (logsMatchedTool, bool) {
-	id := strings.TrimSpace(raw)
-	if id == "" {
-		return logsMatchedTool{}, false
-	}
-	mt := logsMatchedTool{ID: id}
-	logsEnrichMatchedTool(&mt, toolByID)
-	if mt.Name == "" {
-		mt.Name = id
-	}
-	return mt, true
-}
-
-func logsParseMatchedToolMap(item map[string]any, toolByID map[string]apitypes.Tool) (logsMatchedTool, bool) {
-	var mt logsMatchedTool
-	if s, ok := item["id"].(string); ok {
-		mt.ID = strings.TrimSpace(s)
-	} else if s, ok := item["tool_id"].(string); ok {
-		mt.ID = strings.TrimSpace(s)
-	}
-	mt.Name = logsStringField(item, "name")
-	mt.ServerID = logsStringField(item, "server_id")
-	mt.Description = logsStringField(item, "description")
-	mt.Reason = logsStringField(item, "reason")
-	if ro, ok := item["read_only"].(bool); ok {
-		mt.ReadOnly = ro
-		mt.HasReadOnly = true
-	}
-	logsEnrichMatchedTool(&mt, toolByID)
-	if mt.ID != "" || mt.Name != "" {
-		return mt, true
-	}
-	return logsMatchedTool{}, false
-}
-
-func hasSegmentPathPrefix(target, anchor string) bool {
-	t := filepath.Clean(strings.TrimSpace(target))
-	a := filepath.Clean(strings.TrimSpace(anchor))
-	if t == "" || a == "" || a == "." || t == "." {
-		return false
-	}
-	if t == a {
-		return true
-	}
-	sep := string(filepath.Separator)
-	if strings.HasSuffix(a, sep) {
-		return strings.HasPrefix(t, a)
-	}
-	return strings.HasPrefix(t, a+sep)
-}
-
-func logsMatchedBoundRepo(state *apitypes.Bootstrap, sc logsParsedScope) *apitypes.Repository {
-	if state == nil {
-		return nil
-	}
-	repos := state.Scopes.Repositories
-	if repo := logsFindRepoByID(repos, sc.RepoID); repo != nil {
-		return repo
-	}
-	effectiveCommonDir, isGit := logsEffectiveGitScope(state.Scopes.Observed, sc)
-	if isGit {
-		return logsMatchGitRepo(repos, effectiveCommonDir, sc.Root)
-	}
-	return logsMatchRootPrefixRepo(repos, sc.Root)
-}
-
-func logsFindRepoByID(repos []apitypes.Repository, repoID string) *apitypes.Repository {
-	if repoID == "" || repoID == "*" {
-		return nil
-	}
-	for i := range repos {
-		if repos[i].ID == repoID {
-			return &repos[i]
-		}
-	}
-	return nil
-}
-
-func logsEffectiveGitScope(observed []apitypes.ObservedRepo, sc logsParsedScope) (commonDir string, isGit bool) {
-	commonDir = sc.GitCommonDir
-	kind := sc.Kind
-	if commonDir == "" && sc.Root != "" {
-		for _, obs := range observed {
-			if obs.Root != sc.Root {
-				continue
-			}
-			if obs.GitCommonDir != "" {
-				commonDir = obs.GitCommonDir
-			}
-			if kind == "" && obs.Kind != "" {
-				kind = obs.Kind
-			}
-			break
-		}
-	}
-	return commonDir, kind == "git" || commonDir != ""
-}
-
-func logsMatchGitRepo(repos []apitypes.Repository, commonDir, root string) *apitypes.Repository {
-	for i := range repos {
-		repo := &repos[i]
-		if commonDir != "" && slices.Contains(repo.GitCommonDirs, commonDir) {
-			return repo
-		}
-		if commonDir == "" && root != "" && repoHasDotGitAtRoot(repo.GitCommonDirs, root) {
-			return repo
-		}
-	}
-	return nil
-}
-
-func repoHasDotGitAtRoot(commonDirs []string, root string) bool {
-	for _, cd := range commonDirs {
-		if filepath.Base(cd) == ".git" && filepath.Dir(cd) == root {
-			return true
-		}
-	}
-	return false
-}
-
-func logsMatchRootPrefixRepo(repos []apitypes.Repository, root string) *apitypes.Repository {
-	if root == "" {
-		return nil
-	}
-	var best *apitypes.Repository
-	bestLen := -1
-	for i := range repos {
-		repo := &repos[i]
-		for _, rp := range repo.RootPaths {
-			if hasSegmentPathPrefix(root, rp) && len(rp) > bestLen {
-				best = repo
-				bestLen = len(rp)
-			}
-		}
-	}
-	return best
-}
-
-func logsResolveReplayRepoKey(state *apitypes.Bootstrap, sc logsParsedScope) string {
-	if repo := logsMatchedBoundRepo(state, sc); repo != nil {
-		return repo.ID
-	}
-	if sc.RepoID != "" && sc.RepoID != "*" {
-		return sc.RepoID
-	}
-	if sc.RepoID == "*" || sc.Root != "" || sc.Agent != "" {
-		return "*"
-	}
-	return ""
 }
 
 func logsScopeIsErrorStatus(status string) bool {
@@ -1085,26 +660,26 @@ func logsScopeIsErrorStatus(status string) bool {
 	}
 }
 
-func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID string, sc logsParsedScope) {
-	boundRepo := logsMatchedBoundRepo(u.State, sc)
+func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID string, sc appstate.LogsParsedScope) {
+	boundRepo := appstate.LogsMatchedBoundRepo(u.State, sc)
 	canBind := boundRepo == nil && (sc.RepoID == "" || sc.RepoID == "*") && (sc.Root != "" || sc.GitCommonDir != "")
 
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, i18n.T("ops.repo-scope")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
+				ui.Text(c, i18n.T("ops.repo-scope")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
 				if sc.Status != "" {
 					if logsScopeIsErrorStatus(sc.Status) {
-						SailBadge(c, sc.Status, ToneDanger)
+						theme.SailBadge(c, sc.Status, theme.ToneDanger)
 					} else {
-						SailQuietStatus(c, sc.Status, SailSuccessInk, SailInkStrong)
+						theme.SailQuietStatus(c, sc.Status, theme.SailSuccessInk, theme.SailInkStrong)
 					}
 				}
 			})
 
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				if boundRepo != nil {
-					if SailSmallButton(c.Key("logs-open-repo-"+evID), i18n.T("ops.repo-rule")).Clicked() {
+					if theme.SailSmallButton(c.Key("logs-open-repo-"+evID), i18n.T("ops.repo-rule")).Clicked() {
 						u.OpenRepos(boundRepo.ID)
 					}
 				} else if canBind {
@@ -1112,7 +687,7 @@ func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID s
 					if st.bindingRepo {
 						bindLbl = i18n.T("ops.binding")
 					}
-					if SailSmallButton(c.Key("logs-bind-repo-"+evID), bindLbl).Disabled(st.bindingRepo).Clicked() {
+					if theme.SailSmallButton(c.Key("logs-bind-repo-"+evID), bindLbl).Disabled(st.bindingRepo).Clicked() {
 						u.bindRepoFromLogScope(st, sc)
 					}
 				}
@@ -1120,7 +695,7 @@ func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID s
 		})
 
 		if sc.Agent != "" {
-			SailKeyValueRow(c, i18n.T("ops.calling-client"), fmt.Sprintf("%s (%s)", agentDisplayName(sc.Agent), sc.Agent), false)
+			theme.SailKeyValueRow(c, i18n.T("ops.calling-client"), fmt.Sprintf("%s (%s)", appstate.AgentDisplayName(sc.Agent), sc.Agent), false)
 		}
 		repoDisplay := sc.RepoName
 		if boundRepo != nil && boundRepo.Name != "" {
@@ -1133,18 +708,18 @@ func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID s
 			if boundRepo == nil && (sc.RepoID == "" || sc.RepoID == "*") {
 				repoDisplay += i18n.T("ops.unbound-suffix")
 			}
-			SailKeyValueRow(c, i18n.T("ops.repo-label"), repoDisplay, false)
+			theme.SailKeyValueRow(c, i18n.T("ops.repo-label"), repoDisplay, false)
 		}
 		if sc.Root != "" {
-			SailKeyValueRow(c, i18n.T("ops.workdir"), sc.Root, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.workdir"), sc.Root, true)
 		}
 		if sc.MatchedRule != "" {
-			SailKeyValueRow(c, i18n.T("ops.matched-rule"), sc.MatchedRule, true)
+			theme.SailKeyValueRow(c, i18n.T("ops.matched-rule"), sc.MatchedRule, true)
 		}
 	})
 }
 
-func (u *DesktopUI) bindRepoFromLogScope(st *logsPageState, sc logsParsedScope) {
+func (u *DesktopUI) bindRepoFromLogScope(st *logsPageState, sc appstate.LogsParsedScope) {
 	if st.bindingRepo || u.Client == nil {
 		return
 	}
@@ -1186,11 +761,11 @@ func (u *DesktopUI) bindRepoFromLogScope(st *logsPageState, sc logsParsedScope) 
 		defer cancel()
 		saved, err := u.Client.SaveRepository(ctx, in)
 		if err != nil {
-			u.updateUI(func() { st.bindingRepo = false })
+			u.UpdateUI(func() { st.bindingRepo = false })
 			return err
 		}
 		_ = u.RefreshSync()
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			st.bindingRepo = false
 		})
 		u.Notify(i18n.T("ops.repo-bound-toast", saved.Name))

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -82,7 +84,7 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	uiApp.State = &boot
 	uiApp.Loading = false
 
@@ -92,7 +94,7 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		leave := uiApp.enterHeadlessFrame()
+		leave := uiApp.EnterHeadlessFrame()
 		done := uiApp.BusyCount == 0 && !st.maintLoading && st.maintOverview != nil
 		leave()
 		if done {
@@ -113,7 +115,7 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 
 	deadline = time.Now().Add(3 * time.Second)
 	for {
-		leave := uiApp.enterHeadlessFrame()
+		leave := uiApp.EnterHeadlessFrame()
 		done := uiApp.BusyCount == 0 && !st.maintBusy
 		leave()
 		if done {
@@ -162,16 +164,16 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 1. Services saveMaintenanceConfig 401 -> BusyCount=0, maintBusy=false, error queued as toast.
-	uiSvc := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiSvc := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	uiSvc.State = &boot
 	uiSvc.Loading = false
 	uiSvc.saveMaintenanceConfig(uiSvc.servicesState(), boot.Registry.Servers[0], false, false)
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		leave := uiSvc.enterHeadlessFrame()
+		leave := uiSvc.EnterHeadlessFrame()
 		done := uiSvc.BusyCount == 0 && !uiSvc.servicesState().maintBusy
-		hasToast := len(uiSvc.toasts.pending) > 0
+		hasToast := len(uiSvc.Toasts.Pending) > 0
 		hasState := uiSvc.State != nil
 		leave()
 		if done && hasToast && hasState {
@@ -184,10 +186,10 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 2. Repos mutation 401 -> BusyCount=0, error surfaced, UI remains responsive.
-	uiRepos := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiRepos := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	uiRepos.State = &boot
 	uiRepos.Loading = false
-	uiRepos.ViewMode = ViewRepos
+	uiRepos.ViewMode = appstate.ViewRepos
 	uiRepos.marketState().loaded = true
 
 	tester := ui.NewTester(uiRepos.View, 1280, 820)
@@ -200,11 +202,11 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 
 	// 3. Initial bootstrap 401 -> sets BootError cleanly so the boot retry screen renders.
-	uiBoot := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiBoot := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	uiBoot.Refresh()
 	deadline = time.Now().Add(3 * time.Second)
 	for {
-		leave := uiBoot.enterHeadlessFrame()
+		leave := uiBoot.EnterHeadlessFrame()
 		done := !uiBoot.Refreshing && !uiBoot.Loading
 		bootErr := uiBoot.BootError
 		leave()
@@ -228,14 +230,14 @@ func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
 	}
 
 	a.OpenCatalogTool("github.list_prs", "github")
-	if a.CurrentView() != ViewCatalog {
+	if a.CurrentView() != appstate.ViewCatalog {
 		t.Fatalf("expected ViewCatalog, got %s", a.CurrentView())
 	}
-	toolID, serverID, ok := a.consumePendingCatalogTool()
+	toolID, serverID, ok := a.ConsumePendingCatalogTool()
 	if !ok || toolID != "github.list_prs" || serverID != "github" {
 		t.Fatalf("unexpected pending catalog tool: ok=%v tool=%q server=%q", ok, toolID, serverID)
 	}
-	if _, _, again := a.consumePendingCatalogTool(); again {
+	if _, _, again := a.ConsumePendingCatalogTool(); again {
 		t.Fatal("expected pending catalog tool intent to be consumed once")
 	}
 }
@@ -345,11 +347,11 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	bootCopy := boot
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
-	uiApp.ViewMode = ViewServices
+	uiApp.ViewMode = appstate.ViewServices
 	uiApp.marketState().loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1200)
 	waitAsyncIdle(t, tester, uiApp)
@@ -382,8 +384,8 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	}
 	mu.Unlock()
 
-	if st.add.show || st.add.cliToken != "" || uiApp.activeServiceID() != "gh" {
-		t.Fatalf("expected modal closed, token cleared and detail opened (active=%q)", uiApp.activeServiceID())
+	if st.add.show || st.add.cliToken != "" || uiApp.ActiveServiceID() != "gh" {
+		t.Fatalf("expected modal closed, token cleared and detail opened (active=%q)", uiApp.ActiveServiceID())
 	}
 	for _, want := range []string{"CLI", "/opt/homebrew/bin/gh", "0123456789ab", "SHA-256"} {
 		if !tester.HasText(want) {
@@ -401,11 +403,11 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 }
 
 func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
-	app := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 	server := ghTestServer()
 
-	if serviceProtocolTag(server) != "CLI" || ServerTargetText(server) != "/opt/homebrew/bin/gh" {
-		t.Fatalf("unexpected CLI tag/target: %q %q", serviceProtocolTag(server), ServerTargetText(server))
+	if serviceProtocolTag(server) != "CLI" || telemetry.ServerTargetText(server) != "/opt/homebrew/bin/gh" {
+		t.Fatalf("unexpected CLI tag/target: %q %q", serviceProtocolTag(server), telemetry.ServerTargetText(server))
 	}
 
 	for _, tc := range []struct {
@@ -419,10 +421,10 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 		{"missing", false, false, "未配置"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			state := &servicesPageState{credentialServerID: "gh", credentialValues: map[string]string{}, credentialState: apitypes.ServerCredentials{
+			state := &servicesPageState{credentialValues: map[string]string{}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: "gh", CredentialState: apitypes.ServerCredentials{
 				Persistent:  true,
 				Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: tc.saved, Saved: tc.saved, Environment: tc.environment}},
-			}}
+			}}}
 			tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, server) }, 1100, 500)
 			if !tester.HasText("GH_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatalf("missing %q: %v", tc.status, tester.Texts())
@@ -438,8 +440,8 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 
 	// Readiness: an env-only GH_TOKEN is still missing for a controlled CLI.
 	creds := &apitypes.ServerCredentials{Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: false, Environment: true}}}
-	r := evaluateServiceReadiness(server, ghTestTools(), apitypes.ConnectionCheck{}, false, creds, nil)
-	if r.Kind != readinessMissingCreds || !strings.Contains(r.AlertDetail, "不读取宿主机环境变量") {
+	r := appstate.EvaluateServiceReadiness(server, ghTestTools(), apitypes.ConnectionCheck{}, false, creds, nil)
+	if r.Kind != appstate.ReadinessMissingCreds || !strings.Contains(r.AlertDetail, "不读取宿主机环境变量") {
 		t.Fatalf("expected CLI-specific missing credential readiness, got kind=%v detail=%q", r.Kind, r.AlertDetail)
 	}
 
@@ -449,14 +451,14 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	boot.Setup.SourceChecks = map[string]apitypes.ConnectionCheck{"gh": {Status: "success", CheckedAt: time.Now()}}
 	app.State = &boot
 	app.Loading = false
-	app.ViewMode = ViewServices
+	app.ViewMode = appstate.ViewServices
 	app.marketState().loaded = true
-	app.applyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
+	app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 		Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}},
 	}})
 	st := app.servicesState()
 	tester := ui.NewTester(func(c *ui.Context) {
-		defer app.enterHeadlessFrame()()
+		defer app.EnterHeadlessFrame()()
 		app.renderServiceList(c, st)
 	}, 1400, 900)
 	for _, want := range []string{"GitHub CLI", "CLI", "sha256:0123456789ab"} {

@@ -10,10 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func skillsTestBootstrap() apitypes.Bootstrap {
@@ -105,14 +106,14 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
 	mu.Lock()
 	bootCopy := boot
 	bootCopy.Skills = slices.Clone(boot.Skills)
 	mu.Unlock()
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
-	uiApp.ViewMode = ViewServices
+	uiApp.ViewMode = appstate.ViewServices
 	uiApp.marketState().loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1600)
 	waitAsyncIdle(t, tester, uiApp)
@@ -185,11 +186,11 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 func TestServicesSkillAllowlistEnglish(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
 		boot := skillsTestBootstrap()
-		uiApp := NewDesktopUI(&gatewayRuntime{UIURL: "http://127.0.0.1:1", Mode: modeAttached})
+		uiApp := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
 		uiApp.State = &boot
 		uiApp.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {
-			defer uiApp.enterHeadlessFrame()()
+			defer uiApp.EnterHeadlessFrame()()
 			uiApp.renderSkillAllowlistSection(c, uiApp.servicesState())
 		}, 1400, 600)
 		for _, want := range []string{"Skill admission allowlist", "All repositories · All services", "Add skill"} {

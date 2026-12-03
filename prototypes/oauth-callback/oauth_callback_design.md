@@ -1,6 +1,6 @@
 # OAuth 浏览器回调页设计
 
-严格沿用 [控制面规范](../control-plane/control_plane_design.md)、[控件阴影规范](../control-elevation/elevation_design.md) 与 `cmd/gateway-desktop/ui_theme.go` 的原生视觉语言，替换 `internal/upstream/oauth.go` 当前的无样式纯文本回调页。
+严格沿用 [控制面规范](../control-plane/control_plane_design.md)、[控件阴影规范](../control-elevation/elevation_design.md) 与 `cmd/gateway-desktop/internal/theme/theme.go` 的原生视觉语言，替换 `internal/upstream/oauth.go` 当前的无样式纯文本回调页。
 
 - **视觉一致性**：
   - 纯净画布（浅色 `#ffffff` / 深色 `#1a1a1e`），不使用装饰性背景渐变。

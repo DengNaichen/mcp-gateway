@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -160,7 +162,7 @@ func (u *DesktopUI) fetchLogsPage(st *logsPageState, filter apitypes.EventFilter
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		page, err := client.QueryEvents(ctx, filter)
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			if r.key != key {
 				return // superseded by a newer filter
 			}
@@ -233,11 +235,11 @@ func logsMatchesFilters(ev apitypes.Event, st *logsPageState) bool {
 func logsRowDotColor(ev apitypes.Event) ui.Color {
 	switch ev.Decision {
 	case "deny":
-		return SailDangerInk
+		return theme.SailDangerInk
 	case "approve":
-		return SailWarningInk
+		return theme.SailWarningInk
 	}
-	return logsStatusDotColor(ev.Status)
+	return appstate.LogsStatusDotColor(ev.Status)
 }
 
 func logsHasAuditMeta(ev apitypes.Event) bool {
@@ -268,7 +270,7 @@ func logsCLICommand(ev apitypes.Event) string {
 	if action == "" {
 		action = ev.Title
 	}
-	return cliCommandSummary(ev.ServiceID, action)
+	return appstate.CliCommandSummary(ev.ServiceID, action)
 }
 
 // renderLogsSkillTrust shows hook-verified skills as a quiet status and
@@ -277,9 +279,9 @@ func renderLogsSkillTrust(c *ui.Context, trust string) {
 	switch trust {
 	case "":
 	case "hook-verified":
-		SailQuietStatus(c, trust, SailSuccessInk, SailInkMuted)
+		theme.SailQuietStatus(c, trust, theme.SailSuccessInk, theme.SailInkMuted)
 	default:
-		SailBadge(c, trust, ToneNeutral)
+		theme.SailBadge(c, trust, theme.ToneNeutral)
 	}
 }
 
@@ -287,10 +289,10 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 	if !logsHasAuditMeta(ev) {
 		return
 	}
-	SailSubtleCard(c, func() {
+	theme.SailSubtleCard(c, func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("policy.audit-meta")).FontSize(12).FontWeight(600).TextColor(SailInkMuted).SingleLine()
-			policyEffectBadge(c, ev.Decision)
+			ui.Text(c, i18n.T("policy.audit-meta")).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted).SingleLine()
+			theme.PolicyEffectBadge(c, ev.Decision)
 		})
 		rows := []struct{ key, value string }{
 			{"protocol", ev.Protocol},
@@ -304,15 +306,15 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 		}
 		for _, row := range rows {
 			if row.value != "" {
-				SailKeyValueRow(c, row.key, row.value, true)
+				theme.SailKeyValueRow(c, row.key, row.value, true)
 			}
 		}
 		if trust := logsSkillTrust(ev); trust != "" {
 			ui.Row(c).FillWidth().Padding(6, 0).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "skill_trust").Width(116).Shrink(0).FontSize(12).FontWeight(500).TextColor(SailInkMuted)
+				ui.Text(c, "skill_trust").Width(116).Shrink(0).FontSize(12).FontWeight(500).TextColor(theme.SailInkMuted)
 				renderLogsSkillTrust(c, trust)
 				if trust == "declared" {
-					ui.Text(c, i18n.T("skills.trust-declared-hint")).FontSize(11.5).TextColor(SailInkFaint).SingleLine().MinWidth(0)
+					ui.Text(c, i18n.T("skills.trust-declared-hint")).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine().MinWidth(0)
 				}
 			})
 		}
@@ -320,15 +322,15 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 }
 
 func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, filteredCount, totalCount int, loading bool) {
-	SailCard(c.Key("logs-filter-card"), func() {
+	theme.SailCard(c.Key("logs-filter-card"), func() {
 		ui.Row(c).FillWidth().Wrap().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-				SailSearchField(c.Key("logs-search"), &st.query).
+				theme.SailSearchField(c.Key("logs-search"), &st.query).
 					Placeholder(i18n.T("ops.search-logs-placeholder")).
 					Label(i18n.T("ops.search-logs")).
 					Width(220)
 
-				SailSegmented(
+				theme.SailSegmented(
 					c.Key("logs-protocol-seg"),
 					&st.protocolIdx,
 					i18n.T("ops.filter-all"),
@@ -337,7 +339,7 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 					"CLI",
 				).Label(i18n.T("policy.filter-protocol"))
 
-				SailSegmented(
+				theme.SailSegmented(
 					c.Key("logs-decision-seg"),
 					&st.decisionIdx,
 					i18n.T("ops.filter-all"),
@@ -346,11 +348,11 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 					"deny",
 				).Label(i18n.T("policy.filter-decision"))
 
-				policyFormField(c, i18n.T("ops.repo-label"), func() {
-					SailSelect(c.Key("logs-repo-select"), &st.repoLabel, o.repoOptions).MinWidth(132)
+				theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
+					theme.SailSelect(c.Key("logs-repo-select"), &st.repoLabel, o.repoOptions).MinWidth(132)
 				})
-				policyFormField(c, i18n.T("ops.services"), func() {
-					SailSelect(c.Key("logs-service-select"), &st.serviceLabel, o.serviceOptions).MinWidth(132)
+				theme.PolicyFormField(c, i18n.T("ops.services"), func() {
+					theme.SailSelect(c.Key("logs-service-select"), &st.serviceLabel, o.serviceOptions).MinWidth(132)
 				})
 			})
 
@@ -360,13 +362,13 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 					ui.Spinner(c).Label(i18n.T("ops.loading"))
 				}
 				if st.hasActiveFilters() {
-					if SailButton(c.Key("logs-reset-btn"), i18n.T("ops.reset")).Clicked() {
+					if theme.SailButton(c.Key("logs-reset-btn"), i18n.T("ops.reset")).Clicked() {
 						st.resetFilters()
 					}
 				}
 				ui.Textf(c, "%d / %d", filteredCount, totalCount).
 					FontSize(12).
-					TextColor(SailInkMuted).
+					TextColor(theme.SailInkMuted).
 					FontFeatures("tnum").
 					SingleLine()
 			})

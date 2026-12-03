@@ -8,31 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// --- Trust mode helpers shared by Repos / Playground ---
-
-// policyEffectBadge renders a decision with the noise-reduced palette:
-// allow stays a quiet dot, approve is warm, deny is red.
-func policyEffectBadge(c *ui.Context, effect string) {
-	switch effect {
-	case "deny":
-		SailBadge(c, "deny", ToneDanger)
-	case "approve":
-		SailBadge(c, "approve", ToneWarning)
-	case "allow":
-		SailQuietStatus(c, "allow", SailSuccessInk, SailInkStrong)
-	case "":
-	default:
-		SailBadge(c, effect, ToneNeutral)
-	}
-}
-
-// --- Repos: extra policy rules (Deny / Approve) ---
 
 var (
 	policyEffectValues = []string{"deny", "approve"}
@@ -191,10 +172,10 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 		}
 	}
 
-	SailFlushCard(c.Key("policy-rules-card"), func() {
-		SailListCardHeader(c, i18n.T("policy.rules-title"), i18n.T("policy.rules-note"), func() {
+	theme.SailFlushCard(c.Key("policy-rules-card"), func() {
+		theme.SailListCardHeader(c, i18n.T("policy.rules-title"), i18n.T("policy.rules-note"), func() {
 			if !ps.adding {
-				if SailSmallButton(c.Key("policy-add-btn"), i18n.T("policy.add-rule")).Disabled(u.Client == nil).Clicked() {
+				if theme.SailSmallButton(c.Key("policy-add-btn"), i18n.T("policy.add-rule")).Disabled(u.Client == nil).Clicked() {
 					ps.adding = true
 					ps.formErr = ""
 					ps.draft = policyRuleDraft{repoLabel: opts.repoOptions[0], serviceLabel: opts.serviceOptions[0]}
@@ -208,7 +189,7 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 
 		if len(rules) == 0 && !ps.adding {
 			ui.Row(c).FillWidth().Padding(16, 20).Children(func() {
-				ui.Text(c, i18n.T("policy.no-rules")).FontSize(12.5).TextColor(SailInkMuted)
+				ui.Text(c, i18n.T("policy.no-rules")).FontSize(12.5).TextColor(theme.SailInkMuted)
 			})
 			return
 		}
@@ -219,37 +200,37 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 }
 
 func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts policyRuleOptions) {
-	ui.Column(c.Key("policy-form")).FillWidth().Padding(14, 20).Gap(12).Background(SailBgSubtle).
-		BorderWidth(0, 0, 1, 0).BorderColor(SailDivider).Children(func() {
+	ui.Column(c.Key("policy-form")).FillWidth().Padding(14, 20).Gap(12).Background(theme.SailBgSubtle).
+		BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			SailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.effectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
-			policyFormField(c, i18n.T("ops.repo-label"), func() {
-				SailSelect(c.Key("policy-form-repo"), &ps.draft.repoLabel, opts.repoOptions).MinWidth(150)
+			theme.SailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.effectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
+			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
+				theme.SailSelect(c.Key("policy-form-repo"), &ps.draft.repoLabel, opts.repoOptions).MinWidth(150)
 			})
-			policyFormField(c, i18n.T("ops.services"), func() {
-				SailSelect(c.Key("policy-form-service"), &ps.draft.serviceLabel, opts.serviceOptions).MinWidth(150)
+			theme.PolicyFormField(c, i18n.T("ops.services"), func() {
+				theme.SailSelect(c.Key("policy-form-service"), &ps.draft.serviceLabel, opts.serviceOptions).MinWidth(150)
 			})
-			policyFormField(c, i18n.T("ops.access-mode"), func() {
-				SailSmallSegmented(c.Key("policy-form-access"), &ps.draft.accessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
+			theme.PolicyFormField(c, i18n.T("ops.access-mode"), func() {
+				theme.SailSmallSegmented(c.Key("policy-form-access"), &ps.draft.accessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
 			})
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			SailTextInput(c.Key("policy-form-tools"), &ps.draft.toolIDs).
+			theme.SailTextInput(c.Key("policy-form-tools"), &ps.draft.toolIDs).
 				Font("monospace").
 				Placeholder(i18n.T("policy.tool-ids-placeholder")).
 				Label(i18n.T("policy.tool-ids")).
 				Width(260)
-			SailTextInput(c.Key("policy-form-reason"), &ps.draft.reason).
+			theme.SailTextInput(c.Key("policy-form-reason"), &ps.draft.reason).
 				Placeholder(i18n.T("policy.reason-placeholder")).
 				Label(i18n.T("policy.reason")).
 				Grow(1).
 				MinWidth(180)
 		})
 		if ps.formErr != "" {
-			SailAlertBox(c, ToneDanger, i18n.T("policy.save-failed"), ps.formErr)
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("policy.save-failed"), ps.formErr)
 		}
 		ui.Row(c).FillWidth().Gap(8).Justify(ui.End).Children(func() {
-			if SailSmallButton(c.Key("policy-form-cancel"), i18n.T("ops.cancel")).Disabled(ps.saving).Clicked() {
+			if theme.SailSmallButton(c.Key("policy-form-cancel"), i18n.T("ops.cancel")).Disabled(ps.saving).Clicked() {
 				ps.adding = false
 				ps.formErr = ""
 			}
@@ -257,7 +238,7 @@ func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, op
 			if ps.saving {
 				lbl = i18n.T("ops.saving")
 			}
-			if SailSmallPrimaryButton(c.Key("policy-form-save"), lbl).Disabled(ps.saving || u.Client == nil).Clicked() {
+			if theme.SailSmallPrimaryButton(c.Key("policy-form-save"), lbl).Disabled(ps.saving || u.Client == nil).Clicked() {
 				rule, err := buildPolicyRuleFromDraft(ps.draft, opts)
 				if err != nil {
 					ps.formErr = err.Error()
@@ -266,13 +247,6 @@ func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, op
 				}
 			}
 		})
-	})
-}
-
-func policyFormField(c *ui.Context, label string, fn func()) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(SailInkMuted).SingleLine()
-		fn()
 	})
 }
 
@@ -291,23 +265,23 @@ func policyRuleTargetText(rule apitypes.PolicyRule, o policyRuleOptions) string 
 func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rule apitypes.PolicyRule, o policyRuleOptions, isLast bool) {
 	row := ui.Row(c.Key("policy-rule-"+rule.ID)).FillWidth().Padding(12, 20).Gap(14).AlignItems(ui.Center)
 	if !isLast {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(SailDivider)
+		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
 	busy := ps.busy[rule.ID]
 	row.Children(func() {
 		ui.Row(c).Width(72).Shrink(0).Children(func() {
-			policyEffectBadge(c, rule.Effect)
+			theme.PolicyEffectBadge(c, rule.Effect)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				target := ui.Text(c, policyRuleTargetText(rule, o)).Font("monospace").FontSize(12.5).FontWeight(600).SingleLine()
 				if rule.Enabled {
-					target.TextColor(SailInkStrong)
+					target.TextColor(theme.SailInkStrong)
 				} else {
-					target.TextColor(SailInkFaint)
+					target.TextColor(theme.SailInkFaint)
 				}
 				if len(rule.ToolIDs) > 0 {
-					ui.Text(c, strings.Join(rule.ToolIDs, ", ")).Font("monospace").FontSize(11.5).TextColor(SailInkMuted).SingleLine().MinWidth(0)
+					ui.Text(c, strings.Join(rule.ToolIDs, ", ")).Font("monospace").FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine().MinWidth(0)
 				}
 			})
 			var meta []string
@@ -318,7 +292,7 @@ func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rul
 				meta = append(meta, rule.Reason)
 			}
 			if len(meta) > 0 {
-				ui.Text(c, strings.Join(meta, " · ")).FontSize(11.5).TextColor(SailInkMuted).SingleLine().Tooltip(strings.Join(meta, "\n"))
+				ui.Text(c, strings.Join(meta, " · ")).FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine().Tooltip(strings.Join(meta, "\n"))
 			}
 		})
 		enabled := rule.Enabled
@@ -330,7 +304,7 @@ func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rul
 			next.Enabled = enabled
 			u.togglePolicyRuleAsync(ps, next)
 		}
-		if SailSmallButton(c.Key("policy-del-"+rule.ID), i18n.T("policy.delete")).
+		if theme.SailSmallButton(c.Key("policy-del-"+rule.ID), i18n.T("policy.delete")).
 			Label(i18n.T("policy.delete-rule", rule.ID)).
 			Disabled(busy || u.Client == nil).
 			Clicked() {
@@ -350,14 +324,14 @@ func (u *DesktopUI) createPolicyRuleAsync(ps *policyRulesState, rule apitypes.Po
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if _, err := u.Client.SavePolicyRule(ctx, rule); err != nil {
-			u.updateUI(func() {
+			u.UpdateUI(func() {
 				ps.saving = false
 				ps.formErr = err.Error()
 			})
 			return nil
 		}
 		_ = u.RefreshSync()
-		u.updateUI(func() {
+		u.UpdateUI(func() {
 			ps.saving = false
 			ps.adding = false
 		})
@@ -378,7 +352,7 @@ func (u *DesktopUI) togglePolicyRuleAsync(ps *policyRulesState, rule apitypes.Po
 		if err == nil {
 			_ = u.RefreshSync()
 		}
-		u.updateUI(func() { delete(ps.busy, rule.ID) })
+		u.UpdateUI(func() { delete(ps.busy, rule.ID) })
 		return err
 	})
 }
@@ -395,7 +369,7 @@ func (u *DesktopUI) deletePolicyRuleAsync(ps *policyRulesState, id string) {
 		if err == nil {
 			_ = u.RefreshSync()
 		}
-		u.updateUI(func() { delete(ps.busy, id) })
+		u.UpdateUI(func() { delete(ps.busy, id) })
 		if err == nil {
 			u.Notify(i18n.T("policy.rule-deleted"))
 		}

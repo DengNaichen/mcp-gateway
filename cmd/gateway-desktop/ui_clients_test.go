@@ -10,18 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestClientPageAndLocalActions(t *testing.T) {
 	root := t.TempDir()
 	m := clientconfig.New(root, filepath.Join(root, "receipts"), func(string) string { return "" })
-	u := &DesktopUI{ClientConfigs: m, Runtime: &gatewayRuntime{MCPURL: "http://localhost:8788/mcp"}}
-	u.ClientStatuses = m.Statuses(u.clientEndpoint())
+	u := &DesktopUI{Core: &appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}}}
+	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
 	tester := ui.NewTester(u.renderClients, 1200, 1500)
 	for _, name := range []string{"Codex CLI", "Claude Code", "Cursor", "OpenCode v2", "Pi", "Antigravity"} {
 		if !tester.HasText(name) {
@@ -37,11 +38,11 @@ func TestClientPageAndLocalActions(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "write", u.clientEndpoint()); err != nil {
+		if err := u.changeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	u.ClientStatuses = m.Statuses(u.clientEndpoint())
+	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
 	tester.Frame()
 	for _, row := range u.ClientStatuses {
 		if row.State != "已配置" || !row.CanRevoke {
@@ -62,27 +63,27 @@ func TestClientPageAndLocalActions(t *testing.T) {
 	}
 	tester.CloseMenu()
 	u.Runtime.MCPURL = "http://localhost:9898/mcp"
-	u.ClientStatuses = m.Statuses(u.clientEndpoint())
+	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
 	tester.Frame()
 	if !tester.HasText("更新配置") {
 		t.Fatal("missing update action")
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "update", u.clientEndpoint()); err != nil {
+		if err := u.changeClientConfig(id, "update", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	u.ClientStatuses = m.Statuses(u.clientEndpoint())
+	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
 	tester.Frame()
 	if tester.HasText("更新配置") {
 		t.Fatal("update action still visible after update")
 	}
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "revoke", u.clientEndpoint()); err != nil {
+		if err := u.changeClientConfig(id, "revoke", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	u.ClientStatuses = m.Statuses(u.clientEndpoint())
+	u.ClientStatuses = m.Statuses(u.ClientEndpoint())
 	tester.Frame()
 	if !tester.HasText("写入配置") {
 		t.Fatal("missing removed status")
@@ -101,7 +102,7 @@ func TestConfigLocationFallback(t *testing.T) {
 	}{
 		{file, file, true}, {root, root, false}, {filepath.Join(root, "missing", "config.json"), root, false},
 	} {
-		got, isFile, err := nearestConfigLocation(tc.path)
+		got, isFile, err := appstate.NearestConfigLocation(tc.path)
 		if err != nil || got != tc.want || isFile != tc.file {
 			t.Fatalf("%s: %s %v %v", tc.path, got, isFile, err)
 		}
@@ -257,7 +258,7 @@ func waitPluginIdle(t *testing.T, tester *ui.Tester, u *DesktopUI) {
 	for {
 		tester.Frame()
 		done := func() bool {
-			leave := u.enterHeadlessFrame()
+			leave := u.EnterHeadlessFrame()
 			defer leave()
 			return u.BusyCount == 0 && !u.ClientsBusy && !u.PluginsBusy
 		}()
@@ -317,19 +318,19 @@ func TestClientPluginPageAndActions(t *testing.T) {
 		ClientConfigs: cc,
 	})
 
-	u := &DesktopUI{
+	u := &DesktopUI{Core: &appstate.Core{
 		ClientConfigs: cc,
 		ClientPlugins: cp,
-		Runtime:       &gatewayRuntime{MCPURL: "http://localhost:8788/mcp"},
-		scrollStates:  make(map[ViewID]*ui.ScrollState),
-	}
-	u.ClientStatuses = cc.Statuses(u.clientEndpoint())
-	u.PluginStatuses = cp.Statuses(u.clientEndpoint())
+		Runtime:       &appstate.Connection{MCPURL: "http://localhost:8788/mcp"},
+		ScrollStates:  make(map[appstate.ViewID]*ui.ScrollState),
+	}}
+	u.ClientStatuses = cc.Statuses(u.ClientEndpoint())
+	u.PluginStatuses = cp.Statuses(u.ClientEndpoint())
 
 	tester := ui.NewTester(func(c *ui.Context) {
-		leave := u.enterHeadlessFrame()
+		leave := u.EnterHeadlessFrame()
 		defer leave()
-		u.drainToasts(c)
+		u.DrainToasts(c)
 		u.renderClients(c)
 	}, 1280, 960)
 	for _, name := range []string{"Codex CLI", "Claude Code", "Cursor", "OpenCode v2", "Pi", "Antigravity"} {

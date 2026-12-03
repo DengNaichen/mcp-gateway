@@ -9,9 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestRepoMatrixSavesDefaults(t *testing.T) {
@@ -63,11 +64,11 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	app := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
 	copyBoot := boot
 	app.State = &copyBoot
 	app.Loading = false
-	app.ViewMode = ViewRepos
+	app.ViewMode = appstate.ViewRepos
 	app.marketState().loaded = true
 	tester := ui.NewTester(app.View, 1400, 920)
 	waitAsyncIdle(t, tester, app)
@@ -142,7 +143,7 @@ func TestRepoMatrixSavesDefaults(t *testing.T) {
 }
 
 func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
-	app := &DesktopUI{State: &apitypes.Bootstrap{}}
+	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
 	for i := range 8 {
 		app.State.Registry.Servers = append(app.State.Registry.Servers, apitypes.Server{ID: fmt.Sprint(i), Name: fmt.Sprintf("Service %d", i)})
 	}
@@ -171,7 +172,7 @@ func TestRepoMatrixHorizontalScrollKeepsColumnsAligned(t *testing.T) {
 }
 
 func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
-	app := &DesktopUI{State: &apitypes.Bootstrap{}}
+	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
 	app.State.Registry.Servers = []apitypes.Server{
 		{ID: "github", Name: "GitHub"},
 		{ID: "vercel", Name: "Vercel"},
@@ -205,7 +206,7 @@ func TestRepoMatrixCentersHeadersAndFitsDetailsButton(t *testing.T) {
 }
 
 func TestRepoMatrixActionColumnAlignmentAndNoRWBadges(t *testing.T) {
-	app := &DesktopUI{State: &apitypes.Bootstrap{}}
+	app := &DesktopUI{Core: &appstate.Core{State: &apitypes.Bootstrap{}}}
 	app.State.Registry.Servers = []apitypes.Server{
 		{ID: "github", Name: "GitHub"},
 		{ID: "vercel", Name: "Vercel"},
@@ -316,11 +317,11 @@ func TestRepoMatrixLayoutOrderVisibilityAndRowActions(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	app := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	app := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
 	copyBoot := boot
 	app.State = &copyBoot
 	app.Loading = false
-	app.ViewMode = ViewRepos
+	app.ViewMode = appstate.ViewRepos
 	app.marketState().loaded = true
 
 	tester := ui.NewTester(app.View, 1280, 860)

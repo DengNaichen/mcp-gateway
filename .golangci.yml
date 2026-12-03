@@ -235,6 +235,7 @@ linters:
         only-cmd-imports-api:
           files:
             - "**/internal/**"
+            - "!**/cmd/gateway-desktop/internal/**"
             - "!**/internal/api/**"
             - "!**/internal/apiclient/**"
           list-mode: lax
@@ -244,6 +245,7 @@ linters:
         only-api-cmd-import-gateway:
           files:
             - "**/internal/**"
+            - "!**/cmd/gateway-desktop/internal/**"
             - "!**/internal/api/**"
             - "!**/internal/gateway/**"
           list-mode: lax
@@ -253,6 +255,7 @@ linters:
         apiclient-cmd-only:
           files:
             - "**/internal/**"
+            - "!**/cmd/gateway-desktop/internal/**"
             - "!**/internal/apiclient/**"
           list-mode: lax
           deny:
@@ -261,6 +264,7 @@ linters:
         clientconfig-local-only:
           files:
             - "**/internal/**"
+            - "!**/cmd/gateway-desktop/internal/**"
             - "!**/internal/clientconfig/**"
             - "!**/internal/clientplugin/**"
           list-mode: lax

@@ -1,14 +1,14 @@
-package main
+package theme
 
 import (
 	_ "embed"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-
 	"gatewaylab/internal/i18n"
 	"gatewaylab/internal/sailpalette"
 	"gatewaylab/internal/uitext"
+
+	"github.com/egoist/mygo/ui"
 )
 
 //go:embed assets/mcp.svg
@@ -78,12 +78,12 @@ func setSailPalette(dark bool) {
 
 // applyModalSurface styles a dialog or drawer panel: rounded surface, hairline
 // border and the modal shadow.
-func applyModalSurface(panel ui.Element) ui.Element {
-	return applyShadow(panel.Radius(10).Background(SailBgSurface).Border(1, SailBorder), SailModalShadow)
+func ApplyModalSurface(panel ui.Element) ui.Element {
+	return ApplyShadow(panel.Radius(10).Background(SailBgSurface).Border(1, SailBorder), SailModalShadow)
 }
 
 // applyShadow adds the outer shadow layers of an elevation token.
-func applyShadow(el ui.Element, layers []sailpalette.Shadow) ui.Element {
+func ApplyShadow(el ui.Element, layers []sailpalette.Shadow) ui.Element {
 	for _, l := range layers {
 		el.Shadow(0, l.Y, l.Blur, 0, ui.Hex(l.Color))
 	}
@@ -108,7 +108,7 @@ type toneColors struct {
 	Ink    ui.Color
 }
 
-func colorsForTone(tone BadgeTone) toneColors {
+func ColorsForTone(tone BadgeTone) toneColors {
 	switch tone {
 	case ToneSuccess:
 		return toneColors{Bg: SailSuccessBg, Border: SailSuccessBorder, Ink: SailSuccessInk}
@@ -155,7 +155,7 @@ var (
 )
 
 // applySailTheme follows the system appearance while preserving the decluttered palette.
-func applySailTheme(c *ui.Context) {
+func ApplySailTheme(c *ui.Context) {
 	dark := c.Theme().Dark
 	setSailPalette(dark)
 	base := ui.LightTheme()
@@ -192,8 +192,8 @@ func applySailTheme(c *ui.Context) {
 }
 
 // applyCardElevation adds the surface border and outer shadow (with a top-lit border gradient in dark mode).
-func applyCardElevation(el ui.Element) ui.Element {
-	applyShadow(el.Border(SailElevationBorderWidth, SailSurfaceBorder), SailCardShadow)
+func ApplyCardElevation(el ui.Element) ui.Element {
+	ApplyShadow(el.Border(SailElevationBorderWidth, SailSurfaceBorder), SailCardShadow)
 	if SailDarkElevationRim {
 		el.BorderLinearGradient(ui.LinearGradient{
 			Angle: 180,
@@ -209,8 +209,8 @@ func applyCardElevation(el ui.Element) ui.Element {
 }
 
 // applyControlElevation adds the raised control outer shadow (with a top-lit border gradient in dark mode).
-func applyControlElevation(el ui.Element, withRim bool) ui.Element {
-	applyShadow(el, SailControlShadow)
+func ApplyControlElevation(el ui.Element, withRim bool) ui.Element {
+	ApplyShadow(el, SailControlShadow)
 	if withRim && SailDarkElevationRim {
 		el.Border(SailElevationBorderWidth, SailSurfaceBorder).BorderLinearGradient(ui.LinearGradient{
 			Angle: 180,
@@ -227,7 +227,7 @@ func applyControlElevation(el ui.Element, withRim bool) ui.Element {
 
 // SailCard renders a spacious elevated surface card with single-layer border and light shadow.
 func SailCard(c *ui.Context, fn func()) ui.Element {
-	return applyCardElevation(
+	return ApplyCardElevation(
 		ui.Column(c).
 			FillWidth().
 			Padding(20, 22).
@@ -239,7 +239,7 @@ func SailCard(c *ui.Context, fn func()) ui.Element {
 
 // SailFlushCard renders a zero-padding card container for hairline-divided lists (no card-in-card borders).
 func SailFlushCard(c *ui.Context, fn func()) ui.Element {
-	return applyCardElevation(
+	return ApplyCardElevation(
 		ui.Column(c).
 			FillWidth().
 			Radius(10).
@@ -331,7 +331,7 @@ func SailSectionHeader(c *ui.Context, title, subtitle string, right func()) {
 
 // SailBadge renders a semantic pill badge. Reserve high-saturation tones for RW, warnings, or errors.
 func SailBadge(c *ui.Context, label string, tone BadgeTone) ui.Element {
-	tc := colorsForTone(tone)
+	tc := ColorsForTone(tone)
 	return ui.Row(c).
 		Padding(2, 7).
 		Radius(999).
@@ -346,7 +346,7 @@ func SailBadge(c *ui.Context, label string, tone BadgeTone) ui.Element {
 
 // SailBadgeDot renders a semantic pill badge with a leading status dot.
 func SailBadgeDot(c *ui.Context, label string, tone BadgeTone) ui.Element {
-	tc := colorsForTone(tone)
+	tc := ColorsForTone(tone)
 	return ui.Row(c).
 		Padding(2, 8).
 		Radius(999).
@@ -384,8 +384,8 @@ type SailKPICardSpec struct {
 
 // SailKPICard renders a clean metric card with generous padding and optional click-to-filter state.
 func SailKPICard(c *ui.Context, spec SailKPICardSpec) {
-	tc := colorsForTone(spec.Tone)
-	card := applyCardElevation(
+	tc := ColorsForTone(spec.Tone)
+	card := ApplyCardElevation(
 		ui.Column(c).
 			Grow(1).
 			FillHeight().
@@ -510,7 +510,7 @@ func SailAlertBox(c *ui.Context, tone BadgeTone, title, detail string) {
 	if title == "" && detail == "" {
 		return
 	}
-	tc := colorsForTone(tone)
+	tc := ColorsForTone(tone)
 	ui.Column(c).
 		FillWidth().
 		Padding(12, 14).
@@ -546,7 +546,7 @@ func SailButton(c *ui.Context, label string) ui.Element {
 	if btn.Pressed() {
 		btn.Background(SailBgMuted)
 	} else {
-		applyControlElevation(btn, true)
+		ApplyControlElevation(btn, true)
 		if btn.Hovered() {
 			btn.Background(SailBgHover)
 		}
@@ -561,7 +561,7 @@ func SailPrimaryButton(c *ui.Context, label string) ui.Element {
 		Padding(0, 12).
 		FontSize(12.5)
 	if !btn.Pressed() {
-		applyControlElevation(btn, false)
+		ApplyControlElevation(btn, false)
 	}
 	return btn
 }
@@ -619,28 +619,9 @@ func SailSelect(c *ui.Context, selected *string, options []string) ui.Element {
 	return ui.Select(c, selected, options).Height(SailControlHeightMd).FontSize(12.5)
 }
 
-// --- Unified Description Cleaning & Structured Typography ---
-//
-// The parsing lives in internal/uitext so the terminal UI shares it; these
-// names keep the desktop call sites and tests unchanged.
-
-// DescParamItem represents an extracted parameter line from an Args:/Parameters: block.
-type DescParamItem = uitext.ParamDoc
-
-// StructuredDescription represents a parsed tool or service description for detail/inspector views.
-type StructuredDescription = uitext.StructuredDescription
-
-// CleanDescriptionSummary extracts a crisp one-sentence core summary suitable for 1–2 line list rows.
-func CleanDescriptionSummary(raw string) string { return uitext.CleanDescriptionSummary(raw) }
-
-// ParseStructuredDescription splits a raw description into lead prose, bullets, and parameter blocks.
-func ParseStructuredDescription(raw string) StructuredDescription {
-	return uitext.ParseStructuredDescription(raw)
-}
-
 // SailDescSummary renders a cleaned secondary summary in list rows without blowing up row height.
 func SailDescSummary(c *ui.Context, raw, emptyFallback string, maxLines int) ui.Element {
-	summary := CleanDescriptionSummary(raw)
+	summary := uitext.CleanDescriptionSummary(raw)
 	if summary == "" {
 		if emptyFallback == "" {
 			return ui.Element{}
@@ -740,7 +721,7 @@ func SailDescriptionDetail(c *ui.Context, key, raw string) {
 		return
 	}
 
-	parsed := ParseStructuredDescription(trimmed)
+	parsed := uitext.ParseStructuredDescription(trimmed)
 	col := ui.Column(c.Key(key)).FillWidth().Gap(10)
 	rawOpen := ui.Local(col, "raw-open", func() bool { return false })
 

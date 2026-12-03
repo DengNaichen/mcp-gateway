@@ -1,8 +1,10 @@
-package main
+package theme
 
 import (
 	"reflect"
 	"testing"
+
+	"gatewaylab/internal/uitext"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -11,7 +13,7 @@ func TestSailThemeTracksAppearance(t *testing.T) {
 	defer setSailPalette(false)
 	var dark bool
 	tester := ui.NewTester(func(c *ui.Context) {
-		applySailTheme(c)
+		ApplySailTheme(c)
 		dark = c.Theme().Dark
 		ui.Column(c).Size(100, 80).Background(SailBgCanvas).Children(func() { ui.Text(c, "Theme").TextColor(SailInkStrong) })
 	}, 100, 80)
@@ -30,17 +32,17 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 	tests := []struct {
 		name string
 		raw  string
-		want StructuredDescription
+		want uitext.StructuredDescription
 	}{
 		{
 			name: "empty",
 			raw:  "   \r\n ",
-			want: StructuredDescription{},
+			want: uitext.StructuredDescription{},
 		},
 		{
 			name: "identifierHeadingSkippedAndBulletsExtracted",
 			raw:  "## search_issues\r\n\r\nSearch issues quickly.\r\n\r\n- Filter by label\r\n1. Supports pagination\r\n",
-			want: StructuredDescription{
+			want: uitext.StructuredDescription{
 				Lead:       "Search issues quickly.",
 				Bullets:    []string{"Filter by label", "Supports pagination"},
 				HasMoreRaw: true,
@@ -49,7 +51,7 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 		{
 			name: "bulletsPromoteFirstToLeadWhenNoProse",
 			raw:  "- First bullet\n- Second bullet",
-			want: StructuredDescription{
+			want: uitext.StructuredDescription{
 				Lead:    "First bullet",
 				Bullets: []string{"Second bullet"},
 			},
@@ -57,10 +59,10 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 		{
 			name: "paramsWithIndentedContinuationAndMetaSection",
 			raw:  "Run query.\n\nArgs:\n  sql (string): SQL query\n    with multiline detail\n\nReturns:\n- Read-only only\n",
-			want: StructuredDescription{
+			want: uitext.StructuredDescription{
 				Lead:    "Run query.",
 				Bullets: []string{"Read-only only"},
-				Params: []DescParamItem{
+				Params: []uitext.ParamDoc{
 					{Name: "sql", Type: "string", Desc: "SQL query with multiline detail"},
 				},
 				HasMoreRaw: true,
@@ -69,7 +71,7 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 		{
 			name: "inlineArgsTailAndCodeFence",
 			raw:  "Fetch commits. Args: repo (string)\n```json\n{}\n```",
-			want: StructuredDescription{
+			want: uitext.StructuredDescription{
 				Lead:       "Fetch commits.",
 				HasMoreRaw: true,
 			},
@@ -77,7 +79,7 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 		{
 			name: "markdownLinkStrippedInProse",
 			raw:  "See [docs](https://example.com) for details.",
-			want: StructuredDescription{
+			want: uitext.StructuredDescription{
 				Lead: "See docs for details.",
 			},
 		},
@@ -85,7 +87,7 @@ func TestParseStructuredDescriptionTableDriven(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ParseStructuredDescription(tt.raw)
+			got := uitext.ParseStructuredDescription(tt.raw)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("ParseStructuredDescription() =\n%#v\nwant:\n%#v", got, tt.want)
 			}

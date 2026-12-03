@@ -9,18 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/internal/apitypes"
+
+	"github.com/egoist/mygo/ui"
 )
 
 var approvalTestNow = time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
 
 func pinApprovalClock(t *testing.T) {
 	t.Helper()
-	prev := approvalNow
-	approvalNow = func() time.Time { return approvalTestNow }
-	t.Cleanup(func() { approvalNow = prev })
+	prev := appstate.ApprovalNow
+	appstate.ApprovalNow = func() time.Time { return approvalTestNow }
+	t.Cleanup(func() { appstate.ApprovalNow = prev })
 }
 
 func approvalTS(d time.Duration) string {
@@ -58,18 +59,18 @@ func TestApprovalHelpers(t *testing.T) {
 	decided.ID, decided.Status = "apv-done", "approved"
 	state := &apitypes.Bootstrap{Approvals: []apitypes.Approval{older, decided, newer}}
 
-	got := pendingApprovals(state)
+	got := appstate.PendingApprovals(state)
 	if len(got) != 2 || got[0].ID != "apv-new" || got[1].ID != "apv-old" {
 		t.Fatalf("pending approvals newest-first = %+v", got)
 	}
-	if line := approvalSourceLine(newer); line != "claude / alpha-repo / gh / gh.pr.merge" {
+	if line := appstate.ApprovalSourceLine(newer); line != "claude / alpha-repo / gh / gh.pr.merge" {
 		t.Fatalf("source line = %q", line)
 	}
-	if ttl := approvalTTLLabel(newer, approvalTestNow); ttl != "剩余 4m 12s" {
+	if ttl := appstate.ApprovalTTLLabel(newer, approvalTestNow); ttl != "剩余 4m 12s" {
 		t.Fatalf("ttl = %q", ttl)
 	}
 	expired := testPendingApproval("apv-exp", "codex", -10*time.Minute, -time.Second)
-	if !approvalExpired(expired, approvalTestNow) || approvalTTLLabel(expired, approvalTestNow) != "已过期" {
+	if !appstate.ApprovalExpired(expired, approvalTestNow) || appstate.ApprovalTTLLabel(expired, approvalTestNow) != "已过期" {
 		t.Fatal("expected lapsed pending window to read as expired")
 	}
 
@@ -101,7 +102,7 @@ func TestLogsNavItemPendingBadge(t *testing.T) {
 	if err := tester.Click("审计日志"); err != nil {
 		t.Fatal(err)
 	}
-	if u.CurrentView() != ViewLogs || !tester.HasText("待审批队列") {
+	if u.CurrentView() != appstate.ViewLogs || !tester.HasText("待审批队列") {
 		t.Fatalf("sidebar logs item should open the review queue: %v", tester.Texts())
 	}
 }
@@ -156,12 +157,12 @@ func newApprovalTestUI(t *testing.T, boot apitypes.Bootstrap) (*DesktopUI, *appr
 	backend.boot.Approvals = append([]apitypes.Approval(nil), boot.Approvals...) // the UI must not share backend rows
 	srv := httptest.NewServer(http.HandlerFunc(backend.handler))
 	t.Cleanup(srv.Close)
-	u := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, Mode: modeAttached})
+	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
 	state := boot
 	u.State = &state
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
-		defer u.enterHeadlessFrame()()
+		defer u.EnterHeadlessFrame()()
 		u.renderLogs(c)
 	}, 1400, 1400)
 	return u, backend, tester
