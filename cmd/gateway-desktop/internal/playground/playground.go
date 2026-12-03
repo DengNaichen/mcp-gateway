@@ -1,4 +1,4 @@
-package main
+package playground
 
 import (
 	"context"
@@ -17,6 +17,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local *PlaygroundState
+}
+
 type playgroundDemoExample struct {
 	Short  string
 	Intent string
@@ -32,14 +37,14 @@ func playgroundDemoExamples() []playgroundDemoExample {
 	}
 }
 
-type playgroundState struct {
-	intent            string
+type PlaygroundState struct {
+	Intent            string
 	context           string
 	showContext       bool
 	serviceScopeLabel string
 	selectedServiceID string
 	simRepoLabel      string
-	simRepoKey        string // "": 管理员全量, "*": 未绑定新仓库, or repo.ID
+	SimRepoKey        string // "": 管理员全量, "*": 未绑定新仓库, or repo.ID
 	includeDemo       bool
 
 	routing    bool
@@ -57,18 +62,18 @@ type playgroundState struct {
 	policy *pgPolicyState
 }
 
-func (u *DesktopUI) playgroundState() *playgroundState {
-	if u.playground == nil {
-		u.playground = &playgroundState{
+func (u *Page) PlaygroundState() *PlaygroundState {
+	if u.local == nil {
+		u.local = &PlaygroundState{
 			serviceScopeLabel: i18n.T("ops.all-enabled-services"),
 			simRepoLabel:      i18n.T("ops.admin-all"),
 			argsText:          "{}",
 		}
 	}
-	return u.playground
+	return u.local
 }
 
-func (st *playgroundState) clearSelection() {
+func (st *PlaygroundState) clearSelection() {
 	st.result = nil
 	st.selectedTool = nil
 	st.invocation = nil
@@ -83,7 +88,7 @@ type playgroundViewModel struct {
 	eligibleCount  int
 }
 
-func pgBuildScopeOptions(servers []apitypes.Server, st *playgroundState) (
+func pgBuildScopeOptions(servers []apitypes.Server, st *PlaygroundState) (
 	serversByID map[string]apitypes.Server,
 	scopeOptions []string,
 	scopeLabelToID map[string]string,
@@ -113,7 +118,7 @@ func pgBuildScopeOptions(servers []apitypes.Server, st *playgroundState) (
 	return serversByID, scopeOptions, scopeLabelToID
 }
 
-func pgBuildRepoOptions(repos []apitypes.Repository, st *playgroundState) (repoOptions []string, repoLabelToKey map[string]string) {
+func pgBuildRepoOptions(repos []apitypes.Repository, st *PlaygroundState) (repoOptions []string, repoLabelToKey map[string]string) {
 	adminAll := i18n.T("ops.admin-all")
 	unboundRepo := i18n.T("ops.unbound-new-repo")
 	repoOptions = []string{adminAll, unboundRepo}
@@ -136,10 +141,10 @@ func pgBuildRepoOptions(repos []apitypes.Repository, st *playgroundState) (repoO
 		repoLabelToKey[lbl] = repo.ID
 		repoKeyToLabel[repo.ID] = lbl
 	}
-	if lbl, ok := repoKeyToLabel[st.simRepoKey]; ok {
+	if lbl, ok := repoKeyToLabel[st.SimRepoKey]; ok {
 		st.simRepoLabel = lbl
 	} else {
-		st.simRepoKey = ""
+		st.SimRepoKey = ""
 		st.simRepoLabel = i18n.T("ops.admin-all")
 	}
 	return repoOptions, repoLabelToKey
@@ -147,12 +152,12 @@ func pgBuildRepoOptions(repos []apitypes.Repository, st *playgroundState) (repoO
 
 func pgCountEligibleTools(
 	state *apitypes.Bootstrap,
-	st *playgroundState,
+	st *PlaygroundState,
 	serversByID map[string]apitypes.Server,
 ) int {
 	var simGrants []apitypes.ServiceGrant
-	if st.simRepoKey != "" {
-		simGrants, _, _ = appstate.ResolveEffectiveScopeRule(state.Scopes, st.simRepoKey)
+	if st.SimRepoKey != "" {
+		simGrants, _, _ = appstate.ResolveEffectiveScopeRule(state.Scopes, st.SimRepoKey)
 	}
 
 	eligibleCount := 0
@@ -167,7 +172,7 @@ func pgCountEligibleTools(
 		if st.selectedServiceID != "" && t.ServerID != st.selectedServiceID {
 			continue
 		}
-		if st.simRepoKey != "" && !appstate.ScopeGrantAllowsTool(simGrants, t) {
+		if st.SimRepoKey != "" && !appstate.ScopeGrantAllowsTool(simGrants, t) {
 			continue
 		}
 		eligibleCount++
@@ -175,7 +180,7 @@ func pgCountEligibleTools(
 	return eligibleCount
 }
 
-func buildPlaygroundViewModel(state *apitypes.Bootstrap, st *playgroundState) playgroundViewModel {
+func buildPlaygroundViewModel(state *apitypes.Bootstrap, st *PlaygroundState) playgroundViewModel {
 	serversByID, scopeOptions, scopeLabelToID := pgBuildScopeOptions(state.Registry.Servers, st)
 	repoOptions, repoLabelToKey := pgBuildRepoOptions(state.Scopes.Repositories, st)
 
@@ -189,9 +194,9 @@ func buildPlaygroundViewModel(state *apitypes.Bootstrap, st *playgroundState) pl
 	}
 }
 
-func (u *DesktopUI) renderPlayground(c *ui.Context) {
+func (u *Page) RenderPlayground(c *ui.Context) {
 	state := u.State
-	st := u.playgroundState()
+	st := u.PlaygroundState()
 
 	if replay, ok := u.ConsumePendingReplay(); ok {
 		pgApplyReplayHandoff(st, state, replay)
@@ -219,9 +224,9 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 	})
 }
 
-func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay appstate.PlaygroundReplayIntent) {
+func pgApplyReplayHandoff(st *PlaygroundState, _ *apitypes.Bootstrap, replay appstate.PlaygroundReplayIntent) {
 	if replay.Intent != "" {
-		st.intent = replay.Intent
+		st.Intent = replay.Intent
 	}
 	applyPlaygroundReplayScope(st, replay)
 	st.includeDemo = false
@@ -232,23 +237,23 @@ func pgApplyReplayHandoff(st *playgroundState, _ *apitypes.Bootstrap, replay app
 	st.invokeError = ""
 }
 
-func applyPlaygroundReplayScope(st *playgroundState, replay appstate.PlaygroundReplayIntent) {
+func applyPlaygroundReplayScope(st *PlaygroundState, replay appstate.PlaygroundReplayIntent) {
 	if replay.HasScope {
-		st.simRepoKey = replay.RepoKey
+		st.SimRepoKey = replay.RepoKey
 	} else {
-		st.simRepoKey = ""
+		st.SimRepoKey = ""
 	}
 }
 
-func activePlaygroundSimScope(st *playgroundState) *apitypes.SimScope {
+func ActivePlaygroundSimScope(st *PlaygroundState) *apitypes.SimScope {
 	return &apitypes.SimScope{
-		RepoKey: st.simRepoKey,
+		RepoKey: st.SimRepoKey,
 	}
 }
 
-func (u *DesktopUI) renderPlaygroundComposer(
+func (u *Page) renderPlaygroundComposer(
 	c *ui.Context,
-	st *playgroundState,
+	st *PlaygroundState,
 	state *apitypes.Bootstrap,
 	vm playgroundViewModel,
 ) {
@@ -257,14 +262,14 @@ func (u *DesktopUI) renderPlaygroundComposer(
 			ui.Text(c, "⌘+Enter").FontSize(11.5).Font("monospace").TextColor(theme.SailInkFaint).SingleLine()
 		})
 
-		ui.TextArea(c.Key("pg-intent"), &st.intent).
+		ui.TextArea(c.Key("pg-intent"), &st.Intent).
 			Placeholder(i18n.T("ops.task-intent-placeholder")).
 			Lines(3, 6).
 			FillWidth().
 			OnTextKey(func(k ui.TextKey) bool {
 				if k.Key == ui.KeyEnter && (k.Mods == ui.Cmd || k.Mods == ui.Ctrl) {
 					intent := k.Text()
-					st.intent = intent
+					st.Intent = intent
 					u.runPlaygroundDiscover(st, intent)
 					return true
 				}
@@ -288,7 +293,7 @@ func (u *DesktopUI) renderPlaygroundComposer(
 	})
 }
 
-func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
+func pgRenderComposerDemoRow(c *ui.Context, st *PlaygroundState) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Wrap().Children(func() {
 		ctxLabel := i18n.T("ops.context-open")
 		if st.showContext {
@@ -301,11 +306,11 @@ func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 			for i, ex := range playgroundDemoExamples() {
 				if theme.SailSmallButton(c.Key(fmt.Sprintf("pg-demo-%d", i)), ex.Short).Clicked() {
-					st.intent = ex.Intent
+					st.Intent = ex.Intent
 					st.includeDemo = true
 					st.selectedServiceID = ""
 					st.serviceScopeLabel = i18n.T("ops.all-enabled-services")
-					st.simRepoKey = ""
+					st.SimRepoKey = ""
 					st.simRepoLabel = i18n.T("ops.admin-all")
 					st.clearSelection()
 					st.routeError = ""
@@ -316,7 +321,7 @@ func pgRenderComposerDemoRow(c *ui.Context, st *playgroundState) {
 	})
 }
 
-func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
+func pgRenderComposerScopeSelectors(c *ui.Context, st *PlaygroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
 	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("ops.services")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
@@ -329,14 +334,14 @@ func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *a
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("ops.repo-label")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 			if ui.Select(c.Key("pg-sim-repo"), &st.simRepoLabel, vm.repoOptions).MinWidth(156).Changed() {
-				st.simRepoKey = vm.repoLabelToKey[st.simRepoLabel]
+				st.SimRepoKey = vm.repoLabelToKey[st.simRepoLabel]
 				st.clearSelection()
 			}
 		})
 	})
 }
 
-func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
+func (u *Page) pgRenderComposerFooter(c *ui.Context, st *PlaygroundState) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Wrap().Children(func() {
 		if ui.Checkbox(c.Key("pg-include-demo"), &st.includeDemo, i18n.T("ops.demo-tools")).Changed() {
 			st.clearSelection()
@@ -347,14 +352,14 @@ func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
 			btnLabel = i18n.T("ops.routing-in-progress")
 		}
 		if theme.SailPrimaryButton(c.Key("pg-discover-btn"), btnLabel).
-			Disabled(strings.TrimSpace(st.intent) == "" || st.routing).
+			Disabled(strings.TrimSpace(st.Intent) == "" || st.routing).
 			Clicked() {
-			u.runPlaygroundDiscover(st, st.intent)
+			u.runPlaygroundDiscover(st, st.Intent)
 		}
 	})
 }
 
-func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, vm playgroundViewModel) {
+func (u *Page) renderPlaygroundResults(c *ui.Context, st *PlaygroundState, vm playgroundViewModel) {
 	theme.SailFlushCard(c, func() {
 		pgRenderResultsHeader(c, st.result)
 
@@ -458,7 +463,7 @@ type pgResultRowProps struct {
 	isLast     bool
 }
 
-func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgResultRowProps) {
+func (u *Page) pgRenderResultRow(c *ui.Context, st *PlaygroundState, p pgResultRowProps) {
 	sel := p.sel
 	rowBtn := ui.ButtonBase(c.Key("pg-hit-"+sel.ID)).
 		FillWidth().
@@ -505,7 +510,7 @@ func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgRe
 	}
 }
 
-func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState) {
+func (u *Page) renderPlaygroundInspector(c *ui.Context, st *PlaygroundState) {
 	theme.SailCard(c, func() {
 		theme.SailCardTitle(c, i18n.T("ops.tool-inspector"), "", func() {
 			if st.selectedTool != nil {
@@ -592,7 +597,7 @@ func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState
 	})
 }
 
-func (st *playgroundState) selectTool(sel apitypes.Selection) {
+func (st *PlaygroundState) selectTool(sel apitypes.Selection) {
 	st.selectedTool = &sel
 	st.inspectorTab = 0
 	st.argsText = initialArgsForTool(sel.Tool)
@@ -611,7 +616,7 @@ func initialArgsForTool(t apitypes.Tool) string {
 	return "{}"
 }
 
-func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
+func (u *Page) runPlaygroundDiscover(st *PlaygroundState, intent string) {
 	trimmed := strings.TrimSpace(intent)
 	if trimmed == "" || st.routing || u.Client == nil {
 		return
@@ -625,7 +630,7 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 	if st.selectedServiceID != "" {
 		req.Services = []string{st.selectedServiceID}
 	}
-	simScope := activePlaygroundSimScope(st)
+	simScope := ActivePlaygroundSimScope(st)
 
 	timeoutSec := 45
 	if u.State != nil && u.State.Settings.TimeoutSeconds > 0 {
@@ -669,7 +674,7 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 	})
 }
 
-func (u *DesktopUI) runPlaygroundInvoke(st *playgroundState, toolID string) {
+func (u *Page) runPlaygroundInvoke(st *PlaygroundState, toolID string) {
 	if st.invoking || u.Client == nil {
 		return
 	}

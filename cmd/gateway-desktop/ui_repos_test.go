@@ -568,8 +568,8 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	}
 
 	// Run discovery in Playground and verify repo-only sim_scope is transmitted.
-	pgSt := uiApp.playgroundState()
-	pgSt.intent = "查看待合并 PR"
+	pgSt := uiApp.Playground.PlaygroundState()
+	pgSt.Intent = "查看待合并 PR"
 	tester.Frame()
 	if err := tester.Click("发起路由发现"); err != nil {
 		t.Fatalf("click 发起路由发现: %v", err)
@@ -639,8 +639,8 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 	if uiApp.CurrentView() != appstate.ViewPlayground {
 		t.Fatalf("expected ViewPlayground after logs replay, got %s", uiApp.CurrentView())
 	}
-	if pgSt.simRepoKey != "repo-unconfigured-svc" {
-		t.Fatalf("expected Playground replay scope repo-unconfigured-svc, got %q", pgSt.simRepoKey)
+	if pgSt.SimRepoKey != "repo-unconfigured-svc" {
+		t.Fatalf("expected Playground replay scope repo-unconfigured-svc, got %q", pgSt.SimRepoKey)
 	}
 }
 

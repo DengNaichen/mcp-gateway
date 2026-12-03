@@ -10,6 +10,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/playground"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )
@@ -94,7 +95,7 @@ func TestOpenAPIImportThroughOwnedDesktopClient(t *testing.T) {
 	if _, err := client.ToolSchema(ctx, "pasted.get_status"); !errors.As(err, &denied) || denied.Code != "scope_required" {
 		t.Fatalf("schema request without an explicit scope: %v", err)
 	}
-	fullView := activePlaygroundSimScope(&playgroundState{})
+	fullView := playground.ActivePlaygroundSimScope(&playground.PlaygroundState{})
 	tool, err := client.ToolSchemaScoped(ctx, "pasted.get_status", fullView)
 	if err != nil || tool.ID != "pasted.get_status" {
 		t.Fatalf("Playground full-view schema request: id=%q err=%v", tool.ID, err)
