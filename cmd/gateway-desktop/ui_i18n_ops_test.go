@@ -112,7 +112,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 	}{
 		{name: "overview", title: "1 pending approvals", build: func(u *DesktopUI) func(*ui.Context) { return u.renderOverview }},
 		{name: "catalog", title: "Tool catalog", build: func(u *DesktopUI) func(*ui.Context) { return u.Catalog.RenderCatalog }},
-		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.renderClients }},
+		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.Clients.RenderClients }},
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.renderRepos }},
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
 		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.Traces.RenderTraces }},
@@ -121,7 +121,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 	for _, view := range views {
 		t.Run(view.name, func(t *testing.T) {
 			i18n.WithLang(i18n.LangEN, func() {
-				u := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+				u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 				u.ClientConfigs = nil
 				u.ClientPlugins = nil
 				state := boot
@@ -201,9 +201,9 @@ func TestDesktopOpsEnglishSamples(t *testing.T) {
 func TestClientConfigStatusesLocalized(t *testing.T) {
 	root := t.TempDir()
 	m := clientconfig.New(root, filepath.Join(root, "receipts"), func(string) string { return "" })
-	u := &DesktopUI{Core: &appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}}}
+	u := NewDesktopUI(&appstate.Core{ClientConfigs: m, Runtime: &appstate.Connection{MCPURL: "http://localhost:8788/mcp"}})
 	for _, id := range []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"} {
-		if err := u.changeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
+		if err := u.Clients.ChangeClientConfig(id, "write", u.ClientEndpoint()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -227,7 +227,7 @@ func TestClientConfigStatusesLocalized(t *testing.T) {
 		u.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer u.EnterHeadlessFrame()()
-			u.renderClients(c)
+			u.Clients.RenderClients(c)
 		}, 1200, 1500)
 		if !tester.HasText("✓ Configured") {
 			t.Fatal("missing English configured status")

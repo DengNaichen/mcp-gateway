@@ -10,7 +10,7 @@ import (
 )
 
 func TestServiceCredentialStatusAndPasswordRendering(t *testing.T) {
-	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	server := apitypes.Server{ID: "github", Name: "GitHub"}
 	for _, tc := range []struct {
 		name                                       string
@@ -36,7 +36,7 @@ func TestServiceCredentialStatusAndPasswordRendering(t *testing.T) {
 }
 
 func TestServiceCredentialsRendersOAuthStatusAndUpgradeHint(t *testing.T) {
-	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 
 	t.Run("stdio upgrade banner", func(t *testing.T) {
 		srv := apitypes.Server{ID: "notion", Name: "Notion", Kind: "mcp", Transport: "stdio"}

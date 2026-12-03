@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
-	uiApp := NewDesktopUI(nil)
+	uiApp := NewDesktopUI(appstate.NewCore(nil))
 	state := &apitypes.Bootstrap{
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{
@@ -68,7 +68,7 @@ func TestOverviewApprovalStripAndHandoff(t *testing.T) {
 	pinApprovalClock(t)
 
 	empty := approvalBootstrap()
-	u := NewDesktopUI(nil)
+	u := NewDesktopUI(appstate.NewCore(nil))
 	u.State = &empty
 	u.Loading = false
 	tester := ui.NewTester(u.View, 1360, 900)
@@ -78,7 +78,7 @@ func TestOverviewApprovalStripAndHandoff(t *testing.T) {
 
 	older := testPendingApproval("apv-0", "carol", -5*time.Minute, time.Minute)
 	boot := approvalBootstrap(older, testPendingApproval("apv-1", "alice", -time.Minute, 5*time.Minute))
-	u = NewDesktopUI(nil)
+	u = NewDesktopUI(appstate.NewCore(nil))
 	u.State = &boot
 	u.Loading = false
 	tester = ui.NewTester(u.View, 1360, 900)

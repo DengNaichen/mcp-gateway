@@ -448,7 +448,7 @@ func TestReposPageMasterDetailAndCrossViewIntegration(t *testing.T) {
 		MCPURL: boot.MCPURL,
 		Mode:   appstate.ModeAttached,
 	}
-	uiApp := NewDesktopUI(rt)
+	uiApp := NewDesktopUI(appstate.NewCore(rt))
 	stateMu.Lock()
 	bootCopy := boot
 	stateMu.Unlock()
@@ -734,7 +734,7 @@ func TestReposRuleEditingAndEnforceToggle(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	mu.Lock()
 	bootCopy := boot
 	mu.Unlock()
@@ -950,7 +950,7 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	uiApp := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached})
+	uiApp := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: appstate.ModeAttached}))
 	mu.Lock()
 	bootCopy := boot
 	mu.Unlock()

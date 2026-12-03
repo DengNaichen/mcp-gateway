@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/clients"
+	"gatewaylab/cmd/gateway-desktop/internal/clilink"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/i18n"
 
@@ -34,13 +37,13 @@ func TestLinkCLI(t *testing.T) {
 	src := installedTestCLI(t, home)
 	dir := filepath.Join(home, ".local", "bin")
 	link := filepath.Join(dir, filepath.Base(src))
-	if err := linkCLI(src, dir); err != nil {
+	if err := clilink.LinkCLI(src, dir); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.Readlink(link); err != nil || got != src {
 		t.Fatalf("new link = %q, %v", got, err)
 	}
-	if err := linkCLI(src, dir); err != nil {
+	if err := clilink.LinkCLI(src, dir); err != nil {
 		t.Fatalf("repeat install: %v", err)
 	}
 	if err := os.Remove(link); err != nil {
@@ -53,7 +56,7 @@ func TestLinkCLI(t *testing.T) {
 	if err := os.Symlink(stale, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := linkCLI(src, dir); err != nil || !cliLinked(src, dir) {
+	if err := clilink.LinkCLI(src, dir); err != nil || !clients.CliLinked(src, dir) {
 		t.Fatalf("replace stale managed link: %v", err)
 	}
 	if err := os.Remove(link); err != nil {
@@ -66,7 +69,7 @@ func TestLinkCLI(t *testing.T) {
 	if err := os.Symlink(foreign, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := linkCLI(src, dir); err == nil {
+	if err := clilink.LinkCLI(src, dir); err == nil {
 		t.Fatal("accepted foreign symlink")
 	}
 	if got, err := os.Readlink(link); err != nil || got != foreign {
@@ -78,7 +81,7 @@ func TestLinkCLI(t *testing.T) {
 	if err := os.WriteFile(link, []byte("user CLI"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := linkCLI(src, dir); err == nil || !strings.Contains(err.Error(), "Refusing to replace existing file: "+link) {
+	if err := clilink.LinkCLI(src, dir); err == nil || !strings.Contains(err.Error(), "Refusing to replace existing file: "+link) {
 		t.Fatalf("expected refusal for existing file, got %v", err)
 	}
 	if got, err := os.ReadFile(link); err != nil || string(got) != "user CLI" {
@@ -96,16 +99,16 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 	localBin := filepath.Join(home, ".local", "bin")
 	t.Setenv("PATH", localBin+":/bin:/usr/bin")
 	i18n.WithLang(i18n.LangEN, func() {
-		u := NewDesktopUI(nil)
+		u := NewDesktopUI(appstate.NewCore(nil))
 		st := u.ClientsState()
 		st.LoginPath = "/usr/bin:" + localBin + "-other"
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer u.EnterHeadlessFrame()()
-			u.renderClientCLI(c, st)
+			u.Clients.RenderClientCLI(c, st)
 		}, 900, 300)
 		checkHint := func(want bool) {
 			t.Helper()
-			for _, label := range []string{i18n.T("ops.cli-path-missing"), localBinHint, i18n.T("ops.cli-copy-zsh")} {
+			for _, label := range []string{i18n.T("ops.cli-path-missing"), clients.LocalBinHint, i18n.T("ops.cli-copy-zsh")} {
 				if tester.HasText(label) != want {
 					t.Fatalf("expected %q visible=%v, got %v", label, want, tester.Texts())
 				}
@@ -116,11 +119,11 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitSettingsIdle(t, tester, u)
-		if !cliLinked(src, localBin) || !tester.HasText(i18n.T("ops.cli-linked")) {
+		if !clients.CliLinked(src, localBin) || !tester.HasText(i18n.T("ops.cli-linked")) {
 			t.Fatalf("install did not update link status: %v", tester.Texts())
 		}
 		checkHint(true)
-		if err := tester.Click(i18n.T("ops.cli-copy-zsh")); err != nil || tester.Clipboard() != localBinHint {
+		if err := tester.Click(i18n.T("ops.cli-copy-zsh")); err != nil || tester.Clipboard() != clients.LocalBinHint {
 			t.Fatalf("copy PATH hint: %v, clipboard %q", err, tester.Clipboard())
 		}
 		for _, path := range []string{"/usr/bin:" + localBin + "/", ""} {

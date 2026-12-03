@@ -1,4 +1,4 @@
-package main
+package clilink
 
 import (
 	"fmt"
@@ -31,7 +31,7 @@ fi
 ln -s "$src" .
 `
 
-func linkCLI(src, dir string) error {
+func LinkCLI(src, dir string) error {
 	cmd := exec.Command("/bin/sh", "-c", cliLinkScript, "link-cli", src, dir) //nolint:gosec // paths are positional arguments to a fixed script
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))

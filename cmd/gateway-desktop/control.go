@@ -163,7 +163,7 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "not ready"})
 			return
 		}
-		if err := app.changeClientConfig(in.ID, in.Action, rt.MCPURL); err != nil {
+		if err := app.Clients.ChangeClientConfig(in.ID, in.Action, rt.MCPURL); err != nil {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
@@ -191,7 +191,7 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "not ready"})
 			return
 		}
-		if err := app.changeClientPlugin(in.ID, in.Action, rt.MCPURL); err != nil {
+		if err := app.Clients.ChangeClientPlugin(in.ID, in.Action, rt.MCPURL); err != nil {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}

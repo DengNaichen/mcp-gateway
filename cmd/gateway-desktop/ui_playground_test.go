@@ -120,7 +120,7 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 		},
 		Scopes: apitypes.ScopeOverview{Repositories: []apitypes.Repository{{ID: "repo-1", Name: "alpha-repo"}}},
 	}
-	u := NewDesktopUI(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached})
+	u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
 	ps := u.playgroundState().policyState()

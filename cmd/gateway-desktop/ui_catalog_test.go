@@ -10,7 +10,7 @@ import (
 )
 
 func TestCatalogRendersControlledCLIToolsIsomorphically(t *testing.T) {
-	app := NewDesktopUI(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached})
+	app := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: "http://127.0.0.1:1", Mode: appstate.ModeAttached}))
 	boot := apitypes.Bootstrap{MCPURL: "http://127.0.0.1:8788/mcp"}
 	boot.Registry.Servers = []apitypes.Server{ghTestServer()}
 	boot.Registry.Tools = ghTestTools()
