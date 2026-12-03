@@ -5,6 +5,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/logs"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
 
@@ -91,11 +92,11 @@ func TestOverviewApprovalStripAndHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	st := u.logsState()
-	if u.CurrentView() != appstate.ViewLogs || st.decisionIdx != logsDecisionApproveIdx {
-		t.Fatalf("handoff should land on Logs filtered to approve: view=%s decision=%d", u.CurrentView(), st.decisionIdx)
+	st := u.Logs.LogsState()
+	if u.CurrentView() != appstate.ViewLogs || st.DecisionIdx != logs.LogsDecisionApproveIdx {
+		t.Fatalf("handoff should land on Logs filtered to approve: view=%s decision=%d", u.CurrentView(), st.DecisionIdx)
 	}
-	if st.approvals.selectedID != "apv-1" || st.selectedID != "ev-approve" {
-		t.Fatalf("handoff should select the latest approval and its event: approval=%q event=%q", st.approvals.selectedID, st.selectedID)
+	if st.Approvals.SelectedID != "apv-1" || st.SelectedID != "ev-approve" {
+		t.Fatalf("handoff should select the latest approval and its event: approval=%q event=%q", st.Approvals.SelectedID, st.SelectedID)
 	}
 }

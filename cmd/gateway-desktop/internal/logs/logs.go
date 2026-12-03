@@ -1,4 +1,4 @@
-package main
+package logs
 
 import (
 	"context"
@@ -17,18 +17,24 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local  *LogsPageState
+	Traces *traces.Page
+}
+
 const logsDefaultTimelineLimit = 150
 
-type logsPageState struct {
-	query        string
-	protocolIdx  int // index into logsProtocolValues
-	decisionIdx  int // index into logsDecisionValues
-	repoLabel    string
-	repoKey      string // "": all, logsRepoUnbound, or Repository.ID
+type LogsPageState struct {
+	Query        string
+	ProtocolIdx  int // index into logsProtocolValues
+	DecisionIdx  int // index into logsDecisionValues
+	RepoLabel    string
+	RepoKey      string // "": all, logsRepoUnbound, or Repository.ID
 	serviceLabel string
 	serviceID    string
-	remote       logsRemotePage
-	selectedID   string
+	Remote       logsRemotePage
+	SelectedID   string
 	payloadTab   int // 0: 完整事件 JSON, 1: Detail 详情载荷
 	showRaw      bool
 	// showHandshakes reveals connection rows (initialize, tools/list), which
@@ -37,36 +43,36 @@ type logsPageState struct {
 	timelineLimit  int
 	timelineScrl   ui.ScrollState
 	bindingRepo    bool
-	approvals      approvalsState
+	Approvals      approvalsState
 }
 
-func (u *DesktopUI) logsState() *logsPageState {
-	if u.logs == nil {
-		u.logs = &logsPageState{
+func (u *Page) LogsState() *LogsPageState {
+	if u.local == nil {
+		u.local = &LogsPageState{
 			timelineLimit: logsDefaultTimelineLimit,
 		}
 	}
-	return u.logs
+	return u.local
 }
 
-func (st *logsPageState) hasActiveFilters() bool {
-	return strings.TrimSpace(st.query) != "" || st.protocolIdx != 0 || st.decisionIdx != 0 || st.repoKey != "" || st.serviceID != ""
+func (st *LogsPageState) hasActiveFilters() bool {
+	return strings.TrimSpace(st.Query) != "" || st.ProtocolIdx != 0 || st.DecisionIdx != 0 || st.RepoKey != "" || st.serviceID != ""
 }
 
-func (st *logsPageState) resetFilters() {
-	st.query = ""
-	st.protocolIdx = 0
-	st.decisionIdx = 0
-	st.repoLabel, st.repoKey = "", ""
+func (st *LogsPageState) resetFilters() {
+	st.Query = ""
+	st.ProtocolIdx = 0
+	st.DecisionIdx = 0
+	st.RepoLabel, st.RepoKey = "", ""
 	st.serviceLabel, st.serviceID = "", ""
 	st.timelineLimit = logsDefaultTimelineLimit
 }
 
-func (u *DesktopUI) renderLogs(c *ui.Context) {
+func (u *Page) RenderLogs(c *ui.Context) {
 	if u.State == nil {
 		return
 	}
-	st := u.logsState()
+	st := u.LogsState()
 	opts := buildLogsFilterOptions(u.State)
 	st.syncLabels(opts)
 	toolByID := logsBuildToolIndex(u.State.Registry.Tools)
@@ -103,7 +109,7 @@ func (u *DesktopUI) renderLogs(c *ui.Context) {
 	u.renderLogsApprovalQueue(c, st)
 
 	// 3. Compact Filter Bar.
-	renderLogsFilterBar(c, st, opts, len(filtered), len(events), st.remote.loading)
+	renderLogsFilterBar(c, st, opts, len(filtered), len(events), st.Remote.Loading)
 
 	// 4. Empty State or Split Master-Detail Workbench.
 	if len(filtered) == 0 {
@@ -127,13 +133,13 @@ func logsBuildToolIndex(tools []apitypes.Tool) map[string]apitypes.Tool {
 	return toolByID
 }
 
-func logsApplyPendingEvent(events []apitypes.Event, st *logsPageState, targetID string) {
-	st.selectedID = targetID
+func logsApplyPendingEvent(events []apitypes.Event, st *LogsPageState, targetID string) {
+	st.SelectedID = targetID
 	for idx, ev := range events {
 		if ev.ID != targetID {
 			continue
 		}
-		if !logsMatchesFilters(ev, st) {
+		if !LogsMatchesFilters(ev, st) {
 			st.resetFilters()
 		}
 		if ev.Kind == "agent" {
@@ -146,14 +152,14 @@ func logsApplyPendingEvent(events []apitypes.Event, st *logsPageState, targetID 
 	}
 }
 
-func logsPrepareEventsView(events []apitypes.Event, st *logsPageState) ([]apitypes.Event, int, *apitypes.Event) {
+func logsPrepareEventsView(events []apitypes.Event, st *LogsPageState) ([]apitypes.Event, int, *apitypes.Event) {
 	var errCount int
 	filtered := make([]apitypes.Event, 0, len(events))
 	for _, ev := range events {
 		if appstate.LogsIsErrorStatus(ev.Status) {
 			errCount++
 		}
-		if logsMatchesFilters(ev, st) {
+		if LogsMatchesFilters(ev, st) {
 			filtered = append(filtered, ev)
 		}
 	}
@@ -161,20 +167,20 @@ func logsPrepareEventsView(events []apitypes.Event, st *logsPageState) ([]apityp
 	var activeEvent *apitypes.Event
 	if len(filtered) > 0 {
 		for i := range filtered {
-			if filtered[i].ID == st.selectedID {
+			if filtered[i].ID == st.SelectedID {
 				activeEvent = &filtered[i]
 				break
 			}
 		}
 		if activeEvent == nil {
 			activeEvent = &filtered[0]
-			st.selectedID = filtered[0].ID
+			st.SelectedID = filtered[0].ID
 		}
 	}
 	return filtered, errCount, activeEvent
 }
 
-func (u *DesktopUI) renderLogsEmptyState(c *ui.Context, st *logsPageState, totalCount int) {
+func (u *Page) renderLogsEmptyState(c *ui.Context, st *LogsPageState, totalCount int) {
 	if totalCount == 0 {
 		theme.SailEmptyState(
 			c,
@@ -203,9 +209,9 @@ type logsTimelineRowProps struct {
 	isLast   bool
 }
 
-func (u *DesktopUI) renderLogsTimelinePane(
+func (u *Page) renderLogsTimelinePane(
 	c *ui.Context,
-	st *logsPageState,
+	st *LogsPageState,
 	filtered []apitypes.Event,
 	activeEvent *apitypes.Event,
 	remote bool,
@@ -256,11 +262,11 @@ func (u *DesktopUI) renderLogsTimelinePane(
 							st.timelineLimit += logsDefaultTimelineLimit
 						}
 					})
-				} else if remote && st.remote.hasMore {
+				} else if remote && st.Remote.hasMore {
 					ui.Row(c).FillWidth().Padding(10, 16).Justify(ui.Center).Children(func() {
-						if theme.SailSmallButton(c.Key("logs-load-older"), i18n.T("policy.load-older")).Disabled(st.remote.loading).Clicked() {
+						if theme.SailSmallButton(c.Key("logs-load-older"), i18n.T("policy.load-older")).Disabled(st.Remote.Loading).Clicked() {
 							filter, _ := logsServerFilter(st)
-							u.fetchLogsPage(st, filter, st.remote.key, true)
+							u.fetchLogsPage(st, filter, st.Remote.key, true)
 						}
 					})
 				}
@@ -268,7 +274,7 @@ func (u *DesktopUI) renderLogsTimelinePane(
 	})
 }
 
-func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowProps) {
+func renderLogsTimelineRow(c *ui.Context, st *LogsPageState, p logsTimelineRowProps) {
 	ev := p.ev
 	rowBg := theme.SailBgSurface
 	if p.selected {
@@ -349,13 +355,13 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 	})
 
 	if rowBtn.Clicked() {
-		st.selectedID = ev.ID
+		st.SelectedID = ev.ID
 	}
 }
 
-func (u *DesktopUI) renderLogsInspectorPane(
+func (u *Page) renderLogsInspectorPane(
 	c *ui.Context,
-	st *logsPageState,
+	st *LogsPageState,
 	ev apitypes.Event,
 	toolByID map[string]apitypes.Tool,
 ) {
@@ -372,7 +378,7 @@ func (u *DesktopUI) renderLogsInspectorPane(
 	).Children(func() {
 		u.renderLogsInspectorHeader(c, ev, parsed, toolByID)
 		renderLogsInspectorMetrics(c, ev, parsed)
-		renderLogsInspectorAuditCard(c, ev)
+		RenderLogsInspectorAuditCard(c, ev)
 		u.renderLogsLinkedApproval(c, st, ev)
 		renderLogsInspectorMetaCard(c, parsed)
 
@@ -397,7 +403,7 @@ func (u *DesktopUI) renderLogsInspectorPane(
 	})
 }
 
-func (u *DesktopUI) renderLogsInspectorHeader(
+func (u *Page) renderLogsInspectorHeader(
 	c *ui.Context,
 	ev apitypes.Event,
 	parsed appstate.LogsParsedDetail,
@@ -540,7 +546,7 @@ type logsMatchedToolRowProps struct {
 	hasCatalogTool bool
 }
 
-func (u *DesktopUI) renderLogsMatchedToolsCard(
+func (u *Page) renderLogsMatchedToolsCard(
 	c *ui.Context,
 	ev apitypes.Event,
 	parsed appstate.LogsParsedDetail,
@@ -576,7 +582,7 @@ func (u *DesktopUI) renderLogsMatchedToolsCard(
 	})
 }
 
-func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRowProps) {
+func (u *Page) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRowProps) {
 	item := p.item
 	r := ui.Column(c.Key(fmt.Sprintf("logs-hit-%s-%d", p.evID, p.idx))).
 		FillWidth().
@@ -623,7 +629,7 @@ func (u *DesktopUI) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRow
 	})
 }
 
-func (u *DesktopUI) renderLogsPayloadViewer(c *ui.Context, st *logsPageState, parsed appstate.LogsParsedDetail) {
+func (u *Page) renderLogsPayloadViewer(c *ui.Context, st *LogsPageState, parsed appstate.LogsParsedDetail) {
 	label := i18n.T("ops.raw-show")
 	if st.showRaw {
 		label = i18n.T("ops.raw-hide")
@@ -661,7 +667,7 @@ func logsScopeIsErrorStatus(status string) bool {
 	}
 }
 
-func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID string, sc appstate.LogsParsedScope) {
+func (u *Page) renderLogsScopeCard(c *ui.Context, st *LogsPageState, evID string, sc appstate.LogsParsedScope) {
 	boundRepo := appstate.LogsMatchedBoundRepo(u.State, sc)
 	canBind := boundRepo == nil && (sc.RepoID == "" || sc.RepoID == "*") && (sc.Root != "" || sc.GitCommonDir != "")
 
@@ -720,7 +726,7 @@ func (u *DesktopUI) renderLogsScopeCard(c *ui.Context, st *logsPageState, evID s
 	})
 }
 
-func (u *DesktopUI) bindRepoFromLogScope(st *logsPageState, sc appstate.LogsParsedScope) {
+func (u *Page) bindRepoFromLogScope(st *LogsPageState, sc appstate.LogsParsedScope) {
 	if st.bindingRepo || u.Client == nil {
 		return
 	}

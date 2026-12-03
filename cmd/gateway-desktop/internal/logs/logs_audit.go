@@ -1,4 +1,4 @@
-package main
+package logs
 
 import (
 	"context"
@@ -23,16 +23,16 @@ var (
 
 // logsRepoUnbound selects events without a bound repository (RepoID == "").
 // The backend filter is an equality match, so this one is applied locally.
-const logsRepoUnbound = "\x00unbound"
+const LogsRepoUnbound = "\x00unbound"
 
 const logsQueryPageSize = 200
 
 // logsRemotePage caches the backend QueryEvents result for one filter key.
 type logsRemotePage struct {
 	key        string
-	loading    bool
-	loaded     bool
-	err        string
+	Loading    bool
+	Loaded     bool
+	Err        string
 	items      []apitypes.Event
 	nextCursor string
 	hasMore    bool
@@ -50,7 +50,7 @@ func buildLogsFilterOptions(state *apitypes.Bootstrap) logsFilterOptions {
 	unbound := i18n.T("policy.repo-unbound")
 	o := logsFilterOptions{
 		repoOptions:    []string{all, unbound},
-		repoLabelToKey: map[string]string{all: "", unbound: logsRepoUnbound},
+		repoLabelToKey: map[string]string{all: "", unbound: LogsRepoUnbound},
 		serviceOptions: []string{all},
 		serviceToID:    map[string]string{all: ""},
 	}
@@ -84,11 +84,11 @@ func buildLogsFilterOptions(state *apitypes.Bootstrap) logsFilterOptions {
 
 // syncLabels resolves the select labels into keys, resetting a selection whose
 // repository or service no longer exists.
-func (st *logsPageState) syncLabels(o logsFilterOptions) {
-	if key, ok := o.repoLabelToKey[st.repoLabel]; ok {
-		st.repoKey = key
+func (st *LogsPageState) syncLabels(o logsFilterOptions) {
+	if key, ok := o.repoLabelToKey[st.RepoLabel]; ok {
+		st.RepoKey = key
 	} else {
-		st.repoLabel, st.repoKey = o.repoOptions[0], ""
+		st.RepoLabel, st.RepoKey = o.repoOptions[0], ""
 	}
 	if id, ok := o.serviceToID[st.serviceLabel]; ok {
 		st.serviceID = id
@@ -106,18 +106,18 @@ func logsIndexValue(values []string, idx int) string {
 
 // logsServerFilter maps the page filters onto the backend query. The bool is
 // false when nothing is filtered so the page can render Bootstrap.Events.
-func logsServerFilter(st *logsPageState) (apitypes.EventFilter, bool) {
+func logsServerFilter(st *LogsPageState) (apitypes.EventFilter, bool) {
 	f := apitypes.EventFilter{
-		Protocol:  logsIndexValue(logsProtocolValues, st.protocolIdx),
-		Decision:  logsIndexValue(logsDecisionValues, st.decisionIdx),
+		Protocol:  logsIndexValue(logsProtocolValues, st.ProtocolIdx),
+		Decision:  logsIndexValue(logsDecisionValues, st.DecisionIdx),
 		ServiceID: st.serviceID,
-		Query:     strings.TrimSpace(st.query),
+		Query:     strings.TrimSpace(st.Query),
 		Limit:     logsQueryPageSize,
 	}
-	if st.repoKey != logsRepoUnbound {
-		f.RepoID = st.repoKey
+	if st.RepoKey != LogsRepoUnbound {
+		f.RepoID = st.RepoKey
 	}
-	active := f.Protocol != "" || f.Decision != "" || f.ServiceID != "" || f.Query != "" || st.repoKey != ""
+	active := f.Protocol != "" || f.Decision != "" || f.ServiceID != "" || f.Query != "" || st.RepoKey != ""
 	return f, active
 }
 
@@ -128,7 +128,7 @@ func logsQueryKey(f apitypes.EventFilter, headID string) string {
 // logsSourceEvents returns the ledger rows to filter and render. Filtered views
 // query the backend; until that answers (or when it fails, e.g. offline) the
 // local Bootstrap.Events snapshot is used so the page never goes blank.
-func (u *DesktopUI) logsSourceEvents(st *logsPageState) (events []apitypes.Event, remote bool) {
+func (u *Page) logsSourceEvents(st *LogsPageState) (events []apitypes.Event, remote bool) {
 	local := u.State.Events
 	filter, active := logsServerFilter(st)
 	if !active || u.Client == nil {
@@ -139,21 +139,21 @@ func (u *DesktopUI) logsSourceEvents(st *logsPageState) (events []apitypes.Event
 		headID = local[0].ID
 	}
 	key := logsQueryKey(filter, headID)
-	r := &st.remote
-	if r.key == key && r.loaded {
+	r := &st.Remote
+	if r.key == key && r.Loaded {
 		return r.items, true
 	}
-	if r.key != key && !r.loading {
+	if r.key != key && !r.Loading {
 		u.fetchLogsPage(st, filter, key, false)
 	}
 	return local, false
 }
 
-func (u *DesktopUI) fetchLogsPage(st *logsPageState, filter apitypes.EventFilter, key string, appendPage bool) {
-	r := &st.remote
-	r.loading = true
+func (u *Page) fetchLogsPage(st *LogsPageState, filter apitypes.EventFilter, key string, appendPage bool) {
+	r := &st.Remote
+	r.Loading = true
 	if !appendPage {
-		*r = logsRemotePage{key: key, loading: true}
+		*r = logsRemotePage{key: key, Loading: true}
 	} else {
 		filter.Before = r.nextCursor
 	}
@@ -166,13 +166,13 @@ func (u *DesktopUI) fetchLogsPage(st *logsPageState, filter apitypes.EventFilter
 			if r.key != key {
 				return // superseded by a newer filter
 			}
-			r.loading = false
+			r.Loading = false
 			if err != nil {
-				r.err = err.Error()
+				r.Err = err.Error()
 				return
 			}
-			r.loaded = true
-			r.err = ""
+			r.Loaded = true
+			r.Err = ""
 			if appendPage {
 				r.items = append(r.items, page.Items...)
 			} else {
@@ -184,24 +184,24 @@ func (u *DesktopUI) fetchLogsPage(st *logsPageState, filter apitypes.EventFilter
 	}()
 }
 
-func logsMatchesFilters(ev apitypes.Event, st *logsPageState) bool {
+func LogsMatchesFilters(ev apitypes.Event, st *LogsPageState) bool {
 	if ev.Kind == "agent" && !st.showHandshakes {
 		return false
 	}
-	if p := logsIndexValue(logsProtocolValues, st.protocolIdx); p != "" && ev.Protocol != p {
+	if p := logsIndexValue(logsProtocolValues, st.ProtocolIdx); p != "" && ev.Protocol != p {
 		return false
 	}
-	if d := logsIndexValue(logsDecisionValues, st.decisionIdx); d != "" && ev.Decision != d {
+	if d := logsIndexValue(logsDecisionValues, st.DecisionIdx); d != "" && ev.Decision != d {
 		return false
 	}
-	switch st.repoKey {
+	switch st.RepoKey {
 	case "":
-	case logsRepoUnbound:
+	case LogsRepoUnbound:
 		if ev.RepoID != "" {
 			return false
 		}
 	default:
-		if ev.RepoID != st.repoKey {
+		if ev.RepoID != st.RepoKey {
 			return false
 		}
 	}
@@ -209,7 +209,7 @@ func logsMatchesFilters(ev apitypes.Event, st *logsPageState) bool {
 		return false
 	}
 
-	q := strings.ToLower(strings.TrimSpace(st.query))
+	q := strings.ToLower(strings.TrimSpace(st.Query))
 	if q == "" {
 		return true
 	}
@@ -242,13 +242,13 @@ func logsRowDotColor(ev apitypes.Event) ui.Color {
 	return appstate.LogsStatusDotColor(ev.Status)
 }
 
-func logsHasAuditMeta(ev apitypes.Event) bool {
+func LogsHasAuditMeta(ev apitypes.Event) bool {
 	return ev.Protocol != "" || ev.Decision != "" || ev.RuleID != "" || ev.ServiceID != "" || ev.Action != "" || ev.ApprovalID != "" || ev.SkillID != ""
 }
 
 // logsSkillTrust reads the trust level recorded with a declared skill_id
 // ("declared" today; "hook-verified" once a hook attests the skill).
-func logsSkillTrust(ev apitypes.Event) string {
+func LogsSkillTrust(ev apitypes.Event) string {
 	if ev.SkillID == "" || len(ev.Detail) == 0 {
 		return ""
 	}
@@ -262,7 +262,7 @@ func logsSkillTrust(ev apitypes.Event) string {
 }
 
 // logsCLICommand summarizes a controlled CLI call as its gh subcommand.
-func logsCLICommand(ev apitypes.Event) string {
+func LogsCLICommand(ev apitypes.Event) string {
 	if ev.Protocol != "cli" {
 		return ""
 	}
@@ -285,8 +285,8 @@ func renderLogsSkillTrust(c *ui.Context, trust string) {
 	}
 }
 
-func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
-	if !logsHasAuditMeta(ev) {
+func RenderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
+	if !LogsHasAuditMeta(ev) {
 		return
 	}
 	theme.SailSubtleCard(c, func() {
@@ -300,7 +300,7 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 			{"rule_id", ev.RuleID},
 			{"service_id", ev.ServiceID},
 			{"action", ev.Action},
-			{i18n.T("policy.audit-cli-command"), logsCLICommand(ev)},
+			{i18n.T("policy.audit-cli-command"), LogsCLICommand(ev)},
 			{"approval_id", ev.ApprovalID},
 			{"skill_id", ev.SkillID},
 		}
@@ -309,7 +309,7 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 				theme.SailKeyValueRow(c, row.key, row.value, true)
 			}
 		}
-		if trust := logsSkillTrust(ev); trust != "" {
+		if trust := LogsSkillTrust(ev); trust != "" {
 			ui.Row(c).FillWidth().Padding(6, 0).Gap(12).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "skill_trust").Width(116).Shrink(0).FontSize(12).FontWeight(500).TextColor(theme.SailInkMuted)
 				renderLogsSkillTrust(c, trust)
@@ -321,18 +321,18 @@ func renderLogsInspectorAuditCard(c *ui.Context, ev apitypes.Event) {
 	})
 }
 
-func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, filteredCount, totalCount int, loading bool) {
+func renderLogsFilterBar(c *ui.Context, st *LogsPageState, o logsFilterOptions, filteredCount, totalCount int, loading bool) {
 	theme.SailCard(c.Key("logs-filter-card"), func() {
 		ui.Row(c).FillWidth().Wrap().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-				theme.SailSearchField(c.Key("logs-search"), &st.query).
+				theme.SailSearchField(c.Key("logs-search"), &st.Query).
 					Placeholder(i18n.T("ops.search-logs-placeholder")).
 					Label(i18n.T("ops.search-logs")).
 					Width(220)
 
 				theme.SailSegmented(
 					c.Key("logs-protocol-seg"),
-					&st.protocolIdx,
+					&st.ProtocolIdx,
 					i18n.T("ops.filter-all"),
 					"MCP",
 					"HTTP",
@@ -341,7 +341,7 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 
 				theme.SailSegmented(
 					c.Key("logs-decision-seg"),
-					&st.decisionIdx,
+					&st.DecisionIdx,
 					i18n.T("ops.filter-all"),
 					"allow",
 					"approve",
@@ -349,7 +349,7 @@ func renderLogsFilterBar(c *ui.Context, st *logsPageState, o logsFilterOptions, 
 				).Label(i18n.T("policy.filter-decision"))
 
 				theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
-					theme.SailSelect(c.Key("logs-repo-select"), &st.repoLabel, o.repoOptions).MinWidth(132)
+					theme.SailSelect(c.Key("logs-repo-select"), &st.RepoLabel, o.repoOptions).MinWidth(132)
 				})
 				theme.PolicyFormField(c, i18n.T("ops.services"), func() {
 					theme.SailSelect(c.Key("logs-service-select"), &st.serviceLabel, o.serviceOptions).MinWidth(132)
