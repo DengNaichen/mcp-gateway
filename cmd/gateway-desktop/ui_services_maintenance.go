@@ -96,6 +96,7 @@ var maintenanceStatusKeys = map[string]string{
 	"no_change":   "services.run_status.no_change",
 	"failed":      "common.failed",
 	"cancelled":   "services.run_status.cancelled",
+	"dismissed":   "services.run_status.dismissed",
 	"interrupted": "services.run_status.interrupted",
 	"rolled_back": "services.run_status.rolled_back",
 }
@@ -478,7 +479,7 @@ func (u *DesktopUI) renderMaintenanceRunRowActions(
 				Disabled(st.maintBusy).
 				Clicked() {
 				u.runMaintenanceAction(st, server, i18n.T("services.toast.published"), func(ctx context.Context) error {
-					return u.Client.PublishMaintenanceRun(ctx, r.ID)
+					return u.Client.PublishMaintenanceRun(ctx, r.ID, apitypes.PublishMaintenanceRequest{})
 				})
 			}
 		}

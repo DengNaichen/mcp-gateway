@@ -128,6 +128,9 @@ type (
 	RolledBack struct {
 		RolledBack bool `json:"rolled_back"`
 	}
+	Dismissed struct {
+		Dismissed bool `json:"dismissed"`
+	}
 )
 
 // WebhookResult is returned by POST /api/maintenance/sources/{id}/webhook/{provider}.

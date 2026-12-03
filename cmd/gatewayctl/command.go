@@ -51,7 +51,7 @@ var commands = map[string]string{
 	"approval":    "list | show | approve | deny",
 	"events":      "list | show | follow",
 	"traces":      "list | show",
-	"maintenance": "status | run | show | artifact | cancel | publish | rollback",
+	"maintenance": "status | run | show | artifact | cancel | publish | dismiss | rollback",
 	"tui":         "Open the interactive terminal control plane: tui [-theme auto|dark|light] [-no-color]",
 }
 

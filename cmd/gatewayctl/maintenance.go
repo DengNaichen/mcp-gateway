@@ -32,7 +32,7 @@ func (c *command) maintenance(a *action) (any, error) {
 			return nil, err
 		}
 		return c.client.RunMaintenance(c.ctx, a.Arg(0), false)
-	case "maintenance show", "maintenance cancel", "maintenance publish", "maintenance rollback":
+	case "maintenance show", "maintenance cancel", "maintenance publish", "maintenance dismiss", "maintenance rollback":
 		if err := a.parse("<run_id>"); err != nil {
 			return nil, err
 		}
@@ -43,7 +43,9 @@ func (c *command) maintenance(a *action) (any, error) {
 		case "maintenance cancel":
 			return apitypes.Cancelled{Cancelled: true}, c.client.CancelMaintenanceRun(c.ctx, id)
 		case "maintenance publish":
-			return apitypes.Published{Published: true}, c.client.PublishMaintenanceRun(c.ctx, id)
+			return apitypes.Published{Published: true}, c.client.PublishMaintenanceRun(c.ctx, id, apitypes.PublishMaintenanceRequest{})
+		case "maintenance dismiss":
+			return apitypes.Dismissed{Dismissed: true}, c.client.DismissMaintenanceRun(c.ctx, id)
 		default:
 			return apitypes.RolledBack{RolledBack: true}, c.client.RollbackMaintenanceRun(c.ctx, id)
 		}

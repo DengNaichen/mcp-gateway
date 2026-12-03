@@ -78,14 +78,27 @@ func (g *server) registerMaintenance(mux *http.ServeMux) {
 		respond(w, 200, apitypes.Cancelled{Cancelled: true})
 	})
 	mux.HandleFunc("POST /api/maintenance/runs/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
-		if err := m.Publish(r.PathValue("id"), false); err != nil {
+		var in apitypes.PublishMaintenanceRequest
+		// Strict: a misspelled decision must not silently publish defaults.
+		if err := decodeStrictOptional(w, r, &in); err != nil {
+			fail(w, err)
+			return
+		}
+		if err := m.Publish(r.PathValue("id"), domainDecisions(in.Tools)); err != nil {
 			fail(w, err)
 			return
 		}
 		respond(w, 200, apitypes.Published{Published: true})
 	})
+	mux.HandleFunc("POST /api/maintenance/runs/{id}/dismiss", func(w http.ResponseWriter, r *http.Request) {
+		if err := m.Dismiss(r.PathValue("id")); err != nil {
+			fail(w, err)
+			return
+		}
+		respond(w, 200, apitypes.Dismissed{Dismissed: true})
+	})
 	mux.HandleFunc("POST /api/maintenance/runs/{id}/rollback", func(w http.ResponseWriter, r *http.Request) {
-		if err := m.Publish(r.PathValue("id"), true); err != nil {
+		if err := m.Rollback(r.PathValue("id")); err != nil {
 			fail(w, err)
 			return
 		}

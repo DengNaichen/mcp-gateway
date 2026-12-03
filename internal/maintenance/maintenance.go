@@ -66,6 +66,8 @@ type MaintenanceRun struct {
 	PublishedAt     *time.Time         `json:"published_at,omitempty"`
 	RolledBackBy    string             `json:"rolled_back_by,omitempty"`
 	RolledBackAt    *time.Time         `json:"rolled_back_at,omitempty"`
+	DismissedBy     string             `json:"dismissed_by,omitempty"`
+	DismissedAt     *time.Time         `json:"dismissed_at,omitempty"`
 }
 
 type Maintainer struct {

@@ -21,17 +21,56 @@ func sourceIdentity(s MaintenanceSource) string {
 	return jsonutil.MustDigest(s)
 }
 
+// ToolDecision is the owner's choice for one candidate tool at publication.
+// Nil fields keep the candidate's value.
+type ToolDecision struct {
+	Enabled     *bool   `json:"enabled,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+// maxToolDescription bounds owner-written descriptions; agents read them on
+// every discovery, so they stay short.
+const maxToolDescription = 4000
+
 type publishOptions struct {
 	ID          string
 	Rollback    bool
 	Approved    bool
 	PublishedBy string
+	Decisions   map[string]ToolDecision
 }
 
-// Publish changes registry and job state in one SQLite transaction. Both the
-// discovery path and invocation path observe the same new in-memory snapshot.
-func (m *Maintainer) Publish(id string, rollback bool) error {
-	return m.publish(publishOptions{ID: id, Rollback: rollback, Approved: true, PublishedBy: "local-owner"})
+// Publish applies an owner-approved run. Registry and run state change in one
+// SQLite transaction, so discovery and invocation observe the same snapshot.
+// Decisions override visibility and descriptions of the run's candidate tools.
+func (m *Maintainer) Publish(id string, decisions map[string]ToolDecision) error {
+	return m.publish(publishOptions{ID: id, Approved: true, PublishedBy: "local-owner", Decisions: decisions})
+}
+
+// Rollback restores the tools a published run replaced.
+func (m *Maintainer) Rollback(id string) error {
+	return m.publish(publishOptions{ID: id, Rollback: true, Approved: true, PublishedBy: "local-owner"})
+}
+
+// Dismiss keeps the current tools and closes a ready run. The run still counts
+// as the latest checked version, so the same upstream content is not offered
+// again; a later upstream change produces a new run.
+func (m *Maintainer) Dismiss(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.runs[id]
+	if !ok {
+		return domainError(ErrNotFound, "任务不存在", nil)
+	}
+	if r.Status != "ready" {
+		return domainError(ErrConflict, "当前版本不能执行此操作", nil)
+	}
+	now := time.Now()
+	r.Status = "dismissed"
+	r.Stage = "负责人保持现状"
+	r.DismissedBy = "local-owner"
+	r.DismissedAt = &now
+	return m.saveRun(r)
 }
 
 func (m *Maintainer) publish(opts publishOptions) error {
@@ -65,12 +104,26 @@ func (m *Maintainer) validatePublishPreconditionsLocked(r MaintenanceRun, opts p
 	if opts.Rollback {
 		return nil
 	}
-	if !r.Acceptance.Configured || !r.Acceptance.Passed {
-		return domainError(ErrConflict, "独立契约与路由验收未通过，不能发布", nil)
+	if err := validateDecisions(r, opts.Decisions); err != nil {
+		return err
 	}
-	suite, ok := m.suites[r.ServerID]
-	if !ok || jsonutil.MustDigest(suite) != r.Acceptance.Fingerprint {
-		return domainError(ErrConflict, "验收用例已变化，请重新检查", nil)
+	suite, hasSuite := m.suites[r.ServerID]
+	if r.Acceptance.Configured {
+		if !r.Acceptance.Passed {
+			return domainError(ErrConflict, "独立契约与路由验收未通过，不能发布", nil)
+		}
+		if !hasSuite || jsonutil.MustDigest(suite) != r.Acceptance.Fingerprint {
+			return domainError(ErrConflict, "验收用例已变化，请重新检查", nil)
+		}
+	} else {
+		// Without a suite the owner's review is the only gate: scheduled
+		// publication never applies, and a suite saved since the build must run.
+		if !opts.Approved {
+			return domainError(ErrConflict, "未配置验收用例，需要负责人确认", nil)
+		}
+		if hasSuite {
+			return domainError(ErrConflict, "验收用例已变化，请重新检查", nil)
+		}
 	}
 	if m.router.RoutingFingerprint(r.ServerID) != r.Acceptance.RoutingFingerprint {
 		return domainError(ErrConflict, "路由配置已变化，请重新验收", nil)
@@ -102,6 +155,14 @@ func buildPublishedCatalog(reg Registry, r *MaintenanceRun, opts publishOptions)
 		for idx, tool := range r.Tools {
 			if !slices.ContainsFunc(r.Before, func(old Tool) bool { return old.ID == tool.ID }) {
 				r.Tools[idx].Enabled = true
+			}
+			if d, ok := opts.Decisions[tool.ID]; ok {
+				if d.Enabled != nil {
+					r.Tools[idx].Enabled = *d.Enabled
+				}
+				if d.Description != nil {
+					r.Tools[idx].Description = strings.TrimSpace(*d.Description)
+				}
 			}
 		}
 	}
@@ -135,6 +196,21 @@ func buildPublishedCatalog(reg Registry, r *MaintenanceRun, opts publishOptions)
 	}
 	r.Error = ""
 	return updated, nil
+}
+
+func validateDecisions(r MaintenanceRun, decisions map[string]ToolDecision) error {
+	for id, d := range decisions {
+		if !slices.ContainsFunc(r.Tools, func(t Tool) bool { return t.ID == id }) {
+			return invalid("决定中的工具不在此版本中：" + id)
+		}
+		if d.Description != nil {
+			text := strings.TrimSpace(*d.Description)
+			if text == "" || len(text) > maxToolDescription {
+				return invalid("工具描述不能为空且不超过 4000 字节：" + id)
+			}
+		}
+	}
+	return nil
 }
 
 func (m *Maintainer) commitPublishedRunLocked(r MaintenanceRun, updated Registry) error {

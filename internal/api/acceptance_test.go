@@ -56,7 +56,7 @@ func approveRun(t *testing.T, m *maintenance.Maintainer, id string) maintenance.
 	if !r.Acceptance.Configured || !r.Acceptance.Passed {
 		t.Fatalf("cannot approve failed acceptance: %+v", r.Acceptance)
 	}
-	if err := m.Publish(id, false); err != nil {
+	if err := m.Publish(id, nil); err != nil {
 		t.Fatal(err)
 	}
 	return waitRun(t, m, id, "published")
@@ -77,7 +77,7 @@ func TestIndependentAcceptanceBlocksPublish(t *testing.T) {
 	if run.Acceptance.Passed || !run.Acceptance.Configured {
 		t.Fatal("bad request passed owner acceptance")
 	}
-	if err := m.Publish(run.ID, false); err == nil {
+	if err := m.Publish(run.ID, nil); err == nil {
 		t.Fatal("failed independent tests published")
 	}
 	if len(serverTools(svcs.Registry.Snapshot(), "service")) != 0 {
@@ -122,7 +122,7 @@ func TestAcceptanceChangeInvalidatesDraft(t *testing.T) {
 	if err := m.SaveAcceptance(suite); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Publish(r.ID, false); err == nil {
+	if err := m.Publish(r.ID, nil); err == nil {
 		t.Fatal("draft published with stale acceptance evidence")
 	}
 }
@@ -137,7 +137,7 @@ func TestMaintenancePublicationRejectsChangedModelConfiguration(t *testing.T) {
 	if err := g.SaveSettings(settings, "", false); err != nil {
 		t.Fatal(err)
 	}
-	err := svcs.Maintenance.Publish(run.ID, false)
+	err := svcs.Maintenance.Publish(run.ID, nil)
 	if !errors.Is(err, maintenance.ErrConflict) || err.Error() != "路由配置已变化，请重新验收" {
 		t.Fatalf("draft accepted stale model evidence: %v", err)
 	}
@@ -164,7 +164,7 @@ func TestLocalMaintenancePublicationWithoutModel(t *testing.T) {
 	if err := g.SaveSettings(settings, "", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := svcs.Maintenance.Publish(run.ID, false); err != nil {
+	if err := svcs.Maintenance.Publish(run.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	setup, err := g.Setup()

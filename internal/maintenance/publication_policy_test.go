@@ -34,14 +34,14 @@ func TestMappingAndExecutableChangesRequireReview(t *testing.T) {
 	}
 	// Serialization can change while the advertised input schema stays identical.
 	after.HTTP.Parameters[1].Explode = !after.HTTP.Parameters[1].Explode
-	if !publicationReview([]Tool{before}, []Tool{after}).Required {
+	if !publicationReview([]Tool{before}, []Tool{after}, false).Required {
 		t.Fatal("serialization change auto-published")
 	}
 	m := testMaintainer(t)
 	old := Tool{ID: "service.logs", Adapter: "adapter.mjs", Revision: "previous"}
 	m.runs["previous"] = MaintenanceRun{Artifacts: map[string]string{"adapter.mjs": "old-hash"}}
 	r := MaintenanceRun{Before: []Tool{old}, Tools: []Tool{old}, Artifacts: map[string]string{"adapter.mjs": "changed-hash"}}
-	review := publicationReview(r.Before, r.Tools)
+	review := publicationReview(r.Before, r.Tools, false)
 	m.reviewArtifacts(r, &review)
 	if !review.Required {
 		t.Fatal("changed executable published without owner review")
@@ -53,15 +53,15 @@ func TestBreakingPublicationChangesRequireReview(t *testing.T) {
 	previous := Tool{ID: "service.logs", ReadOnly: true, InputSchema: objectSchema(map[string]any{"service": map[string]any{"type": "string"}}, "service")}
 	changed := previous
 	changed.InputSchema = objectSchema(map[string]any{"service": map[string]any{"type": "string"}, "region": map[string]any{"type": "string"}}, "service", "region")
-	if !publicationReview([]Tool{previous}, []Tool{changed}).Required {
+	if !publicationReview([]Tool{previous}, []Tool{changed}, false).Required {
 		t.Fatal("new required argument was considered compatible")
 	}
 	changed = previous
 	changed.ReadOnly = false
-	if !publicationReview([]Tool{previous}, []Tool{changed}).Required {
+	if !publicationReview([]Tool{previous}, []Tool{changed}, false).Required {
 		t.Fatal("write escalation allowed")
 	}
-	if !publicationReview([]Tool{previous}, nil).Required {
+	if !publicationReview([]Tool{previous}, nil, false).Required {
 		t.Fatal("removal did not require approval")
 	}
 }

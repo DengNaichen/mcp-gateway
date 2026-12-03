@@ -40,7 +40,7 @@ func TestPublicationCommitsRegistryAndRunAtomically(t *testing.T) {
 	if _, err := m.db.Exec(`CREATE TRIGGER reject_publication BEFORE UPDATE ON maintenance_runs BEGIN SELECT RAISE(ABORT, 'fixture publication failure'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Publish(r.ID, false); err == nil {
+	if err := m.Publish(r.ID, nil); err == nil {
 		t.Fatal("publication succeeded after a failed run write")
 	}
 	persisted, err := store.Registry(m.db).Load()
@@ -60,7 +60,7 @@ func TestPublicationCommitsRegistryAndRunAtomically(t *testing.T) {
 	if _, err := m.db.Exec("DROP TRIGGER reject_publication"); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Publish(r.ID, false); err != nil {
+	if err := m.Publish(r.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	persisted, err = store.Registry(m.db).Load()
@@ -77,7 +77,7 @@ func TestPublicationCommitsRegistryAndRunAtomically(t *testing.T) {
 	if persistedRuns[0].Status != "published" || m.runs[r.ID].Status != "published" {
 		t.Fatal("publication did not commit the run")
 	}
-	if err := m.Publish(r.ID, true); err != nil {
+	if err := m.Rollback(r.ID); err != nil {
 		t.Fatal(err)
 	}
 	persisted, err = store.Registry(m.db).Load()

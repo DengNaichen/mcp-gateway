@@ -147,7 +147,7 @@ flowchart TD
 | **审计与检查** | `activity` | 固定宽度 UTC 时间、类型、状态、耗时、脱敏详情 JSON 及结构化索引列（`repo_id`、`service_id`、`protocol`、`action`、`decision`、`rule_id`、`approval_id`、`skill_id`）。 |
 | | `connection_checks` | 上游服务与模型路由的最近检查结果、配置指纹（`fingerprint`）与时间。 |
 | **自动维护** | `maintenance_sources` | 每个服务的维护来源格式（OpenAPI / MCP / Pi）、仓库/URL/文件、调度周期与发布策略。 |
-| | `maintenance_runs` | 维护任务版本、来源 commit、验收结果摘要、发布/回退操作者与时间、产物 SHA-256 哈希。 |
+| | `maintenance_runs` | 维护任务版本、来源 commit、验收结果摘要、发布/回退/搁置操作者与时间（发布时的逐工具决定写入任务的工具列表）、产物 SHA-256 哈希。 |
 | | `maintenance_acceptance` | 独立的负责人契约测试与路由验收用例（不向 Pi 暴露）。 |
 | | `maintenance_deliveries` | 已验签的 GitHub/GitLab/Generic Webhook 事件、delivery 去重键与任务分配记录。 |
 | **仓库作用域** | `scope_state` | 单行（`id=1`）全局仓库隔离拦截开关（`enforce`）。 |
