@@ -115,7 +115,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.renderClients }},
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.renderRepos }},
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
-		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.renderTraces }},
+		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.Traces.RenderTraces }},
 		{name: "playground", title: "Routing sandbox", build: func(u *DesktopUI) func(*ui.Context) { return u.renderPlayground }},
 	}
 	for _, view := range views {

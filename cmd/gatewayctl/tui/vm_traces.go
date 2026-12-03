@@ -11,7 +11,7 @@ import (
 	"gatewaylab/internal/apitypes"
 )
 
-// Traces mirror cmd/gateway-desktop/ui_traces.go: requests that carry a
+// Traces mirror cmd/gateway-desktop/internal/traces/traces.go: requests that carry a
 // detail.trace are grouped by trace.group into agent turns; each turn is a
 // waterfall of root requests and their recorded child spans. Only what the
 // gateway records is shown.

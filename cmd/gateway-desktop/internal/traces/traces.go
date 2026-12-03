@@ -1,4 +1,4 @@
-package main
+package traces
 
 import (
 	"encoding/json"
@@ -17,8 +17,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local *TracePageState
+}
+
 // traceSpan is one span recorded on an activity event.
-type traceSpan struct {
+type TraceSpan struct {
 	ID         string         `json:"span_id"`
 	ParentID   string         `json:"parent_span_id"`
 	Name       string         `json:"name"`
@@ -34,8 +39,8 @@ type traceRequest struct {
 	Trace struct {
 		ID    string      `json:"trace_id"`
 		Group string      `json:"group"`
-		Root  traceSpan   `json:"root"`
-		Steps []traceSpan `json:"steps"`
+		Root  TraceSpan   `json:"root"`
+		Steps []TraceSpan `json:"steps"`
 	} `json:"trace"`
 	Scope struct {
 		Agent string `json:"agent"`
@@ -50,7 +55,7 @@ type traceRequest struct {
 	} `json:"tools"`
 }
 
-func readTraceRequest(event apitypes.Event) (traceRequest, bool) {
+func ReadTraceRequest(event apitypes.Event) (traceRequest, bool) {
 	var req traceRequest
 	if err := json.Unmarshal(event.Detail, &req); err != nil || req.Trace.Root.ID == "" ||
 		req.Trace.Root.Start.IsZero() || req.Trace.Root.End.Before(req.Trace.Root.Start) {
@@ -93,10 +98,10 @@ type traceTurn struct {
 // buildTraceTurns groups traced requests by turn and counts traced requests
 // whose client sent no turn ID, which the page links to the audit log instead
 // of inventing a turn for them.
-func buildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int) {
+func BuildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int) {
 	groups := make(map[string][]traceRequest)
 	for _, event := range events {
-		req, ok := readTraceRequest(event)
+		req, ok := ReadTraceRequest(event)
 		if !ok || !isMetaToolEvent(event.Kind) {
 			continue
 		}
@@ -152,7 +157,7 @@ func newTraceTurn(id string, reqs []traceRequest) traceTurn {
 		}
 	}
 	if turn.Title == "" {
-		turn.Title = traceVerb(first.Event.Kind) + " " + first.Event.Title
+		turn.Title = TraceVerb(first.Event.Kind) + " " + first.Event.Title
 	}
 	last := reqs[len(reqs)-1].Event
 	switch {
@@ -170,7 +175,7 @@ func newTraceTurn(id string, reqs []traceRequest) traceTurn {
 	return turn
 }
 
-func traceVerb(kind string) string {
+func TraceVerb(kind string) string {
 	switch kind {
 	case "discover":
 		return i18n.T("ops.verb-discover")
@@ -250,10 +255,10 @@ func traceSpanName(name string) string {
 	}
 }
 
-func (r traceRequest) upstream() (traceSpan, bool) {
-	i := slices.IndexFunc(r.Trace.Steps, func(s traceSpan) bool { return s.Name == "upstream.call" })
+func (r traceRequest) upstream() (TraceSpan, bool) {
+	i := slices.IndexFunc(r.Trace.Steps, func(s TraceSpan) bool { return s.Name == "upstream.call" })
 	if i < 0 {
-		return traceSpan{}, false
+		return TraceSpan{}, false
 	}
 	return r.Trace.Steps[i], true
 }
@@ -290,46 +295,46 @@ func (r traceRequest) result() (string, theme.BadgeTone) {
 	}
 }
 
-type tracePageState struct {
+type TracePageState struct {
 	source    *apitypes.Bootstrap
 	turns     []traceTurn
 	ungrouped int
 	query     string
 	clientIdx int
-	turnID    string
-	spanID    string
-	collapsed map[string]bool
+	TurnID    string
+	SpanID    string
+	Collapsed map[string]bool
 	compress  bool
 	scroll    ui.ScrollState
 }
 
-func (u *DesktopUI) tracesState() *tracePageState {
-	if u.traces == nil {
-		u.traces = &tracePageState{compress: true, collapsed: map[string]bool{}}
+func (u *Page) TracesState() *TracePageState {
+	if u.local == nil {
+		u.local = &TracePageState{compress: true, Collapsed: map[string]bool{}}
 	}
-	return u.traces
+	return u.local
 }
 
 // OpenTrace shows the turn containing a request and selects its step.
-func (u *DesktopUI) OpenTrace(group, spanID string) {
-	st := u.tracesState()
+func (u *Page) OpenTrace(group, spanID string) {
+	st := u.TracesState()
 	st.query, st.clientIdx = "", 0
-	st.turnID, st.spanID = group, spanID
+	st.TurnID, st.SpanID = group, spanID
 	u.Navigate(appstate.ViewTraces)
 }
 
-func (st *tracePageState) selectTurn(turn traceTurn) {
-	st.turnID = turn.ID
-	st.spanID = turn.Requests[0].Trace.Root.ID
+func (st *TracePageState) selectTurn(turn traceTurn) {
+	st.TurnID = turn.ID
+	st.SpanID = turn.Requests[0].Trace.Root.ID
 	for _, req := range turn.Requests {
 		if appstate.LogsIsErrorStatus(req.Event.Status) || appstate.LogsIsUnmatchedStatus(req.Event.Status) {
-			st.spanID = req.Trace.Root.ID
+			st.SpanID = req.Trace.Root.ID
 			return
 		}
 	}
 }
 
-func (st *tracePageState) matches(turn traceTurn, client string) bool {
+func (st *TracePageState) matches(turn traceTurn, client string) bool {
 	if client != "" && turn.Agent != client {
 		return false
 	}
@@ -353,14 +358,14 @@ func traceClients(turns []traceTurn) []string {
 	return clients
 }
 
-func (u *DesktopUI) renderTraces(c *ui.Context) {
+func (u *Page) RenderTraces(c *ui.Context) {
 	if u.State == nil {
 		return
 	}
-	st := u.tracesState()
+	st := u.TracesState()
 	if st.source != u.State {
 		st.source = u.State
-		st.turns, st.ungrouped = buildTraceTurns(u.State.Events)
+		st.turns, st.ungrouped = BuildTraceTurns(u.State.Events)
 	}
 	clients := traceClients(st.turns)
 	labels := []string{i18n.T("ops.filter-all")}
@@ -407,12 +412,12 @@ func (u *DesktopUI) renderTraces(c *ui.Context) {
 	}
 	active := filtered[0]
 	for _, turn := range filtered {
-		if turn.ID == st.turnID {
+		if turn.ID == st.TurnID {
 			active = turn
 			break
 		}
 	}
-	if st.turnID != active.ID || !slices.ContainsFunc(active.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.spanID }) {
+	if st.TurnID != active.ID || !slices.ContainsFunc(active.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.SpanID }) {
 		st.selectTurn(active)
 	}
 	ui.Row(c).FillWidth().Gap(22).AlignItems(ui.Start).Children(func() {
@@ -421,7 +426,7 @@ func (u *DesktopUI) renderTraces(c *ui.Context) {
 	})
 }
 
-func (u *DesktopUI) renderTraceList(c *ui.Context, st *tracePageState, turns []traceTurn, activeID string) {
+func (u *Page) renderTraceList(c *ui.Context, st *TracePageState, turns []traceTurn, activeID string) {
 	theme.ApplyCardElevation(ui.Column(c.Key("trace-list")).Width(376).Shrink(0).Radius(10).Background(theme.SailBgSurface)).Clip().Children(func() {
 		theme.SailListCardHeader(c, i18n.T("ops.trace-turns"), fmt.Sprint(len(turns)), nil)
 		ui.Scroll(c.Key("trace-list-scroll")).TrackScroll(&st.scroll).FillWidth().MaxHeight(660).Children(func() {
@@ -444,7 +449,7 @@ func (u *DesktopUI) renderTraceList(c *ui.Context, st *tracePageState, turns []t
 	})
 }
 
-func renderTraceTurnRow(c *ui.Context, st *tracePageState, turn traceTurn, selected bool) {
+func renderTraceTurnRow(c *ui.Context, st *TracePageState, turn traceTurn, selected bool) {
 	bg := theme.SailBgSurface
 	if selected {
 		bg = theme.SailAccentSoft
@@ -481,7 +486,7 @@ func renderTraceTurnRow(c *ui.Context, st *tracePageState, turn traceTurn, selec
 	}
 }
 
-func (u *DesktopUI) renderTraceDetail(c *ui.Context, st *tracePageState, turn traceTurn) {
+func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTurn) {
 	theme.ApplyCardElevation(ui.Column(c.Key("trace-detail")).Grow(1).MinWidth(0).Padding(20, 22).Gap(16).
 		Radius(10).Background(theme.SailBgSurface)).Children(func() {
 		ui.Column(c).FillWidth().Gap(5).Children(func() {
@@ -557,16 +562,16 @@ func traceOpColor(op string) ui.Color {
 // time outside the gateway between two requests.
 type traceRow struct {
 	req        *traceRequest
-	span       traceSpan
+	span       TraceSpan
 	depth      int
-	gap        bool
-	start, end time.Time
+	Gap        bool
+	Start, End time.Time
 	children   int
 }
 
 const traceGapThreshold = 300 * time.Millisecond
 
-func traceRows(st *tracePageState, turn traceTurn) []traceRow {
+func TraceRows(st *TracePageState, turn traceTurn) []traceRow {
 	var rows []traceRow
 	for i := range turn.Requests {
 		req := &turn.Requests[i]
@@ -574,15 +579,15 @@ func traceRows(st *tracePageState, turn traceTurn) []traceRow {
 		if i > 0 {
 			prevEnd := turn.Requests[i-1].Trace.Root.End
 			if root.Start.Sub(prevEnd) >= traceGapThreshold {
-				rows = append(rows, traceRow{gap: true, start: prevEnd, end: root.Start})
+				rows = append(rows, traceRow{Gap: true, Start: prevEnd, End: root.Start})
 			}
 		}
 		children := slices.Clone(req.Trace.Steps)
-		slices.SortStableFunc(children, func(a, b traceSpan) int { return a.Start.Compare(b.Start) })
-		rows = append(rows, traceRow{req: req, span: root, start: root.Start, end: root.End, children: len(children)})
-		if !st.collapsed[root.ID] {
+		slices.SortStableFunc(children, func(a, b TraceSpan) int { return a.Start.Compare(b.Start) })
+		rows = append(rows, traceRow{req: req, span: root, Start: root.Start, End: root.End, children: len(children)})
+		if !st.Collapsed[root.ID] {
 			for _, child := range children {
-				rows = append(rows, traceRow{req: req, span: child, depth: 1, start: child.Start, end: child.End})
+				rows = append(rows, traceRow{req: req, span: child, depth: 1, Start: child.Start, End: child.End})
 			}
 		}
 	}
@@ -597,10 +602,10 @@ type traceScale struct {
 	shown      time.Duration
 	gaps       []traceRow
 	saved      []time.Duration
-	compressed bool
+	Compressed bool
 }
 
-func newTraceScale(turn traceTurn, rows []traceRow, compress bool) traceScale {
+func NewTraceScale(turn traceTurn, rows []traceRow, compress bool) traceScale {
 	sc := traceScale{start: turn.Start, shown: max(turn.End.Sub(turn.Start), time.Millisecond)}
 	if !compress {
 		return sc
@@ -611,26 +616,26 @@ func newTraceScale(turn traceTurn, rows []traceRow, compress bool) traceScale {
 	}
 	limit := max(active*3/10, time.Millisecond)
 	for _, row := range rows {
-		if row.gap && row.end.Sub(row.start) > limit {
-			saved := row.end.Sub(row.start) - limit
+		if row.Gap && row.End.Sub(row.Start) > limit {
+			saved := row.End.Sub(row.Start) - limit
 			sc.gaps, sc.saved = append(sc.gaps, row), append(sc.saved, saved)
 			sc.shown -= saved
-			sc.compressed = true
+			sc.Compressed = true
 		}
 	}
 	sc.shown = max(sc.shown, time.Millisecond)
 	return sc
 }
 
-func (sc traceScale) x(t time.Time) float32 {
+func (sc traceScale) X(t time.Time) float32 {
 	d := t.Sub(sc.start)
 	for i, gap := range sc.gaps {
-		length := gap.end.Sub(gap.start)
+		length := gap.End.Sub(gap.Start)
 		switch {
-		case !t.Before(gap.end):
+		case !t.Before(gap.End):
 			d -= sc.saved[i]
-		case t.After(gap.start):
-			d -= time.Duration(float64(sc.saved[i]) * float64(t.Sub(gap.start)) / float64(length))
+		case t.After(gap.Start):
+			d -= time.Duration(float64(sc.saved[i]) * float64(t.Sub(gap.Start)) / float64(length))
 		}
 	}
 	return float32(100 * float64(d) / float64(sc.shown))
@@ -638,15 +643,15 @@ func (sc traceScale) x(t time.Time) float32 {
 
 const traceLabelPercent = 46
 
-func renderTraceWaterfall(c *ui.Context, st *tracePageState, turn traceTurn) {
-	rows := traceRows(st, turn)
-	sc := newTraceScale(turn, rows, st.compress)
+func renderTraceWaterfall(c *ui.Context, st *TracePageState, turn traceTurn) {
+	rows := TraceRows(st, turn)
+	sc := NewTraceScale(turn, rows, st.compress)
 	ui.Column(c.Key("trace-waterfall")).FillWidth().Radius(8).BorderWidth(1).BorderColor(theme.SailDivider).Clip().Children(func() {
 		ui.Row(c).FillWidth().Height(26).AlignItems(ui.Center).Background(theme.SailBgSubtle).Children(func() {
 			ui.Text(c, i18n.T("ops.trace-steps-column")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
 			ui.Row(c).Grow(1).MinWidth(0).Padding(0, 8).Justify(ui.SpaceBetween).Children(func() {
 				total := turn.End.Sub(turn.Start)
-				if sc.compressed {
+				if sc.Compressed {
 					ui.Text(c, "0").FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
 					ui.Text(c, i18n.T("ops.trace-compressed")).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
 					ui.Text(c, traceDuration(total)).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
@@ -664,19 +669,19 @@ func renderTraceWaterfall(c *ui.Context, st *tracePageState, turn traceTurn) {
 	})
 }
 
-func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceRow) {
-	left := sc.x(row.start)
-	width := max(sc.x(row.end)-left, 0.4)
+func renderTraceRow(c *ui.Context, st *TracePageState, sc traceScale, row traceRow) {
+	left := sc.X(row.Start)
+	width := max(sc.X(row.End)-left, 0.4)
 	track := func(color ui.Color, height float32) {
 		ui.Row(c).Grow(1).MinWidth(0).Height(height).Padding(0, 8).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).WidthPercent(left).Shrink(0)
 			ui.Box(c).WidthPercent(width).MinWidth(3).FillHeight().Radius(3).Background(color)
 		})
-		ui.Text(c, traceDuration(row.end.Sub(row.start))).Width(64).Shrink(0).Padding(0, 10, 0, 0).
+		ui.Text(c, traceDuration(row.End.Sub(row.Start))).Width(64).Shrink(0).Padding(0, 10, 0, 0).
 			FontSize(11).TextColor(theme.SailInkMuted).FontFeatures("tnum").SingleLine()
 	}
 	line := ui.Row(c).FillWidth().Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
-	if row.gap {
+	if row.Gap {
 		line.Children(func() {
 			ui.Text(c, i18n.T("ops.trace-outside")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10, 0, 34).
 				FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
@@ -685,7 +690,7 @@ func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceR
 		return
 	}
 	root := row.req.Trace.Root
-	if row.depth == 0 && st.spanID == root.ID {
+	if row.depth == 0 && st.SpanID == root.ID {
 		line.Background(theme.SailAccentSoft)
 	}
 	line.Children(func() {
@@ -693,7 +698,7 @@ func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceR
 			Padding(0, 10, 0, float32(8+row.depth*18)).Children(func() {
 			if row.depth == 0 && row.children > 0 {
 				label := "▾"
-				if st.collapsed[root.ID] {
+				if st.Collapsed[root.ID] {
 					label = "▸"
 				}
 				toggle := ui.ButtonBase(c.Key("trace-toggle-" + root.ID)).Width(16).Height(16).Shrink(0).
@@ -703,7 +708,7 @@ func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceR
 				}
 				toggle.Children(func() { ui.Text(c, label).FontSize(10).TextColor(theme.SailInkMuted) })
 				if toggle.Clicked() {
-					st.collapsed[root.ID] = !st.collapsed[root.ID]
+					st.Collapsed[root.ID] = !st.Collapsed[root.ID]
 				}
 			} else {
 				ui.Box(c).Width(16).Shrink(0)
@@ -712,7 +717,7 @@ func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceR
 				AlignItems(ui.Center).Cursor(ui.CursorPointer)
 			pick.Children(func() { renderTraceRowLabel(c, st, row) })
 			if pick.Clicked() {
-				st.spanID = root.ID
+				st.SpanID = root.ID
 			}
 		})
 		color := traceOpColor(row.req.Event.Kind)
@@ -729,7 +734,7 @@ func renderTraceRow(c *ui.Context, st *tracePageState, sc traceScale, row traceR
 	})
 }
 
-func renderTraceRowLabel(c *ui.Context, st *tracePageState, row traceRow) {
+func renderTraceRowLabel(c *ui.Context, st *TracePageState, row traceRow) {
 	if row.depth > 0 {
 		ui.Text(c, traceSpanName(row.span.Name)).Shrink(0).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 		if candidates, ok := row.span.Attributes["gateway.candidates"]; ok {
@@ -744,7 +749,7 @@ func renderTraceRowLabel(c *ui.Context, st *tracePageState, row traceRow) {
 		return
 	}
 	ev := row.req.Event
-	ui.Text(c, traceVerb(ev.Kind)).Shrink(0).FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+	ui.Text(c, TraceVerb(ev.Kind)).Shrink(0).FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 	desc, tone := row.req.result()
 	color, mono := theme.SailInkMuted, false
 	switch tone {
@@ -759,14 +764,14 @@ func renderTraceRowLabel(c *ui.Context, st *tracePageState, row traceRow) {
 	if mono {
 		text.Font("monospace")
 	}
-	if st.collapsed[row.req.Trace.Root.ID] && row.children > 0 {
+	if st.Collapsed[row.req.Trace.Root.ID] && row.children > 0 {
 		ui.Textf(c, "%d", row.children).Shrink(0).Padding(0, 6).Radius(999).Background(theme.SailBgMuted).
 			FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
 	}
 }
 
-func (u *DesktopUI) renderTraceStepDrawer(c *ui.Context, st *tracePageState, turn traceTurn) {
-	i := slices.IndexFunc(turn.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.spanID })
+func (u *Page) renderTraceStepDrawer(c *ui.Context, st *TracePageState, turn traceTurn) {
+	i := slices.IndexFunc(turn.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.SpanID })
 	if i < 0 {
 		ui.Text(c, i18n.T("ops.trace-select-step")).FontSize(12).TextColor(theme.SailInkFaint)
 		return
@@ -775,7 +780,7 @@ func (u *DesktopUI) renderTraceStepDrawer(c *ui.Context, st *tracePageState, tur
 	root, ev := req.Trace.Root, req.Event
 	theme.SailSubtleCard(c.Key("trace-step-drawer"), func() {
 		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, traceVerb(ev.Kind)+" · "+ev.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).Selectable()
+			ui.Text(c, TraceVerb(ev.Kind)+" · "+ev.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).Selectable()
 			ui.Text(c, i18n.T("ops.trace-started-at", traceDuration(root.End.Sub(root.Start)), traceDuration(root.Start.Sub(turn.Start)))).
 				Shrink(0).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
 		})

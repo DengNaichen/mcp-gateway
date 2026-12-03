@@ -10,6 +10,7 @@ import (
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
+	"gatewaylab/cmd/gateway-desktop/internal/traces"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -294,7 +295,7 @@ func renderLogsTimelineRow(c *ui.Context, st *logsPageState, p logsTimelineRowPr
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				theme.SailStatusDot(c, logsRowDotColor(ev))
-				ui.Text(c, traceVerb(ev.Kind)).
+				ui.Text(c, traces.TraceVerb(ev.Kind)).
 					FontSize(12).
 					TextColor(theme.SailInkMuted).
 					SingleLine()
@@ -412,7 +413,7 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 				} else {
 					theme.SailQuietStatus(c, ev.Status, appstate.LogsStatusDotColor(ev.Status), theme.SailInkStrong)
 				}
-				ui.Text(c, traceVerb(ev.Kind)).
+				ui.Text(c, traces.TraceVerb(ev.Kind)).
 					FontSize(12).
 					TextColor(theme.SailInkMuted).
 					SingleLine()
@@ -439,9 +440,9 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 		})
 
 		ui.Row(c).Shrink(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			if req, ok := readTraceRequest(ev); ok && req.Trace.Group != "" {
+			if req, ok := traces.ReadTraceRequest(ev); ok && req.Trace.Group != "" {
 				if theme.SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
-					u.OpenTrace(req.Trace.Group, req.Trace.Root.ID)
+					u.Traces.OpenTrace(req.Trace.Group, req.Trace.Root.ID)
 				}
 			}
 			if ev.Kind == "discover" && strings.TrimSpace(ev.Title) != "" {

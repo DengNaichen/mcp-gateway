@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/traces"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 
@@ -16,7 +17,7 @@ import (
 type traceTestCall struct {
 	kind, id, title, status, group string
 	offset, duration               time.Duration
-	steps                          []traceSpan
+	steps                          []traces.TraceSpan
 	extra                          map[string]any
 }
 
@@ -32,7 +33,7 @@ func traceTestEvents(t *testing.T, start time.Time, calls []traceTestCall) []api
 		end := begin.Add(call.duration)
 		detail := map[string]any{"trace": map[string]any{
 			"trace_id": "trace-" + call.id, "group": call.group, "steps": call.steps,
-			"root": traceSpan{ID: call.id, Name: call.kind, Start: begin, End: end, Attributes: map[string]any{"gateway.agent": "claude", "gen_ai.tool.call.id": "toolu_" + call.id}},
+			"root": traces.TraceSpan{ID: call.id, Name: call.kind, Start: begin, End: end, Attributes: map[string]any{"gateway.agent": "claude", "gen_ai.tool.call.id": "toolu_" + call.id}},
 		}}
 		for k, v := range call.extra {
 			detail[k] = v
@@ -49,18 +50,18 @@ func traceTestEvents(t *testing.T, start time.Time, calls []traceTestCall) []api
 func TestCallTracesPage(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
 		start := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
-		scoring := traceSpan{ID: "scoring", Name: "routing.score_tools", Start: start.Add(20 * time.Millisecond), End: start.Add(400 * time.Millisecond),
+		scoring := traces.TraceSpan{ID: "scoring", Name: "routing.score_tools", Start: start.Add(20 * time.Millisecond), End: start.Add(400 * time.Millisecond),
 			Attributes: map[string]any{"gateway.candidates": 32, "gateway.selected": 1}}
-		upstream := traceSpan{ID: "up", Name: "upstream.call", Start: start.Add(3010 * time.Millisecond), End: start.Add(3400 * time.Millisecond),
+		upstream := traces.TraceSpan{ID: "up", Name: "upstream.call", Start: start.Add(3010 * time.Millisecond), End: start.Add(3400 * time.Millisecond),
 			Attributes: map[string]any{"gateway.service": "github", "gateway.protocol": "mcp"}}
 		events := traceTestEvents(t, start, []traceTestCall{
 			{kind: "discover", id: "discovery-one", title: "Find the latest release", status: "needs_context", group: "turn-one", duration: 500 * time.Millisecond,
-				steps: []traceSpan{scoring}, extra: map[string]any{"question": "Which service?"}},
+				steps: []traces.TraceSpan{scoring}, extra: map[string]any{"question": "Which service?"}},
 			{kind: "discover", id: "discovery-two", title: "Find the latest GitHub release", status: "selected", group: "turn-one", offset: time.Second, duration: 500 * time.Millisecond,
 				extra: map[string]any{"tools": []map[string]string{{"id": "github.get_latest_release"}}}},
 			{kind: "schema", id: "schema", title: "github.get_latest_release", status: "success", group: "turn-one", offset: 2 * time.Second, duration: 30 * time.Millisecond},
 			{kind: "invoke", id: "invoke", title: "github.get_latest_release", status: "success", group: "turn-one", offset: 3 * time.Second, duration: 500 * time.Millisecond,
-				steps: []traceSpan{upstream}},
+				steps: []traces.TraceSpan{upstream}},
 			{kind: "invoke", id: "bad-args", title: "observability.list_incidents", status: "error", group: "turn-two", offset: 10 * time.Second, duration: 12 * time.Millisecond,
 				extra: map[string]any{"error": "Invalid tool arguments"}},
 			{kind: "invoke", id: "cursor-call", title: "catalog.list_services", status: "success", offset: 20 * time.Second, duration: 30 * time.Millisecond},
@@ -131,8 +132,8 @@ func TestCallTracesPage(t *testing.T) {
 			t.Fatal("audit log should hide connection handshakes by default")
 		}
 		click("View in call traces")
-		if st := u.tracesState(); u.CurrentView() != appstate.ViewTraces || st.turnID != "turn-one" || st.spanID != "schema" {
-			t.Fatalf("returned to %s turn=%q span=%q", u.CurrentView(), st.turnID, st.spanID)
+		if st := u.Traces.TracesState(); u.CurrentView() != appstate.ViewTraces || st.TurnID != "turn-one" || st.SpanID != "schema" {
+			t.Fatalf("returned to %s turn=%q span=%q", u.CurrentView(), st.TurnID, st.SpanID)
 		}
 	})
 }
@@ -143,25 +144,25 @@ func TestTraceScaleCompressesTimeOutsideGateway(t *testing.T) {
 		{kind: "invoke", id: "a", title: "x.y", status: "error", group: "g", duration: 12 * time.Millisecond},
 		{kind: "schema", id: "b", title: "x.y", status: "success", group: "g", offset: 2700 * time.Millisecond, duration: 9 * time.Millisecond},
 	})
-	turns, _ := buildTraceTurns(events)
-	st := &tracePageState{collapsed: map[string]bool{}}
-	rows := traceRows(st, turns[0])
-	if len(rows) != 3 || !rows[1].gap {
+	turns, _ := traces.BuildTraceTurns(events)
+	st := &traces.TracePageState{Collapsed: map[string]bool{}}
+	rows := traces.TraceRows(st, turns[0])
+	if len(rows) != 3 || !rows[1].Gap {
 		t.Fatalf("expected request, gap, request rows, got %+v", rows)
 	}
-	real := newTraceScale(turns[0], rows, false)
-	compressed := newTraceScale(turns[0], rows, true)
-	if !compressed.compressed || real.compressed {
+	real := traces.NewTraceScale(turns[0], rows, false)
+	compressed := traces.NewTraceScale(turns[0], rows, true)
+	if !compressed.Compressed || real.Compressed {
 		t.Fatal("only the compressed scale should report compression")
 	}
 	// Uncompressed, the first 12 ms request is a sliver; compressed it is readable.
-	if w := real.x(rows[0].end) - real.x(rows[0].start); w > 1 {
+	if w := real.X(rows[0].End) - real.X(rows[0].Start); w > 1 {
 		t.Fatalf("real width = %.2f%%, want under 1%%", w)
 	}
-	if w := compressed.x(rows[0].end) - compressed.x(rows[0].start); w < 20 {
+	if w := compressed.X(rows[0].End) - compressed.X(rows[0].Start); w < 20 {
 		t.Fatalf("compressed width = %.2f%%, want at least 20%%", w)
 	}
-	if end := compressed.x(turns[0].End); end < 99.9 || end > 100.1 {
+	if end := compressed.X(turns[0].End); end < 99.9 || end > 100.1 {
 		t.Fatalf("compressed scale ends at %.2f%%, want 100%%", end)
 	}
 }
