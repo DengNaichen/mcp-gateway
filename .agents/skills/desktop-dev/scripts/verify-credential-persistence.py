@@ -159,5 +159,8 @@ finally:
     stop()
     mock.shutdown()
     if account:
-        subprocess.run(['/usr/bin/security', 'delete-generic-password', '-a', account,
-                        '-s', 'mcp-gateway.credentials.v1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Disposable namespace only. The v2 item trusts the app, so macOS may
+        # ask before /usr/bin/security deletes it.
+        for service in ('mcp-gateway.credentials.v2', 'mcp-gateway.credentials.v1'):
+            subprocess.run(['/usr/bin/security', 'delete-generic-password', '-a', account,
+                            '-s', service], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

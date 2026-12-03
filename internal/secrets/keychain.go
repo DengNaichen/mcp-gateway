@@ -17,16 +17,26 @@ import (
 )
 
 const (
-	keychainServiceName = "mcp-gateway.credentials.v1"
-	// macOS `/usr/bin/security -i` truncates interactive stdin lines at 4096 bytes.
-	// Keep every chunk well under that limit so command prefix + payload never truncates.
-	keychainMaxChunkEncodedLen = 2048
-	keychainChunkHeaderPrefix  = "chunks:"
+	// keychainServiceName holds items the gateway process creates itself
+	// through Security.framework. Their access control list trusts only the
+	// creating program's code signature, so another program reading the item
+	// triggers a system authorization prompt.
+	keychainServiceName = "mcp-gateway.credentials.v2"
+	// legacyKeychainServiceName holds items earlier versions wrote through
+	// /usr/bin/security. Their ACL trusts /usr/bin/security itself, so any
+	// same-user process could read them silently. They are only read and
+	// removed now, during migration.
+	legacyKeychainServiceName = "mcp-gateway.credentials.v1"
+	legacyChunkHeaderPrefix   = "chunks:"
 )
 
-// Keychain uses macOS's system security tool. Secret data is sent on stdin in
-// interactive mode, never in argv, environment variables or temporary files.
-// The account is derived from both the build channel and canonical data path.
+// Keychain stores the credential collection in the macOS login keychain. The
+// account is derived from both the build channel and canonical data path.
+//
+// The item is created and read in-process through Security.framework, so its
+// ACL trusts this program's code signature rather than a shared system tool.
+// It also migrates an item left by an earlier version; see
+// migratingKeychain.Load.
 func Keychain(channel, dir string) (Backend, error) {
 	if runtime.GOOS != "darwin" {
 		return nil, errors.New("系统钥匙串仅支持 macOS；无界面部署请使用环境变量凭据")
@@ -39,44 +49,125 @@ func Keychain(channel, dir string) (Backend, error) {
 		absolute = canonical
 	}
 	sum := sha256.Sum256([]byte(channel + "\x00" + absolute))
-	return &keychain{
-		account: hex.EncodeToString(sum[:]),
-		service: keychainServiceName,
-		run:     runKeychain,
+	account := hex.EncodeToString(sum[:])
+	return &migratingKeychain{
+		native: newSecurityItem(keychainServiceName, account),
+		legacy: &legacyKeychain{account: account, service: legacyKeychainServiceName, run: runSecurityTool},
 	}, nil
 }
 
-type keychain struct {
+// keychainItem is one generic-password item owned by this process.
+type keychainItem interface {
+	Load() (data []byte, found bool, err error)
+	Save(data []byte) error
+	Delete() error
+}
+
+// legacyStore is the read-and-remove view of an item an earlier version wrote.
+type legacyStore interface {
+	Load() (data []byte, found bool, err error)
+	Remove() error
+}
+
+type migratingKeychain struct {
+	native keychainItem
+	legacy legacyStore
+}
+
+// Load migrates an item an earlier version left and then returns the
+// process-owned item. Migration fails closed: every failure is returned, so
+// the gateway never keeps running on a copy any process can read.
+//
+// The legacy primary item is the cutover marker. While it exists it is the
+// source of truth, so a native item that a failed or interrupted migration
+// left behind is overwritten and never trusted:
+//
+//  1. read the legacy copy; write it natively; read it back and compare.
+//  2. delete the legacy primary item (cutover: the native item is now
+//     authoritative).
+//  3. delete leftover chunk items, highest index first.
+//
+// Each step is safe to repeat. A failure before step 2 keeps the legacy copy
+// as the source for the next start; a failure in step 3 is retried by every
+// later load, which serves the verified native copy meanwhile.
+func (k *migratingKeychain) Load() ([]byte, error) {
+	legacy, found, err := k.legacy.Load()
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		if err := k.native.Save(legacy); err != nil {
+			return nil, migrationError(err)
+		}
+		got, found, err := k.native.Load()
+		if err != nil {
+			return nil, migrationError(err)
+		}
+		if !found || !bytes.Equal(got, legacy) {
+			return nil, &Error{Message: "迁移系统钥匙串凭据时校验失败，旧版凭据已保留，请解锁登录钥匙串后重启 MCP Gateway"}
+		}
+		if err := k.legacy.Remove(); err != nil {
+			return nil, err
+		}
+		return legacy, nil
+	}
+	data, found, err := k.native.Load()
+	if err != nil {
+		return nil, err
+	}
+	// An interrupted cutover can leave chunk items readable by any process.
+	if err := k.legacy.Remove(); err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, nil
+	}
+	return data, nil
+}
+
+func migrationError(err error) error {
+	var se *Error
+	if errors.As(err, &se) {
+		return &Error{Message: "迁移系统钥匙串凭据失败，旧版凭据已保留：" + se.Message}
+	}
+	return &Error{Message: "迁移系统钥匙串凭据失败，旧版凭据已保留，请解锁登录钥匙串后重启 MCP Gateway"}
+}
+
+func (k *migratingKeychain) Save(data []byte) error {
+	if err := k.native.Save(data); err != nil {
+		var se *Error
+		if errors.As(err, &se) {
+			return se
+		}
+		return &Error{Message: "保存凭据失败，请解锁登录钥匙串并允许 MCP Gateway 访问"}
+	}
+	return nil
+}
+
+// legacyKeychain reads and removes items written by earlier versions through
+// /usr/bin/security. Items larger than one interactive input line were split
+// into chunk items listed by a manifest in the primary item.
+type legacyKeychain struct {
 	account string
 	service string
-	run     func(args []string, input string) ([]byte, error)
+	run     func(args []string) ([]byte, error)
 }
 
-func (k *keychain) exec(args []string, input string) ([]byte, error) {
-	if k.run != nil {
-		return k.run(args, input)
-	}
-	return runKeychain(args, input)
-}
-
-func (k *keychain) chunkAccount(index int) string {
+func (k *legacyKeychain) chunkAccount(index int) string {
 	return fmt.Sprintf("%s.%d", k.account, index)
 }
 
-func runKeychain(args []string, input string) ([]byte, error) {
+func runSecurityTool(args []string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/bin/security", args...) //nolint:gosec // G204: fixed system tool; arguments are internal operations and namespace hashes, secret payload travels only on stdin
-	if input != "" {
-		cmd.Stdin = strings.NewReader(input)
-	}
-	// stderr may contain command text in interactive mode: never forward it.
+	cmd := exec.CommandContext(ctx, "/usr/bin/security", args...) //nolint:gosec // G204: fixed system tool; arguments are internal operations and namespace hashes
+	// stderr can echo the command: never forward it.
 	return cmd.Output()
 }
 
 var errKeychainItemNotFound = errors.New("keychain item not found")
 
-func isKeychainNotFound(err error) bool {
+func isSecurityToolNotFound(err error) bool {
 	if errors.Is(err, errKeychainItemNotFound) {
 		return true
 	}
@@ -84,30 +175,71 @@ func isKeychainNotFound(err error) bool {
 	return errors.As(err, &exit) && exit.ExitCode() == 44
 }
 
-func (k *keychain) loadItem(account string) (string, bool, error) {
-	data, err := k.exec([]string{"find-generic-password", "-a", account, "-s", k.service, "-w"}, "")
+func (k *legacyKeychain) loadItem(account string) (string, bool, error) {
+	data, err := k.run([]string{"find-generic-password", "-a", account, "-s", k.service, "-w"})
 	if err != nil {
-		if isKeychainNotFound(err) {
+		if isSecurityToolNotFound(err) {
 			return "", false, nil
 		}
-		return "", false, &Error{Message: "无法读取系统钥匙串凭据，请解锁登录钥匙串并允许 MCP Gateway 访问"}
+		return "", false, &Error{Message: "无法读取旧版系统钥匙串凭据，请解锁登录钥匙串后重启 MCP Gateway"}
 	}
 	return strings.TrimSpace(string(data)), true, nil
 }
 
-func (k *keychain) deleteChunkRange(start int) {
-	for i := start; ; i++ {
-		if _, err := k.exec([]string{"delete-generic-password", "-a", k.chunkAccount(i), "-s", k.service}, ""); err != nil {
+// deleteItem reports whether the item existed.
+func (k *legacyKeychain) deleteItem(account string) (bool, error) {
+	if _, err := k.run([]string{"delete-generic-password", "-a", account, "-s", k.service}); err != nil {
+		if isSecurityToolNotFound(err) {
+			return false, nil
+		}
+		return false, &Error{Message: "无法删除旧版系统钥匙串凭据条目"}
+	}
+	return true, nil
+}
+
+// Remove deletes the primary item first: that is the cutover, after which a
+// leftover chunk is only an exposure to clean up, never a source. Chunks go
+// highest index first so an interrupted removal always leaves 0..n-1, which
+// the next call finds again.
+func (k *legacyKeychain) Remove() error {
+	if _, err := k.deleteItem(k.account); err != nil {
+		return err
+	}
+	n := 0
+	for {
+		exists, err := k.exists(k.chunkAccount(n))
+		if err != nil {
+			return err
+		}
+		if !exists {
 			break
 		}
+		n++
 	}
+	for i := n - 1; i >= 0; i-- {
+		if _, err := k.deleteItem(k.chunkAccount(i)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// exists queries attributes only; it never reads the secret.
+func (k *legacyKeychain) exists(account string) (bool, error) {
+	if _, err := k.run([]string{"find-generic-password", "-a", account, "-s", k.service}); err != nil {
+		if isSecurityToolNotFound(err) {
+			return false, nil
+		}
+		return false, &Error{Message: "无法读取旧版系统钥匙串凭据条目"}
+	}
+	return true, nil
 }
 
 func parseChunkManifest(raw string) (count int, checksum string, ok bool) {
-	if !strings.HasPrefix(raw, keychainChunkHeaderPrefix) {
+	rest, found := strings.CutPrefix(raw, legacyChunkHeaderPrefix)
+	if !found {
 		return 0, "", false
 	}
-	rest := strings.TrimPrefix(raw, keychainChunkHeaderPrefix)
 	parts := strings.SplitN(rest, ":", 2)
 	if len(parts) != 2 {
 		return 0, "", false
@@ -119,72 +251,41 @@ func parseChunkManifest(raw string) (count int, checksum string, ok bool) {
 	return n, parts[1], true
 }
 
-func (k *keychain) Load() ([]byte, error) {
+func (k *legacyKeychain) Load() ([]byte, bool, error) {
 	raw, found, err := k.loadItem(k.account)
 	if err != nil || !found {
-		return nil, err
+		return nil, false, err
 	}
-	if strings.HasPrefix(raw, keychainChunkHeaderPrefix) {
+	const repair = "，请在「钥匙串访问」中删除对应 " + legacyKeychainServiceName + " 条目后重启"
+	if strings.HasPrefix(raw, legacyChunkHeaderPrefix) {
 		count, expectedSum, ok := parseChunkManifest(raw)
 		if !ok {
-			return nil, &Error{Message: "系统钥匙串中的凭据索引已损坏，请在「钥匙串访问」中删除对应 mcp-gateway.credentials.v1 条目后重启"}
+			return nil, false, &Error{Message: "系统钥匙串中的凭据索引已损坏" + repair}
 		}
 		var joined strings.Builder
 		for i := range count {
 			chunk, chunkFound, chunkErr := k.loadItem(k.chunkAccount(i))
 			if chunkErr != nil {
-				return nil, chunkErr
+				return nil, false, chunkErr
 			}
 			if !chunkFound {
-				return nil, &Error{Message: "系统钥匙串中的凭据分片缺失，请在「钥匙串访问」中删除对应 mcp-gateway.credentials.v1 条目后重启"}
+				return nil, false, &Error{Message: "系统钥匙串中的凭据分片缺失" + repair}
 			}
 			joined.WriteString(chunk)
 		}
 		decoded, err := base64.StdEncoding.DecodeString(joined.String())
 		if err != nil {
-			return nil, &Error{Message: "系统钥匙串中的凭据格式已损坏，请在「钥匙串访问」中删除对应 mcp-gateway.credentials.v1 条目后重启"}
+			return nil, false, &Error{Message: "系统钥匙串中的凭据格式已损坏" + repair}
 		}
 		sum := sha256.Sum256(decoded)
 		if hex.EncodeToString(sum[:]) != expectedSum {
-			return nil, &Error{Message: "系统钥匙串中的凭据校验失败，请在「钥匙串访问」中删除对应 mcp-gateway.credentials.v1 条目后重启"}
+			return nil, false, &Error{Message: "系统钥匙串中的凭据校验失败" + repair}
 		}
-		return decoded, nil
+		return decoded, true, nil
 	}
 	decoded, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil {
-		return nil, &Error{Message: "系统钥匙串中的凭据格式已损坏（可能是旧版本超长写入被截断），请在「钥匙串访问」中删除对应 mcp-gateway.credentials.v1 条目后重启"}
+		return nil, false, &Error{Message: "系统钥匙串中的凭据格式已损坏（可能是旧版本超长写入被截断）" + repair}
 	}
-	return decoded, nil
-}
-
-func (k *keychain) Save(data []byte) error {
-	encoded := base64.StdEncoding.EncodeToString(data)
-	// All interpolated fields contain only fixed text, hexadecimal, colons or base64.
-	var batch strings.Builder
-	chunkCount := 0
-	if len(encoded) <= keychainMaxChunkEncodedLen {
-		fmt.Fprintf(&batch, "add-generic-password -U -a %s -s %s -w %s\n", k.account, k.service, encoded)
-	} else {
-		for offset := 0; offset < len(encoded); offset += keychainMaxChunkEncodedLen {
-			end := min(offset+keychainMaxChunkEncodedLen, len(encoded))
-			fmt.Fprintf(&batch, "add-generic-password -U -a %s -s %s -w %s\n", k.chunkAccount(chunkCount), k.service, encoded[offset:end])
-			chunkCount++
-		}
-		sum := sha256.Sum256(data)
-		manifest := fmt.Sprintf("%s%d:%s", keychainChunkHeaderPrefix, chunkCount, hex.EncodeToString(sum[:]))
-		fmt.Fprintf(&batch, "add-generic-password -U -a %s -s %s -w %s\n", k.account, k.service, manifest)
-	}
-	if _, err := k.exec([]string{"-i"}, batch.String()); err != nil {
-		return &Error{Message: "保存凭据失败，请解锁登录钥匙串并允许 MCP Gateway 访问"}
-	}
-	// security -i can exit successfully after an individual command fails.
-	got, err := k.Load()
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(got, data) {
-		return &Error{Message: "系统钥匙串未保存凭据，请检查访问权限后重试"}
-	}
-	k.deleteChunkRange(chunkCount)
-	return nil
+	return decoded, true, nil
 }

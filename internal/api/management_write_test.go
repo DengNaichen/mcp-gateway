@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -437,5 +438,53 @@ func TestSavingAModelProfileByIDNeverUpdatesAnother(t *testing.T) {
 	}
 	if got := profiles(); len(got.Items) != len(start.Items)+1 || settings().MaxTools != unnamed.MaxTools {
 		t.Fatalf("save without an ID created a profile: %+v", got)
+	}
+}
+
+// A PATCH that moves the upstream target clears the saved credentials it does
+// not supply again, reports only their names, and keeps the ones supplied in
+// the write-only "credentials" field.
+func TestPatchServerTargetChangeClearsCredentialsOverHTTP(t *testing.T) {
+	f := newGatewayFixture(t)
+	source := apitypes.Server{ID: "api", Name: "API", Kind: "http", Endpoint: "https://api.example.com", Enabled: true,
+		Headers: map[string]string{"Authorization": "Bearer ${TOKEN_A}", "X-Tenant": "${TOKEN_B}"}}
+	decodeM1Response[apitypes.SavedServer](t, f.call(t, "PUT", "/api/servers", "", string(mustJSON(t, source))), 200)
+	decodeM1Response[apitypes.Saved](t, f.call(t, "PUT", "/api/servers/api/credentials", "", `{"values":{"TOKEN_A":"test-only-a","TOKEN_B":"test-only-b"}}`), 200)
+
+	// Non-target fields keep every credential.
+	kept := f.call(t, "PATCH", "/api/servers/api", "", `{"name":"Renamed","redact_emails":true}`)
+	if got := decodeM1Response[apitypes.SavedServer](t, kept, 200); len(got.ClearedCredentials) != 0 || strings.Contains(kept.Body.String(), "cleared_credentials") {
+		t.Fatalf("non-target patch cleared credentials: %s", kept.Body)
+	}
+	if got := savedCredentials(t, f, "api"); !slices.Equal(got, []string{"TOKEN_A", "TOKEN_B"}) {
+		t.Fatalf("non-target patch: %v", got)
+	}
+
+	// Unknown fields stay rejected; credentials is a known, strict field.
+	decodeM1Response[apitypes.Error](t, f.call(t, "PATCH", "/api/servers/api", "", `{"endpoint":"https://new.example.com","credential":{"TOKEN_A":"x"}}`), 400)
+	decodeM1Response[apitypes.Error](t, f.call(t, "PATCH", "/api/servers/api", "", `{"endpoint":"https://new.example.com","credentials":{"UNRELATED":"x"}}`), 400)
+	if got := savedCredentials(t, f, "api"); !slices.Equal(got, []string{"TOKEN_A", "TOKEN_B"}) {
+		t.Fatalf("rejected patch changed credentials: %v", got)
+	}
+	if got := decodeM1Response[apitypes.Server](t, f.call(t, "GET", "/api/servers/api", "", ""), 200); got.Endpoint != source.Endpoint {
+		t.Fatalf("rejected patch moved the endpoint: %s", got.Endpoint)
+	}
+
+	res := f.call(t, "PATCH", "/api/servers/api", "", `{"endpoint":"https://new.example.com","credentials":{"TOKEN_A":"test-only-new"}}`)
+	body := res.Body.String()
+	dec := json.NewDecoder(strings.NewReader(body))
+	dec.DisallowUnknownFields()
+	var got apitypes.SavedServer
+	if res.Code != 200 || dec.Decode(&got) != nil {
+		t.Fatalf("HTTP %d: %s", res.Code, body)
+	}
+	if got.Endpoint != "https://new.example.com" || !slices.Equal(got.ClearedCredentials, []string{"TOKEN_B"}) {
+		t.Fatalf("retarget response: %+v", got)
+	}
+	if strings.Contains(body, "test-only") || strings.Contains(body, `"credentials"`) {
+		t.Fatalf("response echoes credential values: %s", body)
+	}
+	if saved := savedCredentials(t, f, "api"); !slices.Equal(saved, []string{"TOKEN_A"}) {
+		t.Fatalf("after retarget: %v", saved)
 	}
 }

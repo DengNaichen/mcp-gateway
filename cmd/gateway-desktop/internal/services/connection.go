@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
@@ -58,12 +59,43 @@ func (u *Page) renderServiceConnectionTab(c *ui.Context, st *ServicesPageState, 
 			u.renderServiceConnectionForm(c, st, server)
 		}
 
+		if st.pendingTargetChange(server) {
+			theme.SailAlertBox(c, theme.ToneWarning, i18n.T("services.conn.target_change_title"), i18n.T("services.conn.target_change_body"))
+		}
+
 		u.renderServiceConnectionFooter(c, st, server)
 	})
 
 	if !credsFirst {
 		u.RenderServerCredentials(c, st, server)
 	}
+}
+
+// pendingTargetChange reports whether saving the edited connection would
+// change the server's upstream target, so the user sees before saving that
+// the gateway clears its saved credentials and OAuth session.
+func (st *ServicesPageState) pendingTargetChange(server apitypes.Server) bool {
+	if st.connMode == 1 {
+		var edited apitypes.Server
+		if json.Unmarshal([]byte(st.connRawJSON), &edited) != nil {
+			return false
+		}
+		return apiclient.UpstreamTargetChanged(server, edited)
+	}
+	edited, err := st.BuildServerFromConnForm(server)
+	return err == nil && apiclient.UpstreamTargetChanged(server, edited)
+}
+
+// savedMessage appends the credentials a save cleared to its toast.
+func savedMessage(msg string, saved apitypes.SavedServer) string {
+	if len(saved.ClearedCredentials) == 0 && !saved.OAuthCleared {
+		return msg
+	}
+	names := strings.Join(saved.ClearedCredentials, ", ")
+	if saved.OAuthCleared {
+		names = strings.TrimPrefix(names+", OAuth", ", ")
+	}
+	return i18n.T("services.toast.credentials_cleared", msg, names)
 }
 
 func (u *Page) renderServiceConnectionForm(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
@@ -282,10 +314,11 @@ func (u *Page) persistConnPayload(ctx context.Context, payload apitypes.Server, 
 		}
 		return i18n.T("services.toast.conn_saved_tested"), nil
 	}
-	if _, err := u.Client.SaveServer(ctx, payload); err != nil {
+	saved, err := u.Client.SaveServer(ctx, payload)
+	if err != nil {
 		return "", err
 	}
-	return i18n.T("services.toast.conn_saved"), nil
+	return savedMessage(i18n.T("services.toast.conn_saved"), saved), nil
 }
 
 func (u *Page) handleConnSaveError(st *ServicesPageState, callErr error) error {
@@ -317,7 +350,8 @@ func (u *Page) saveConnJSON(st *ServicesPageState, orig apitypes.Server) {
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if _, err := u.Client.SaveServer(ctx, payload); err != nil {
+		saved, err := u.Client.SaveServer(ctx, payload)
+		if err != nil {
 			return u.handleConnSaveError(st, err)
 		}
 		if err := u.RefreshSync(); err != nil {
@@ -331,7 +365,7 @@ func (u *Page) saveConnJSON(st *ServicesPageState, orig apitypes.Server) {
 			st.connHydratedID = ""
 			st.CredentialServerID = ""
 		})
-		u.Notify(i18n.T("services.toast.json_saved"))
+		u.Notify(savedMessage(i18n.T("services.toast.json_saved"), saved))
 		return nil
 	})
 }

@@ -51,7 +51,7 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 关键线缆规则：
 
 - **列表形态与缓存**。新增的列表接口统一返回 `{"items": [...]}`，已有列表接口保持原结构。服务、工具、模型设置与模型档案读取接口均返回 `Cache-Control: no-store`。
-- **`PATCH` 语义**。请求体必须为 JSON 对象，字段名区分大小写，未知字段返回 `400`。省略或为 `null` 的字段保持原值，出现的字段整体替换，空 map 或空数组表示清空。`PATCH /api/servers/{id}` 省略 `headers` 和 `env` 时保留它们引用的已保存凭据，仅在替换后不再引用时才清理。
+- **`PATCH` 语义**。请求体必须为 JSON 对象，字段名区分大小写，未知字段返回 `400`。省略或为 `null` 的字段保持原值，出现的字段整体替换，空 map 或空数组表示清空。`PATCH /api/servers/{id}` 省略 `headers` 和 `env` 时保留它们引用的已保存凭据，仅在替换后不再引用时才清理。`PUT /api/servers`、`PATCH /api/servers/{id}` 与 `POST /api/servers/openapi` 改变上游目标（目标字段见[上游接入指南](../guides/upstreams.md#修改上游目标会清除已保存凭据)）时清除未随请求提供的已保存凭据与 OAuth 会话，响应以 `cleared_credentials`（仅键名）和 `oauth_cleared` 报告。`PATCH /api/servers/{id}` 的 `credentials` 为只写字段，与配置原子保存，永不回显。
 - **模型档案保存**。`PUT /api/model-profiles` 传入 `id` 时按该 ID 更新或新建；省略 `id` 时更新地址和模型相同的已有档案。
 - **审批与执行响应**。`POST /api/invoke` 与 `POST /api/cli/exec` 在命中审批策略且未携带有效已批准 `approval_id` 时返回 `202` 与审批挑战载荷，正常执行返回 `200`。
 - **受控 CLI 与 Skill 线缆约束**。`kind: "cli"` 服务的 8 个内置工具仅允许通过 `PATCH` 修改 `enabled`，尝试其他修改或删除返回 `400 cli_tool_protected`。保存或运行受控 CLI 时若可执行文件漂移或哈希不符，返回 `409 cli_binary_changed`；命令或参数不在白名单内返回 `400 cli_command_denied`。`PUT /api/skills` 的 `allowed_repos` 与 `allowed_services` 仅接受合法 ID 列表或单个通配符 `["*"]`；携带 `skill_id` 的调用在审计详情中记录 `skill_trust: "declared"`。操作步骤见 [上游接入指南](../guides/upstreams.md) 与 [仓库作用域、策略与凭据护栏](../guides/scopes-and-guardrails.md)。

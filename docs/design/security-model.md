@@ -8,7 +8,7 @@ MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI �
 
 - **强制回环绑定**。[`gateway.NewWithOptions`](../../internal/gateway/store.go) 在启动时解析监听地址，经 [`access.LoopbackHost`](../../internal/access/access.go) 校验主机必须是 `localhost` 或回环 IP（`127.0.0.1`、`::1`），否则拒绝启动。
 - **Host 头校验**。HTTP 层中间件 [`protectAccess`](../../internal/api/access.go) 对每个请求剥离端口后再次校验 `Host` 是否为回环地址，拒绝 DNS Rebinding 等非回环 `Host` 请求（返回 `403`）。
-- **同用户进程边界说明**。共享同一操作系统用户的其他进程在 OS 层面仍有权读取该用户文件或调用已登录的外部 CLI。要让某服务的调用完全受网关约束，需配合登出本机持有明文令牌的外部 CLI（例如 `gh auth logout`），仅把令牌交给网关凭据库托管。
+- **同用户进程边界说明**。共享同一操作系统用户的其他进程在 OS 层面仍有权读取该用户文件或调用已登录的外部 CLI。要让某服务的调用完全受网关约束，需配合登出本机持有明文令牌的外部 CLI（例如 `gh auth logout`），仅把令牌交给网关凭据库托管。macOS 上网关托管的凭据存于 ACL 只信任网关程序代码签名的钥匙串条目（见第 5 节），其他进程读取会触发系统授权弹窗；Linux / 无界面部署的环境变量凭据没有这层隔离。
 
 ## 2. `scope.key` 签名与防重放模型
 
@@ -30,7 +30,7 @@ MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI �
 
 - 客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
 - 协议 `kind`、服务 ID、工具 ID、工具 `input_schema` 的 SHA-256、剥离 `_gw_ctx*` 后的规范化参数哈希
-- 上游目标指纹：受控 CLI 绑定 `command_sha256`；HTTP 工具绑定 `endpoint`、`method`、`path`、`adapter` 与 `http` 映射；MCP 工具绑定 `endpoint`、`transport`、`command`、`args` 与 `work_dir`（改指上游目标会使旧审批自动作废）
+- 上游目标指纹（[`targetFingerprint`](../../internal/gateway/target.go)，与凭据清除共用同一定义）：所有服务绑定 `kind` 与原样的 `transport`；HTTP 与远程 MCP 绑定 `endpoint`；stdio MCP 绑定解析为绝对路径的 `command`、`args` 与 `work_dir`；受控 CLI 绑定 `command` 与 `command_sha256`。HTTP 工具另外绑定 `method`、`path`、`adapter` 与 `http` 映射。改指上游目标会使旧审批自动作废
 - 若调用声明了 `skill_id`，一并纳入哈希
 
 审批生命周期不变量：
@@ -57,7 +57,9 @@ REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调�
 
 ## 5. 凭据托管与投影前脱敏
 
-- **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端（macOS Keychain）持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照，凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
+- **钥匙串 ACL 信任对象**。[`secrets.Keychain`](../../internal/secrets/keychain.go) 在网关进程内经 `purego` 加载 Security.framework，以 `SecItemAdd`/`SecItemUpdate`/`SecItemCopyMatching` 读写服务名 `mcp-gateway.credentials.v2` 的登录钥匙串条目。条目默认 ACL 只信任创建它的程序：桌面端中是 `MCP Gateway.app` 的代码签名，其他进程（包括 `/usr/bin/security`）读取需经系统授权弹窗。旧版经 `/usr/bin/security` 写入的 `mcp-gateway.credentials.v1` 条目信任的是该系统工具、可被同用户进程静默读取，启动时按“旧条目为准 → 写入并回读校验 `v2` → 删除旧主条目（切换点）→ 删除分片”迁移，任何失败都阻止启动，详见 [凭据存储](../guides/scopes-and-guardrails.md#从旧版条目迁移)。Dev 渠道与本地编译产物没有稳定签名，每次重编译后首次读取会弹窗。
+- **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端（macOS Keychain）持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照；若恢复写入本身也失败，下一次写入（即使没有变更）会重新持久化当前快照。凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
+- **目标变更作废凭据**。服务的上游目标指纹（与审批单共用，见 3.1）变化时，[`commitServer`](../../internal/gateway/credentials.go) 在同一次 `UpdateKeys` 中清除该服务未随请求重新提供的全部 `server/<id>/` 凭据与 `oauth/<id>/` 会话，并撤销进行中的 OAuth 授权与内存令牌源。`PUT`/`PATCH /api/servers` 与重新导入 OpenAPI 都经过这一路径；管理接口不区分人与 Agent 调用方，因此这一规则阻止“改指目标后借 allow 工具外发密钥”。
 - **环境变量展开限制**。[`internal/gateway/credentials.go`](../../internal/gateway/credentials.go) 中的 `serverProcessEnv` 拒绝展开任何以 `GATEWAY_` 开头的进程环境变量，防止通过配置占位符探测网关自身运行配置。受控 CLI 服务走 `lookupServerSecretOnly`，只读取网关凭据库中的 `GH_TOKEN`，不回退宿主进程环境变量。
 - **脱敏严格早于字段投影**。[`Gateway.Invoke`](../../internal/gateway/execute.go) 在收到上游响应后，必须先执行 `upstream.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `upstream.Project` 字段裁剪。
 - **审计与错误净化**。审计记录写入前经 `upstream.RedactAuditDetail` 遍历全部已配置服务密钥、模型密钥与 CLI 令牌变体；返回给调用方的错误文本经 `Gateway.ErrorDetail` 替换已知密钥为 `[redacted]` 并截断至 4000 字符；`invoke` 失败写入审计日志时仅保留稳定错误码（`invokeAuditError`），不落盘原始下游错误报文或参数值。

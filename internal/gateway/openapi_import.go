@@ -17,8 +17,10 @@ import (
 const maxOpenAPIDocument = 4 << 20
 
 type ImportOpenAPIResult struct {
-	Imported int
-	Endpoint string
+	Imported           int
+	Endpoint           string
+	ClearedCredentials []string
+	OAuthCleared       bool
 }
 
 // ImportOpenAPI registers an HTTP server and the tools generated from its
@@ -70,30 +72,46 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 	// definition and saves the merged result under it, so an import cannot land
 	// in between and be half overwritten.
 	g.publicationConfigMu.Lock()
-	defer g.publicationConfigMu.Unlock()
-	if err := g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
-		updated := registry.Registry{
-			Servers: slices.Clone(current.Servers),
-			Tools:   slices.Clone(current.Tools),
+	var join func()
+	defer func() {
+		g.publicationConfigMu.Unlock()
+		if join != nil {
+			join()
 		}
-		if i := slices.IndexFunc(updated.Servers, func(old registry.Server) bool { return old.ID == server.ID }); i >= 0 {
-			server.Demo = updated.Servers[i].Demo
-			updated.Servers[i] = server
-		} else {
-			updated.Servers = append(updated.Servers, server)
-		}
-		for _, tool := range tools {
-			if i := slices.IndexFunc(updated.Tools, func(old registry.Tool) bool { return old.ID == tool.ID }); i >= 0 {
-				updated.Tools[i] = tool
-			} else {
-				updated.Tools = append(updated.Tools, tool)
+	}()
+	// Re-importing over an existing server can repoint it: commit through the
+	// same target check as every other server save.
+	previous, _ := g.oauthServer(server.ID)
+	if previous.ID != "" {
+		server.Demo = previous.Demo
+	}
+	saved, cancel, err := g.commitServer(previous, server, nil, false, func() error {
+		return g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+			updated := registry.Registry{
+				Servers: slices.Clone(current.Servers),
+				Tools:   slices.Clone(current.Tools),
 			}
-		}
-		return updated, nil
-	}); err != nil {
+			if i := slices.IndexFunc(updated.Servers, func(old registry.Server) bool { return old.ID == server.ID }); i >= 0 {
+				server.Demo = updated.Servers[i].Demo
+				updated.Servers[i] = server
+			} else {
+				updated.Servers = append(updated.Servers, server)
+			}
+			for _, tool := range tools {
+				if i := slices.IndexFunc(updated.Tools, func(old registry.Tool) bool { return old.ID == tool.ID }); i >= 0 {
+					updated.Tools[i] = tool
+				} else {
+					updated.Tools = append(updated.Tools, tool)
+				}
+			}
+			return updated, nil
+		})
+	})
+	join = cancel
+	if err != nil {
 		return ImportOpenAPIResult{}, err
 	}
-	return ImportOpenAPIResult{Imported: len(tools), Endpoint: server.Endpoint}, nil
+	return ImportOpenAPIResult{Imported: len(tools), Endpoint: server.Endpoint, ClearedCredentials: saved.ClearedCredentials, OAuthCleared: saved.OAuthCleared}, nil
 }
 
 func validateHTTPServer(s registry.Server) error {

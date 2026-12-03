@@ -464,5 +464,8 @@
   "theme.copied": "已复制到剪贴板",
   "theme.expand_raw": "展开完整原始描述",
   "theme.no_description": "暂无功能描述",
-  "theme.parameters": "参数说明"
+  "theme.parameters": "参数说明",
+  "services.conn.target_change_title": "保存后将清除此服务已保存的凭据",
+  "services.conn.target_change_body": "上游目标（地址，或命令、参数与工作目录）已变更。为避免把密钥发往新目标，MCP Gateway 会清除此服务已保存的凭据与 OAuth 会话，保存后请重新填写。",
+  "services.toast.credentials_cleared": "%s。因上游目标变更已清除凭据：%s"
 }

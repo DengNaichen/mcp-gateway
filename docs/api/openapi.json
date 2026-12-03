@@ -1059,11 +1059,23 @@
       "ImportOpenAPIResult": {
         "additionalProperties": false,
         "properties": {
+          "cleared_credentials": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "endpoint": {
             "type": "string"
           },
           "imported": {
             "type": "integer"
+          },
+          "oauth_cleared": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1918,6 +1930,15 @@
               "null"
             ]
           },
+          "credentials": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "description": {
             "type": [
               "string",
@@ -2645,6 +2666,112 @@
         },
         "required": [
           "saved"
+        ],
+        "type": "object"
+      },
+      "SavedServer": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "cleared_credentials": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "command": {
+            "type": "string"
+          },
+          "command_sha256": {
+            "type": "string"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "http",
+              "mcp",
+              "cli"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oauth": {
+            "type": "boolean"
+          },
+          "oauth_cleared": {
+            "type": "boolean"
+          },
+          "redact_emails": {
+            "type": "boolean"
+          },
+          "redact_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "transport": {
+            "type": "string"
+          },
+          "work_dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "enabled",
+          "endpoint",
+          "id",
+          "kind",
+          "name"
         ],
         "type": "object"
       },
@@ -5897,7 +6024,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Server"
+                  "$ref": "#/components/schemas/SavedServer"
                 }
               }
             },
@@ -5914,7 +6041,7 @@
             "description": "Error"
           }
         },
-        "summary": "Create or replace a tool source",
+        "summary": "Create or replace a tool source; changing its upstream target clears saved credentials not supplied again",
         "tags": [
           "servers"
         ]
@@ -6071,7 +6198,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Server"
+                  "$ref": "#/components/schemas/SavedServer"
                 }
               }
             },
@@ -6088,7 +6215,7 @@
             "description": "Error"
           }
         },
-        "summary": "Update the given fields of a tool source; omitted fields and their saved credentials are kept",
+        "summary": "Update the given fields of a tool source; changing its upstream target clears its saved credentials and OAuth session",
         "tags": [
           "servers"
         ]

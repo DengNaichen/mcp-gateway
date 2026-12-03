@@ -213,12 +213,30 @@ gatewayctl skill rm release
 
 | 运行模式 | 默认后端 | 说明 |
 | --- | --- | --- |
-| macOS 桌面端（`cmd/gateway-desktop`） | `keychain` | 写入 macOS 登录钥匙串（服务名 `mcp-gateway.credentials.v1`），重启自动恢复 |
+| macOS 桌面端（`cmd/gateway-desktop`） | `keychain` | 写入 macOS 登录钥匙串（服务名 `mcp-gateway.credentials.v2`），重启自动恢复 |
 | 无界面服务端（`cmd/gateway`）及非 macOS 平台 | `memory` | 仅保存在进程内存，结合启动环境变量使用，重启后需重新设置 |
 
 在 macOS 无界面部署中，设置 `GATEWAY_CREDENTIAL_STORE=keychain` 可显式启用系统钥匙串持久化；在任何环境下设置 `GATEWAY_CREDENTIAL_STORE=memory` 都会强制退回内存模式（适合自动化测试）。传入其他值会在启动时报错。系统钥匙串被锁定或无权访问时，网关会直接报错，不会回退到明文文件。
 
-钥匙串账户按构建渠道与规范化数据目录共同派生（`SHA-256(channel + "\0" + canonical_data_dir)`）。Dev、Stable、独立 worktree 和临时测试目录使用各自独立的命名空间，互不干扰；升级应用但沿用同一渠道和数据目录时，已保存凭据会自动恢复。当序列化后的凭据超过 2048 字节时，网关会自动分片写入并附带 SHA-256 校验清单，避免触发 macOS `/usr/bin/security -i` 的 4 KB 单行截断限制。
+钥匙串账户按构建渠道与规范化数据目录共同派生（`SHA-256(channel + "\0" + canonical_data_dir)`）。Dev、Stable、独立 worktree 和临时测试目录使用各自独立的命名空间，互不干扰；升级应用但沿用同一渠道和数据目录时，已保存凭据会自动恢复。
+
+#### 钥匙串访问控制（ACL）的信任对象
+
+网关进程通过运行时加载的 Security.framework（`purego`，保持 `CGO_ENABLED=0` 构建）直接创建和读取钥匙串条目，条目的 ACL 只信任**创建它的程序的代码签名**：
+
+- macOS 桌面端中网关运行在 App 进程内，信任对象是 `MCP Gateway.app`。Stable 渠道使用 Developer ID 签名，升级后签名身份不变，读取不弹窗。
+- 其他程序（包括 Agent 运行的 `security find-generic-password -s mcp-gateway.credentials.v2 -w`）读取条目时会触发系统授权弹窗，而不是静默返回密钥。
+- Dev 渠道与本地编译的 `cmd/gateway` 没有稳定签名，每次重新编译后程序身份改变，首次读取会弹出授权框；选择「始终允许」后在该次构建内不再弹出。Dev 渠道同样使用进程自有条目，不回退到旧方式。
+- Linux 与无界面部署使用进程内存与环境变量凭据（`memory` 后端），没有钥匙串 ACL 这一层隔离：同用户进程可以读取网关进程的环境变量。
+
+#### 从旧版条目迁移
+
+旧版本经由 `/usr/bin/security` 写入服务名 `mcp-gateway.credentials.v1` 的条目（超过 2048 字节时分片保存并附带 SHA-256 清单）。这类条目的 ACL 信任的是 `/usr/bin/security` 本身，任何同用户进程都能静默读取。升级后启动时网关自动迁移：
+
+1. 旧条目存在时以它为准：读出旧凭据，写入 `v2` 条目并回读比对。
+2. 比对一致后先删除旧的主条目（切换点），再从最高序号开始删除旧分片条目。
+3. 任何一步失败都返回错误、网关拒绝启动，不会带着旧条目继续运行。切换点之前失败时旧条目保持为数据源，下次启动重新迁移；切换点之后分片清理失败时以已校验的 `v2` 条目为准，每次启动重试清理。
+
 
 远程 Streamable HTTP MCP 的浏览器 OAuth 会话（动态客户端注册信息、访问令牌和轮换后的刷新令牌）共用同一套凭据存储，按服务与端点隔离。
 
@@ -247,6 +265,8 @@ gatewayctl server cred unset my-service API_TOKEN
 ```
 
 在桌面端「服务 → 连接与认证配置 → 服务凭据」和 `PUT /api/servers/{id}/credentials` 中，留空不改动原值，提交空字符串或点击清除按钮则删除保存值。使用 `PUT /api/servers` 或修改 `headers`/`env` 的 `PATCH /api/servers/{id}` 移除变量引用时，以及删除服务或模型档案时，网关会在同一把凭据写锁内自动清理不再被引用的凭据；省略 `headers` 和 `env` 的 `PATCH` 请求会保留现有凭据。
+
+修改服务的上游目标（HTTP/远程 MCP 的 `transport` 与 `endpoint`，stdio 的 `command`、`args`、`work_dir`，受控 CLI 的 `command` 与 `command_sha256`，以及 `kind`）时，网关会在同一次凭据写入中清除该服务所有未随请求重新提供的凭据，并撤销其 OAuth 会话（含进行中的授权、已保存令牌与内存中的令牌源），防止 Agent 先改指目标、再借一个无需审批的工具把密钥发往自己控制的地址。凭据清除失败时配置不会提交。响应的 `cleared_credentials` 与活动事件只记录键名。字段清单与桌面端、`gatewayctl` 提示见[上游接入指南](upstreams.md#修改上游目标会清除已保存凭据)。
 
 ### 响应脱敏与审计脱敏
 

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -225,7 +226,14 @@ esac
 	saved.CommandSHA256 = ""
 	requireCLIError(t, save(saved), 409, "cli_binary_changed")
 	saved.CommandSHA256 = fmt.Sprintf("%x", sha256.Sum256(updated))
-	decodeM1Response[apitypes.Server](t, save(saved), 200)
+	// A new pin is a new upstream target: the saved token is cleared and
+	// must be entered again before the repinned binary receives it.
+	repinned := decodeM1Response[apitypes.SavedServer](t, save(saved), 200)
+	if !slices.Equal(repinned.ClearedCredentials, []string{"GH_TOKEN"}) {
+		t.Fatalf("repin kept the token for the new binary: %+v", repinned.ClearedCredentials)
+	}
+	requireCLIError(t, invoke(view), 400, "cli_credential_missing")
+	decodeM1Response[apitypes.Saved](t, localApprovalRequest(f, "PUT", "/api/servers/gh/credentials", credentialBody), 200)
 	requireApprovalError(t, invoke(merge), "approval_invalid")
 	decodeM1Response[apitypes.InvokeResult](t, invoke(view), 200)
 

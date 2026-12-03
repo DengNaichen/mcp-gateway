@@ -6,7 +6,9 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
+	"gatewaylab/internal/activity"
 	"gatewaylab/internal/cliexec"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/market"
@@ -67,11 +69,19 @@ func (g *Gateway) saveServerCredentials(s registry.Server, values map[string]str
 }
 
 // SaveServerDefinition returns the configuration with its resolved CLI pin.
-func (g *Gateway) SaveServerDefinition(s registry.Server) (registry.Server, error) {
+func (g *Gateway) SaveServerDefinition(s registry.Server) (SavedServer, error) {
 	return g.saveServer(s, nil, nil)
 }
 
-func (g *Gateway) saveServer(s registry.Server, values map[string]string, update *ServerPatch) (registry.Server, error) {
+// SavedServer is a saved definition and what the save cleared because it
+// changed the server's upstream target. Only credential names are reported.
+type SavedServer struct {
+	Server             registry.Server
+	ClearedCredentials []string
+	OAuthCleared       bool
+}
+
+func (g *Gateway) saveServer(s registry.Server, values map[string]string, update *ServerPatch) (SavedServer, error) {
 	g.publicationConfigMu.Lock()
 	var join func()
 	defer func() {
@@ -84,50 +94,99 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 	prune := true
 	if update != nil {
 		if previous.ID == "" {
-			return registry.Server{}, ServerNotFound()
+			return SavedServer{}, ServerNotFound()
 		}
 		s = update.apply(previous)
 		prune = update.Headers != nil || update.Env != nil
+		if update.Credentials != nil {
+			values = *update.Credentials
+		}
 	}
 	var tools []registry.Tool
 	if s.Kind == "cli" {
 		var err error
 		s, err = cliexec.Pin(s, previous.CommandSHA256)
 		if err != nil {
-			return registry.Server{}, err
+			return SavedServer{}, err
 		}
 		tools = cliexec.Tools(s.ID)
 	}
 	refs := serverReferences(s)
-	prefix := credentialPrefix(s.ID)
-	changes := map[string]string{}
-	for name, value := range values {
+	for name := range values {
 		if !secrets.ValidEnvName(name) || !slices.Contains(refs, name) {
-			return registry.Server{}, invalid("凭据名称必须对应此服务引用的环境变量")
+			return SavedServer{}, invalid("凭据名称必须对应此服务引用的环境变量")
 		}
-		changes[prefix+name] = value
 	}
+	saved, cancel, err := g.commitServer(previous, s, values, prune, func() error { return g.registry.SaveServer(s, tools...) })
+	join = cancel
+	return saved, err
+}
+
+// commitServer commits a server definition together with the credential
+// changes it implies, inside one credential write: either both land or
+// neither does. The caller holds publicationConfigMu; it calls the returned
+// function after releasing it, to join OAuth attempt cleanup.
+//
+// values are credentials supplied with this save. prune removes saved
+// credentials the new definition no longer references.
+//
+// When the upstream target changes (targetFingerprint), every saved
+// credential of the server that this save does not supply again is cleared,
+// together with its OAuth session: a secret entered for one target is never
+// sent to another. The server then reports those credentials as missing.
+func (g *Gateway) commitServer(previous, next registry.Server, values map[string]string, prune bool, commit func() error) (SavedServer, func(), error) {
+	retarget := previous.ID != "" && targetFingerprint(previous) != targetFingerprint(next)
+	var join func()
+	if previous.ID != "" && (retarget || previous.OAuth != next.OAuth) {
+		// Revoke an in-flight authorization's writer before clearing, so it
+		// cannot store a token for the old target afterwards.
+		join = g.upstream.CancelOAuth(next.ID)
+	}
+	refs := serverReferences(next)
+	prefix, oauthPrefix := credentialPrefix(next.ID), "oauth/"+next.ID+"/"
+	out := SavedServer{Server: next}
 	// The stored keys are listed inside the credential write lock. A credential
 	// saved for a reference this change removes is then either already stored
 	// and pruned here, or rejected afterwards against the new configuration; it
 	// cannot survive unreferenced and come back when the reference returns.
 	plan := func(stored []string) (map[string]string, error) {
-		if prune {
-			for _, key := range stored {
-				if name, ok := strings.CutPrefix(key, prefix); ok && !slices.Contains(refs, name) {
+		out.ClearedCredentials, out.OAuthCleared = nil, false
+		changes := map[string]string{}
+		for name, value := range values {
+			changes[prefix+name] = value
+		}
+		for _, key := range stored {
+			if name, ok := strings.CutPrefix(key, prefix); ok {
+				_, supplied := values[name]
+				switch {
+				case retarget && !supplied:
+					changes[key] = ""
+					out.ClearedCredentials = append(out.ClearedCredentials, name)
+				case prune && !slices.Contains(refs, name):
 					changes[key] = ""
 				}
+			} else if retarget && strings.HasPrefix(key, oauthPrefix) {
+				changes[key] = ""
+				out.OAuthCleared = true
 			}
 		}
+		sort.Strings(out.ClearedCredentials)
 		return changes, nil
 	}
-	if err := g.credentials.UpdateKeys(plan, func() error { return g.registry.SaveServer(s, tools...) }); err != nil {
-		return registry.Server{}, err
+	if err := g.credentials.UpdateKeys(plan, commit); err != nil {
+		return SavedServer{}, join, err
 	}
-	if previous.ID != "" && (previous.Endpoint != s.Endpoint || previous.Kind != s.Kind || previous.Transport != s.Transport || previous.OAuth != s.OAuth) {
-		join = g.upstream.CancelOAuth(s.ID)
+	if retarget && g.upstream != nil {
+		g.upstream.ForgetOAuth(next.ID)
 	}
-	return s, nil
+	if (len(out.ClearedCredentials) > 0 || out.OAuthCleared) && g.activity != nil {
+		g.activity.RecordAudit("config", "credentials_cleared", next.ID, time.Now(), activity.AuditMeta{ServiceID: next.ID}, struct {
+			Reason             string   `json:"reason"`
+			ClearedCredentials []string `json:"cleared_credentials,omitempty"`
+			OAuthCleared       bool     `json:"oauth_cleared,omitempty"`
+		}{"upstream_target_changed", out.ClearedCredentials, out.OAuthCleared})
+	}
+	return out, join, nil
 }
 
 // ServerPatch replaces the fields that are set and keeps the rest.
@@ -147,6 +206,8 @@ type ServerPatch struct {
 	WorkDir       *string
 	RedactFields  *[]string
 	RedactEmails  *bool
+	// Credentials are saved with the patched definition; see saveServer.
+	Credentials *map[string]string
 }
 
 func patch[T any](field *T, value *T) {
@@ -178,10 +239,10 @@ func (p ServerPatch) apply(s registry.Server) registry.Server {
 // validation as a full save, so a caller never has to send back fields it did
 // not mean to change.
 //
-// Saved credentials are pruned only when the patch replaces Headers or Env.
-// A patch that leaves both alone cannot change which credentials are
-// referenced, so it never deletes one.
-func (g *Gateway) PatchServer(id string, p ServerPatch) (registry.Server, error) {
+// Unreferenced credentials are pruned only when the patch replaces Headers or
+// Env. A patch that changes the upstream target clears the saved credentials
+// and OAuth session regardless; see commitServer.
+func (g *Gateway) PatchServer(id string, p ServerPatch) (SavedServer, error) {
 	return g.saveServer(registry.Server{ID: id}, nil, &p)
 }
 

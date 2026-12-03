@@ -13,6 +13,8 @@ type Store struct {
 	mu      sync.RWMutex
 	values  map[string]string
 	backend Backend
+	// dirty is set when a rollback failed to restore values in the backend.
+	dirty bool
 }
 
 func (s *Store) Lookup(key string) string {

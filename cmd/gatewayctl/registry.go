@@ -128,7 +128,7 @@ func (c *command) registry(a *action) (any, error) {
 		case "server enable", "server disable":
 			enabled := a.Name() == "server enable"
 			s, err := c.client.PatchServer(c.ctx, id, apitypes.PatchServerRequest{Enabled: &enabled})
-			return displayServer(s), err
+			return displayServer(s.Server), err
 		case "server cred list":
 			return c.client.ServerCredentials(c.ctx, id)
 		case "server oauth clear":
@@ -221,8 +221,39 @@ func (c *command) saveServer(a *action) (any, error) {
 	if err := redact.CheckArgs(s.Args); err != nil {
 		return nil, err
 	}
+	if current, err := c.client.GetServer(c.ctx, s.ID); err == nil {
+		c.warnTargetChange(current, s, false)
+	}
 	saved, err := c.client.SaveServer(c.ctx, s)
-	return displayServer(saved), err
+	if err != nil {
+		return nil, err
+	}
+	c.reportCleared(s.ID, saved.ClearedCredentials, saved.OAuthCleared)
+	return displayServer(saved.Server), nil
+}
+
+// warnTargetChange tells the user, before the write, that saving next over
+// current clears the server's saved credentials. It goes to stderr so the
+// command's output stays machine-readable.
+func (c *command) warnTargetChange(current, next apitypes.Server, credentialsSupplied bool) {
+	if !apiclient.UpstreamTargetChanged(current, next) {
+		return
+	}
+	msg := "warning: this changes the upstream target of %s; the gateway clears its saved credentials and OAuth session. Re-enter them with `gatewayctl server cred set`.\n"
+	if credentialsSupplied {
+		msg = "warning: this changes the upstream target of %s; the gateway clears its saved credentials not supplied in \"credentials\" and its OAuth session.\n"
+	}
+	_, _ = fmt.Fprintf(c.errOut, msg, current.ID)
+}
+
+// reportCleared lists, on stderr, the credential names a save cleared.
+func (c *command) reportCleared(id string, names []string, oauth bool) {
+	if len(names) > 0 {
+		_, _ = fmt.Fprintf(c.errOut, "cleared saved credentials of %s: %s\n", id, strings.Join(names, ", "))
+	}
+	if oauth {
+		_, _ = fmt.Fprintf(c.errOut, "cleared OAuth session of %s; authorize again with `gatewayctl server oauth login`\n", id)
+	}
 }
 func (c *command) patchServer(a *action) (any, error) {
 	file := a.String("f", "", "Patch JSON file or -")
@@ -267,8 +298,34 @@ func (c *command) patchServer(a *action) (any, error) {
 			return nil, err
 		}
 	}
+	setsTarget := patch.Kind != nil || patch.Endpoint != nil || patch.Transport != nil || patch.Command != nil || patch.CommandSHA256 != nil || patch.Args != nil || patch.WorkDir != nil
+	if setsTarget {
+		if current, err := c.client.GetServer(c.ctx, a.Arg(0)); err == nil {
+			c.warnTargetChange(current, applyServerPatch(current, patch), patch.Credentials != nil)
+		}
+	}
 	s, err := c.client.PatchServer(c.ctx, a.Arg(0), patch)
-	return displayServer(s), err
+	if err != nil {
+		return nil, err
+	}
+	c.reportCleared(a.Arg(0), s.ClearedCredentials, s.OAuthCleared)
+	return displayServer(s.Server), nil
+}
+
+// applyServerPatch previews the target fields a patch sets.
+func applyServerPatch(s apitypes.Server, p apitypes.PatchServerRequest) apitypes.Server {
+	for _, f := range []struct {
+		dst *string
+		src *string
+	}{{&s.Kind, p.Kind}, {&s.Endpoint, p.Endpoint}, {&s.Transport, p.Transport}, {&s.Command, p.Command}, {&s.CommandSHA256, p.CommandSHA256}, {&s.WorkDir, p.WorkDir}} {
+		if f.src != nil {
+			*f.dst = *f.src
+		}
+	}
+	if p.Args != nil {
+		s.Args = *p.Args
+	}
+	return s
 }
 func (c *command) importSpec(a *action) (any, error) {
 	var s apitypes.Server
@@ -290,9 +347,11 @@ func (c *command) importSpec(a *action) (any, error) {
 		if existing.Kind != "" && existing.Kind != "http" {
 			return nil, errors.New("OpenAPI import requires an HTTP server")
 		}
-		existing.Name = cmp.Or(s.Name, existing.Name)
-		existing.Endpoint = cmp.Or(s.Endpoint, existing.Endpoint)
-		s = existing
+		next := existing
+		next.Name = cmp.Or(s.Name, existing.Name)
+		next.Endpoint = cmp.Or(s.Endpoint, existing.Endpoint)
+		c.warnTargetChange(existing, next, false)
+		s = next
 	} else {
 		var apiErr *apiclient.APIError
 		if !errors.As(err, &apiErr) || apiErr.Status != 404 {
@@ -320,6 +379,7 @@ func (c *command) importSpec(a *action) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.reportCleared(s.ID, result.ClearedCredentials, result.OAuthCleared)
 	// Older gateways return only the count. Read back a derived endpoint
 	// when the request itself did not specify one.
 	result.Endpoint = cmp.Or(result.Endpoint, s.Endpoint)
