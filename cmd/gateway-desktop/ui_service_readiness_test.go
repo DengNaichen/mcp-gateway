@@ -183,12 +183,12 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 		t.Fatalf("click 填写服务凭据: %v", err)
 	}
 	waitAsyncIdle(t, tester, app)
-	if app.servicesState().detailSubtab != 1 {
-		t.Fatalf("expected detailSubtab=1 (连接与认证配置), got %d", app.servicesState().detailSubtab)
+	if app.Services.ServicesState().DetailSubtab != 1 {
+		t.Fatalf("expected detailSubtab=1 (连接与认证配置), got %d", app.Services.ServicesState().DetailSubtab)
 	}
 
 	// Stage secret value in credential input; verify plaintext secret is never exposed in UI text.
-	app.servicesState().credentialValues["GITHUB_TOKEN"] = secretToken
+	app.Services.ServicesState().CredentialValues["GITHUB_TOKEN"] = secretToken
 	tester.Advance(20 * time.Millisecond)
 	if tester.HasText(secretToken) {
 		t.Fatal("secret token leaked into rendered UI text")

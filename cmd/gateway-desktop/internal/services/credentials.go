@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -15,10 +15,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (u *DesktopUI) loadServerCredentials(st *servicesPageState, id string) {
+func (u *Page) loadServerCredentials(st *ServicesPageState, id string) {
 	st.CredentialServerID = id
 	st.CredentialState = apitypes.ServerCredentials{}
-	st.credentialValues = map[string]string{}
+	st.CredentialValues = map[string]string{}
 	st.credentialError = ""
 	st.credentialBusy = true
 	u.RunAsync(func() error {
@@ -91,7 +91,7 @@ func collectPendingCredentialValues(values map[string]string) map[string]string 
 	return out
 }
 
-func (u *DesktopUI) renderServerCredentials(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) RenderServerCredentials(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	if u.Client == nil {
 		return
 	}
@@ -99,7 +99,7 @@ func (u *DesktopUI) renderServerCredentials(c *ui.Context, st *servicesPageState
 		if cached := u.CachedServerCredentials(server); cached != nil {
 			st.CredentialServerID = server.ID
 			st.CredentialState = *cached
-			st.credentialValues = map[string]string{}
+			st.CredentialValues = map[string]string{}
 			st.credentialError = ""
 		} else {
 			u.loadServerCredentials(st, server.ID)
@@ -134,7 +134,7 @@ func (u *DesktopUI) renderServerCredentials(c *ui.Context, st *servicesPageState
 	})
 }
 
-func (u *DesktopUI) renderOAuthUpgradeBanner(c *ui.Context, st *servicesPageState, server apitypes.Server, upg apitypes.OAuthUpgradeInfo) {
+func (u *Page) renderOAuthUpgradeBanner(c *ui.Context, st *ServicesPageState, server apitypes.Server, upg apitypes.OAuthUpgradeInfo) {
 	ui.Row(c).
 		FillWidth().
 		Padding(10, 12).
@@ -164,7 +164,7 @@ func (u *DesktopUI) renderOAuthUpgradeBanner(c *ui.Context, st *servicesPageStat
 		})
 }
 
-func (u *DesktopUI) renderOAuthCredentialRow(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderOAuthCredentialRow(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	hasAuthHeader := strings.TrimSpace(server.Headers["Authorization"]) != ""
 	oauthAuthorized := st.CredentialState.OAuth != nil && st.CredentialState.OAuth.Authorized
 	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
@@ -201,13 +201,13 @@ func (u *DesktopUI) renderOAuthCredentialRow(c *ui.Context, st *servicesPageStat
 	})
 }
 
-func (u *DesktopUI) renderCredentialRow(c *ui.Context, st *servicesPageState, server apitypes.Server, entry apitypes.CredentialStatus) {
+func (u *Page) renderCredentialRow(c *ui.Context, st *ServicesPageState, server apitypes.Server, entry apitypes.CredentialStatus) {
 	status, dotCol, txtCol := credentialEntryStatus(entry, st.CredentialState.Persistent, appstate.ServerIsCLI(server))
 	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, entry.Name).Font("monospace").FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).Width(220).SingleLine()
-		value := st.credentialValues[entry.Name]
+		value := st.CredentialValues[entry.Name]
 		if theme.SailTextInput(c.Key("credential-"+server.ID+"-"+entry.Name), &value).Password().Disabled(st.credentialBusy).Placeholder(i18n.T("ops.credential-placeholder")).Grow(1).Changed() {
-			st.credentialValues[entry.Name] = value
+			st.CredentialValues[entry.Name] = value
 		}
 		theme.SailQuietStatus(c, status, dotCol, txtCol)
 		if theme.SailButton(c.Key("credential-clear-"+server.ID+"-"+entry.Name), i18n.T("ops.clear")).Disabled(st.credentialBusy || !entry.Saved).Clicked() {
@@ -216,7 +216,7 @@ func (u *DesktopUI) renderCredentialRow(c *ui.Context, st *servicesPageState, se
 	})
 }
 
-func (u *DesktopUI) renderCredentialActions(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderCredentialActions(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
 		if theme.SailButton(c.Key("credential-refresh-"+server.ID), i18n.T("ops.refresh")).Disabled(st.credentialBusy).Clicked() {
 			u.loadServerCredentials(st, server.ID)
@@ -224,7 +224,7 @@ func (u *DesktopUI) renderCredentialActions(c *ui.Context, st *servicesPageState
 		if len(st.CredentialState.Credentials) == 0 {
 			return
 		}
-		values := collectPendingCredentialValues(st.credentialValues)
+		values := collectPendingCredentialValues(st.CredentialValues)
 		if theme.SailButton(c.Key("credential-save-"+server.ID), i18n.T("ops.save-credentials")).Disabled(st.credentialBusy || len(values) == 0).Clicked() {
 			u.saveServerCredentialValues(st, server, values, false)
 		}
@@ -238,7 +238,7 @@ func (u *DesktopUI) renderCredentialActions(c *ui.Context, st *servicesPageState
 	})
 }
 
-func (u *DesktopUI) latestServerSnapshot(server apitypes.Server) apitypes.Server {
+func (u *Page) latestServerSnapshot(server apitypes.Server) apitypes.Server {
 	if u.State == nil {
 		return server
 	}
@@ -250,7 +250,7 @@ func (u *DesktopUI) latestServerSnapshot(server apitypes.Server) apitypes.Server
 	return server
 }
 
-func (u *DesktopUI) notifyCredentialSaveResult(values map[string]string, testAfter bool, probeCheck apitypes.ConnectionCheck, probeErr error) {
+func (u *Page) notifyCredentialSaveResult(values map[string]string, testAfter bool, probeCheck apitypes.ConnectionCheck, probeErr error) {
 	if testAfter {
 		if probeErr != nil {
 			return
@@ -276,7 +276,7 @@ func (u *DesktopUI) notifyCredentialSaveResult(values map[string]string, testAft
 	}
 }
 
-func (u *DesktopUI) saveServerCredentialValues(st *servicesPageState, server apitypes.Server, values map[string]string, testAfter bool) {
+func (u *Page) saveServerCredentialValues(st *ServicesPageState, server apitypes.Server, values map[string]string, testAfter bool) {
 	id := server.ID
 	st.credentialBusy = true
 	if testAfter {
@@ -324,7 +324,7 @@ func (u *DesktopUI) saveServerCredentialValues(st *servicesPageState, server api
 				return
 			}
 			st.CredentialState = state
-			st.credentialValues = map[string]string{}
+			st.CredentialValues = map[string]string{}
 			if probeErr != nil {
 				st.credentialError = i18n.T("ops.credentials-saved-probe-failed", telemetry.FormatAPIError(probeErr))
 			}
@@ -336,7 +336,7 @@ func (u *DesktopUI) saveServerCredentialValues(st *servicesPageState, server api
 	})
 }
 
-func (u *DesktopUI) clearServerOAuth(st *servicesPageState, server apitypes.Server, reauthorizeAfter bool) {
+func (u *Page) clearServerOAuth(st *ServicesPageState, server apitypes.Server, reauthorizeAfter bool) {
 	if u.Client == nil || st.credentialBusy || st.connBusy {
 		return
 	}
@@ -419,7 +419,7 @@ func (u *DesktopUI) clearServerOAuth(st *servicesPageState, server apitypes.Serv
 	})
 }
 
-func (u *DesktopUI) switchServerToOAuth(st *servicesPageState, server apitypes.Server, upg apitypes.OAuthUpgradeInfo) {
+func (u *Page) switchServerToOAuth(st *ServicesPageState, server apitypes.Server, upg apitypes.OAuthUpgradeInfo) {
 	if u.Client == nil || st.connBusy || st.credentialBusy {
 		return
 	}

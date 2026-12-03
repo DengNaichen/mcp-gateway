@@ -11,6 +11,7 @@ import (
 	"gatewaylab/cmd/gateway-desktop/internal/overview"
 	"gatewaylab/cmd/gateway-desktop/internal/playground"
 	"gatewaylab/cmd/gateway-desktop/internal/repos"
+	"gatewaylab/cmd/gateway-desktop/internal/services"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/cmd/gateway-desktop/internal/traces"
 	"gatewaylab/internal/apitypes"
@@ -48,7 +49,8 @@ type DesktopUI struct {
 	// Per-page UI state owned directly by this DesktopUI instance.
 
 	Overview overview.Page
-	services *servicesPageState
+
+	Services services.Page
 
 	Market market.Page
 
@@ -76,6 +78,8 @@ func NewDesktopUI(core *appstate.Core) *DesktopUI {
 	u.Logs.Core = u.Core
 	u.Logs.Traces = &u.Traces
 	u.Overview.Core = u.Core
+	u.Services.Core = u.Core
+	u.Services.Market = &u.Market
 	return u
 }
 
@@ -431,7 +435,7 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 	case appstate.ViewOverview:
 		u.Overview.RenderOverview(c)
 	case appstate.ViewServices:
-		u.renderServices(c)
+		u.Services.RenderServices(c)
 	case appstate.ViewCatalog:
 		u.Catalog.RenderCatalog(c)
 	case appstate.ViewRepos:

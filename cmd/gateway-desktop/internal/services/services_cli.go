@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	serviceAddTabCLI = 4
+	ServiceAddTabCLI = 4
 
 	ghPresetID      = "gh"
 	ghPresetName    = "GitHub CLI"
@@ -27,7 +27,7 @@ const (
 )
 
 // ghPresetEnv is the only environment shape the gateway accepts for CLI sources.
-func ghPresetEnv() map[string]string {
+func GhPresetEnv() map[string]string {
 	return map[string]string{ghTokenEnv: "${" + ghTokenEnv + "}"}
 }
 
@@ -40,23 +40,23 @@ func cliDigestShort(sum string) string {
 	return sum
 }
 
-func (s *serviceAddFormState) applyGHPreset() {
-	s.tab = serviceAddTabCLI
+func (s *serviceAddFormState) ApplyGHPreset() {
+	s.Tab = ServiceAddTabCLI
 	s.errMsg = ""
-	s.id = ghPresetID
+	s.Id = ghPresetID
 	s.name = ghPresetName
-	if strings.TrimSpace(s.cliCommand) == "" {
-		s.cliCommand = ghPresetCommand
+	if strings.TrimSpace(s.CliCommand) == "" {
+		s.CliCommand = ghPresetCommand
 	}
 }
 
-func (s *serviceAddFormState) buildCLIServerPayload() (apitypes.Server, error) {
+func (s *serviceAddFormState) BuildCLIServerPayload() (apitypes.Server, error) {
 	id, name := s.resolveIdentity(ghPresetID)
-	cmd := strings.TrimSpace(s.cliCommand)
+	cmd := strings.TrimSpace(s.CliCommand)
 	if cmd == "" {
 		return apitypes.Server{}, errors.New(i18n.T("services.err.command_required"))
 	}
-	sum := strings.ToLower(strings.TrimSpace(s.cliSHA))
+	sum := strings.ToLower(strings.TrimSpace(s.CliSHA))
 	if sum != "" && !isHexDigest(sum) {
 		return apitypes.Server{}, errors.New(i18n.T("services.cli.err_sha"))
 	}
@@ -67,7 +67,7 @@ func (s *serviceAddFormState) buildCLIServerPayload() (apitypes.Server, error) {
 		Kind:          "cli",
 		Command:       cmd,
 		CommandSHA256: sum,
-		Env:           ghPresetEnv(),
+		Env:           GhPresetEnv(),
 		Enabled:       true,
 	}, nil
 }
@@ -90,14 +90,14 @@ func renderAddCLIFields(c *ui.Context, add *serviceAddFormState) {
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.cli.command_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-			ui.TextInput(c.Key("add-cli-cmd"), &add.cliCommand).
+			ui.TextInput(c.Key("add-cli-cmd"), &add.CliCommand).
 				Font("monospace").
 				Placeholder("gh  /  /opt/homebrew/bin/gh").
 				FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.cli.sha_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-			ui.TextInput(c.Key("add-cli-sha"), &add.cliSHA).
+			ui.TextInput(c.Key("add-cli-sha"), &add.CliSHA).
 				Font("monospace").
 				Placeholder(i18n.T("services.cli.sha_placeholder")).
 				FillWidth()
@@ -108,7 +108,7 @@ func renderAddCLIFields(c *ui.Context, add *serviceAddFormState) {
 			ui.Text(c, ghTokenEnv).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
 			ui.Text(c, i18n.T("services.cli.token_hint")).FontSize(11.5).TextColor(theme.SailInkMuted)
 		})
-		theme.SailTextInput(c.Key("add-cli-token"), &add.cliToken).
+		theme.SailTextInput(c.Key("add-cli-token"), &add.CliToken).
 			Password().
 			Placeholder(i18n.T("services.cli.token_placeholder")).
 			FillWidth()
@@ -117,18 +117,18 @@ func renderAddCLIFields(c *ui.Context, add *serviceAddFormState) {
 
 // submitAddCLIService registers the controlled CLI (pinning its digest), then
 // optionally stores GH_TOKEN in the gateway keychain and verifies the source.
-func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
-	if u.Client == nil || st.add.busy {
+func (u *Page) submitAddCLIService(st *ServicesPageState) {
+	if u.Client == nil || st.Add.busy {
 		return
 	}
-	st.add.errMsg = ""
-	payload, err := st.add.buildCLIServerPayload()
+	st.Add.errMsg = ""
+	payload, err := st.Add.BuildCLIServerPayload()
 	if err != nil {
-		st.add.errMsg = err.Error()
+		st.Add.errMsg = err.Error()
 		return
 	}
-	token := st.add.cliToken
-	st.add.busy = true
+	token := st.Add.CliToken
+	st.Add.busy = true
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 		defer cancel()
@@ -145,7 +145,7 @@ func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
 			check, probeErr := u.Client.TestSource(ctx, saved)
 			switch {
 			case probeErr != nil && apiclient.IsUnauthorized(probeErr):
-				u.UpdateUI(func() { st.add.busy = false })
+				u.UpdateUI(func() { st.Add.busy = false })
 				return probeErr
 			case probeErr != nil:
 				msg = i18n.T("ops.credentials-saved-probe-failed", telemetry.FormatAPIError(probeErr))
@@ -154,7 +154,7 @@ func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
 			}
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.Add.busy = false })
 			return err
 		}
 		u.finishAddService(st, saved.ID, msg)
@@ -164,7 +164,7 @@ func (u *DesktopUI) submitAddCLIService(st *servicesPageState) {
 
 // renderServiceConnectionCLIFields shows the pinned executable read-only: the
 // gateway rejects any change that does not match the registered digest.
-func (u *DesktopUI) renderServiceConnectionCLIFields(c *ui.Context, server apitypes.Server) {
+func (u *Page) renderServiceConnectionCLIFields(c *ui.Context, server apitypes.Server) {
 	ui.Column(c).FillWidth().Gap(2).Children(func() {
 		theme.SailKeyValueRow(c, i18n.T("services.cli.command_label"), telemetry.ServerTargetText(server), true)
 		theme.SailKeyValueRow(c, "SHA-256", strings.ToLower(server.CommandSHA256), true)
@@ -175,7 +175,7 @@ func (u *DesktopUI) renderServiceConnectionCLIFields(c *ui.Context, server apity
 
 // renderServiceCLIDigest renders the 12-character digest prefix with a copy
 // action that copies the full pinned SHA-256.
-func (u *DesktopUI) renderServiceCLIDigest(c *ui.Context, server apitypes.Server) {
+func (u *Page) renderServiceCLIDigest(c *ui.Context, server apitypes.Server) {
 	full := strings.ToLower(strings.TrimSpace(server.CommandSHA256))
 	ui.Column(c).Gap(3).Children(func() {
 		ui.Text(c, "SHA-256").FontSize(11.5).TextColor(theme.SailInkMuted)

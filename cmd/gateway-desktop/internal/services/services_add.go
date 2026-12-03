@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -18,11 +18,11 @@ import (
 )
 
 type serviceAddFormState struct {
-	show            bool
-	tab             int // 0=MCP Stdio, 1=MCP HTTP/SSE, 2=OpenAPI 导入, 3=粘贴 JSON, 4=受控 CLI（gh 预设）
+	Show            bool
+	Tab             int // 0=MCP Stdio, 1=MCP HTTP/SSE, 2=OpenAPI 导入, 3=粘贴 JSON, 4=受控 CLI（gh 预设）
 	busy            bool
 	errMsg          string
-	id              string
+	Id              string
 	name            string
 	description     string
 	command         string
@@ -38,10 +38,10 @@ type serviceAddFormState struct {
 	openAPISpecText string
 	openAPIOpsText  string
 	openAPIHeaders  string
-	pasteText       string
-	cliCommand      string
-	cliSHA          string
-	cliToken        string
+	PasteText       string
+	CliCommand      string
+	CliSHA          string
+	CliToken        string
 }
 
 type openAPIImportRequest struct {
@@ -51,7 +51,7 @@ type openAPIImportRequest struct {
 	opIDs     []string
 }
 
-func defaultServiceAddFormState() serviceAddFormState {
+func DefaultServiceAddFormState() serviceAddFormState {
 	return serviceAddFormState{
 		argsText:       "[]",
 		envText:        "{}",
@@ -61,11 +61,11 @@ func defaultServiceAddFormState() serviceAddFormState {
 	}
 }
 
-func (s *serviceAddFormState) open(tab int) {
-	s.show = true
-	s.tab = tab
+func (s *serviceAddFormState) Open(tab int) {
+	s.Show = true
+	s.Tab = tab
 	s.errMsg = ""
-	s.cliToken = ""
+	s.CliToken = ""
 	if s.argsText == "" {
 		s.argsText = "[]"
 	}
@@ -84,15 +84,15 @@ func (s *serviceAddFormState) open(tab int) {
 }
 
 func (s *serviceAddFormState) reset() {
-	show, tab := s.show, s.tab
-	*s = defaultServiceAddFormState()
-	s.show = show
-	s.tab = tab
+	show, tab := s.Show, s.Tab
+	*s = DefaultServiceAddFormState()
+	s.Show = show
+	s.Tab = tab
 }
 
 func (s *serviceAddFormState) resolveIdentity(fallbackPrefix string) (id, name string) {
 	name = strings.TrimSpace(s.name)
-	id = strings.TrimSpace(s.id)
+	id = strings.TrimSpace(s.Id)
 	if id == "" {
 		id = slugServiceID(name, fallbackPrefix)
 	}
@@ -111,7 +111,7 @@ func (s *serviceAddFormState) buildMCPServerPayload() (apitypes.Server, error) {
 		Kind:        "mcp",
 		Enabled:     true,
 	}
-	if s.tab == 0 {
+	if s.Tab == 0 {
 		cmd := strings.TrimSpace(s.command)
 		if cmd == "" {
 			return payload, errors.New(i18n.T("services.err.command_required"))
@@ -179,10 +179,10 @@ func (s *serviceAddFormState) buildOpenAPIServerPayload() (openAPIImportRequest,
 	}, nil
 }
 
-func (s *serviceAddFormState) parsePasteJSON() {
+func (s *serviceAddFormState) ParsePasteJSON() {
 	s.errMsg = ""
 	var raw map[string]any
-	if err := json.Unmarshal([]byte(s.pasteText), &raw); err != nil {
+	if err := json.Unmarshal([]byte(s.PasteText), &raw); err != nil {
 		s.errMsg = i18n.T("services.err.json_parse", err.Error())
 		return
 	}
@@ -195,25 +195,25 @@ func (s *serviceAddFormState) parsePasteJSON() {
 
 func (s *serviceAddFormState) applyGatewayServerPaste(raw map[string]any, kind string) {
 	if id, _ := raw["id"].(string); id != "" {
-		s.id = id
+		s.Id = id
 	}
 	if name, _ := raw["name"].(string); name != "" {
 		s.name = name
 	} else {
-		s.name = s.id
+		s.name = s.Id
 	}
 	s.description, _ = raw["description"].(string)
 	transport, _ := raw["transport"].(string)
 	if kind == "cli" {
-		s.cliCommand, _ = raw["command"].(string)
-		s.cliSHA, _ = raw["command_sha256"].(string)
-		s.tab = serviceAddTabCLI
+		s.CliCommand, _ = raw["command"].(string)
+		s.CliSHA, _ = raw["command_sha256"].(string)
+		s.Tab = ServiceAddTabCLI
 		return
 	}
 	if kind == "http" {
 		s.openAPIBaseURL, _ = raw["endpoint"].(string)
 		s.openAPIHeaders = marshalMapOrDefault(raw["headers"])
-		s.tab = 2
+		s.Tab = 2
 		return
 	}
 	if transport == "stdio" {
@@ -221,13 +221,13 @@ func (s *serviceAddFormState) applyGatewayServerPaste(raw map[string]any, kind s
 		s.workDir, _ = raw["work_dir"].(string)
 		s.argsText = marshalSliceOrDefault(raw["args"])
 		s.envText = marshalMapOrDefault(raw["env"])
-		s.tab = 0
+		s.Tab = 0
 		return
 	}
 	s.endpoint, _ = raw["endpoint"].(string)
 	s.headersText = marshalMapOrDefault(raw["headers"])
 	s.remoteOAuth, _ = raw["oauth"].(bool)
-	s.tab = 1
+	s.Tab = 1
 }
 
 func (s *serviceAddFormState) applyMCPServersPaste(raw map[string]any) {
@@ -250,13 +250,13 @@ func (s *serviceAddFormState) applyMCPServersPaste(raw map[string]any) {
 	}
 
 	s.name = srvName
-	s.id = slugServiceID(srvName, "mcp")
+	s.Id = slugServiceID(srvName, "mcp")
 	if cmd, _ := entry["command"].(string); cmd != "" {
 		s.command = cmd
 		s.workDir, _ = entry["cwd"].(string)
 		s.argsText = marshalSliceOrDefault(entry["args"])
 		s.envText = marshalMapOrDefault(entry["env"])
-		s.tab = 0
+		s.Tab = 0
 		return
 	}
 	s.endpoint, _ = entry["url"].(string)
@@ -267,11 +267,11 @@ func (s *serviceAddFormState) applyMCPServersPaste(raw map[string]any) {
 	} else {
 		s.remoteProto = "MCP Streamable HTTP"
 	}
-	s.tab = 1
+	s.Tab = 1
 }
 
-func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) {
-	ui.DialogBase(c.Key("add-service-dialog"), &st.add.show, func(backdrop, panel ui.Element) {
+func (u *Page) RenderAddServiceModal(c *ui.Context, st *ServicesPageState) {
+	ui.DialogBase(c.Key("add-service-dialog"), &st.Add.Show, func(backdrop, panel ui.Element) {
 		backdrop.Background(theme.SailModalBackdrop)
 		panel.Width(680).
 			MaxWidthPercent(92).
@@ -283,25 +283,25 @@ func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, i18n.T("services.action.add")).FontSize(17).Bold().TextColor(theme.SailInkStrong)
 			if theme.SailSmallButton(c.Key("add-modal-close"), i18n.T("common.close")).Clicked() {
-				st.add.show = false
+				st.Add.Show = false
 			}
 		})
 
-		if st.add.tab == serviceAddTabCLI {
+		if st.Add.Tab == ServiceAddTabCLI {
 			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
 					ui.Text(c, i18n.T("services.cli.preset_title")).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 					ui.Text(c, "CLI").FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
 				})
-				if theme.SailSmallButton(c.Key("add-cli-back"), i18n.T("services.cli.other_methods")).Disabled(st.add.busy).Clicked() {
-					st.add.tab = 0
-					st.add.errMsg = ""
+				if theme.SailSmallButton(c.Key("add-cli-back"), i18n.T("services.cli.other_methods")).Disabled(st.Add.busy).Clicked() {
+					st.Add.Tab = 0
+					st.Add.errMsg = ""
 				}
 			})
 		} else {
 			ui.Segmented(
 				c.Key("add-svc-tabs"),
-				&st.add.tab,
+				&st.Add.Tab,
 				i18n.T("services.add.tab_stdio"),
 				i18n.T("services.add.tab_remote"),
 				i18n.T("services.add.tab_openapi"),
@@ -309,12 +309,12 @@ func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) 
 			).FillEqually()
 		}
 
-		if st.add.errMsg != "" {
-			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.add.error_title"), st.add.errMsg)
+		if st.Add.errMsg != "" {
+			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.add.error_title"), st.Add.errMsg)
 		}
 
 		ui.Scroll(c.Key("add-svc-scroll")).Grow(1).FillWidth().MaxHeight(460).Gap(12).Children(func() {
-			renderAddServiceBody(c, &st.add)
+			renderAddServiceBody(c, &st.Add)
 		})
 
 		u.renderAddServiceFooter(c, st)
@@ -322,19 +322,19 @@ func (u *DesktopUI) renderAddServiceModal(c *ui.Context, st *servicesPageState) 
 }
 
 func renderAddServiceBody(c *ui.Context, add *serviceAddFormState) {
-	switch add.tab {
+	switch add.Tab {
 	case 0:
 		renderAddMCPStdioFields(c, add)
 	case 1:
 		renderAddMCPRemoteFields(c, add)
 	case 2:
 		renderAddOpenAPIFields(c, add)
-	case serviceAddTabCLI:
+	case ServiceAddTabCLI:
 		renderAddCLIFields(c, add)
 	case 3:
 		ui.Column(c).FillWidth().Gap(6).Children(func() {
 			ui.Text(c, i18n.T("services.add.paste_label")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-			ui.TextArea(c.Key("add-paste-json"), &add.pasteText).
+			ui.TextArea(c.Key("add-paste-json"), &add.PasteText).
 				Font("monospace").
 				FontSize(12).
 				Placeholder("{\n  \"mcpServers\": {\n    \"github\": {\n      \"type\": \"http\",\n      \"url\": \"https://api.githubcopilot.com/mcp/\"\n    }\n  }\n}").
@@ -348,7 +348,7 @@ func renderAddMCPStdioFields(c *ui.Context, add *serviceAddFormState) {
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Padding(8, 12).Radius(7).Background(theme.SailBgSubtle).Children(func() {
 		ui.Text(c, i18n.T("services.cli.preset_hint")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine().MinWidth(0)
 		if theme.SailSmallButton(c.Key("add-gh-preset"), i18n.T("services.cli.preset_button")).Shrink(0).Clicked() {
-			add.applyGHPreset()
+			add.ApplyGHPreset()
 		}
 	})
 	renderAddCommonIdentityFields(c, add, "stdio")
@@ -482,7 +482,7 @@ func renderAddCommonIdentityFields(c *ui.Context, add *serviceAddFormState, keyP
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.field.service_id")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-			ui.TextInput(c.Key("add-id-"+keyPrefix), &add.id).
+			ui.TextInput(c.Key("add-id-"+keyPrefix), &add.Id).
 				Font("monospace").
 				Placeholder(i18n.T("services.add.id_placeholder")).
 				FillWidth()
@@ -494,64 +494,64 @@ func renderAddCommonIdentityFields(c *ui.Context, add *serviceAddFormState, keyP
 	})
 }
 
-func (u *DesktopUI) renderAddServiceFooter(c *ui.Context, st *servicesPageState) {
+func (u *Page) renderAddServiceFooter(c *ui.Context, st *ServicesPageState) {
 	ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder).
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		if theme.SailButton(c.Key("add-reset"), i18n.T("services.add.clear_form")).Disabled(st.add.busy).Clicked() {
-			st.add.reset()
+		if theme.SailButton(c.Key("add-reset"), i18n.T("services.add.clear_form")).Disabled(st.Add.busy).Clicked() {
+			st.Add.reset()
 		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if theme.SailButton(c.Key("add-cancel"), i18n.T("common.cancel")).Disabled(st.add.busy).Clicked() {
-				st.add.show = false
+			if theme.SailButton(c.Key("add-cancel"), i18n.T("common.cancel")).Disabled(st.Add.busy).Clicked() {
+				st.Add.Show = false
 			}
-			switch st.add.tab {
+			switch st.Add.Tab {
 			case 0, 1:
 				lbl := i18n.T("services.add.connect_and_read")
-				if st.add.busy {
+				if st.Add.busy {
 					lbl = i18n.T("common.connecting")
 				}
-				if theme.SailPrimaryButton(c.Key("add-submit-mcp"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-mcp"), lbl).Disabled(st.Add.busy).Clicked() {
 					u.submitAddMCPService(st)
 				}
 			case 2:
 				lbl := i18n.T("services.add.import_openapi")
-				if st.add.busy {
+				if st.Add.busy {
 					lbl = i18n.T("common.importing")
 				}
-				if theme.SailPrimaryButton(c.Key("add-submit-oapi"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-oapi"), lbl).Disabled(st.Add.busy).Clicked() {
 					u.submitAddOpenAPIService(st)
 				}
-			case serviceAddTabCLI:
+			case ServiceAddTabCLI:
 				lbl := i18n.T("services.cli.register")
-				if st.add.busy {
+				if st.Add.busy {
 					lbl = i18n.T("services.cli.registering")
 				}
-				if theme.SailPrimaryButton(c.Key("add-submit-cli"), lbl).Disabled(st.add.busy).Clicked() {
+				if theme.SailPrimaryButton(c.Key("add-submit-cli"), lbl).Disabled(st.Add.busy).Clicked() {
 					u.submitAddCLIService(st)
 				}
 			case 3:
 				if theme.SailPrimaryButton(c.Key("add-parse-paste"), i18n.T("services.add.parse_into_form")).
-					Disabled(strings.TrimSpace(st.add.pasteText) == "").
+					Disabled(strings.TrimSpace(st.Add.PasteText) == "").
 					Clicked() {
-					st.add.parsePasteJSON()
+					st.Add.ParsePasteJSON()
 				}
 			}
 		})
 	})
 }
 
-func (u *DesktopUI) submitAddMCPService(st *servicesPageState) {
-	if u.Client == nil || st.add.busy {
+func (u *Page) submitAddMCPService(st *ServicesPageState) {
+	if u.Client == nil || st.Add.busy {
 		return
 	}
-	st.add.errMsg = ""
-	payload, err := st.add.buildMCPServerPayload()
+	st.Add.errMsg = ""
+	payload, err := st.Add.buildMCPServerPayload()
 	if err != nil {
-		st.add.errMsg = err.Error()
+		st.Add.errMsg = err.Error()
 		return
 	}
 
-	st.add.busy = true
+	st.Add.busy = true
 	u.RunAsync(func() error {
 		timeout := 40 * time.Second
 		if payload.OAuth {
@@ -568,7 +568,7 @@ func (u *DesktopUI) submitAddMCPService(st *servicesPageState) {
 			return u.handleAddServiceError(st, err)
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.Add.busy = false })
 			return err
 		}
 		msg := check.Message
@@ -580,18 +580,18 @@ func (u *DesktopUI) submitAddMCPService(st *servicesPageState) {
 	})
 }
 
-func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
-	if u.Client == nil || st.add.busy {
+func (u *Page) submitAddOpenAPIService(st *ServicesPageState) {
+	if u.Client == nil || st.Add.busy {
 		return
 	}
-	st.add.errMsg = ""
-	req, err := st.add.buildOpenAPIServerPayload()
+	st.Add.errMsg = ""
+	req, err := st.Add.buildOpenAPIServerPayload()
 	if err != nil {
-		st.add.errMsg = err.Error()
+		st.Add.errMsg = err.Error()
 		return
 	}
 
-	st.add.busy = true
+	st.Add.busy = true
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
@@ -600,7 +600,7 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 			return u.handleAddServiceError(st, err)
 		}
 		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.add.busy = false })
+			u.UpdateUI(func() { st.Add.busy = false })
 			return err
 		}
 		u.finishAddService(st, req.server.ID, fmt.Sprintf(i18n.T("services.toast.openapi_imported"), result.Imported, req.server.Name))
@@ -608,24 +608,24 @@ func (u *DesktopUI) submitAddOpenAPIService(st *servicesPageState) {
 	})
 }
 
-func (u *DesktopUI) handleAddServiceError(st *servicesPageState, err error) error {
+func (u *Page) handleAddServiceError(st *ServicesPageState, err error) error {
 	if apiclient.IsUnauthorized(err) {
-		u.UpdateUI(func() { st.add.busy = false })
+		u.UpdateUI(func() { st.Add.busy = false })
 		return err
 	}
 	u.UpdateUI(func() {
-		st.add.busy = false
-		st.add.errMsg = telemetry.FormatAPIError(err)
+		st.Add.busy = false
+		st.Add.errMsg = telemetry.FormatAPIError(err)
 	})
 	return nil
 }
 
-func (u *DesktopUI) finishAddService(st *servicesPageState, serverID, msg string) {
+func (u *Page) finishAddService(st *ServicesPageState, serverID, msg string) {
 	u.UpdateUI(func() {
-		st.add.busy = false
-		st.add.show = false
-		st.add.reset()
-		st.enterDetail(serverID)
+		st.Add.busy = false
+		st.Add.Show = false
+		st.Add.reset()
+		st.EnterDetail(serverID)
 		u.OpenServiceDetail(serverID)
 	})
 	u.Notify(msg)

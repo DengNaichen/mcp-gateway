@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/services"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -23,8 +24,8 @@ func TestServiceCredentialStatusAndPasswordRendering(t *testing.T) {
 		{"missing", true, false, false, false, "未配置"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			state := &servicesPageState{credentialValues: map[string]string{"GITHUB_TOKEN": "secret-must-be-masked"}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: server.ID, CredentialState: apitypes.ServerCredentials{Persistent: tc.persistent, Credentials: []apitypes.CredentialStatus{{Name: "GITHUB_TOKEN", Configured: tc.configured, Saved: tc.saved, Environment: tc.environment}}}}}
-			tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, server) }, 1100, 500)
+			state := &services.ServicesPageState{CredentialValues: map[string]string{"GITHUB_TOKEN": "secret-must-be-masked"}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: server.ID, CredentialState: apitypes.ServerCredentials{Persistent: tc.persistent, Credentials: []apitypes.CredentialStatus{{Name: "GITHUB_TOKEN", Configured: tc.configured, Saved: tc.saved, Environment: tc.environment}}}}}
+			tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, server) }, 1100, 500)
 			if !tester.HasText("服务凭据") || !tester.HasText("GITHUB_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatal("missing credential status")
 			}
@@ -40,7 +41,7 @@ func TestServiceCredentialsRendersOAuthStatusAndUpgradeHint(t *testing.T) {
 
 	t.Run("stdio upgrade banner", func(t *testing.T) {
 		srv := apitypes.Server{ID: "notion", Name: "Notion", Kind: "mcp", Transport: "stdio"}
-		state := &servicesPageState{
+		state := &services.ServicesPageState{
 			CredentialSelection: appstate.CredentialSelection{CredentialServerID: "notion",
 				CredentialState: apitypes.ServerCredentials{
 					Persistent: true,
@@ -53,7 +54,7 @@ func TestServiceCredentialsRendersOAuthStatusAndUpgradeHint(t *testing.T) {
 					},
 				}},
 		}
-		tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, srv) }, 1100, 500)
+		tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, srv) }, 1100, 500)
 		if !tester.HasText("Notion 官方支持远程 OAuth 登录") || !tester.HasText("切换为远程 OAuth 并登录") {
 			t.Fatal("expected OAuth upgrade prompt in credential card")
 		}
@@ -61,14 +62,14 @@ func TestServiceCredentialsRendersOAuthStatusAndUpgradeHint(t *testing.T) {
 
 	t.Run("oauth unauthorized", func(t *testing.T) {
 		srv := apitypes.Server{ID: "notion", Name: "Notion", Kind: "mcp", Transport: "http", Endpoint: "https://mcp.notion.com/mcp", OAuth: true}
-		state := &servicesPageState{
+		state := &services.ServicesPageState{
 			CredentialSelection: appstate.CredentialSelection{CredentialServerID: "notion",
 				CredentialState: apitypes.ServerCredentials{
 					Persistent: true,
 					OAuth:      &apitypes.OAuthStatus{Enabled: true, Authorized: false},
 				}},
 		}
-		tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, srv) }, 1100, 500)
+		tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, srv) }, 1100, 500)
 		if !tester.HasText("未授权（需浏览器登录）") || !tester.HasText("浏览器 OAuth 登录") {
 			t.Fatal("expected OAuth login button when unauthorized")
 		}
@@ -76,14 +77,14 @@ func TestServiceCredentialsRendersOAuthStatusAndUpgradeHint(t *testing.T) {
 
 	t.Run("oauth authorized", func(t *testing.T) {
 		srv := apitypes.Server{ID: "notion", Name: "Notion", Kind: "mcp", Transport: "http", Endpoint: "https://mcp.notion.com/mcp", OAuth: true}
-		state := &servicesPageState{
+		state := &services.ServicesPageState{
 			CredentialSelection: appstate.CredentialSelection{CredentialServerID: "notion",
 				CredentialState: apitypes.ServerCredentials{
 					Persistent: true,
 					OAuth:      &apitypes.OAuthStatus{Enabled: true, Authorized: true},
 				}},
 		}
-		tester := ui.NewTester(func(c *ui.Context) { app.renderServerCredentials(c, state, srv) }, 1100, 500)
+		tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, srv) }, 1100, 500)
 		if !tester.HasText("已通过浏览器授权") || !tester.HasText("重新授权") || !tester.HasText("清除授权") {
 			t.Fatal("expected authorized status and reauth/clear actions")
 		}

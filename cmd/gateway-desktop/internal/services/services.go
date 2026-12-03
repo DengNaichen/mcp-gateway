@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"encoding/json"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
@@ -16,40 +17,46 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type Page struct {
+	*appstate.Core
+	local  *ServicesPageState
+	Market *market.Page
+}
+
 const servicesToolPageSize = 30
 
 var nonServiceIDRe = regexp.MustCompile(`[^a-z0-9._-]+`)
 
-type servicesPageState struct {
+type ServicesPageState struct {
 	serviceListState
 	serviceDetailState
-	serviceConnFormState
+	ServiceConnFormState
 	serviceMaintState
 
-	add      serviceAddFormState
+	Add      serviceAddFormState
 	toolEdit serviceToolEditState
 	httpTool serviceHTTPToolState
 	skills   *skillsAdmissionState
 
 	appstate.CredentialSelection
-	credentialValues map[string]string
+	CredentialValues map[string]string
 	credentialBusy   bool
 	credentialError  string
 }
 
-func (u *DesktopUI) servicesState() *servicesPageState {
-	if u.services == nil {
-		u.services = &servicesPageState{
+func (u *Page) ServicesState() *ServicesPageState {
+	if u.local == nil {
+		u.local = &ServicesPageState{
 			serviceMaintState: defaultServiceMaintState(),
-			add:               defaultServiceAddFormState(),
+			Add:               DefaultServiceAddFormState(),
 			httpTool:          defaultServiceHTTPToolState(),
 		}
-		u.SelectedCredentials = &u.services.CredentialSelection
+		u.SelectedCredentials = &u.local.CredentialSelection
 	}
-	return u.services
+	return u.local
 }
 
-func serviceProtocolTag(s apitypes.Server) string {
+func ServiceProtocolTag(s apitypes.Server) string {
 	switch s.Kind {
 	case "http":
 		return "HTTP REST"
@@ -76,12 +83,12 @@ func slugServiceID(name, fallbackPrefix string) string {
 	return s
 }
 
-func (u *DesktopUI) renderServices(c *ui.Context) {
-	st := u.servicesState()
+func (u *Page) RenderServices(c *ui.Context) {
+	st := u.ServicesState()
 
 	// Consume cross-page trigger to open Add Service modal.
 	if u.ConsumePendingAddService() {
-		st.add.open(0)
+		st.Add.Open(0)
 	}
 
 	var selectedServer *apitypes.Server
@@ -98,13 +105,13 @@ func (u *DesktopUI) renderServices(c *ui.Context) {
 	}
 
 	if selectedServer != nil {
-		u.renderServiceDetail(c, st, *selectedServer)
+		u.RenderServiceDetail(c, st, *selectedServer)
 	} else {
-		u.renderServiceList(c, st)
+		u.RenderServiceList(c, st)
 	}
 
-	if st.add.show {
-		u.renderAddServiceModal(c, st)
+	if st.Add.Show {
+		u.RenderAddServiceModal(c, st)
 	}
 	if st.toolEdit.show && st.toolEdit.tool != nil {
 		u.renderToolEditModal(c, st)
@@ -114,10 +121,10 @@ func (u *DesktopUI) renderServices(c *ui.Context) {
 	}
 }
 
-func (st *servicesPageState) enterDetail(serverID string) {
+func (st *ServicesPageState) EnterDetail(serverID string) {
 	if st.detailServerID != serverID {
 		st.detailServerID = serverID
-		st.detailSubtab = 0
+		st.DetailSubtab = 0
 		st.toolQuery = ""
 		st.toolFilter = 0
 		st.toolPage = 1

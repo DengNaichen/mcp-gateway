@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"reflect"
@@ -113,12 +113,12 @@ func TestCollectServerToolsAndConnFormRoundTrip(t *testing.T) {
 		RedactFields: []string{"ssn", "secret"},
 		Enabled:      true,
 	}
-	var form serviceConnFormState
-	form.hydrateConnForm(stdioOrig)
-	form.connName = " Filesystem Renamed "
+	var form ServiceConnFormState
+	form.HydrateConnForm(stdioOrig)
+	form.ConnName = " Filesystem Renamed "
 	form.connRedactFieldsText = "ssn, api_key"
 
-	built, err := form.buildServerFromConnForm(stdioOrig)
+	built, err := form.BuildServerFromConnForm(stdioOrig)
 	if err != nil {
 		t.Fatalf("buildServerFromConnForm stdio error: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestCollectServerToolsAndConnFormRoundTrip(t *testing.T) {
 	}
 
 	form.connArgsText = "not json"
-	if _, err := form.buildServerFromConnForm(stdioOrig); err == nil {
+	if _, err := form.BuildServerFromConnForm(stdioOrig); err == nil {
 		t.Fatal("expected error for invalid args JSON")
 	}
 
@@ -142,8 +142,8 @@ func TestCollectServerToolsAndConnFormRoundTrip(t *testing.T) {
 		Endpoint: "https://api.example.com",
 		Headers:  map[string]string{"Authorization": "Bearer ${KEY}"},
 	}
-	form.hydrateConnForm(httpOrig)
-	builtHTTP, err := form.buildServerFromConnForm(httpOrig)
+	form.HydrateConnForm(httpOrig)
+	builtHTTP, err := form.BuildServerFromConnForm(httpOrig)
 	if err != nil {
 		t.Fatalf("buildServerFromConnForm http error: %v", err)
 	}
@@ -159,8 +159,8 @@ func TestCollectServerToolsAndConnFormRoundTrip(t *testing.T) {
 		OAuth:     true,
 		Endpoint:  "https://mcp.notion.com/mcp",
 	}
-	form.hydrateConnForm(mcpRemote)
-	builtMCP, err := form.buildServerFromConnForm(mcpRemote)
+	form.HydrateConnForm(mcpRemote)
+	builtMCP, err := form.BuildServerFromConnForm(mcpRemote)
 	if err != nil {
 		t.Fatalf("buildServerFromConnForm mcp remote error: %v", err)
 	}
@@ -243,12 +243,12 @@ func TestFilterPaginateAndBuildToolPayloads(t *testing.T) {
 
 func TestAddServiceFormParseAndPayloads(t *testing.T) {
 	// 1. Standard mcpServers stdio JSON
-	add := defaultServiceAddFormState()
-	add.show = true
-	add.tab = 3
-	add.pasteText = `{"mcpServers":{"GitHub Tools":{"command":"npx","cwd":"/tmp","args":["-y","@modelcontextprotocol/server-github"],"env":{"GITHUB_TOKEN":"${GITHUB_TOKEN}"}}}}`
-	add.parsePasteJSON()
-	if add.errMsg != "" || add.tab != 0 || add.id != "github-tools" || add.command != "npx" || add.workDir != "/tmp" {
+	add := DefaultServiceAddFormState()
+	add.Show = true
+	add.Tab = 3
+	add.PasteText = `{"mcpServers":{"GitHub Tools":{"command":"npx","cwd":"/tmp","args":["-y","@modelcontextprotocol/server-github"],"env":{"GITHUB_TOKEN":"${GITHUB_TOKEN}"}}}}`
+	add.ParsePasteJSON()
+	if add.errMsg != "" || add.Tab != 0 || add.Id != "github-tools" || add.command != "npx" || add.workDir != "/tmp" {
 		t.Fatalf("unexpected stdio paste result: %+v", add)
 	}
 	mcpSrv, err := add.buildMCPServerPayload()
@@ -260,9 +260,9 @@ func TestAddServiceFormParseAndPayloads(t *testing.T) {
 	}
 
 	// 2. Standard mcpServers SSE + OAuth JSON
-	add.pasteText = `{"mcpServers":{"Linear":{"type":"sse","url":"https://mcp.linear.app/sse","oauth":true,"headers":{"Authorization":"Bearer ${LIN_TOKEN}"}}}}`
-	add.parsePasteJSON()
-	if add.errMsg != "" || add.tab != 1 || !add.remoteOAuth || add.remoteProto != i18n.T("services.add.proto_sse") || add.endpoint != "https://mcp.linear.app/sse" {
+	add.PasteText = `{"mcpServers":{"Linear":{"type":"sse","url":"https://mcp.linear.app/sse","oauth":true,"headers":{"Authorization":"Bearer ${LIN_TOKEN}"}}}}`
+	add.ParsePasteJSON()
+	if add.errMsg != "" || add.Tab != 1 || !add.remoteOAuth || add.remoteProto != i18n.T("services.add.proto_sse") || add.endpoint != "https://mcp.linear.app/sse" {
 		t.Fatalf("unexpected SSE paste result: %+v", add)
 	}
 	remoteSrv, err := add.buildMCPServerPayload()
@@ -274,16 +274,16 @@ func TestAddServiceFormParseAndPayloads(t *testing.T) {
 	}
 
 	// 3. Multi-entry mcpServers error
-	add.pasteText = `{"mcpServers":{"a":{},"b":{}}}`
-	add.parsePasteJSON()
+	add.PasteText = `{"mcpServers":{"a":{},"b":{}}}`
+	add.ParsePasteJSON()
 	if add.errMsg == "" {
 		t.Fatal("expected error when pasting multiple mcpServers entries")
 	}
 
 	// 4. Gateway Server HTTP format -> OpenAPI tab
-	add.pasteText = `{"id":"billing","name":"Billing","kind":"http","endpoint":"https://api.acme.dev","headers":{"X-Key":"${K}"}}`
-	add.parsePasteJSON()
-	if add.errMsg != "" || add.tab != 2 || add.openAPIBaseURL != "https://api.acme.dev" {
+	add.PasteText = `{"id":"billing","name":"Billing","kind":"http","endpoint":"https://api.acme.dev","headers":{"X-Key":"${K}"}}`
+	add.ParsePasteJSON()
+	if add.errMsg != "" || add.Tab != 2 || add.openAPIBaseURL != "https://api.acme.dev" {
 		t.Fatalf("unexpected gateway http paste result: %+v", add)
 	}
 	add.openAPISpecURL = "https://api.acme.dev/openapi.json"
@@ -297,10 +297,10 @@ func TestAddServiceFormParseAndPayloads(t *testing.T) {
 	}
 
 	// 5. Reset preserves show/tab while restoring defaults
-	add.show = true
-	add.tab = 2
+	add.Show = true
+	add.Tab = 2
 	add.reset()
-	if !add.show || add.tab != 2 || add.argsText != "[]" || add.envText != "{}" || add.openAPIBaseURL != "" {
+	if !add.Show || add.Tab != 2 || add.argsText != "[]" || add.envText != "{}" || add.openAPIBaseURL != "" {
 		t.Fatalf("unexpected reset state: %+v", add)
 	}
 }
@@ -355,14 +355,14 @@ func TestMaintenanceHelpersAndStateMapping(t *testing.T) {
 
 	srv := apitypes.Server{ID: "svc-1", Kind: "http"}
 	st := defaultServiceMaintState()
-	st.maintOverview = ov
+	st.MaintOverview = ov
 	st.hydrateMaintSource(*ov, srv)
-	if st.maintFormatIdx != 1 || st.maintIntervalStr != "15" || st.maintTimeoutStr != "120" || !st.maintEnabled || st.maintAutoPublish {
+	if st.maintFormatIdx != 1 || st.MaintIntervalStr != "15" || st.maintTimeoutStr != "120" || !st.MaintEnabled || st.maintAutoPublish {
 		t.Fatalf("unexpected hydrated maint state: %+v", st)
 	}
 
 	// Verify invalid numeric inputs fall back to defaults and repository slice is cloned.
-	st.maintIntervalStr = "0"
+	st.MaintIntervalStr = "0"
 	st.maintTimeoutStr = "10"
 	st.maintFormatIdx = 0
 	built := st.buildMaintenanceSource(srv)

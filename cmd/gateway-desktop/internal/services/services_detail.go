@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 
 type serviceDetailState struct {
 	detailServerID    string
-	detailSubtab      int // 0=工具白名单, 1=连接与认证配置, 2=健康与维护概览
+	DetailSubtab      int // 0=工具白名单, 1=连接与认证配置, 2=健康与维护概览
 	toolQuery         string
 	toolFilter        int // 0=全部, 1=已启用, 2=未启用, 3=仅只读
 	toolPage          int
@@ -28,17 +28,17 @@ type serviceDetailState struct {
 	deactivateBusy    bool
 }
 
-type serviceConnFormState struct {
+type ServiceConnFormState struct {
 	connHydratedID       string
 	connMode             int // 0=表单视图, 1=JSON 定义
-	connName             string
+	ConnName             string
 	connDesc             string
-	connEndpoint         string
+	ConnEndpoint         string
 	connCommand          string
 	connWorkDir          string
 	connArgsText         string
 	connEnvText          string
-	connHeadersText      string
+	ConnHeadersText      string
 	connOAuth            bool
 	connRedactEmails     bool
 	connRedactFieldsText string
@@ -64,8 +64,8 @@ func collectServerTools(tools []apitypes.Tool, serverID string) ([]apitypes.Tool
 	return srvTools, summarizeServiceTools(srvTools)
 }
 
-func (u *DesktopUI) renderServiceDetail(c *ui.Context, st *servicesPageState, server apitypes.Server) {
-	st.enterDetail(server.ID)
+func (u *Page) RenderServiceDetail(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
+	st.EnterDetail(server.ID)
 
 	srvTools, counts := collectServerTools(u.State.Registry.Tools, server.ID)
 	readiness := u.ReadinessForServer(server, srvTools)
@@ -93,7 +93,7 @@ func (u *DesktopUI) renderServiceDetail(c *ui.Context, st *servicesPageState, se
 	u.renderServiceDetailSubtab(c, st, server, srvTools, counts.enabled)
 }
 
-func (u *DesktopUI) renderServiceDetailTopBar(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderServiceDetailTopBar(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 		backBtn := ui.ButtonBase(c.Key("svc-back-btn")).
 			Padding(5, 10).
@@ -117,13 +117,13 @@ func (u *DesktopUI) renderServiceDetailTopBar(c *ui.Context, st *servicesPageSta
 	})
 }
 
-func (u *DesktopUI) renderServiceDetailHeaderActions(
+func (u *Page) renderServiceDetailHeaderActions(
 	c *ui.Context,
-	st *servicesPageState,
+	st *ServicesPageState,
 	server apitypes.Server,
 	readiness appstate.ServiceReadiness,
 ) {
-	ui.Text(c, serviceProtocolTag(server)).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+	ui.Text(c, ServiceProtocolTag(server)).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 	if server.Demo {
 		ui.Text(c, i18n.T("common.demo")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
 		return
@@ -188,7 +188,7 @@ func (u *DesktopUI) renderServiceDetailHeaderActions(
 	}
 }
 
-func (u *DesktopUI) renderServiceDetailSummaryCard(
+func (u *Page) renderServiceDetailSummaryCard(
 	c *ui.Context,
 	server apitypes.Server,
 	readiness appstate.ServiceReadiness,
@@ -288,9 +288,9 @@ func renderServiceCheckBadge(c *ui.Context, readiness appstate.ServiceReadiness)
 	}
 }
 
-func (u *DesktopUI) renderServiceDetailReadinessBanner(
+func (u *Page) renderServiceDetailReadinessBanner(
 	c *ui.Context,
-	st *servicesPageState,
+	st *ServicesPageState,
 	server apitypes.Server,
 	readiness appstate.ServiceReadiness,
 	srvTools []apitypes.Tool,
@@ -303,7 +303,7 @@ func (u *DesktopUI) renderServiceDetailReadinessBanner(
 		func() {
 			switch readiness.AlertAction {
 			case appstate.ReadinessActionFillCreds:
-				st.detailSubtab = 1
+				st.DetailSubtab = 1
 				st.connMode = 0
 			case appstate.ReadinessActionOAuthSignIn, appstate.ReadinessActionProbe:
 				u.probeServerConnection(st, server)
@@ -317,9 +317,9 @@ func (u *DesktopUI) renderServiceDetailReadinessBanner(
 	)
 }
 
-func (u *DesktopUI) renderServiceDetailSubtab(
+func (u *Page) renderServiceDetailSubtab(
 	c *ui.Context,
-	st *servicesPageState,
+	st *ServicesPageState,
 	server apitypes.Server,
 	srvTools []apitypes.Tool,
 	enabledCount int,
@@ -328,13 +328,13 @@ func (u *DesktopUI) renderServiceDetailSubtab(
 	case appstate.ServerIsCLI(server):
 		// Controlled CLI tools are generated and maintained by the gateway, so
 		// the health & maintenance tab does not apply.
-		if st.detailSubtab > 1 {
-			st.detailSubtab = 0
+		if st.DetailSubtab > 1 {
+			st.DetailSubtab = 0
 		}
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Segmented(
 				c.Key("detail-subtab-"+server.ID),
-				&st.detailSubtab,
+				&st.DetailSubtab,
 				fmt.Sprintf(i18n.T("services.tools.whitelist_tab"), len(srvTools)),
 				i18n.T("services.tabs.connection"),
 			)
@@ -343,17 +343,17 @@ func (u *DesktopUI) renderServiceDetailSubtab(
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Segmented(
 				c.Key("detail-subtab-"+server.ID),
-				&st.detailSubtab,
+				&st.DetailSubtab,
 				fmt.Sprintf(i18n.T("services.tools.whitelist_tab"), len(srvTools)),
 				i18n.T("services.tabs.connection"),
 				i18n.T("services.tabs.health"),
 			)
 		})
 	default:
-		st.detailSubtab = 0
+		st.DetailSubtab = 0
 	}
 
-	switch st.detailSubtab {
+	switch st.DetailSubtab {
 	case 0:
 		u.renderServiceToolsTab(c, st, server, srvTools, enabledCount)
 	case 1:
@@ -363,11 +363,11 @@ func (u *DesktopUI) renderServiceDetailSubtab(
 	}
 }
 
-func (st *serviceConnFormState) hydrateConnForm(server apitypes.Server) {
+func (st *ServiceConnFormState) HydrateConnForm(server apitypes.Server) {
 	st.connHydratedID = server.ID
-	st.connName = server.Name
+	st.ConnName = server.Name
 	st.connDesc = server.Description
-	st.connEndpoint = server.Endpoint
+	st.ConnEndpoint = server.Endpoint
 	st.connCommand = server.Command
 	st.connWorkDir = server.WorkDir
 	if len(server.Args) > 0 {
@@ -381,9 +381,9 @@ func (st *serviceConnFormState) hydrateConnForm(server apitypes.Server) {
 		st.connEnvText = "{}"
 	}
 	if len(server.Headers) > 0 {
-		st.connHeadersText = telemetry.PrettyJSON(server.Headers)
+		st.ConnHeadersText = telemetry.PrettyJSON(server.Headers)
 	} else {
-		st.connHeadersText = "{}"
+		st.ConnHeadersText = "{}"
 	}
 	st.connOAuth = server.OAuth
 	st.connRedactEmails = server.RedactEmails
@@ -392,9 +392,9 @@ func (st *serviceConnFormState) hydrateConnForm(server apitypes.Server) {
 	st.connError = ""
 }
 
-func (st *serviceConnFormState) buildServerFromConnForm(orig apitypes.Server) (apitypes.Server, error) {
+func (st *ServiceConnFormState) BuildServerFromConnForm(orig apitypes.Server) (apitypes.Server, error) {
 	out := orig
-	out.Name = strings.TrimSpace(st.connName)
+	out.Name = strings.TrimSpace(st.ConnName)
 	out.Description = strings.TrimSpace(st.connDesc)
 	out.RedactEmails = st.connRedactEmails
 	out.RedactFields = splitCommaList(st.connRedactFieldsText)
@@ -431,8 +431,8 @@ func (st *serviceConnFormState) buildServerFromConnForm(orig apitypes.Server) (a
 		}
 		out.OAuth = st.connOAuth
 	}
-	out.Endpoint = strings.TrimSpace(st.connEndpoint)
-	headers, err := parseStringMapJSON(st.connHeadersText)
+	out.Endpoint = strings.TrimSpace(st.ConnEndpoint)
+	headers, err := parseStringMapJSON(st.ConnHeadersText)
 	if err != nil {
 		return out, fmt.Errorf("%s: %w", i18n.T("services.err.headers_format"), err)
 	}
@@ -442,14 +442,14 @@ func (st *serviceConnFormState) buildServerFromConnForm(orig apitypes.Server) (a
 	return out, nil
 }
 
-func (u *DesktopUI) renderServiceConnectionTab(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderServiceConnectionTab(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	if st.connHydratedID != server.ID {
-		st.hydrateConnForm(server)
+		st.HydrateConnForm(server)
 	}
 	cachedCreds := u.CachedServerCredentials(server)
 	credsFirst := len(appstate.ServerReferencedEnvVars(server)) > 0 || appstate.ServerUsesOAuth(server) || (cachedCreds != nil && cachedCreds.OAuthUpgrade != nil)
 	if credsFirst {
-		u.renderServerCredentials(c, st, server)
+		u.RenderServerCredentials(c, st, server)
 	}
 
 	theme.SailCard(c, func() {
@@ -459,7 +459,7 @@ func (u *DesktopUI) renderServiceConnectionTab(c *ui.Context, st *servicesPageSt
 			i18n.T("services.conn.subtitle"),
 			func() {
 				if ui.Segmented(c.Key("conn-mode-seg"), &st.connMode, i18n.T("services.conn.mode_form"), i18n.T("services.conn.mode_json")).Changed() && st.connMode == 1 {
-					if built, err := st.buildServerFromConnForm(server); err == nil {
+					if built, err := st.BuildServerFromConnForm(server); err == nil {
 						st.connRawJSON = telemetry.PrettyJSON(built)
 					} else {
 						st.connRawJSON = telemetry.PrettyJSON(server)
@@ -489,15 +489,15 @@ func (u *DesktopUI) renderServiceConnectionTab(c *ui.Context, st *servicesPageSt
 	})
 
 	if !credsFirst {
-		u.renderServerCredentials(c, st, server)
+		u.RenderServerCredentials(c, st, server)
 	}
 }
 
-func (u *DesktopUI) renderServiceConnectionForm(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderServiceConnectionForm(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.Row(c).FillWidth().Gap(14).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.field.display_name")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-			ui.TextInput(c.Key("conn-name-"+server.ID), &st.connName).FillWidth()
+			ui.TextInput(c.Key("conn-name-"+server.ID), &st.ConnName).FillWidth()
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.field.description")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
@@ -528,7 +528,7 @@ func (u *DesktopUI) renderServiceConnectionForm(c *ui.Context, st *servicesPageS
 	})
 }
 
-func renderServiceConnectionStdioFields(c *ui.Context, st *servicesPageState, serverID string) {
+func renderServiceConnectionStdioFields(c *ui.Context, st *ServicesPageState, serverID string) {
 	ui.Row(c).FillWidth().Gap(14).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			ui.Text(c, i18n.T("services.field.command")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
@@ -564,14 +564,14 @@ func renderServiceConnectionStdioFields(c *ui.Context, st *servicesPageState, se
 	})
 }
 
-func renderServiceConnectionHTTPFields(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func renderServiceConnectionHTTPFields(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.Column(c).FillWidth().Gap(5).Children(func() {
 		lbl := "Base URL"
 		if server.Kind == "mcp" {
 			lbl = "Endpoint URL"
 		}
 		ui.Text(c, lbl).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-		ui.TextInput(c.Key("conn-ep-"+server.ID), &st.connEndpoint).
+		ui.TextInput(c.Key("conn-ep-"+server.ID), &st.ConnEndpoint).
 			Font("monospace").
 			FillWidth()
 	})
@@ -581,7 +581,7 @@ func renderServiceConnectionHTTPFields(c *ui.Context, st *servicesPageState, ser
 			FontSize(12.5).
 			FontWeight(600).
 			TextColor(theme.SailInkBody)
-		ui.TextArea(c.Key("conn-hdrs-"+server.ID), &st.connHeadersText).
+		ui.TextArea(c.Key("conn-hdrs-"+server.ID), &st.ConnHeadersText).
 			Font("monospace").
 			FontSize(12).
 			Height(104).
@@ -598,12 +598,12 @@ func renderServiceConnectionHTTPFields(c *ui.Context, st *servicesPageState, ser
 	}
 }
 
-func (u *DesktopUI) renderServiceConnectionFooter(c *ui.Context, st *servicesPageState, server apitypes.Server) {
+func (u *Page) renderServiceConnectionFooter(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	ui.Row(c).FillWidth().Padding(6, 0, 0, 0).AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
 		if theme.SailButton(c.Key("conn-reset-"+server.ID), i18n.T("common.reset")).
 			Disabled(st.connBusy).
 			Clicked() {
-			st.hydrateConnForm(server)
+			st.HydrateConnForm(server)
 		}
 		if st.connMode == 1 {
 			if theme.SailPrimaryButton(c.Key("conn-save-json-"+server.ID), i18n.T("services.conn.save_json")).
@@ -630,7 +630,7 @@ func (u *DesktopUI) renderServiceConnectionFooter(c *ui.Context, st *servicesPag
 	})
 }
 
-func (u *DesktopUI) deactivateService(st *servicesPageState, server apitypes.Server) {
+func (u *Page) deactivateService(st *ServicesPageState, server apitypes.Server) {
 	if u.Client == nil || st.deactivateBusy {
 		return
 	}
@@ -659,12 +659,12 @@ func (u *DesktopUI) deactivateService(st *servicesPageState, server apitypes.Ser
 	})
 }
 
-func (u *DesktopUI) saveConnForm(st *servicesPageState, orig apitypes.Server, mode connSaveMode) {
+func (u *Page) saveConnForm(st *ServicesPageState, orig apitypes.Server, mode connSaveMode) {
 	if u.Client == nil || st.connBusy {
 		return
 	}
 	st.connError = ""
-	payload, err := st.buildServerFromConnForm(orig)
+	payload, err := st.BuildServerFromConnForm(orig)
 	if err != nil {
 		st.connError = err.Error()
 		return
@@ -698,7 +698,7 @@ func (u *DesktopUI) saveConnForm(st *servicesPageState, orig apitypes.Server, mo
 	})
 }
 
-func (u *DesktopUI) persistConnPayload(ctx context.Context, payload apitypes.Server, mode connSaveMode) (string, error) {
+func (u *Page) persistConnPayload(ctx context.Context, payload apitypes.Server, mode connSaveMode) (string, error) {
 	if mode == connSaveAndTest {
 		check, err := u.Client.TestSource(ctx, payload)
 		if err != nil {
@@ -715,7 +715,7 @@ func (u *DesktopUI) persistConnPayload(ctx context.Context, payload apitypes.Ser
 	return i18n.T("services.toast.conn_saved"), nil
 }
 
-func (u *DesktopUI) handleConnSaveError(st *servicesPageState, callErr error) error {
+func (u *Page) handleConnSaveError(st *ServicesPageState, callErr error) error {
 	if apiclient.IsUnauthorized(callErr) {
 		u.UpdateUI(func() { st.connBusy = false })
 		return callErr
@@ -727,7 +727,7 @@ func (u *DesktopUI) handleConnSaveError(st *servicesPageState, callErr error) er
 	return nil
 }
 
-func (u *DesktopUI) saveConnJSON(st *servicesPageState, orig apitypes.Server) {
+func (u *Page) saveConnJSON(st *ServicesPageState, orig apitypes.Server) {
 	if u.Client == nil || st.connBusy {
 		return
 	}
@@ -763,7 +763,7 @@ func (u *DesktopUI) saveConnJSON(st *servicesPageState, orig apitypes.Server) {
 	})
 }
 
-func (u *DesktopUI) probeServerConnection(st *servicesPageState, server apitypes.Server) {
+func (u *Page) probeServerConnection(st *ServicesPageState, server apitypes.Server) {
 	if u.Client == nil || st.connBusy || (u.Market.Local != nil && u.Market.Local.InstallingID == server.ID) {
 		return
 	}
