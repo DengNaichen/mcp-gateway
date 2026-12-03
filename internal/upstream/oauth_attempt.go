@@ -101,6 +101,12 @@ func (u *Service) waitOAuth(ctx context.Context, id string, a *oauthAttempt) (OA
 		if u.attempts[id] != a || a.ctx.Err() != nil || u.attemptsClosed {
 			return out, fault.New(fault.NotFound, "未找到有效的 OAuth 会话", nil)
 		}
+		if u.beforeOAuthStart != nil {
+			if err := u.beforeOAuthStart(id); err != nil {
+				a.cancel()
+				return out, err
+			}
+		}
 		a.id = rand.Text()
 		return OAuthStartResult{
 			SessionID: a.id, ServerID: id,
@@ -269,20 +275,40 @@ func (u *Service) removeAttempt(serverID string, a *oauthAttempt) {
 // CancelOAuth revokes the attempt's credential writer synchronously. Call the
 // returned function after releasing configuration locks to join network cleanup.
 func (u *Service) CancelOAuth(serverID string) func() {
+	join, _ := u.CancelOAuthAfter(serverID, nil)
+	return join
+}
+
+// CancelOAuthAfter excludes token writers while committing logout or deletion.
+// A failed commit leaves the login usable. Join after releasing config locks.
+func (u *Service) CancelOAuthAfter(serverID string, commit func(pending bool) error) (func(), error) {
 	if u == nil {
-		return func() {}
+		if commit != nil {
+			return func() {}, commit(false)
+		}
+		return func() {}, nil
 	}
 	u.attemptsMu.Lock()
+	defer u.attemptsMu.Unlock()
 	a := u.attempts[serverID]
-	if a != nil {
-		a.cancel()
-	}
-	u.attemptsMu.Unlock()
-	return func() {
-		if a != nil {
-			u.removeAttempt(serverID, a)
+	pending := a != nil && a.ctx.Err() == nil
+	if pending {
+		select {
+		case <-a.done:
+			pending = false
+		default:
 		}
 	}
+	if commit != nil {
+		if err := commit(pending); err != nil {
+			return nil, err
+		}
+	}
+	if a == nil {
+		return func() {}, nil
+	}
+	a.cancel()
+	return func() { u.removeAttempt(serverID, a) }, nil
 }
 
 func (u *Service) closeOAuthAttempts() {

@@ -218,7 +218,7 @@ func (m *Maintainer) commitPublishedRunLocked(r MaintenanceRun, updated Registry
 	if err != nil {
 		return fmt.Errorf("encode published run: %w", err)
 	}
-	if err := store.RunTx(m.db, func(tx store.DBTX) error {
+	if err := m.configAudit.Run(m.db, []store.ConfigTable{store.ToolsTable, store.ServersTable}, nil, func(tx store.DBTX) error {
 		if err := store.WriteRegistry(tx, updated); err != nil {
 			return err
 		}

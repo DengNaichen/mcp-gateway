@@ -4386,7 +4386,7 @@
             }
           },
           {
-            "description": "Event kind, such as discover, invoke or approval",
+            "description": "Event kind, such as config, discover, invoke or approval",
             "in": "query",
             "name": "kind",
             "schema": {

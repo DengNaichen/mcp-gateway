@@ -114,15 +114,18 @@ func logsServerFilter(st *LogsPageState) (apitypes.EventFilter, bool) {
 		Query:     strings.TrimSpace(st.Query),
 		Limit:     logsQueryPageSize,
 	}
+	if st.configOnly {
+		f.Kind = "config"
+	}
 	if st.RepoKey != LogsRepoUnbound {
 		f.RepoID = st.RepoKey
 	}
-	active := f.Protocol != "" || f.Decision != "" || f.ServiceID != "" || f.Query != "" || st.RepoKey != ""
+	active := f.Kind != "" || f.Protocol != "" || f.Decision != "" || f.ServiceID != "" || f.Query != "" || st.RepoKey != ""
 	return f, active
 }
 
 func logsQueryKey(f apitypes.EventFilter, headID string) string {
-	return strings.Join([]string{f.Protocol, f.Decision, f.RepoID, f.ServiceID, f.Query, headID}, "\x1f")
+	return strings.Join([]string{f.Kind, f.Protocol, f.Decision, f.RepoID, f.ServiceID, f.Query, headID}, "\x1f")
 }
 
 // logsSourceEvents returns the ledger rows to filter and render. Filtered views
@@ -185,6 +188,9 @@ func (u *Page) fetchLogsPage(st *LogsPageState, filter apitypes.EventFilter, key
 }
 
 func LogsMatchesFilters(ev apitypes.Event, st *LogsPageState) bool {
+	if st.configOnly && ev.Kind != "config" {
+		return false
+	}
 	if ev.Kind == "agent" && !st.showHandshakes {
 		return false
 	}
@@ -357,6 +363,7 @@ func renderLogsFilterBar(c *ui.Context, st *LogsPageState, o logsFilterOptions, 
 			})
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Checkbox(c.Key("logs-config"), &st.configOnly, i18n.T("ops.config-only"))
 				ui.Checkbox(c.Key("logs-handshakes"), &st.showHandshakes, i18n.T("ops.show-handshakes"))
 				if loading {
 					ui.Spinner(c).Label(i18n.T("ops.loading"))

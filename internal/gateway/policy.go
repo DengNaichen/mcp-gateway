@@ -110,14 +110,18 @@ func (g *Gateway) SavePolicyRule(rule policy.Rule) (policy.Rule, error) {
 
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
-	repo := store.PolicyRules[policy.Rule](g.db)
+	create := rule.ID == ""
 	rule.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	if rule.ID == "" {
+	if create {
 		rule.ID = "pol-" + uuid.NewString()[:12]
-		if err := repo.Insert(rule.ID, rule); err != nil {
-			return policy.Rule{}, fmt.Errorf("create policy rule: %w", err)
+	}
+	if err := g.configAudit.Mutation(g.db, store.PoliciesTable, rule.ID, "update", func(tx store.DBTX) error {
+		repo := store.PolicyRules[policy.Rule](tx)
+		if create {
+			return repo.Insert(rule.ID, rule)
 		}
-	} else if err := repo.Put(rule.ID, rule); err != nil {
+		return repo.Put(rule.ID, rule)
+	}); err != nil {
 		return policy.Rule{}, fmt.Errorf("save policy rule: %w", err)
 	}
 	g.policies.mu.Lock()
@@ -139,7 +143,7 @@ func (g *Gateway) DeletePolicyRule(id string) error {
 	}
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
-	if err := store.PolicyRules[policy.Rule](g.db).Delete(id); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.PoliciesTable, id, "delete", func(tx store.DBTX) error { return store.PolicyRules[policy.Rule](tx).Delete(id) }); err != nil {
 		return fmt.Errorf("delete policy rule: %w", err)
 	}
 	g.policies.mu.Lock()

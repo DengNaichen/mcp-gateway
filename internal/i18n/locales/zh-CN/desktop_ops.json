@@ -451,6 +451,7 @@
   "ops.verb-schema": "查看参数",
   "ops.verb-invoke": "执行",
   "ops.verb-connect": "连接",
+  "ops.config-only": "仅配置变更",
   "ops.show-handshakes": "显示连接握手",
   "ops.raw-show": "显示原始事件",
   "ops.raw-hide": "收起原始事件",

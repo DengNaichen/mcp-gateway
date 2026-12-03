@@ -105,9 +105,11 @@ func TestMaintenanceLifecycleAndRollback(t *testing.T) {
 	m := svcs.Maintenance
 	m.Start(context.Background())
 	first := approveRun(t, m, enqueueTest(t, m, false).ID)
+	handler := Handler(g, svcs)
 	if len(first.Tools) != 1 || !first.Tools[0].Enabled {
 		t.Fatalf("bad published tools: %+v", first.Tools)
 	}
+	requireConfigEvent(t, configEvents(t, handler), "tool", first.Tools[0].ID, "create")
 	discovery, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
 	if err != nil || len(discovery.Tools) != 1 {
 		t.Fatalf("discovery %v: %+v", err, discovery)
@@ -125,9 +127,12 @@ func TestMaintenanceLifecycleAndRollback(t *testing.T) {
 	if err := m.Rollback(first.ID); err == nil {
 		t.Fatal("stale rollback accepted")
 	}
+	beforeRollback := len(configEvents(t, handler))
 	if err := m.Rollback(third.ID); err != nil {
 		t.Fatal(err)
 	}
+	afterRollback := configEvents(t, handler)
+	requireConfigEvent(t, afterRollback[:len(afterRollback)-beforeRollback], "tool", first.Tools[0].ID, "update")
 	if got := serverTools(svcs.Registry.Snapshot(), "service"); len(got) != 1 || got[0].Path != "/logs/v1" {
 		t.Fatalf("rollback failed: %+v", got)
 	}

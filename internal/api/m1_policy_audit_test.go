@@ -31,11 +31,12 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 	if len(boot.Policies.Rules) != 1 || boot.Policies.Rules[0].ID != rule.ID {
 		t.Fatalf("bootstrap policies: %+v", boot.Policies)
 	}
+	beforeEvaluation := len(f.svcs.Activity.Recent())
 	evaluation := decodeM1Response[apitypes.PolicyEvaluateResult](t, f.call(t, "POST", "/api/policies/evaluate", "", `{"tool_id":"svc.develop"}`), 200)
 	if evaluation.Effect != "approve" || evaluation.RuleID != "policy:"+rule.ID || len(evaluation.Trace) == 0 {
 		t.Fatalf("dry run: %+v", evaluation)
 	}
-	if len(f.svcs.Activity.Recent()) != 0 {
+	if len(f.svcs.Activity.Recent()) != beforeEvaluation {
 		t.Fatal("dry run created activity")
 	}
 
@@ -123,6 +124,7 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 			f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), meta, map[string]string{"note": "detail-only"})
 		}
 		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{RepoID: "elsewhere"}, nil)
+		beforeQueries := len(f.svcs.Activity.Recent())
 		base := "/api/events/query?repo_id=repo&service_id=svc&protocol=http&decision=deny&status=error&q=inspect"
 		all := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", base, "", ""), 200)
 		if len(all.Items) != 3 {
@@ -160,7 +162,7 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 				t.Fatalf("dry run: %+v", result)
 			}
 		}
-		if len(f.svcs.Activity.Recent()) != 4 {
+		if len(f.svcs.Activity.Recent()) != beforeQueries {
 			t.Fatal("one of the dry runs or queries created activity")
 		}
 	})

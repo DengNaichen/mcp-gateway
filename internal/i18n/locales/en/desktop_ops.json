@@ -451,6 +451,7 @@
   "ops.verb-schema": "Read schema",
   "ops.verb-invoke": "Run",
   "ops.verb-connect": "Connect",
+  "ops.config-only": "Configuration changes only",
   "ops.show-handshakes": "Show connection handshakes",
   "ops.raw-show": "Show raw event",
   "ops.raw-hide": "Hide raw event",

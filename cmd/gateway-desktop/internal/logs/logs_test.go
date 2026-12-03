@@ -312,3 +312,16 @@ func TestLogsPrepareEventsViewAndPendingEvent(t *testing.T) {
 		t.Fatalf("expected fallback to first event e1, got %+v (selected=%q)", fallback, st.SelectedID)
 	}
 }
+
+func TestConfigOnlyFilter(t *testing.T) {
+	st := &LogsPageState{configOnly: true}
+	filter, active := logsServerFilter(st)
+	if !active || !st.hasActiveFilters() || filter.Kind != "config" || !LogsMatchesFilters(apitypes.Event{Kind: "config"}, st) || LogsMatchesFilters(apitypes.Event{Kind: "invoke"}, st) {
+		t.Fatal(filter)
+	}
+	st.resetFilters()
+	all, active := logsServerFilter(st)
+	if active || st.hasActiveFilters() || logsQueryKey(filter, "head") == logsQueryKey(all, "head") {
+		t.Fatal("reset reused filtered event page")
+	}
+}

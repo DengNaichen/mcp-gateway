@@ -14,7 +14,6 @@ import (
 )
 
 func TestHeadlessOAuthHTTP(t *testing.T) {
-	const admin = "headless-oauth-test-admin-token-0123456789"
 	t.Setenv("GATEWAY_AUTH_FILE", "")
 	peer, _ := contracttest.OAuthMCP()
 	defer peer.Close()
@@ -35,7 +34,6 @@ func TestHeadlessOAuthHTTP(t *testing.T) {
 	handler := Handler(g, services)
 	post := func(ctx context.Context, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(ctx, http.MethodPost, "http://localhost/api/servers/remote/oauth/"+path, strings.NewReader(body))
-		r.Header.Set("X-Gateway-Admin-Token", admin)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		return w

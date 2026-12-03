@@ -6,14 +6,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
-	"gatewaylab/internal/activity"
 	"gatewaylab/internal/cliexec"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/secrets"
+	"gatewaylab/internal/store"
 	"gatewaylab/internal/upstream"
 )
 
@@ -117,7 +116,9 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 			return SavedServer{}, invalid("凭据名称必须对应此服务引用的环境变量")
 		}
 	}
-	saved, cancel, err := g.commitServer(previous, s, values, prune, func() error { return g.registry.SaveServer(s, tools...) })
+	saved, cancel, err := g.commitServer(previous, s, values, prune, func(persist func(registry.Registry) error) error {
+		return g.registry.SaveServerWithCommit(s, persist, tools...)
+	})
 	join = cancel
 	return saved, err
 }
@@ -134,14 +135,8 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 // credential of the server that this save does not supply again is cleared,
 // together with its OAuth session: a secret entered for one target is never
 // sent to another. The server then reports those credentials as missing.
-func (g *Gateway) commitServer(previous, next registry.Server, values map[string]string, prune bool, commit func() error) (SavedServer, func(), error) {
+func (g *Gateway) commitServer(previous, next registry.Server, values map[string]string, prune bool, commit func(persist func(registry.Registry) error) error) (SavedServer, func(), error) {
 	retarget := previous.ID != "" && targetFingerprint(previous) != targetFingerprint(next)
-	var join func()
-	if previous.ID != "" && (retarget || previous.OAuth != next.OAuth) {
-		// Revoke an in-flight authorization's writer before clearing, so it
-		// cannot store a token for the old target afterwards.
-		join = g.upstream.CancelOAuth(next.ID)
-	}
 	refs := serverReferences(next)
 	prefix, oauthPrefix := credentialPrefix(next.ID), "oauth/"+next.ID+"/"
 	out := SavedServer{Server: next}
@@ -173,20 +168,64 @@ func (g *Gateway) commitServer(previous, next registry.Server, values map[string
 		sort.Strings(out.ClearedCredentials)
 		return changes, nil
 	}
-	if err := g.credentials.UpdateKeys(plan, commit); err != nil {
+	write := func(pendingLogin bool) error {
+		return g.credentials.UpdateKeysWithCommit(plan, func(keys secrets.KeyChanges) error {
+			extra := append(credentialChanges(next.ID, keys, pendingLogin), store.ConfigChange{Object: "server", ID: next.ID, Operation: "update"})
+			return commit(func(r registry.Registry) error { return g.persistRegistry(r, extra) })
+		})
+	}
+	var join func()
+	var err error
+	if previous.ID != "" && (retarget || previous.OAuth != next.OAuth) {
+		// Exclude the pending login's token writer until the new target and its
+		// audit commit. A failed write leaves the original login usable.
+		join, err = g.upstream.CancelOAuthAfter(next.ID, write)
+	} else {
+		err = write(false)
+	}
+	if err != nil {
 		return SavedServer{}, join, err
 	}
 	if retarget && g.upstream != nil {
 		g.upstream.ForgetOAuth(next.ID)
 	}
-	if (len(out.ClearedCredentials) > 0 || out.OAuthCleared) && g.activity != nil {
-		g.activity.RecordAudit("config", "credentials_cleared", next.ID, time.Now(), activity.AuditMeta{ServiceID: next.ID}, struct {
-			Reason             string   `json:"reason"`
-			ClearedCredentials []string `json:"cleared_credentials,omitempty"`
-			OAuthCleared       bool     `json:"oauth_cleared,omitempty"`
-		}{"upstream_target_changed", out.ClearedCredentials, out.OAuthCleared})
-	}
 	return out, join, nil
+}
+
+func credentialChanges(id string, keys secrets.KeyChanges, pendingLogin bool) []store.ConfigChange {
+	var changes []store.ConfigChange
+	for _, group := range []struct {
+		op   string
+		keys []string
+	}{{"update", keys.Set}, {"delete", keys.Cleared}} {
+		var names []string
+		oauth := false
+		for _, key := range group.keys {
+			if name, ok := strings.CutPrefix(key, credentialPrefix(id)); ok {
+				names = append(names, name)
+			} else if strings.HasPrefix(key, "oauth/"+id+"/") {
+				oauth = true
+			}
+		}
+		if len(names) > 0 {
+			changes = append(changes, store.ConfigChange{Object: "server_credentials", ID: id, Operation: group.op, Fields: names})
+		}
+		var fields []string
+		if oauth {
+			fields = append(fields, "authorization")
+		}
+		if pendingLogin && group.op == "delete" {
+			fields = append(fields, "login")
+		}
+		if len(fields) > 0 {
+			changes = append(changes, store.ConfigChange{Object: "oauth", ID: id, Operation: group.op, Fields: fields})
+		}
+	}
+	return changes
+}
+
+func oauthChange(id, op, field string) store.ConfigChange {
+	return store.ConfigChange{Object: "oauth", ID: id, Operation: op, Fields: []string{field}}
 }
 
 // ServerPatch replaces the fields that are set and keeps the rest.
@@ -257,7 +296,7 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 	}
 	// Validate against the latest registry while holding the credential write lock.
 	// This mutation never writes a previously read server configuration back.
-	return g.credentials.Update(changes, func() error {
+	return g.credentials.UpdateKeysWithCommit(func([]string) (map[string]string, error) { return changes, nil }, func(keys secrets.KeyChanges) error {
 		for _, s := range g.registry.Snapshot().Servers {
 			if s.ID != id {
 				continue
@@ -268,7 +307,11 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 					return invalid("凭据名称必须对应此服务引用的环境变量")
 				}
 			}
-			return nil
+			extra := credentialChanges(id, keys, false)
+			if len(extra) == 0 {
+				extra = []store.ConfigChange{{Object: "server_credentials", ID: id, Operation: "update"}}
+			}
+			return g.configAudit.Run(g.db, nil, extra, nil)
 		}
 		return ServerNotFound()
 	})
@@ -405,15 +448,30 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 	default:
 		return invalid("未知服务协议")
 	}
-	join = g.upstream.CancelOAuth(id)
-	changes := map[string]string{}
-	for _, key := range g.credentials.Prefix("oauth/" + id + "/") {
-		changes[key] = ""
-	}
-	if len(changes) > 0 {
-		if err := g.credentials.Update(changes, nil); err != nil {
-			return err
+	plan := func(stored []string) (map[string]string, error) {
+		changes := map[string]string{}
+		for _, key := range stored {
+			if strings.HasPrefix(key, "oauth/"+id+"/") {
+				changes[key] = ""
+			}
 		}
+		return changes, nil
+	}
+	var err error
+	join, err = g.upstream.CancelOAuthAfter(id, func(login bool) error {
+		return g.credentials.UpdateKeysWithCommit(plan, func(keys secrets.KeyChanges) error {
+			var fields []string
+			if len(keys.Cleared) > 0 {
+				fields = append(fields, "authorization")
+			}
+			if login {
+				fields = append(fields, "login")
+			}
+			return g.configAudit.Run(g.db, nil, []store.ConfigChange{{Object: "oauth", ID: id, Operation: "delete", Fields: fields}}, nil)
+		})
+	})
+	if err != nil {
+		return err
 	}
 	if g.upstream != nil {
 		g.upstream.ForgetOAuth(id)
@@ -423,9 +481,13 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 
 func (g *Gateway) DeleteServer(id string) error {
 	g.publicationConfigMu.Lock()
-	join := g.upstream.CancelOAuth(id)
-	defer join()
-	defer g.publicationConfigMu.Unlock()
+	var join func()
+	defer func() {
+		g.publicationConfigMu.Unlock()
+		if join != nil {
+			join()
+		}
+	}()
 	// Every writer that removes a server holds publicationConfigMu, so the
 	// server cannot disappear between this check and the delete.
 	if !slices.ContainsFunc(g.registry.Servers(), func(s registry.Server) bool { return s.ID == id }) {
@@ -441,9 +503,31 @@ func (g *Gateway) DeleteServer(id string) error {
 		}
 		return changes, nil
 	}
-	err := g.credentials.UpdateKeys(plan, func() error { return g.registry.DeleteServer(id) })
+	var err error
+	join, err = g.upstream.CancelOAuthAfter(id, func(pendingLogin bool) error {
+		return g.credentials.UpdateKeysWithCommit(plan, func(keys secrets.KeyChanges) error {
+			return g.registry.DeleteServerWithCommit(id, func(r registry.Registry) error {
+				return g.persistRegistry(r, credentialChanges(id, keys, pendingLogin))
+			})
+		})
+	})
 	if err == nil && g.upstream != nil {
 		g.upstream.ForgetOAuth(id)
 	}
 	return err
+}
+
+func (g *Gateway) saveOAuthCredential(key, value string) error {
+	_, rest, _ := strings.Cut(key, "/")
+	id, _, _ := strings.Cut(rest, "/")
+	return g.credentials.UpdateKeysWithCommit(func([]string) (map[string]string, error) { return map[string]string{key: value}, nil }, func(changed secrets.KeyChanges) error {
+		if len(changed.Set)+len(changed.Cleared) == 0 {
+			return nil
+		}
+		op := "update"
+		if value == "" {
+			op = "delete"
+		}
+		return g.configAudit.Run(g.db, nil, []store.ConfigChange{oauthChange(id, op, "authorization")}, nil)
+	})
 }

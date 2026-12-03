@@ -10,6 +10,8 @@ MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI �
 - **Host 头校验**。HTTP 层中间件 [`protectAccess`](../../internal/api/access.go) 对每个请求剥离端口后再次校验 `Host` 是否为回环地址，拒绝 DNS Rebinding 等非回环 `Host` 请求（返回 `403`）。
 - **同用户进程边界说明**。共享同一操作系统用户的其他进程在 OS 层面仍有权读取该用户文件或调用已登录的外部 CLI。要让某服务的调用完全受网关约束，需配合登出本机持有明文令牌的外部 CLI（例如 `gh auth logout`），仅把令牌交给网关凭据库托管。macOS 上网关托管的凭据存于 ACL 只信任网关程序代码签名的钥匙串条目（见第 5 节），其他进程读取会触发系统授权弹窗；Linux / 无界面部署的环境变量凭据没有这层隔离。
 
+管理接口 `/api/*` 对本机用户与同用户 Agent 开放，不区分调用方身份。作用域、策略与审批约束经 `discover_tools`、`invoke_tool` 及相应执行入口发起的调用。配置变更通过审计日志追溯。桌面端选择「仅配置变更」，或运行 `gatewayctl events list --kind config`，可查看对象类型、ID、操作和变更字段名。请求头、环境变量与凭据只记录容器名或键名。SQLite 在同一事务内提交配置与审计事件，提交后事件才进入桌面端的近期活动缓存。凭据库先保存密钥，审计事务失败时由凭据库恢复原快照。OAuth 登录地址在开始事件写入后返回，授权凭据在令牌保存时留痕。
+
 ## 2. `scope.key` 签名与防重放模型
 
 仓库隔离由本机 [`cmd/gateway-hook`](../../cmd/gateway-hook)、[`internal/workspace`](../../internal/workspace) 与 [`internal/scope`](../../internal/scope) 协同实现：

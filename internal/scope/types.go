@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"gatewaylab/internal/store"
+
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/workspace"
 )
@@ -107,6 +109,7 @@ type scopePolicyState struct {
 }
 
 type Service struct {
+	configAudit               store.ConfigAudit
 	mu                        sync.RWMutex
 	scope                     scopePolicyState
 	db                        *sql.DB
@@ -118,6 +121,7 @@ type Service struct {
 	adminCaller               func(context.Context) bool
 }
 type Options struct {
+	ConfigAudit  store.ConfigAudit
 	DB           *sql.DB
 	Dir, BaseURL string
 	Key          []byte
@@ -128,7 +132,7 @@ type Options struct {
 
 func New(o Options) (*Service, error) {
 	g := &Service{
-		db:          o.DB,
+		db: o.DB, configAudit: o.ConfigAudit,
 		dir:         o.Dir,
 		baseURL:     o.BaseURL,
 		scopeKey:    slices.Clone(o.Key),

@@ -31,7 +31,7 @@ func TestMaintenanceRecoveryAndSchedule(t *testing.T) {
 	s := m.sources["service"]
 	s.Enabled = true
 	s.NextRunAt = time.Now().Add(-time.Minute)
-	if err := m.saveSource(s); err != nil {
+	if err := m.saveSource(s, m.configAudit); err != nil {
 		t.Fatal(err)
 	}
 	m.mu.Unlock()

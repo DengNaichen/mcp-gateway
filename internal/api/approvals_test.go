@@ -37,7 +37,6 @@ func newApprovalFixture(t *testing.T, _ bool, _ string) *gatewayFixture {
 
 func localApprovalRequest(f *gatewayFixture, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
-	req.Header.Set("X-Gateway-Admin-Token", adminTestToken)
 	out := httptest.NewRecorder()
 	f.handler.ServeHTTP(out, req)
 	return out

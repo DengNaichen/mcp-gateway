@@ -62,7 +62,7 @@ type maintenanceRecorder struct {
 
 func newMaintainer(g *Gateway) (*maintenance.Maintainer, error) {
 	return maintenance.New(maintenance.Options{
-		DB:              g.db,
+		DB: g.db, ConfigAudit: g.configAudit,
 		Dir:             g.dir,
 		Catalog:         maintenanceCatalog{Service: g.registry, g: g},
 		Router:          maintenanceRouter{g: g},

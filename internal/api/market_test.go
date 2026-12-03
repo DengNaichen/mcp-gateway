@@ -59,6 +59,10 @@ func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
 	out := httptest.NewRecorder()
 	instance.Handler().ServeHTTP(out, req)
 	res := decodeM1Response[apitypes.InstallMarketResult](t, out, http.StatusOK)
+	events := configEvents(t, instance.Handler())
+	requireConfigEvent(t, events, "server", "custom-saas", "create")
+	requireConfigEvent(t, events, "oauth", "custom-saas", "update")
+	requireConfigEvent(t, events, "tool", "custom-saas.search_pages", "create")
 	if res.SyncError != "" || res.ToolCount != 1 || !res.Server.OAuth {
 		t.Fatalf("expected 1 imported tool after OAuth flow, got count=%d oauth=%v syncErr=%q", res.ToolCount, res.Server.OAuth, res.SyncError)
 	}

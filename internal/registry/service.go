@@ -205,6 +205,9 @@ func protectCLITools(current, next Registry, cliServiceID string) error {
 }
 
 func (g *Service) SaveServer(s Server, controlledTools ...Tool) error {
+	return g.SaveServerWithCommit(s, g.persist, controlledTools...)
+}
+func (g *Service) SaveServerWithCommit(s Server, commit func(Registry) error, controlledTools ...Tool) error {
 	if !ValidID(s.ID) || s.Name == "" {
 		return invalid("请提供合法 ID、名称及协议类型 http/mcp/cli")
 	}
@@ -263,7 +266,7 @@ func (g *Service) SaveServer(s Server, controlledTools ...Tool) error {
 			}
 		}
 		return current, nil
-	}, g.persist, cliServiceID)
+	}, commit, cliServiceID)
 }
 
 func replaceCLITools(current []Tool, serverID string, generated []Tool) ([]Tool, error) {
@@ -289,14 +292,18 @@ func replaceCLITools(current []Tool, serverID string, generated []Tool) ([]Tool,
 }
 
 func (g *Service) DeleteServer(id string) error {
+	return g.DeleteServerWithCommit(id, g.persist)
+}
+func (g *Service) DeleteServerWithCommit(id string, commit func(Registry) error) error {
 	return g.updateWithCommit(func(r Registry) (Registry, error) {
 		r.Servers = slices.DeleteFunc(r.Servers, func(s Server) bool { return s.ID == id })
 		r.Tools = slices.DeleteFunc(r.Tools, func(t Tool) bool { return t.ServerID == id })
 		return r, nil
-	}, g.persist, id)
+	}, commit, id)
 }
 
-func (g *Service) SaveTool(t Tool) error {
+func (g *Service) SaveTool(t Tool) error { return g.SaveToolWithCommit(t, g.persist) }
+func (g *Service) SaveToolWithCommit(t Tool, commit func(Registry) error) error {
 	if err := ValidateMapping(t); err != nil {
 		return err
 	}
@@ -306,7 +313,7 @@ func (g *Service) SaveTool(t Tool) error {
 	if _, err := CompileSchema(t.InputSchema); err != nil {
 		return &ValidationError{Message: "input_schema 无效", Cause: err}
 	}
-	return g.Update(func(current Registry) (Registry, error) {
+	return g.UpdateWithCommit(func(current Registry) (Registry, error) {
 		i := slices.IndexFunc(current.Servers, func(s Server) bool { return s.ID == t.ServerID })
 		if i < 0 {
 			return Registry{}, invalid("server_id 不存在")
@@ -325,5 +332,5 @@ func (g *Service) SaveTool(t Tool) error {
 			r.Tools = append(r.Tools, t)
 		}
 		return r, nil
-	})
+	}, commit)
 }

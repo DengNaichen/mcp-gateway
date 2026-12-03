@@ -145,8 +145,12 @@ func (s *oauthSessionSource) Token() (*oauth2.Token, error) {
 func (s *oauthSessionSource) secrets() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return OAuthRedactionSecrets(s.saved)
+}
+
+func OAuthRedactionSecrets(raw string) []string {
 	var session oauthSession
-	_ = json.Unmarshal([]byte(s.saved), &session)
+	_ = json.Unmarshal([]byte(raw), &session)
 	return []string{session.Token.AccessToken, session.Token.RefreshToken, session.Config.ClientSecret}
 }
 

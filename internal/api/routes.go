@@ -20,7 +20,7 @@ var apiRoutes = []route{
 		{"decision", "string", "Policy effect"},
 		{"status", "string", "Event status"},
 		{"q", "string", "Substring of title, action, or service ID"},
-		{"kind", "string", "Event kind, such as discover, invoke or approval"},
+		{"kind", "string", "Event kind, such as config, discover, invoke or approval"},
 		{"approval_id", "string", "Approval ID"},
 		{"rule_id", "string", "Policy rule ID"},
 		{"limit", "integer", "Page size. Default 100, maximum 500"},

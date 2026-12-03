@@ -250,7 +250,7 @@ func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check Conn
 func (g *Gateway) EnableTools(id string, ids []string) error {
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
-	return g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+	return g.registry.UpdateWithCommit(func(current registry.Registry) (registry.Registry, error) {
 		if !slices.ContainsFunc(current.Servers, func(s registry.Server) bool { return s.ID == id }) {
 			return registry.Registry{}, ServerNotFound()
 		}
@@ -266,7 +266,7 @@ func (g *Gateway) EnableTools(id string, ids []string) error {
 			}
 		}
 		return updated, nil
-	})
+	}, g.registryCommit("tool_selection", id))
 }
 
 // ToolPatch replaces the fields that are set and keeps the rest.
@@ -287,7 +287,7 @@ func (g *Gateway) PatchTool(id string, p ToolPatch) (registry.Tool, error) {
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
 	var out registry.Tool
-	err := g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+	err := g.registry.UpdateWithCommit(func(current registry.Registry) (registry.Registry, error) {
 		i := slices.IndexFunc(current.Tools, func(t registry.Tool) bool { return t.ID == id })
 		if i < 0 {
 			return registry.Registry{}, ToolNotFound()
@@ -306,7 +306,7 @@ func (g *Gateway) PatchTool(id string, p ToolPatch) (registry.Tool, error) {
 		current.Tools[i] = t
 		out = t
 		return current, nil
-	})
+	}, g.registryCommit("tool", id))
 	return out, err
 }
 

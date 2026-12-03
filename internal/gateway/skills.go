@@ -24,7 +24,7 @@ func (g *Gateway) SaveSkill(s registry.Skill) (registry.Skill, error) {
 	s.AllowedRepos = append([]string{}, s.AllowedRepos...)
 	s.AllowedServices = append([]string{}, s.AllowedServices...)
 	s.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	return s, store.Skills[registry.Skill](g.db).Put(s.ID, s)
+	return s, g.configAudit.Mutation(g.db, store.SkillsTable, s.ID, "update", func(tx store.DBTX) error { return store.Skills[registry.Skill](tx).Put(s.ID, s) })
 }
 
 func validSkillAllowlist(ids []string) bool {
@@ -37,7 +37,7 @@ func (g *Gateway) DeleteSkill(id string) error {
 	}
 	g.publicationConfigMu.Lock()
 	defer g.publicationConfigMu.Unlock()
-	return store.Skills[registry.Skill](g.db).Delete(id)
+	return g.configAudit.Mutation(g.db, store.SkillsTable, id, "delete", func(tx store.DBTX) error { return store.Skills[registry.Skill](tx).Delete(id) })
 }
 
 func (g *Gateway) skillAdmission(id string) policy.SkillAdmission {
