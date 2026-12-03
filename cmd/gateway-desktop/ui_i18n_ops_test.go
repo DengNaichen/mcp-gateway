@@ -111,7 +111,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		build func(u *DesktopUI) func(*ui.Context)
 	}{
 		{name: "overview", title: "1 pending approvals", build: func(u *DesktopUI) func(*ui.Context) { return u.renderOverview }},
-		{name: "catalog", title: "Tool catalog", build: func(u *DesktopUI) func(*ui.Context) { return u.renderCatalog }},
+		{name: "catalog", title: "Tool catalog", build: func(u *DesktopUI) func(*ui.Context) { return u.Catalog.RenderCatalog }},
 		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.renderClients }},
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.renderRepos }},
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},

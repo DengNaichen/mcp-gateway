@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
+	"gatewaylab/cmd/gateway-desktop/internal/catalog"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/buildinfo"
@@ -38,10 +39,11 @@ func viewTitle(v appstate.ViewID) string {
 type DesktopUI struct {
 	*appstate.Core
 	// Per-page UI state owned directly by this DesktopUI instance.
-	overview   *overviewLocalState
-	services   *servicesPageState
-	market     *marketPageState
-	catalog    *catalogPageState
+	overview *overviewLocalState
+	services *servicesPageState
+	market   *marketPageState
+
+	Catalog    catalog.Page
 	repos      *reposPageState
 	playground *playgroundState
 	logs       *logsPageState
@@ -49,7 +51,9 @@ type DesktopUI struct {
 }
 
 func NewDesktopUI(rt *appstate.Connection) *DesktopUI {
-	return &DesktopUI{Core: appstate.NewCore(rt)}
+	u := &DesktopUI{Core: appstate.NewCore(rt)}
+	u.Catalog.Core = u.Core
+	return u
 }
 
 // View renders the entire native mygo/ui window.
@@ -406,7 +410,7 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 	case appstate.ViewServices:
 		u.renderServices(c)
 	case appstate.ViewCatalog:
-		u.renderCatalog(c)
+		u.Catalog.RenderCatalog(c)
 	case appstate.ViewRepos:
 		u.renderRepos(c)
 	case appstate.ViewPlayground:
