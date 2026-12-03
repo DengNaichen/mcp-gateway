@@ -2,7 +2,7 @@
 
 自动维护机制用于持续同步上游服务接口变更，并保证新旧工具切换可验证、可审核、可回退。Go 后端负责来源快照、定时与 Webhook 调度、独立验收、发布与回退；只有声明式导入无法覆盖的定制适配才交给 Pi RPC 编码 Agent。
 
-所有 `/api/maintenance/*` HTTP 路由、参数与响应结构以 [控制面 HTTP API 契约](../api/README.md) 和 [`openapi.json`](../api/openapi.json) 为准，本文只说明配置方法、运行规则与运维排障。命令行下可通过 `gatewayctl maintenance status|run|show|artifact|cancel|publish|rollback` 操作维护任务。
+所有 `/api/maintenance/*` HTTP 路由、参数与响应结构以 [控制面 HTTP API 契约](../api/README.md) 和 [`openapi.json`](../api/openapi.json) 为准，本文只说明配置方法、运行规则与运维排障。命令行下可通过 `gatewayctl maintenance status|run|show|artifact|cancel|publish|dismiss|rollback` 操作维护任务。
 
 ## 1. 选择来源格式
 
@@ -108,7 +108,7 @@ Webhook 队列保证以下行为：
 
 ### 负责人独立验收
 
-在允许发布前，服务负责人需要通过控制面为该服务保存一份独立的验收套件（`PUT /api/maintenance/sources/{id}/acceptance`），包含：
+服务负责人可以通过控制面为该服务保存一份独立的验收套件（`PUT /api/maintenance/sources/{id}/acceptance`），包含：
 
 - `contracts`（最多 200 条）：验证工具输入 Schema、对本地 mock 服务的真实请求（方法、路径、查询参数、请求头、请求体）及脱敏后的输出结果，也支持 `expect_error: true` 覆盖错误路径。
 - `routing`（1–200 条）：验证真实路由引擎在给定 `intent` 和 `context`下是否能命中 `expected`、避开 `forbidden` 或返回 `no_match`。
@@ -116,6 +116,9 @@ Webhook 队列保证以下行为：
 参考完整示例 [`examples/gitlab-acceptance.json`](../../examples/gitlab-acceptance.json)（配套 OpenAPI 文档见 [`examples/gitlab-openapi.yaml`](../../examples/gitlab-openapi.yaml)）。
 
 独立验收的执行规则：
+
+- 未保存验收套件时，任务报告 `acceptance.configured: false`，阶段为「未配置验收用例，等待负责人确认」。此时只有负责人手动发布才能生效，调度器的 `auto_publish` 不会发布；若构建完成后才保存了验收套件，发布会被 `409` 拒绝，需要重新检查。
+- 已保存验收套件时，验收必须通过才能发布（无论手动还是自动）。
 
 - 验收套件保存在独立的 `maintenance_acceptance` 表中，不会写入任务工作目录，也绝不发送给 Pi。
 - 覆盖率门槛：每个候选工具至少有一条通过的非错误契约用例；每个已启用工具和本次新增工具至少被一条路由用例命中。缺少覆盖会在报告的 `missing_coverage` 中列出并阻止发布。
@@ -130,13 +133,16 @@ Webhook 队列保证以下行为：
 - `input_breaking` 或 `output_changed`：输入 Schema 无法证明兼容（仅在 `additionalProperties: false` 且只新增可选属性等严格兼容扩展时免审），或输出 Schema 语义发生变化。
 - `destination_changed`、`execution_changed` 或 `http_contract_changed`：工具名/HTTP 方法/路径变更、直连 HTTP 与适配器脚本互换，或 HTTP 参数编码与状态码响应契约变化。
 - `adapter_code_changed`：`.mjs` 适配器文件的内容哈希发生变化。
+- `generated_description_changed`：`format: "pi"` 时已有工具的描述发生变化。AI 写的描述要先给负责人读过；`openapi` 与 `native` 来源的描述直接取自上游，变化不触发审核。
 
-只有同时满足「验收通过」、「`review.required == false`」且维护配置开启了 `auto_publish: true` 时，调度器才会自动发布兼容更新（例如修改工具描述/标签或增加兼容的可选参数）。
+只有同时满足「已配置验收套件且通过」、「`review.required == false`」且维护配置开启了 `auto_publish: true` 时，调度器才会自动发布兼容更新（例如修改上游工具描述/标签或增加兼容的可选参数）。
 
 ### 草稿禁用、原子发布与回退
 
 - 权限边界由网关接管：无论模型在 `manifest.json` 中写了什么，网关都会覆盖 `enabled` 和 `revision`。已有工具保留原有的开关状态；**新增工具在草稿阶段一律保持禁用，只有在负责人确认发布后才启用**。
+- 逐个工具决定：`POST /api/maintenance/runs/{id}/publish` 可携带可选请求体 `{"tools": {"<tool_id>": {"enabled": false, "description": "..."}}}`，覆盖候选工具的可见性与描述（描述去除首尾空白后不能为空，且不超过 4000 字节）。未列出的工具沿用默认值：新增工具启用，已有工具保留原开关。请求体只接受文档列出的字段，工具 ID 必须属于该任务的候选工具，否则返回 `400`。决定写入任务的 `tools`，回退以此为准。
 - 原子发布：发布在同一 SQLite 事务中同时写入新注册表和任务状态，并切换运行时内存快照，使发现与调用读取同一份目录。
+- 保持现状：对 `ready` 任务执行 `gatewayctl maintenance dismiss <run_id>`（或 `POST /api/maintenance/runs/{id}/dismiss`）会保留当前工具并把任务标记为 `dismissed`，记录 `dismissed_by`/`dismissed_at`。被搁置的任务仍算作该服务最近一次检查过的版本：来源内容与工具基线都未变化时，后续检查以 `no_change` 结束，不会再次提醒；上游内容变化后会生成新的待确认任务。
 - 防漂移校验：验收用例变化、维护配置变化、路由配置/模型/其他服务工具集合/执行模式/静态策略变化、目标服务工具基线已被人工修改，或 `revision/` 目录产物哈希与记录不符时，发布都会被 `409` 拒绝，必须重新执行检查。
 - 原子回退：对已发布任务执行 `gatewayctl maintenance rollback <run_id>`（或 `POST /api/maintenance/runs/{id}/rollback`）会恢复发布前的 `before` 工具快照；若该服务在发布后已被人工编辑或被更新的发布替代，回退会拒绝覆盖。任务记录保留 `published_by`/`published_at` 与 `rolled_back_by`/`rolled_back_at`。
 

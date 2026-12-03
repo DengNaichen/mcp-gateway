@@ -115,7 +115,7 @@ func TestLiveGitLabMaintenanceChangeAndRollback(t *testing.T) {
 	if !slices.ContainsFunc(route.Tools, func(s gateway.Selection) bool { return s.ID == "gitlab.pipelines" }) {
 		t.Fatal("updated tool missing from routing candidates")
 	}
-	if err := m.Publish(next.ID, true); err != nil {
+	if err := m.Rollback(next.ID); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(serverTools(svcs.Registry.Snapshot(), "gitlab"), first.Tools) {

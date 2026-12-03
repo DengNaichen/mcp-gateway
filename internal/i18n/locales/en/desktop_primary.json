@@ -391,6 +391,7 @@
   "services.row.view_tools": "View tools",
   "services.row.writable": " · %d writable",
   "services.run_status.cancelled": "Cancelled",
+  "services.run_status.dismissed": "Kept as is",
   "services.run_status.interrupted": "Interrupted",
   "services.run_status.no_change": "No changes",
   "services.run_status.published": "Published",

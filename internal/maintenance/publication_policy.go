@@ -16,7 +16,9 @@ type PublicationReview struct {
 	Reasons  []ReviewReason `json:"reasons"`
 }
 
-func publicationReview(before, after []Tool) PublicationReview {
+// generated marks descriptions written by the maintenance agent rather than
+// copied from the upstream; owners read those before agents do.
+func publicationReview(before, after []Tool, generated bool) PublicationReview {
 	review := PublicationReview{Reasons: []ReviewReason{}}
 	add := func(id, code, message string) {
 		review.Required = true
@@ -29,6 +31,9 @@ func publicationReview(before, after []Tool) PublicationReview {
 			continue
 		}
 		old := before[i]
+		if generated && old.Description != tool.Description {
+			add(tool.ID, "generated_description_changed", "AI 改写的描述变化，需要负责人确认")
+		}
 		if old.ReadOnly && !tool.ReadOnly {
 			add(tool.ID, "write_expansion", "只读操作变为写操作")
 		}

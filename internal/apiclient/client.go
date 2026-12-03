@@ -575,8 +575,15 @@ func (c *Client) CancelMaintenanceRun(ctx context.Context, runID string) error {
 	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/cancel", struct{}{}, nil)
 }
 
-func (c *Client) PublishMaintenanceRun(ctx context.Context, runID string) error {
-	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/publish", struct{}{}, nil)
+// PublishMaintenanceRun approves a ready run. req.Tools may override each
+// candidate tool's visibility and description.
+func (c *Client) PublishMaintenanceRun(ctx context.Context, runID string, req apitypes.PublishMaintenanceRequest) error {
+	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/publish", req, nil)
+}
+
+// DismissMaintenanceRun keeps the current tools and closes a ready run.
+func (c *Client) DismissMaintenanceRun(ctx context.Context, runID string) error {
+	return c.doJSON(ctx, http.MethodPost, "/maintenance/runs/"+pathSegment(runID)+"/dismiss", struct{}{}, nil)
 }
 
 func (c *Client) RollbackMaintenanceRun(ctx context.Context, runID string) error {

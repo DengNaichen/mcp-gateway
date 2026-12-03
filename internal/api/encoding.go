@@ -45,6 +45,13 @@ func decodeOptional(w http.ResponseWriter, r *http.Request, out any) error {
 	return err
 }
 
+// decodeStrictOptional is decodeStrict for a body that may be empty: an absent
+// body keeps every default, a present one must name only documented fields.
+func decodeStrictOptional(w http.ResponseWriter, r *http.Request, out any) error {
+	_, err := decodeBody(w, r, out, 1<<20, true, true)
+	return err
+}
+
 // decodeStrict is decode for partial updates. The body must be a JSON object
 // whose members are exactly the documented field names: a misspelled or
 // differently cased field is rejected instead of being ignored or matched

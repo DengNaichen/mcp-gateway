@@ -103,7 +103,8 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/maintenance/runs/{id}", Summary: "A run and its tool changes", Responses: ok(apitypes.MaintenanceRunDetails{})},
 	{Method: "GET", Path: "/api/maintenance/runs/{id}/artifacts/{name}", Summary: "One run artifact", Responses: ok(apitypes.MaintenanceArtifact{})},
 	{Method: "POST", Path: "/api/maintenance/runs/{id}/cancel", Summary: "Cancel a run", Responses: ok(apitypes.Cancelled{})},
-	{Method: "POST", Path: "/api/maintenance/runs/{id}/publish", Summary: "Publish a run's tools", Responses: ok(apitypes.Published{})},
+	{Method: "POST", Path: "/api/maintenance/runs/{id}/publish", Summary: "Publish a run's tools, optionally with per-tool visibility and description decisions", Request: apitypes.PublishMaintenanceRequest{}, OptionalBody: true, Responses: ok(apitypes.Published{})},
+	{Method: "POST", Path: "/api/maintenance/runs/{id}/dismiss", Summary: "Keep the current tools and close a ready run", Responses: ok(apitypes.Dismissed{})},
 	{Method: "POST", Path: "/api/maintenance/runs/{id}/rollback", Summary: "Roll back to a run's baseline", Responses: ok(apitypes.RolledBack{})},
 }
 

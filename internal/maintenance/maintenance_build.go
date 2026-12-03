@@ -160,7 +160,7 @@ func (m *Maintainer) build(ctx context.Context, r *MaintenanceRun) error {
 		return err
 	}
 	r.Acceptance = m.EvaluateAcceptance(ctx, *r, revision)
-	r.Review = publicationReview(r.Before, r.Tools)
+	r.Review = publicationReview(r.Before, r.Tools, maintenanceFormat(r.Source, r.Server) == "pi")
 	m.reviewArtifacts(*r, &r.Review)
 	if err := checkArtifacts(revision, r.Artifacts); err != nil {
 		return err
@@ -173,11 +173,11 @@ func (m *Maintainer) isUnchangedSinceLatest(r *MaintenanceRun) bool {
 	m.mu.Lock()
 	var latest MaintenanceRun
 	for _, old := range m.runs {
-		if old.ID != r.ID && old.ServerID == r.ServerID && (old.Status == "published" || old.Status == "ready" || old.Status == "rolled_back") && (latest.ID == "" || old.CreatedAt.After(latest.CreatedAt)) {
+		if old.ID != r.ID && old.ServerID == r.ServerID && (old.Status == "published" || old.Status == "ready" || old.Status == "dismissed" || old.Status == "rolled_back") && (latest.ID == "" || old.CreatedAt.After(latest.CreatedAt)) {
 			latest = old
 		}
 	}
-	unchanged := latest.ID != "" && latest.Status != "rolled_back" && latest.Fingerprint == r.Fingerprint && (latest.Status != "ready" || latest.Baseline == r.Baseline)
+	unchanged := latest.ID != "" && latest.Status != "rolled_back" && latest.Fingerprint == r.Fingerprint && ((latest.Status != "ready" && latest.Status != "dismissed") || latest.Baseline == r.Baseline)
 	m.mu.Unlock()
 	if latest.Acceptance.Configured && (!latest.Acceptance.Passed || latest.Acceptance.RoutingFingerprint != m.router.RoutingFingerprint(r.ServerID)) {
 		unchanged = false
@@ -289,7 +289,7 @@ func finalizeBuildStage(r *MaintenanceRun) {
 	r.Status = "ready"
 	switch {
 	case !r.Acceptance.Configured:
-		r.Stage = "需要配置独立验收用例"
+		r.Stage = "未配置验收用例，等待负责人确认"
 	case !r.Acceptance.Passed:
 		r.Stage = "独立验收未通过"
 	case r.Review.Required:

@@ -391,6 +391,7 @@
   "services.row.view_tools": "查看工具",
   "services.row.writable": " · %d 可写",
   "services.run_status.cancelled": "已取消",
+  "services.run_status.dismissed": "已保持现状",
   "services.run_status.interrupted": "已中断",
   "services.run_status.no_change": "无变更",
   "services.run_status.published": "已发布",

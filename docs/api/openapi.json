@@ -688,6 +688,18 @@
         ],
         "type": "object"
       },
+      "Dismissed": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "type": "object"
+      },
       "EnableToolsRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1249,6 +1261,16 @@
           },
           "created_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "dismissed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dismissed_by": {
             "type": "string"
           },
           "error": {
@@ -2229,6 +2251,22 @@
           "reasons",
           "required"
         ],
+        "type": "object"
+      },
+      "PublishMaintenanceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "tools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolDecision"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [],
         "type": "object"
       },
       "Published": {
@@ -3463,6 +3501,25 @@
         ],
         "type": "object"
       },
+      "ToolDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "ToolList": {
         "additionalProperties": false,
         "properties": {
@@ -4587,6 +4644,48 @@
         ]
       }
     },
+    "/api/maintenance/runs/{id}/dismiss": {
+      "post": {
+        "description": "Local loopback management route.",
+        "operationId": "post_maintenance_runs_by_id_dismiss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dismissed"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Keep the current tools and close a ready run",
+        "tags": [
+          "maintenance"
+        ]
+      }
+    },
     "/api/maintenance/runs/{id}/publish": {
       "post": {
         "description": "Local loopback management route.",
@@ -4601,6 +4700,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishMaintenanceRequest"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -4623,7 +4732,7 @@
             "description": "Error"
           }
         },
-        "summary": "Publish a run's tools",
+        "summary": "Publish a run's tools, optionally with per-tool visibility and description decisions",
         "tags": [
           "maintenance"
         ]

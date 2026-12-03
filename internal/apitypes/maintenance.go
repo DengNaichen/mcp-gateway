@@ -76,6 +76,20 @@ type MaintenanceRun struct {
 	PublishedAt     *time.Time         `json:"published_at,omitempty"`
 	RolledBackBy    string             `json:"rolled_back_by,omitempty"`
 	RolledBackAt    *time.Time         `json:"rolled_back_at,omitempty"`
+	DismissedBy     string             `json:"dismissed_by,omitempty"`
+	DismissedAt     *time.Time         `json:"dismissed_at,omitempty"`
+}
+
+// ToolDecision is the owner's choice for one candidate tool when publishing.
+// Omitted fields keep the candidate's value.
+type ToolDecision struct {
+	Enabled     *bool   `json:"enabled,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+// PublishMaintenanceRequest is the optional body of POST /api/maintenance/runs/{id}/publish.
+type PublishMaintenanceRequest struct {
+	Tools map[string]ToolDecision `json:"tools,omitempty"`
 }
 
 // RunMaintenanceRequest is sent to POST /api/maintenance/sources/{id}/run.

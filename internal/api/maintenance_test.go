@@ -122,10 +122,10 @@ func TestMaintenanceLifecycleAndRollback(t *testing.T) {
 	if third.Tools[0].Path != "/logs/v2" {
 		t.Fatal("new definition not published")
 	}
-	if err := m.Publish(first.ID, true); err == nil {
+	if err := m.Rollback(first.ID); err == nil {
 		t.Fatal("stale rollback accepted")
 	}
-	if err := m.Publish(third.ID, true); err != nil {
+	if err := m.Rollback(third.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := serverTools(svcs.Registry.Snapshot(), "service"); len(got) != 1 || got[0].Path != "/logs/v1" {
@@ -142,7 +142,7 @@ func TestMaintenanceLifecycleAndRollback(t *testing.T) {
 	if len(serverTools(svcs.Registry.Snapshot(), "service")) != 0 {
 		t.Fatal("removed tools retained")
 	}
-	if err := m.Publish(empty.ID, true); err != nil {
+	if err := m.Rollback(empty.ID); err != nil {
 		t.Fatal(err)
 	}
 	if len(serverTools(svcs.Registry.Snapshot(), "service")) != 1 {
@@ -164,7 +164,7 @@ func TestMaintenanceConflictInvalidAndCancellation(t *testing.T) {
 	if err := svcs.Registry.SaveServer(server); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Publish(r.ID, false); err == nil {
+	if err := m.Publish(r.ID, nil); err == nil {
 		t.Fatal("published over concurrent edit")
 	}
 	if len(serverTools(svcs.Registry.Snapshot(), "service")) != 0 {
@@ -289,7 +289,7 @@ func TestArtifactIntegrityAndRestart(t *testing.T) {
 	if err := os.WriteFile(path, []byte("console.log('{}');"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Publish(r.ID, false); err == nil {
+	if err := m.Publish(r.ID, nil); err == nil {
 		t.Fatal("tampered revision published")
 	}
 	if len(serverTools(reloadedSvcs.Registry.Snapshot(), "service")) != 0 {
@@ -343,5 +343,34 @@ func TestMaintenanceUpdatesModelCandidates(t *testing.T) {
 	result, err = g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
 	if err != nil || len(result.Tools) != 0 || result.Status != "no_match" || calls != 1 {
 		t.Fatalf("stale tools reached router: %+v %v calls=%d", result, err, calls)
+	}
+}
+
+func TestPublishHTTPAppliesOwnerDecisions(t *testing.T) {
+	g, svcs, _ := testGateway(t)
+	m := svcs.Maintenance
+	s, _ := m.Source("service")
+	s.AutoPublish = false
+	if err := m.SaveSource(s); err != nil {
+		t.Fatal(err)
+	}
+	m.Start(context.Background())
+	r := waitRun(t, m, enqueueTest(t, m, false).ID, "ready")
+	f := &gatewayFixture{g: g, svcs: svcs, handler: Handler(g, svcs)}
+	path := "/api/maintenance/runs/" + r.ID
+
+	if out := localApprovalRequest(f, "POST", path+"/publish", `{"tools":{"service.logs":{"visible":false}}}`); out.Code != 400 {
+		t.Fatalf("unknown decision field accepted: %d %s", out.Code, out.Body)
+	}
+	body := `{"tools":{"service.logs":{"enabled":false,"description":"Read one service's logs before restarting it."}}}`
+	if out := localApprovalRequest(f, "POST", path+"/publish", body); out.Code != 200 {
+		t.Fatalf("publish with decisions: %d %s", out.Code, out.Body)
+	}
+	tools := serverTools(svcs.Registry.Snapshot(), "service")
+	if len(tools) != 1 || tools[0].Enabled || tools[0].Description != "Read one service's logs before restarting it." {
+		t.Fatalf("owner decisions not applied: %+v", tools)
+	}
+	if out := localApprovalRequest(f, "POST", path+"/dismiss", ""); out.Code != 409 {
+		t.Fatalf("published run dismissed: %d %s", out.Code, out.Body)
 	}
 }

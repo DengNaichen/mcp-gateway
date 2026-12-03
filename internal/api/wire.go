@@ -352,6 +352,7 @@ func wireRun(r maintenance.MaintenanceRun) apitypes.MaintenanceRun {
 		Acceptance: wireAcceptanceReport(r.Acceptance), Review: wireReview(r.Review),
 		Trigger: apitypes.MaintenanceTrigger(r.Trigger), Provenance: apitypes.SourceProvenance(r.Provenance),
 		PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt, RolledBackBy: r.RolledBackBy, RolledBackAt: r.RolledBackAt,
+		DismissedBy: r.DismissedBy, DismissedAt: r.DismissedAt,
 	}
 }
 
@@ -391,4 +392,15 @@ func wireOAuthStart(result gateway.OAuthStartResult) apitypes.OAuthStartResponse
 		AuthorizationURL: result.AuthorizationURL, RedirectURL: result.RedirectURL,
 		ExpiresAt: result.ExpiresAt, ExpiresIn: result.ExpiresIn,
 	}
+}
+
+func domainDecisions(in map[string]apitypes.ToolDecision) map[string]maintenance.ToolDecision {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]maintenance.ToolDecision, len(in))
+	for id, d := range in {
+		out[id] = maintenance.ToolDecision{Enabled: d.Enabled, Description: d.Description}
+	}
+	return out
 }

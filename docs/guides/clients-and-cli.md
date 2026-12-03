@@ -160,7 +160,7 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 | `approval` | `list`, `show`, `approve`, `deny` | 查看与处理待审批请求 |
 | `events` | `list`, `show`, `follow` | 审计日志查询与持续流式跟踪 |
 | `traces` | `list`, `show` | 按回合查看调用摘要和 Span 树 |
-| `maintenance` | `status`, `run`, `show`, `artifact`, `cancel`, `publish`, `rollback` | 自动维护任务控制（详见 [自动维护与沙箱适配](maintenance.md)） |
+| `maintenance` | `status`, `run`, `show`, `artifact`, `cancel`, `publish`, `dismiss`, `rollback` | 自动维护任务控制（详见 [自动维护与沙箱适配](maintenance.md)） |
 
 常用排查命令示例：
 
