@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/scope"
 )
@@ -25,7 +24,7 @@ func (g *server) registerCapabilities(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireCatalog(g.gw.Catalog(ctx, r.URL.Query().Get("actor"), r.URL.Query().Get("include_demo") == "true")))
+		respond(w, 200, wireCatalog(g.gw.Catalog(ctx, r.URL.Query().Get("include_demo") == "true")))
 	})
 	mux.HandleFunc("GET /api/catalog/services", func(w http.ResponseWriter, r *http.Request) {
 		ctx, err := g.resolveReadScope(r, "catalog_services")
@@ -33,7 +32,7 @@ func (g *server) registerCapabilities(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, wireServiceCatalog(g.gw.ServiceCatalog(ctx, r.URL.Query().Get("actor"), r.URL.Query().Get("include_demo") == "true")))
+		respond(w, 200, wireServiceCatalog(g.gw.ServiceCatalog(ctx, r.URL.Query().Get("include_demo") == "true")))
 	})
 	mux.HandleFunc("GET /api/tools/{id}/schema", func(w http.ResponseWriter, r *http.Request) {
 		ctx, err := g.resolveReadScope(r, "get_tool_schema")
@@ -41,7 +40,7 @@ func (g *server) registerCapabilities(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		tool, err := g.gw.ToolSchema(ctx, r.PathValue("id"), r.URL.Query().Get("actor"))
+		tool, err := g.gw.ToolSchema(ctx, r.PathValue("id"))
 		if err != nil {
 			fail(w, err)
 			return
@@ -61,7 +60,7 @@ func (g *server) resolveReadScope(r *http.Request, op string) (context.Context, 
 	if err == nil && sim != nil {
 		event := scope.EventForContext(ctx)
 		if event.Status == "simulated" || event.Status == "bypass" {
-			g.activity.Record(op, access.ActorName(query.Get("actor")), event.Status, r.PathValue("id"), started, map[string]any{"scope": event})
+			g.activity.Record(op, event.Status, r.PathValue("id"), started, map[string]any{"scope": event})
 		}
 	}
 	return ctx, err

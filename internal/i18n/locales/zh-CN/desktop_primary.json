@@ -432,7 +432,6 @@
   "services.toast.tools_closed": "已关闭工具",
   "services.toast.tools_opened": "已开放工具",
   "services.toast.whitelist_applied": "%s（当前开放 %d 个工具）",
-  "services.tool.actors": "允许身份 (Actors)",
   "services.tool.description": "功能描述",
   "services.tool.error_title": "保存失败",
   "services.tool.http_endpoint": "HTTP 端点",

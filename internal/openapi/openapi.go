@@ -372,7 +372,6 @@ func initOperationTool(spec operationSpec) (Tool, error) {
 		Name:     spec.Name,
 		Method:   spec.Method,
 		Path:     spec.Path,
-		Actors:   []string{"developer"},
 		Tags:     []string{},
 		ReadOnly: spec.Method == "GET" || spec.Method == "HEAD" || spec.Method == "OPTIONS",
 		HTTP:     &HTTPMapping{Parameters: []HTTPParameter{}, Responses: map[string]HTTPResponse{}},

@@ -397,7 +397,6 @@ func (c *command) tool(a *action) (any, error) {
 	ro := a.Bool("read-only", true, "Set read-only access")
 	desc := a.String("description", "", "Tool description")
 	tags := a.String("tags", "", "Comma-separated tags")
-	actors := a.String("actors", "", "Comma-separated actors")
 	if err := a.parse("<id>"); err != nil {
 		return nil, err
 	}
@@ -414,10 +413,6 @@ func (c *command) tool(a *action) (any, error) {
 	if a.provided("tags") {
 		v := csv(*tags)
 		patch.Tags = &v
-	}
-	if a.provided("actors") {
-		v := csv(*actors)
-		patch.Actors = &v
 	}
 	return c.client.PatchTool(c.ctx, a.Arg(0), patch)
 }

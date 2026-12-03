@@ -19,15 +19,15 @@ func eventIDs(events []apitypes.Event) []string {
 	return out
 }
 
-func queryEvents(t *testing.T, f *actorFixture, token string, query url.Values) apitypes.EventPage {
+func queryEvents(t *testing.T, f *gatewayFixture, token string, query url.Values) apitypes.EventPage {
 	t.Helper()
 	return decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", "/api/events/query?"+query.Encode(), token, ""), 200)
 }
 
 func TestEventQueryFiltersByKindApprovalAndRule(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	record := func(kind string, meta activity.AuditMeta) {
-		f.svcs.Activity.RecordAudit(kind, "developer", "success", kind+" event", time.Now(), meta, nil)
+		f.svcs.Activity.RecordAudit(kind, "success", kind+" event", time.Now(), meta, nil)
 	}
 	record("discover", activity.AuditMeta{})
 	record("invoke", activity.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
@@ -61,9 +61,9 @@ func TestEventQueryFiltersByKindApprovalAndRule(t *testing.T) {
 // TestEventQueryAfterFollowsWithoutDuplicates walks the loop a follower runs:
 // show the newest events, then poll with the returned cursor.
 func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	record := func(title string) {
-		f.svcs.Activity.RecordAudit("invoke", "developer", "success", title, time.Now(), activity.AuditMeta{ServiceID: "svc"}, nil)
+		f.svcs.Activity.RecordAudit("invoke", "success", title, time.Now(), activity.AuditMeta{ServiceID: "svc"}, nil)
 	}
 	titles := func(page apitypes.EventPage) []string {
 		out := []string{}
@@ -134,15 +134,15 @@ func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 }
 
 func TestEventByIDReturnsDetail(t *testing.T) {
-	f := newActorFixture(t, false)
-	record := func(actor string) string {
-		f.svcs.Activity.RecordAudit("invoke", actor, "error", "Audit event", time.Now(), activity.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
+	f := newGatewayFixture(t)
+	record := func() string {
+		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
 		return f.svcs.Activity.Recent()[0].ID
 	}
-	own, other := record("watcher"), record("owner")
+	own, other := record(), record()
 
 	got := decodeM1Response[apitypes.Event](t, f.call(t, "GET", "/api/events/"+own, "", ""), 200)
-	if got.ID != own || got.Actor != "watcher" || got.RuleID != "pol-1" || string(got.Detail) != `{"note":"full detail"}` {
+	if got.ID != own || got.RuleID != "pol-1" || string(got.Detail) != `{"note":"full detail"}` {
 		t.Fatalf("event: %+v", got)
 	}
 	if e := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/missing", "", ""), 404); e.Code != "event_not_found" {

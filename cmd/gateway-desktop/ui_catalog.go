@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -28,13 +27,12 @@ type catalogEditFormState struct {
 	loadedRev      string
 	desc           string
 	readOnly       bool
-	actors         string
 	tags           string
 	savingContract bool
 }
 
 func (f *catalogEditFormState) sync(t apitypes.Tool) {
-	sig := fmt.Sprintf("%s|%s|%t|%s|%s", t.Revision, t.Description, t.ReadOnly, strings.Join(t.Actors, ","), strings.Join(t.Tags, ","))
+	sig := fmt.Sprintf("%s|%s|%t|%s", t.Revision, t.Description, t.ReadOnly, strings.Join(t.Tags, ","))
 	if f.loadedID == t.ID && f.loadedRev == sig {
 		return
 	}
@@ -42,7 +40,6 @@ func (f *catalogEditFormState) sync(t apitypes.Tool) {
 	f.loadedRev = sig
 	f.desc = t.Description
 	f.readOnly = t.ReadOnly
-	f.actors = strings.Join(t.Actors, ", ")
 	f.tags = strings.Join(t.Tags, ", ")
 }
 
@@ -56,7 +53,6 @@ type catalogPageState struct {
 	serverFilter   string // "all" or server.ID
 	statusIdx      int    // 0: 全部, 1: 已开放, 2: 已关闭
 	accessIdx      int    // 0: 全部, 1: 只读 ro, 2: 写操作 rw
-	actorFilter    string // "all" or actor name
 	sortIdx        int    // 0: 按近期命中, 1: 按名称 A–Z
 	showDemo       bool
 	page           int
@@ -73,7 +69,6 @@ func (u *DesktopUI) catalogState() *catalogPageState {
 	if u.catalog == nil {
 		u.catalog = &catalogPageState{
 			serverFilter: "all",
-			actorFilter:  "all",
 			page:         1,
 			togglingIDs:  make(map[string]bool),
 		}
@@ -85,7 +80,6 @@ func (st *catalogPageState) focusTool(toolID, serverID string, serverByID map[st
 	st.query = ""
 	st.statusIdx = 0
 	st.accessIdx = 0
-	st.actorFilter = "all"
 	st.page = 1
 	if serverID != "" {
 		st.serverFilter = serverID
@@ -129,8 +123,7 @@ func (st *catalogPageState) hasActiveFilters() bool {
 	return strings.TrimSpace(st.query) != "" ||
 		st.serverFilter != "all" ||
 		st.statusIdx != 0 ||
-		st.accessIdx != 0 ||
-		st.actorFilter != "all"
+		st.accessIdx != 0
 }
 
 func (st *catalogPageState) resetFilters() {
@@ -138,7 +131,6 @@ func (st *catalogPageState) resetFilters() {
 	st.serverFilter = "all"
 	st.statusIdx = 0
 	st.accessIdx = 0
-	st.actorFilter = "all"
 	st.page = 1
 }
 
@@ -156,7 +148,6 @@ type catalogViewModel struct {
 	realServers   []apitypes.Server
 	demoServers   []apitypes.Server
 	stats         catalogGovernanceStats
-	actorOptions  []catalogSelectOption
 	serverOptions []catalogSelectOption
 	filtered      []apitypes.Tool
 	pagedTools    []apitypes.Tool
@@ -186,14 +177,12 @@ func catalogIndexServers(servers []apitypes.Server) (
 	return serverByID, realServerIDs, realServers, demoServers
 }
 
-func catalogCollectStatsAndActors(
+func catalogCollectStats(
 	tools []apitypes.Tool,
 	realServerIDs map[string]bool,
 	hitCounts map[string]int,
-	showDemo bool,
-) (catalogGovernanceStats, map[string]bool, []catalogSelectOption) {
+) catalogGovernanceStats {
 	var stats catalogGovernanceStats
-	actorSeen := make(map[string]bool)
 
 	for _, t := range tools {
 		isReal := realServerIDs[t.ServerID]
@@ -211,28 +200,10 @@ func catalogCollectStatsAndActors(
 				stats.hitRealToolCount++
 			}
 		}
-		if isReal || showDemo {
-			for _, a := range t.Actors {
-				if a != "" && a != "*" {
-					actorSeen[a] = true
-				}
-			}
-		}
 	}
 	stats.closedRealCount = max(0, stats.realToolCount-stats.enabledRealCount)
 
-	sortedActors := make([]string, 0, len(actorSeen))
-	for a := range actorSeen {
-		sortedActors = append(sortedActors, a)
-	}
-	sort.Strings(sortedActors)
-
-	actorOptions := make([]catalogSelectOption, 0, 1+len(sortedActors))
-	actorOptions = append(actorOptions, catalogSelectOption{Value: "all", Label: i18n.T("ops.all-actors")})
-	for _, a := range sortedActors {
-		actorOptions = append(actorOptions, catalogSelectOption{Value: a, Label: a})
-	}
-	return stats, actorSeen, actorOptions
+	return stats
 }
 
 func catalogBuildServerOptions(servers, realServers []apitypes.Server, showDemo bool) []catalogSelectOption {
@@ -272,9 +243,6 @@ func catalogMatchesTool(t apitypes.Tool, srv apitypes.Server, qLower string, st 
 		return false
 	}
 	if st.accessIdx == 2 && t.ReadOnly {
-		return false
-	}
-	if st.actorFilter != "all" && !slices.Contains(t.Actors, "*") && !slices.Contains(t.Actors, st.actorFilter) {
 		return false
 	}
 	if qLower == "" {
@@ -379,16 +347,13 @@ func buildCatalogViewModel(
 		}
 	}
 
-	stats, actorSeen, actorOptions := catalogCollectStatsAndActors(tools, realServerIDs, hitCounts, st.showDemo)
-	if st.actorFilter != "all" && !actorSeen[st.actorFilter] {
-		st.actorFilter = "all"
-	}
+	stats := catalogCollectStats(tools, realServerIDs, hitCounts)
 
 	serverOptions := catalogBuildServerOptions(servers, realServers, st.showDemo)
 
 	// Reset pagination when any filter or sort parameter changes.
-	filterSig := fmt.Sprintf("%s|%s|%d|%d|%s|%d|%t",
-		strings.TrimSpace(st.query), st.serverFilter, st.statusIdx, st.accessIdx, st.actorFilter, st.sortIdx, st.showDemo)
+	filterSig := fmt.Sprintf("%s|%s|%d|%d|%d|%t",
+		strings.TrimSpace(st.query), st.serverFilter, st.statusIdx, st.accessIdx, st.sortIdx, st.showDemo)
 	if filterSig != st.lastFilterSig {
 		st.lastFilterSig = filterSig
 		st.page = 1
@@ -404,7 +369,6 @@ func buildCatalogViewModel(
 		realServers:   realServers,
 		demoServers:   demoServers,
 		stats:         stats,
-		actorOptions:  actorOptions,
 		serverOptions: serverOptions,
 		filtered:      filtered,
 		pagedTools:    paged,
@@ -537,9 +501,6 @@ func renderCatalogFilterBar(c *ui.Context, st *catalogPageState, vm catalogViewM
 			})
 
 			ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-				if len(vm.actorOptions) > 1 {
-					catalogRenderSelect(c, "cat-actor-select", &st.actorFilter, vm.actorOptions, 124)
-				}
 
 				SailSegmented(c.Key("cat-sort-seg"), &st.sortIdx, i18n.T("ops.sort-by-hits"), i18n.T("ops.sort-by-name")).
 					Label(i18n.T("ops.sort-mode"))
@@ -842,8 +803,7 @@ func (u *DesktopUI) renderCatalogDetailPanel(
 			ui.Row(c).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
 				if SailSmallPrimaryButton(c.Key("cat-sandbox-jump-"+tool.ID), i18n.T("ops.sandbox-test")).Grow(1).Clicked() {
 					intent := catalogBuildTestIntent(tool)
-					actor := catalogPickTestActor(tool)
-					u.OpenPlaygroundReplay(intent, actor)
+					u.OpenPlaygroundReplay(intent)
 				}
 				if SailSmallButton(c.Key("cat-open-srv-"+tool.ID), i18n.T("ops.owning-service")).Clicked() {
 					u.OpenServiceDetail(tool.ServerID)
@@ -886,11 +846,6 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 		accessDisplay = i18n.T("ops.access-ro")
 	}
 
-	actorsDisplay := strings.Join(tool.Actors, ", ")
-	if actorsDisplay == "" {
-		actorsDisplay = "—"
-	}
-
 	// Structured Description Section (prominent lead + bullets + params + collapsible raw).
 	ui.Column(c).FillWidth().Gap(8).Children(func() {
 		ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(SailInkMuted)
@@ -904,7 +859,6 @@ func (u *DesktopUI) renderCatalogOverviewTab(c *ui.Context, tool apitypes.Tool, 
 		SailKeyValueRow(c, i18n.T("ops.full-tool-id"), tool.ID, true)
 		SailKeyValueRow(c, i18n.T("ops.owning-service"), srvDisplay, false)
 		SailKeyValueRow(c, i18n.T("ops.access-mode"), accessDisplay, false)
-		SailKeyValueRow(c, i18n.T("ops.allowed-actors"), actorsDisplay, true)
 		SailKeyValueRow(c, i18n.T("ops.recent-hits"), i18n.T("ops.hits-count", hits), false)
 		if tool.Method != "" || tool.Path != "" {
 			SailKeyValueRow(c, i18n.T("ops.http-mapping"), strings.TrimSpace(tool.Method+" "+tool.Path), true)
@@ -958,14 +912,6 @@ func (u *DesktopUI) renderCatalogEditTab(c *ui.Context, st *catalogPageState, to
 			ui.Text(c, i18n.T("ops.description")).FontSize(12).FontWeight(600).TextColor(SailInkBody)
 			ui.TextArea(c.Key("cat-edit-desc-"+tool.ID), &st.edit.desc).
 				Lines(4, 8).
-				FillWidth()
-		})
-
-		ui.Column(c).FillWidth().Gap(5).Children(func() {
-			ui.Text(c, i18n.T("ops.actors-label")).FontSize(12).FontWeight(600).TextColor(SailInkBody)
-			ui.TextInput(c.Key("cat-edit-actors-"+tool.ID), &st.edit.actors).
-				Font("monospace").
-				Placeholder("developer, observer").
 				FillWidth()
 		})
 
@@ -1044,11 +990,7 @@ func (u *DesktopUI) catalogSaveToolMetadata(st *catalogPageState, baseTool apity
 	updated := baseTool
 	updated.Description = strings.TrimSpace(st.edit.desc)
 	updated.ReadOnly = st.edit.readOnly
-	updated.Actors = catalogSplitCSV(st.edit.actors)
 	updated.Tags = catalogSplitCSV(st.edit.tags)
-	if len(updated.Actors) == 0 {
-		updated.Actors = []string{"developer"}
-	}
 
 	st.edit.savingContract = true
 	u.RunAsync(func() error {
@@ -1093,16 +1035,6 @@ func catalogBuildTestIntent(tool apitypes.Tool) string {
 		return i18n.T("ops.test-intent-with-desc", tool.Name, desc)
 	}
 	return i18n.T("ops.test-intent-call", tool.Name, tool.ID)
-}
-
-func catalogPickTestActor(tool apitypes.Tool) string {
-	if len(tool.Actors) == 0 || slices.Contains(tool.Actors, "*") || slices.Contains(tool.Actors, "developer") {
-		return "developer"
-	}
-	if slices.Contains(tool.Actors, "observer") {
-		return "observer"
-	}
-	return tool.Actors[0]
 }
 
 func catalogRenderSelect(c *ui.Context, key string, selected *string, options []catalogSelectOption, width float32) {

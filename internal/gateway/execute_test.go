@@ -57,7 +57,7 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 	if err := g.saveServerCredentials(server, map[string]string{"AUDIT_PRIVATE": serviceCredential}); err != nil {
 		t.Fatal(err)
 	}
-	tool := registry.Tool{ID: "oauth-echo.echo", ServerID: server.ID, Name: "echo", Description: "Echo", Actors: []string{"developer"}, InputSchema: schema, Enabled: true}
+	tool := registry.Tool{ID: "oauth-echo.echo", ServerID: server.ID, Name: "echo", Description: "Echo", InputSchema: schema, Enabled: true}
 	if err := g.registry.SaveTool(tool); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 	}
 	// Exercising the same production recorder with typed detail verifies that
 	// JSON fields are scrubbed even when nested inside structs and slices.
-	g.activity.Record("test", "developer", "error", "nested", time.Now(), struct {
+	g.activity.Record("test", "error", "nested", time.Now(), struct {
 		Args []map[string]string `json:"args"`
 	}{Args: []map[string]string{{"Access-Token": sensitiveField, "nested": accessToken + " " + refreshToken + " " + serviceCredential}}})
 	page, err := g.activity.Query(activity.Filter{})

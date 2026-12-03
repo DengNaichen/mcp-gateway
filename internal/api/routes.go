@@ -12,7 +12,6 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/bootstrap", Summary: "Everything the control plane needs for its first screen", Responses: ok(apitypes.Bootstrap{})},
 	{Method: "GET", Path: "/api/events", Summary: "Recent activity", Responses: ok([]apitypes.Event{})},
 	{Method: "GET", Path: "/api/events/query", Summary: "Query audit activity with cursor pagination", Query: []query{
-		{"actor", "string", "Actor ID"},
 		{"repo_id", "string", "Repository ID"},
 		{"service_id", "string", "Service ID"},
 		{"protocol", "string", "Service protocol"},
@@ -44,9 +43,9 @@ var apiRoutes = []route{
 	{Method: "PUT", Path: "/api/skills", Summary: "Save a caller-declared skill allowlist", Request: apitypes.Skill{}, Responses: ok(apitypes.Skill{})},
 	{Method: "DELETE", Path: "/api/skills/{id}", Summary: "Delete a caller-declared skill allowlist", Responses: ok(apitypes.Deleted{})},
 
-	{Method: "GET", Path: "/api/catalog", Summary: "Authorized services and tool summaries", Invocation: true, Query: []query{actorQuery, simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.Catalog{})},
-	{Method: "GET", Path: "/api/catalog/services", Summary: "Authorized service summaries with a change-detection etag", Invocation: true, Query: []query{actorQuery, simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.ServiceCatalog{})},
-	{Method: "GET", Path: "/api/tools/{id}/schema", Summary: "Full definition of one authorized tool", Invocation: true, Query: []query{actorQuery, simScopeQuery}, Responses: ok(apitypes.ToolSchema{})},
+	{Method: "GET", Path: "/api/catalog", Summary: "Authorized services and tool summaries", Invocation: true, Query: []query{simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.Catalog{})},
+	{Method: "GET", Path: "/api/catalog/services", Summary: "Authorized service summaries with a change-detection etag", Invocation: true, Query: []query{simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.ServiceCatalog{})},
+	{Method: "GET", Path: "/api/tools/{id}/schema", Summary: "Full definition of one authorized tool", Invocation: true, Query: []query{simScopeQuery}, Responses: ok(apitypes.ToolSchema{})},
 	{Method: "POST", Path: "/api/discover", Summary: "Route an intent to a small set of authorized tools", Invocation: true, Request: apitypes.DiscoverRequest{}, Responses: ok(oneOf{apitypes.DiscoverResult{}, apitypes.DiscoverSummaryResult{}})},
 	{Method: "POST", Path: "/api/invoke", Summary: "Invoke a registered tool", Invocation: true, Request: apitypes.InvokeRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
 	{Method: "POST", Path: "/api/cli/exec", Summary: "Invoke a controlled GitHub CLI tool", Invocation: true, Request: apitypes.CLIExecRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
@@ -132,7 +131,6 @@ type binary struct{ MediaType string }
 // rawBody documents a request body passed through unparsed (webhook payloads).
 type rawBody struct{ MediaType string }
 
-var actorQuery = query{"actor", "string", "Simulated actor identity"}
 var simScopeQuery = query{"sim_scope", "string", "Simulated repository key. An explicitly empty value selects the full repository view."}
 
 func ok(body any) map[int]any { return map[int]any{200: body} }

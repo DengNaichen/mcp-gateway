@@ -21,7 +21,7 @@ func TestPublicationCommitsRegistryAndRunAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Status = "ready"
-	r.Tools = []Tool{{ID: "service.logs", ServerID: "service", Name: "logs", Description: "Search logs", Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{}), Method: "GET", Path: "/logs"}}
+	r.Tools = []Tool{{ID: "service.logs", ServerID: "service", Name: "logs", Description: "Search logs", InputSchema: objectSchema(map[string]any{}), Method: "GET", Path: "/logs"}}
 	r.Acceptance = AcceptanceReport{Configured: true, Passed: true, Fingerprint: jsonutil.MustDigest(m.suites["service"]), RoutingFingerprint: m.router.RoutingFingerprint("service")}
 	r.Review = PublicationReview{Required: true, Reasons: []ReviewReason{}}
 	revision := filepath.Join(m.directory(r.ID), "revision")

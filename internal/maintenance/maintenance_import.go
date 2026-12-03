@@ -65,7 +65,7 @@ func (m *Maintainer) generateDefinitions(r MaintenanceRun, docs []sourceDocument
 			if description == "" {
 				description = d.Name
 			}
-			t := Tool{ID: r.ServerID + "." + d.Name, ServerID: r.ServerID, Name: d.Name, Description: description, InputSchema: d.InputSchema, OutputSchema: d.OutputSchema, Actors: []string{"developer"}, Tags: []string{}}
+			t := Tool{ID: r.ServerID + "." + d.Name, ServerID: r.ServerID, Name: d.Name, Description: description, InputSchema: d.InputSchema, OutputSchema: d.OutputSchema, Tags: []string{}}
 			if d.Annotations != nil {
 				t.ReadOnly = d.Annotations.ReadOnly
 			}

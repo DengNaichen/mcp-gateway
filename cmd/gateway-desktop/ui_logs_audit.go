@@ -214,7 +214,6 @@ func logsMatchesFilters(ev apitypes.Event, st *logsPageState) bool {
 	haystack := strings.ToLower(strings.Join([]string{
 		ev.ID,
 		ev.Title,
-		ev.Actor,
 		ev.Kind,
 		ev.Status,
 		ev.Protocol,

@@ -20,10 +20,10 @@ import (
 	"gatewaylab/internal/scope"
 )
 
-func newApprovalFixture(t *testing.T, _ bool, _ string) *actorFixture {
+func newApprovalFixture(t *testing.T, _ bool, _ string) *gatewayFixture {
 	t.Helper()
-	f := newActorFixtureWithOptions(t, false, gateway.Options{})
-	tool := registry.Tool{ID: "svc.change", ServerID: "svc", Name: "change", Description: "Change status", Enabled: true, Actors: []string{"developer", "observer"},
+	f := newGatewayFixtureWithOptions(t, gateway.Options{})
+	tool := registry.Tool{ID: "svc.change", ServerID: "svc", Name: "change", Description: "Change status", Enabled: true,
 		Method: "POST", Path: "/change", InputSchema: objectSchema(map[string]any{"password": map[string]any{"type": "string"}, "value": map[string]any{"type": "string"}})}
 	if err := f.svcs.Registry.SaveTool(tool); err != nil {
 		t.Fatal(err)
@@ -35,7 +35,7 @@ func newApprovalFixture(t *testing.T, _ bool, _ string) *actorFixture {
 	return f
 }
 
-func localApprovalRequest(f *actorFixture, method, path, body string) *httptest.ResponseRecorder {
+func localApprovalRequest(f *gatewayFixture, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
 	req.Header.Set("X-Gateway-Admin-Token", adminTestToken)
 	out := httptest.NewRecorder()
@@ -59,7 +59,7 @@ func requireApprovalError(t *testing.T, out *httptest.ResponseRecorder, code str
 	}
 }
 
-func decideLocal(t *testing.T, f *actorFixture, id, decision string) apitypes.Approval {
+func decideLocal(t *testing.T, f *gatewayFixture, id, decision string) apitypes.Approval {
 	t.Helper()
 	return decodeM1Response[apitypes.Approval](t, localApprovalRequest(f, "POST", "/api/approvals/"+id+"/"+decision, `{"note":"reviewed"}`), 200)
 }
@@ -109,9 +109,6 @@ func TestApprovalBindingsAndAudit(t *testing.T) {
 	args["password"] = "changed"
 	requireApprovalError(t, invoke(roots[0]), "approval_invalid")
 	args["password"] = "fixture-sensitive"
-	in["actor"] = "observer"
-	requireApprovalError(t, invoke(roots[0]), "approval_invalid")
-	delete(in, "actor")
 	reg := f.svcs.Registry.Snapshot()
 	for _, tool := range reg.Tools {
 		if tool.ID != "svc.change" {
@@ -166,12 +163,12 @@ func TestApprovalBindingsAndAudit(t *testing.T) {
 		}
 	}
 
-	if f.developerCalls.Load() != 0 {
+	if f.upstreamCalls.Load() != 0 {
 		t.Fatal("unapproved execution")
 	}
 	decodeM1Response[apitypes.InvokeResult](t, invoke(roots[0]), 200)
 	requireApprovalError(t, invoke(roots[0]), "approval_invalid")
-	if f.developerCalls.Load() != 1 {
+	if f.upstreamCalls.Load() != 1 {
 		t.Fatal("wrong execution count")
 	}
 	rows := decodeM1Response[[]apitypes.Approval](t, localApprovalRequest(f, "GET", "/api/approvals?status=consumed&limit=1", ""), 200)
@@ -212,8 +209,8 @@ func TestApprovalConcurrentSingleExecution(t *testing.T) {
 			t.Fatalf("unexpected denial: %+v", e)
 		}
 	}
-	if wins != 1 || f.developerCalls.Load() != 1 {
-		t.Fatalf("successes=%d upstream executions=%d", wins, f.developerCalls.Load())
+	if wins != 1 || f.upstreamCalls.Load() != 1 {
+		t.Fatalf("successes=%d upstream executions=%d", wins, f.upstreamCalls.Load())
 	}
 }
 
@@ -256,7 +253,7 @@ func TestApprovalPolicyTightened(t *testing.T) {
 	requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "policy_denied")
 	requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "approval_invalid")
 	rows := decodeM1Response[[]apitypes.Approval](t, localApprovalRequest(f, "GET", "/api/approvals?status=denied", ""), 200)
-	if len(rows) != 1 || rows[0].ID != id || f.developerCalls.Load() != 0 {
+	if len(rows) != 1 || rows[0].ID != id || f.upstreamCalls.Load() != 0 {
 		t.Fatalf("revocation failed: %+v", rows)
 	}
 }
@@ -283,7 +280,7 @@ expires_at=CASE WHEN status='approved' THEN '2000' ELSE expires_at END WHERE id=
 		requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "approval_invalid")
 		requireApprovalError(t, localApprovalRequest(f, "POST", "/api/approvals/"+id+"/approve", "{}"), "approval_invalid")
 	}
-	if f.developerCalls.Load() != 0 {
+	if f.upstreamCalls.Load() != 0 {
 		t.Fatal("expired request reached upstream")
 	}
 }
@@ -345,7 +342,7 @@ func TestApprovalMCPChallengeAndRetry(t *testing.T) {
 		t.Fatalf("poll: %+v", pending)
 	}
 	decideLocal(t, f, r.Approval.ApprovalID, "approve")
-	if result := invoke(); result.Data == nil || f.developerCalls.Load() != 1 {
+	if result := invoke(); result.Data == nil || f.upstreamCalls.Load() != 1 {
 		t.Fatalf("MCP result: %+v", result)
 	}
 }
@@ -353,7 +350,7 @@ func TestApprovalMCPChallengeAndRetry(t *testing.T) {
 func TestApprovalConsumedAfterUpstreamError(t *testing.T) {
 	f := newApprovalFixture(t, false, adminTestToken)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.developerCalls.Add(1)
+		f.upstreamCalls.Add(1)
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer srv.Close()
@@ -365,7 +362,7 @@ func TestApprovalConsumedAfterUpstreamError(t *testing.T) {
 	decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), 502)
 	requireApprovalError(t, f.call(t, "POST", "/api/invoke", "", retryBody(id)), "approval_invalid")
 	row := decodeM1Response[[]apitypes.Approval](t, localApprovalRequest(f, "GET", "/api/approvals?status=consumed", ""), 200)
-	if len(row) != 1 || row[0].ID != id || f.developerCalls.Load() != 1 {
+	if len(row) != 1 || row[0].ID != id || f.upstreamCalls.Load() != 1 {
 		t.Fatal("failed execution was not consumed exactly once")
 	}
 }
@@ -379,7 +376,7 @@ func TestApprovalBoundToMCPTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool := registry.Tool{ID: "remote.change", ServerID: "remote", Name: "change", Description: "Change status", Enabled: true,
-		Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{})}
+		InputSchema: objectSchema(map[string]any{})}
 	if err := f.svcs.Registry.SaveTool(tool); err != nil {
 		t.Fatal(err)
 	}

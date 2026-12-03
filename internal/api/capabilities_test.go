@@ -20,11 +20,8 @@ func TestSummaryDiscoveryAndSchemaAuthorization(t *testing.T) {
 	if strings.Contains(string(b), "input_schema") {
 		t.Fatal("summary discovery contained schema")
 	}
-	tool, err := g.ToolSchema(context.Background(), "service.logs", "developer")
+	tool, err := g.ToolSchema(context.Background(), "service.logs")
 	if err != nil || tool.InputSchema == nil {
 		t.Fatalf("schema retrieval: %+v %v", tool, err)
-	}
-	if _, err := g.ToolSchema(context.Background(), "service.logs", "observer"); err == nil {
-		t.Fatal("schema leaked to unauthorized actor")
 	}
 }

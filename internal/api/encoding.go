@@ -51,8 +51,12 @@ func decodeOptional(w http.ResponseWriter, r *http.Request, out any) error {
 // loosely, so it cannot silently leave a value unchanged or change another. A
 // member that is null reads as omitted.
 func decodeStrict(w http.ResponseWriter, r *http.Request, out any) error {
-	_, err := decodeBody(w, r, out, 1<<20, true, false)
+	_, err := decodeStrictRaw(w, r, out)
 	return err
+}
+
+func decodeStrictRaw(w http.ResponseWriter, r *http.Request, out any) ([]byte, error) {
+	return decodeBody(w, r, out, 1<<20, true, false)
 }
 
 // requireExactFields rejects a body that is not an object and a member name

@@ -70,7 +70,6 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 						Description: "List pull requests in a repository.",
 						Enabled:     true,
 						ReadOnly:    true,
-						Actors:      []string{"developer"},
 						InputSchema: map[string]any{"type": "object"},
 					},
 				},
@@ -90,7 +89,6 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 					ID:         "ev-gh-502",
 					Time:       invokeFailAt,
 					Kind:       "invoke",
-					Actor:      "developer",
 					Status:     "error",
 					Title:      "github.list_pull_requests",
 					DurationMS: 12,
@@ -353,7 +351,7 @@ func TestNotionStdioOneClickSwitchToRemoteOAuth(t *testing.T) {
 				Registry: apitypes.Registry{
 					Servers: []apitypes.Server{s},
 					Tools: []apitypes.Tool{
-						{ID: "notion.search", ServerID: "notion", Name: "search", Enabled: true, ReadOnly: true, Actors: []string{"developer"}, InputSchema: map[string]any{"type": "object"}},
+						{ID: "notion.search", ServerID: "notion", Name: "search", Enabled: true, ReadOnly: true, InputSchema: map[string]any{"type": "object"}},
 					},
 				},
 				Setup: apitypes.SetupStatus{Sources: 1, EnabledTools: 1, ToolsReady: true, ModelConfigured: true, ModelReady: true, SourceChecks: checks},

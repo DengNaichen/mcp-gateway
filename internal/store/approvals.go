@@ -29,7 +29,7 @@ PRAGMA user_version=10;`)
 }
 
 type Approval struct {
-	ID, Status, Actor, Agent, RequesterSession                     string
+	ID, Status, Agent, RequesterSession                            string
 	RepoID, RepoName, Protocol, ServiceID, Action                  string
 	ReadOnly                                                       bool
 	RuleID, Reason, ArgsRedacted, Summary                          string
@@ -42,13 +42,13 @@ type ApprovalRow struct {
 	RequestHash string
 }
 
-const approvalColumns = `id,status,actor,agent,requester_session,repo_id,repo_name,protocol,service_id,action,
+const approvalColumns = `id,status,agent,requester_session,repo_id,repo_name,protocol,service_id,action,
 read_only,rule_id,reason,args_redacted,summary,created_at,pending_expires_at,approved_at,expires_at,
 decided_by,decided_at,decision_note,lease_expires_at,consumed_at,request_hash`
 
 func scanApproval(row interface{ Scan(...any) error }) (ApprovalRow, error) {
 	var a ApprovalRow
-	err := row.Scan(&a.ID, &a.Status, &a.Actor, &a.Agent, &a.RequesterSession, &a.RepoID, &a.RepoName, &a.Protocol, &a.ServiceID, &a.Action,
+	err := row.Scan(&a.ID, &a.Status, &a.Agent, &a.RequesterSession, &a.RepoID, &a.RepoName, &a.Protocol, &a.ServiceID, &a.Action,
 		&a.ReadOnly, &a.RuleID, &a.Reason, &a.ArgsRedacted, &a.Summary, &a.CreatedAt, &a.PendingExpiresAt, &a.ApprovedAt, &a.ExpiresAt,
 		&a.DecidedBy, &a.DecidedAt, &a.DecisionNote, &a.LeaseExpiresAt, &a.ConsumedAt, &a.RequestHash)
 	return a, wrapNotFound(err)
@@ -77,21 +77,21 @@ func (s *Store) FindOrCreateApproval(a ApprovalRow, now time.Time, pendingTTL ti
 			return err
 		}
 		var err error
-		out, err = scanApproval(tx.QueryRow("SELECT "+approvalColumns+" FROM approvals WHERE request_hash=? AND actor=? AND status IN ('approved','pending')", a.RequestHash, a.Actor))
+		out, err = scanApproval(tx.QueryRow("SELECT "+approvalColumns+" FROM approvals WHERE request_hash=? AND status IN ('approved','pending')", a.RequestHash))
 		if !errors.Is(err, ErrNotFound) {
 			return err
 		}
 		var count int
-		if err := tx.QueryRow("SELECT COUNT(*) FROM approvals WHERE actor=? AND agent=? AND status='pending'", a.Actor, a.Agent).Scan(&count); err != nil {
+		if err := tx.QueryRow("SELECT COUNT(*) FROM approvals WHERE agent=? AND status='pending'", a.Agent).Scan(&count); err != nil {
 			return err
 		}
 		if count >= 20 {
 			return ErrPendingLimit
 		}
 		a.Status, a.CreatedAt, a.PendingExpiresAt = "pending", ts, activityTimestamp(now.Add(pendingTTL))
-		_, err = tx.Exec(`INSERT INTO approvals(id,status,request_hash,actor,agent,requester_session,repo_id,repo_name,protocol,service_id,
-action,read_only,rule_id,reason,args_redacted,summary,created_at,pending_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			a.ID, a.Status, a.RequestHash, a.Actor, a.Agent, a.RequesterSession, a.RepoID, a.RepoName, a.Protocol, a.ServiceID, a.Action, a.ReadOnly, a.RuleID, a.Reason, a.ArgsRedacted, a.Summary, a.CreatedAt, a.PendingExpiresAt)
+		_, err = tx.Exec(`INSERT INTO approvals(id,status,request_hash,agent,requester_session,repo_id,repo_name,protocol,service_id,
+action,read_only,rule_id,reason,args_redacted,summary,created_at,pending_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			a.ID, a.Status, a.RequestHash, a.Agent, a.RequesterSession, a.RepoID, a.RepoName, a.Protocol, a.ServiceID, a.Action, a.ReadOnly, a.RuleID, a.Reason, a.ArgsRedacted, a.Summary, a.CreatedAt, a.PendingExpiresAt)
 		out = a
 		return err
 	})
@@ -151,16 +151,16 @@ func (s *Store) Decide(id, decision, decidedBy, note string, now time.Time, exec
 WHERE id=? AND status='pending' AND pending_expires_at>? RETURNING `+approvalColumns, decision, decidedBy, note, ts, approved, expires, id, ts))
 }
 
-func (s *Store) RevokeApproved(id, hash, actor string, now time.Time) error {
+func (s *Store) RevokeApproved(id, hash string, now time.Time) error {
 	_, err := s.Exec(`UPDATE approvals SET status='denied',decision_note='policy_denied',decided_at=?,decided_by='policy'
-WHERE id=? AND request_hash=? AND actor=? AND status='approved'`, activityTimestamp(now), id, hash, actor)
+WHERE id=? AND request_hash=? AND status='approved'`, activityTimestamp(now), id, hash)
 	return err
 }
 
-func (s *Store) ClaimApprovedForExecution(id, requestHash, actor string, now time.Time, leaseID string, leaseTTL time.Duration) error {
+func (s *Store) ClaimApprovedForExecution(id, requestHash string, now time.Time, leaseID string, leaseTTL time.Duration) error {
 	return oneApprovalChanged(s.Exec(`UPDATE approvals SET status='executing',lease_id=?,lease_expires_at=?
-WHERE id=? AND status='approved' AND request_hash=? AND actor=? AND expires_at>?`,
-		leaseID, activityTimestamp(now.Add(leaseTTL)), id, requestHash, actor, activityTimestamp(now)))
+WHERE id=? AND status='approved' AND request_hash=? AND expires_at>?`,
+		leaseID, activityTimestamp(now.Add(leaseTTL)), id, requestHash, activityTimestamp(now)))
 }
 
 func (s *Store) MarkConsumed(id, leaseID string, now time.Time) error {

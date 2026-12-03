@@ -119,7 +119,7 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 		},
 		saved: map[string]map[string]string{},
 		approvals: []apitypes.Approval{{
-			ID: "apv_1", Status: "pending", Actor: "developer", Agent: "claude", RepoName: "mcp-gateway", ServiceID: "gh", Action: "pr.merge",
+			ID: "apv_1", Status: "pending", Agent: "claude", RepoName: "mcp-gateway", ServiceID: "gh", Action: "pr.merge",
 			RuleID: "pol-merge", Reason: "merges need a human", ArgsRedacted: `{"number":48}`,
 			CreatedAt: now.Add(-2 * time.Minute).Format(time.RFC3339Nano), PendingExpiresAt: now.Add(27*time.Minute + 42*time.Second).Format(time.RFC3339Nano),
 		}},
@@ -147,7 +147,7 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 	}
 	// Turn 1: discover → schema → execute → held merge.
 	ev := func(id, kind, title, status string, at time.Time, dur time.Duration, detail json.RawMessage) apitypes.Event {
-		return apitypes.Event{ID: id, Time: at.Add(dur), Kind: kind, Actor: "developer", Status: status, Title: title, DurationMS: dur.Milliseconds(), Detail: detail, ServiceID: strings.Split(title, ".")[0]}
+		return apitypes.Event{ID: id, Time: at.Add(dur), Kind: kind, Status: status, Title: title, DurationMS: dur.Milliseconds(), Detail: detail, ServiceID: strings.Split(title, ".")[0]}
 	}
 	d0 := t0
 	discover := ev("ev-1", "discover", "PR #48 diff and merge", "success", d0, 412*time.Millisecond, traceDetail("turn-1", "r1", d0, 412*time.Millisecond, []traceSpan{
@@ -169,8 +169,8 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 	}, map[string]any{"error": "upstream: connection refused"}))
 	// Untraced turn ID and handshake records.
 	loose := ev("ev-6", "discover", "recent 500s in checkout", "success", now.Add(-4*time.Minute), 228*time.Millisecond, traceDetail("", "r6", now.Add(-4*time.Minute), 228*time.Millisecond, nil, nil))
-	hs := apitypes.Event{ID: "ev-7", Time: now.Add(-3 * time.Minute), Kind: "agent", Status: "success", Title: "initialize", Actor: "claude"}
-	esc := apitypes.Event{ID: "ev-8", Time: now.Add(-2 * time.Minute), Kind: "invoke", Status: "error", Title: "evil\x1b]8;;http://x\x07link\x1b]8;;\x07.tool\x1b[5m", Actor: "a\x1b[2Jb", Detail: json.RawMessage(`{"error":"bad \u001b[31m arguments: 参数不符合工具 schema"}`)}
+	hs := apitypes.Event{ID: "ev-7", Time: now.Add(-3 * time.Minute), Kind: "agent", Status: "success", Title: "initialize"}
+	esc := apitypes.Event{ID: "ev-8", Time: now.Add(-2 * time.Minute), Kind: "invoke", Status: "error", Title: "evil\x1b]8;;http://x\x07link\x1b]8;;\x07.tool\x1b[5m", Detail: json.RawMessage(`{"error":"bad \u001b[31m arguments: 参数不符合工具 schema"}`)}
 	g.events = []apitypes.Event{esc, hs, loose, fail, merge, view, schema, discover}
 	slices.SortFunc(g.events, func(a, b apitypes.Event) int { return b.Time.Compare(a.Time) })
 	for i := 0; i < 48; i++ {

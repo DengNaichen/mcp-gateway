@@ -114,7 +114,7 @@ func TestMCPMetaToolsRejectUnknownFields(t *testing.T) {
 	if err := svcs.Registry.SaveTool(registry.Tool{
 		ID: "svc.ping", ServerID: "svc", Name: "ping", Description: "Ping",
 		InputSchema: objectSchema(map[string]any{}), Enabled: true, ReadOnly: true,
-		Actors: []string{"developer"}, Method: "GET", Path: "/ping",
+		Method: "GET", Path: "/ping",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -134,11 +134,11 @@ func TestMCPMetaToolsRejectUnknownFields(t *testing.T) {
 		tool string
 		args map[string]any
 	}{
-		{"discover actor", "discover_tools", map[string]any{"intent": "ping", "actor": "developer"}},
+		{"discover actor", "discover_tools", map[string]any{"intent": "ping", "actor": "removed"}},
 		{"discover summary_only", "discover_tools", map[string]any{"intent": "ping", "summary_only": true}},
 		{"discover include_demo", "discover_tools", map[string]any{"intent": "ping", "include_demo": true}},
 		{"discover typo", "discover_tools", map[string]any{"intent": "ping", "query": "ping"}},
-		{"invoke actor", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "actor": "developer"}},
+		{"invoke actor", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "actor": "removed"}},
 		{"invoke skill_id", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "skill_id": "doc"}},
 		{"invoke fields", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "fields": []string{"ok"}}},
 		{"invoke misplaced arg", "invoke_tool", map[string]any{"tool_id": "svc.ping", "arguments": map[string]any{}, "project": "pay"}},

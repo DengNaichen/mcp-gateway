@@ -15,7 +15,7 @@ import (
 
 // catalogServices calls GET /api/catalog/services. cwd, when set, adds a scope
 // token signed for that working directory and op.
-func catalogServices(t *testing.T, f *actorFixture, query, bearer, cwd, op string) *httptest.ResponseRecorder {
+func catalogServices(t *testing.T, f *gatewayFixture, query, bearer, cwd, op string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest("GET", "http://localhost/api/catalog/services"+query, nil)
 	if bearer != "" {
@@ -52,7 +52,7 @@ func svcSummary(mode string, tools int) apitypes.ServiceSummary {
 }
 
 func TestCatalogServicesListsAuthorizedServicesWithoutTools(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	reg := f.svcs.Registry
 	for _, server := range []registry.Server{
 		{ID: "off", Name: "Disabled", Kind: "http", Endpoint: "http://localhost"},
@@ -68,7 +68,7 @@ func TestCatalogServicesListsAuthorizedServicesWithoutTools(t *testing.T) {
 		{ID: "aaa.read", ServerID: "aaa", Enabled: true},
 		{ID: "aaa.disabled", ServerID: "aaa"},
 	} {
-		tool.Name, tool.Description, tool.Actors, tool.ReadOnly = tool.ID, "fixture", []string{"*"}, true
+		tool.Name, tool.Description, tool.ReadOnly = tool.ID, "fixture", true
 		tool.Method, tool.Path, tool.InputSchema = "GET", "/", objectSchema(map[string]any{})
 		if err := reg.SaveTool(tool); err != nil {
 			t.Fatal(err)
@@ -84,9 +84,7 @@ func TestCatalogServicesListsAuthorizedServicesWithoutTools(t *testing.T) {
 			t.Fatalf("summary exposes %s: %s", leaked, res.Body)
 		}
 	}
-	wantServices(t, decodeM1Response[apitypes.ServiceCatalog](t, catalogServices(t, f, "?actor=developer&include_demo=false", "", "", ""), 200), aaa, svcSummary("rw", 3))
-	// The observer group reaches a single read tool of svc.
-	wantServices(t, decodeM1Response[apitypes.ServiceCatalog](t, catalogServices(t, f, "?actor=observer", "", "", ""), 200), aaa, svcSummary("ro", 1))
+	wantServices(t, decodeM1Response[apitypes.ServiceCatalog](t, catalogServices(t, f, "?include_demo=false", "", "", ""), 200), aaa, svcSummary("rw", 3))
 
 	var demo []string
 	for _, server := range reg.Servers() {
@@ -109,7 +107,7 @@ func TestCatalogServicesListsAuthorizedServicesWithoutTools(t *testing.T) {
 }
 
 func TestCatalogServicesReportsRepositoryScopeAndETag(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	bound, unbound := t.TempDir(), t.TempDir()
 	repo, err := f.svcs.Scope.SaveRepository(t.Context(), scope.SaveRepositoryRequest{Name: "Scoped", Path: bound})
 	if err != nil {

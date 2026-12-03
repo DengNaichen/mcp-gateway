@@ -53,7 +53,7 @@ func (m *Model) ledger() []apitypes.Event {
 		if m.au.decision != 0 && eventDecision(ev) != m.au.decision {
 			return
 		}
-		if !matchesFilter(f, ev.ID, ev.Title, ev.Kind, ev.Actor, ev.ServiceID, ev.Action, ev.RuleID, ev.ApprovalID, ev.RepoID) {
+		if !matchesFilter(f, ev.ID, ev.Title, ev.Kind, ev.ServiceID, ev.Action, ev.RuleID, ev.ApprovalID, ev.RepoID) {
 			return
 		}
 		seen[ev.ID] = true
@@ -134,7 +134,7 @@ func (m *Model) approvalRow(a apitypes.Approval, w int) string {
 	if m.busy["approval:"+a.ID] {
 		right = m.spinner.View() + " " + right
 	}
-	what := strings.Join(nonEmpty(sanitizeLine(a.Actor), sanitizeLine(cmp(a.RepoName, a.RepoID)), sanitizeLine(a.ServiceID+" "+a.Action)), " · ")
+	what := strings.Join(nonEmpty(sanitizeLine(cmp(a.RepoName, a.RepoID)), sanitizeLine(a.ServiceID+" "+a.Action)), " · ")
 	if !a.ReadOnly {
 		what += " " + t.pill("RW", false)
 	}
@@ -200,7 +200,6 @@ func (m *Model) eventDetailLines(w int) []string {
 		t.Faint.Render(clip(ev.Time.Local().Format("2006-01-02 15:04:05")+" · "+fmtMS(ev.DurationMS)+" · "+sanitizeLine(ev.ID), w)),
 		"",
 		m.kv("Decision", decision+" "+t.Muted.Render(sanitizeLine(ev.Status)), w),
-		m.kv("Actor", sanitizeLine(ev.Actor), w),
 	}
 	req, traced := readTraceRequest(ev)
 	repo := ev.RepoID

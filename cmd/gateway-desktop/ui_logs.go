@@ -489,9 +489,9 @@ func (u *DesktopUI) renderLogsInspectorHeader(
 				if SailSmallButton(c.Key("logs-replay-"+ev.ID), i18n.T("ops.replay-in-sandbox")).Clicked() {
 					if parsed.Scope != nil {
 						replayRepo := logsResolveReplayRepoKey(u.State, *parsed.Scope)
-						u.OpenPlaygroundReplay(ev.Title, ev.Actor, replayRepo)
+						u.OpenPlaygroundReplay(ev.Title, replayRepo)
 					} else {
-						u.OpenPlaygroundReplay(ev.Title, ev.Actor)
+						u.OpenPlaygroundReplay(ev.Title)
 					}
 				}
 			}
@@ -533,11 +533,6 @@ func renderLogsInspectorMetrics(c *ui.Context, ev apitypes.Event, parsed logsPar
 		}
 		logsMetricTile(c, "Token", tokMain, tokSub, true)
 
-		actorStr := ev.Actor
-		if actorStr == "" {
-			actorStr = "anonymous"
-		}
-		logsMetricTile(c, i18n.T("ops.actor"), actorStr, "", true)
 		logsMetricTile(c, i18n.T("ops.time"), FormatTime(ev.Time), ev.Time.Local().Format("2006-01-02"), true)
 	})
 }
@@ -786,7 +781,6 @@ func logsBuildFullEventJSON(ev apitypes.Event, detailAny any) string {
 		"id":          ev.ID,
 		"time":        ev.Time,
 		"kind":        ev.Kind,
-		"actor":       ev.Actor,
 		"status":      ev.Status,
 		"title":       ev.Title,
 		"duration_ms": ev.DurationMS,

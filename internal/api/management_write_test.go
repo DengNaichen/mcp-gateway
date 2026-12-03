@@ -13,7 +13,7 @@ import (
 	"gatewaylab/internal/apitypes"
 )
 
-func savedCredentials(t *testing.T, f *actorFixture, serverID string) []string {
+func savedCredentials(t *testing.T, f *gatewayFixture, serverID string) []string {
 	t.Helper()
 	status := decodeM1Response[apitypes.ServerCredentials](t, f.call(t, "GET", "/api/servers/"+serverID+"/credentials", "", ""), 200)
 	saved := []string{}
@@ -25,7 +25,7 @@ func savedCredentials(t *testing.T, f *actorFixture, serverID string) []string {
 	return saved
 }
 
-func managedTool(t *testing.T, f *actorFixture, id string) apitypes.Tool {
+func managedTool(t *testing.T, f *gatewayFixture, id string) apitypes.Tool {
 	t.Helper()
 	tools := decodeM1Response[apitypes.ToolList](t, f.call(t, "GET", "/api/tools", "", ""), 200)
 	i := slices.IndexFunc(tools.Items, func(tool apitypes.Tool) bool { return tool.ID == id })
@@ -37,7 +37,7 @@ func managedTool(t *testing.T, f *actorFixture, id string) apitypes.Tool {
 
 // registerCLISource registers a controlled CLI source backed by a fixture
 // executable and returns the IDs of its generated tools.
-func registerCLISource(t *testing.T, f *actorFixture) []string {
+func registerCLISource(t *testing.T, f *gatewayFixture) []string {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
@@ -57,7 +57,7 @@ func registerCLISource(t *testing.T, f *actorFixture) []string {
 // partial update exists for: a caller that sends one field cannot clear the
 // others or delete the credentials they reference.
 func TestPatchServerKeepsOmittedFieldsAndSavedCredentials(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	source := apitypes.Server{
 		ID: "api", Name: "API", Description: "original", Kind: "http", Endpoint: "https://api.example.com", Enabled: true,
 		Headers:      map[string]string{"Authorization": "Bearer ${TOKEN_A}", "X-Tenant": "${TOKEN_B}"},
@@ -163,7 +163,7 @@ func TestPatchServerKeepsOmittedFieldsAndSavedCredentials(t *testing.T) {
 }
 
 func TestPatchServerOnControlledCLISourceKeepsPinAndTools(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	tools := registerCLISource(t, f)
 	decodeM1Response[apitypes.Saved](t, f.call(t, "POST", "/api/servers/gh/tools", "", string(mustJSON(t, apitypes.EnableToolsRequest{IDs: tools[:2]}))), 200)
 	decodeM1Response[apitypes.Saved](t, f.call(t, "PUT", "/api/servers/gh/credentials", "", `{"values":{"GH_TOKEN":"gh-secret"}}`), 200)
@@ -188,7 +188,7 @@ func TestPatchServerOnControlledCLISourceKeepsPinAndTools(t *testing.T) {
 }
 
 func TestPatchToolChangesOneToolAtomically(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	patch := func(id, body string) *httptest.ResponseRecorder {
 		return f.call(t, "PATCH", "/api/tools/"+id, "", body)
 	}
@@ -207,12 +207,12 @@ func TestPatchToolChangesOneToolAtomically(t *testing.T) {
 			t.Fatalf("patching svc.deploy changed %s: %+v", id, got)
 		}
 	}
-	want.Description, want.ReadOnly, want.Actors, want.Tags, want.Enabled = "ship a release", true, []string{"observer"}, []string{"release", "write"}, true
-	got := decodeM1Response[apitypes.Tool](t, patch("svc.deploy", `{"description":"ship a release","read_only":true,"actors":["observer"],"tags":["release","write"],"enabled":true}`), 200)
+	want.Description, want.ReadOnly, want.Tags, want.Enabled = "ship a release", true, []string{"release", "write"}, true
+	got := decodeM1Response[apitypes.Tool](t, patch("svc.deploy", `{"description":"ship a release","read_only":true,"tags":["release","write"],"enabled":true}`), 200)
 	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(managedTool(t, f, "svc.deploy"), want) {
 		t.Fatalf("metadata patch:\n got  %+v\n want %+v", got, want)
 	}
-	if got := decodeM1Response[apitypes.Tool](t, patch("svc.deploy", `{"tags":[],"actors":null}`), 200); len(got.Tags) != 0 || !slices.Equal(got.Actors, []string{"observer"}) {
+	if got := decodeM1Response[apitypes.Tool](t, patch("svc.deploy", `{"tags":[]}`), 200); len(got.Tags) != 0 {
 		t.Fatalf("clearing tags: %+v", got)
 	}
 
@@ -222,7 +222,6 @@ func TestPatchToolChangesOneToolAtomically(t *testing.T) {
 		`{"name":"renamed"}`:     `"name"`,
 		`{"input_schema":{}}`:    `"input_schema"`,
 		`{"server_id":"other"}`:  `"server_id"`,
-		`{"actors":[]}`:          "",
 		`{"description":""}`:     "",
 		`{"read_only":"always"}`: "",
 		``:                       "",
@@ -261,7 +260,7 @@ func TestPatchToolChangesOneToolAtomically(t *testing.T) {
 }
 
 func TestDeleteToolRemovesOneTool(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	before := managedTool(t, f, "svc.observe")
 	if got := decodeM1Response[apitypes.Deleted](t, f.call(t, "DELETE", "/api/tools/svc.deploy", "", ""), 200); !got.Deleted {
 		t.Fatalf("delete: %+v", got)
@@ -285,7 +284,7 @@ func TestDeleteToolRemovesOneTool(t *testing.T) {
 // Tools of a controlled CLI source are generated with the source: a caller
 // may toggle one, and may not edit or remove one.
 func TestControlledCLIToolsAllowOnlyEnablement(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	tools := registerCLISource(t, f)
 	id := tools[0]
 	before := managedTool(t, f, id)
@@ -297,7 +296,7 @@ func TestControlledCLIToolsAllowOnlyEnablement(t *testing.T) {
 	if got := decodeM1Response[apitypes.Tool](t, f.call(t, "PATCH", "/api/tools/"+id, "", `{"enabled":true}`), 200); !reflect.DeepEqual(got, want) {
 		t.Fatalf("enable CLI tool:\n got  %+v\n want %+v", got, want)
 	}
-	for _, body := range []string{`{"description":"edited"}`, `{"read_only":false}`, `{"actors":["observer"]}`, `{"tags":[]}`, `{"enabled":false,"description":"edited"}`} {
+	for _, body := range []string{`{"description":"edited"}`, `{"read_only":false}`, `{"tags":[]}`, `{"enabled":false,"description":"edited"}`} {
 		if e := decodeM1Response[apitypes.Error](t, f.call(t, "PATCH", "/api/tools/"+id, "", body), 400); e.Code != "cli_tool_protected" {
 			t.Fatalf("PATCH %s: %+v", body, e)
 		}
@@ -314,14 +313,14 @@ func TestControlledCLIToolsAllowOnlyEnablement(t *testing.T) {
 }
 
 func TestManagementWrites(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	decodeM1Response[apitypes.Tool](t, f.call(t, "PATCH", "/api/tools/svc.deploy", "", `{"enabled":false}`), 200)
 	decodeM1Response[apitypes.Server](t, f.call(t, "PATCH", "/api/servers/svc", "", `{"enabled":false}`), 200)
 	decodeM1Response[apitypes.Deleted](t, f.call(t, "DELETE", "/api/tools/svc.deploy", "", ""), 200)
 }
 
 func TestModelProfileSaveFlags(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	put := func(body string) *httptest.ResponseRecorder {
 		return f.call(t, "PUT", "/api/model-profiles", "", body)
 	}
@@ -387,7 +386,7 @@ func TestModelProfileSaveFlags(t *testing.T) {
 // another profile creates a profile; it never updates that other profile or
 // stores the supplied key under it.
 func TestSavingAModelProfileByIDNeverUpdatesAnother(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	profiles := func() apitypes.ModelProfileList {
 		t.Helper()
 		return decodeM1Response[apitypes.ModelProfileList](t, f.call(t, "GET", "/api/model-profiles", "", ""), 200)

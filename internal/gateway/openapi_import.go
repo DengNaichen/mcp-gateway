@@ -126,8 +126,8 @@ func validateImportedTool(serverID string, t registry.Tool) error {
 	if err := registry.ValidateMapping(t); err != nil {
 		return err
 	}
-	if !registry.ValidID(t.ID) || t.Name == "" || t.Description == "" || len(t.Actors) == 0 {
-		return &registry.ValidationError{Message: "工具需要合法 ID、名称、描述及至少一个模拟身份"}
+	if !registry.ValidID(t.ID) || t.Name == "" || t.Description == "" {
+		return &registry.ValidationError{Message: "工具需要合法 ID、名称和描述"}
 	}
 	if _, err := registry.CompileSchema(t.InputSchema); err != nil {
 		return &registry.ValidationError{Message: "input_schema 无效", Cause: err}

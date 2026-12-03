@@ -1162,9 +1162,9 @@ func (u *DesktopUI) ovRenderLogDrawerFooter(
 			ov.drawerOpen = false
 			if parsed.Scope != nil {
 				replayRepo := logsResolveReplayRepoKey(state, *parsed.Scope)
-				u.OpenPlaygroundReplay(ev.Title, ev.Actor, replayRepo)
+				u.OpenPlaygroundReplay(ev.Title, replayRepo)
 			} else {
-				u.OpenPlaygroundReplay(ev.Title, ev.Actor)
+				u.OpenPlaygroundReplay(ev.Title)
 			}
 		}
 	}
@@ -1350,7 +1350,7 @@ func (u *DesktopUI) renderOverviewToolDrawer(
 		func() {
 			if SailSmallButton(c.Key("ov-drawer-tool-pg"), i18n.T("overview.tool.sandbox")).Clicked() {
 				ov.drawerOpen = false
-				u.OpenPlaygroundReplay(i18n.T("overview.tool.replay_with", t.Name), "developer")
+				u.OpenPlaygroundReplay(i18n.T("overview.tool.replay_with", t.Name))
 			}
 			if ovRenderDrawerArrowBtn(c, "ov-drawer-open-cat", i18n.T("overview.tool.open_catalog")) {
 				ov.drawerOpen = false

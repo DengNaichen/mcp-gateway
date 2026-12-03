@@ -17,9 +17,9 @@ import (
 )
 
 func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	rule := decodeM1Response[apitypes.PolicyRule](t, f.call(t, "PUT", "/api/policies/rules", "",
-		`{"effect":"approve","enabled":true,"repo_key":"*","service_id":"svc","tool_ids":["svc.develop"],"access":"ro","actor":"group:absent"}`), 200)
+		`{"effect":"approve","enabled":true,"repo_key":"*","service_id":"svc","tool_ids":["svc.develop"],"access":"ro"}`), 200)
 	if !strings.HasPrefix(rule.ID, "pol-") || rule.UpdatedAt == "" {
 		t.Fatalf("save approval: %+v", rule)
 	}
@@ -32,7 +32,7 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 		t.Fatalf("bootstrap policies: %+v", boot.Policies)
 	}
 	evaluation := decodeM1Response[apitypes.PolicyEvaluateResult](t, f.call(t, "POST", "/api/policies/evaluate", "", `{"tool_id":"svc.develop"}`), 200)
-	if evaluation.Effect != "approve" || evaluation.RuleID != "policy:"+rule.ID || evaluation.Trust != "declared" || len(evaluation.Trace) == 0 {
+	if evaluation.Effect != "approve" || evaluation.RuleID != "policy:"+rule.ID || len(evaluation.Trace) == 0 {
 		t.Fatalf("dry run: %+v", evaluation)
 	}
 	if len(f.svcs.Activity.Recent()) != 0 {
@@ -76,18 +76,18 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 		t.Fatal("deny rule leaked into catalog")
 	}
 	invoke(403, "policy_denied")
-	if f.developerCalls.Load() != 0 {
+	if f.upstreamCalls.Load() != 0 {
 		t.Fatal("denied or approval-required invoke reached upstream")
 	}
 	decodeM1Response[apitypes.Deleted](t, f.call(t, "DELETE", "/api/policies/rules/"+rule.ID, "", ""), 200)
 	invoke(200, "")
-	if f.developerCalls.Load() != 1 {
+	if f.upstreamCalls.Load() != 1 {
 		t.Fatal("allowed invoke did not reach upstream")
 	}
 	for _, tc := range []struct{ effect, status, ruleID string }{
 		{"allow", "success", "default"}, {"deny", "error", "policy:" + rule.ID}, {"approve", "pending", "policy:" + rule.ID},
 	} {
-		path := "/api/events/query?actor=developer&service_id=svc&protocol=http&q=DEVELOP&decision=" + tc.effect + "&status=" + tc.status
+		path := "/api/events/query?service_id=svc&protocol=http&q=DEVELOP&decision=" + tc.effect + "&status=" + tc.status
 		page := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", path, "", ""), 200)
 		if len(page.Items) != 1 {
 			t.Fatalf("%s query: %+v", tc.effect, page)
@@ -118,20 +118,20 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 	})
 
 	t.Run("query filters and page cursors", func(t *testing.T) {
-		f := newActorFixture(t, false)
+		f := newGatewayFixture(t)
 		meta := activity.AuditMeta{RepoID: "repo", ServiceID: "svc", Protocol: "http", Action: "inspect-cases", Decision: "deny", RuleID: "policy:fixture"}
-		for _, actor := range []string{"watcher", "owner", "watcher"} {
-			f.svcs.Activity.RecordAudit("invoke", actor, "error", "Audit event", time.Now(), meta, map[string]string{"note": "detail-only"})
+		for range 3 {
+			f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), meta, map[string]string{"note": "detail-only"})
 		}
-		f.svcs.Activity.RecordAudit("invoke", "watcher", "error", "Audit event", time.Now(), activity.AuditMeta{RepoID: "elsewhere"}, nil)
+		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{RepoID: "elsewhere"}, nil)
 		base := "/api/events/query?repo_id=repo&service_id=svc&protocol=http&decision=deny&status=error&q=inspect"
 		all := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", base, "", ""), 200)
-		if len(all.Items) != 3 || all.Items[1].Actor != "owner" {
+		if len(all.Items) != 3 {
 			t.Fatalf("all page: %+v", all)
 		}
-		callerQuery := base + "&actor=watcher&limit=1"
+		callerQuery := base + "&limit=2"
 		first := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", callerQuery, "", ""), 200)
-		if !first.HasMore || first.NextCursor == "" || len(first.Items) != 1 || first.Items[0].ID != all.Items[0].ID {
+		if !first.HasMore || first.NextCursor == "" || len(first.Items) != 2 || first.Items[0].ID != all.Items[0].ID {
 			t.Fatalf("first page: %+v", first)
 		}
 		follow := func(before string) apitypes.EventPage {
@@ -142,7 +142,7 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 		if last.HasMore || last.NextCursor != "" || len(last.Items) != 1 || last.Items[0].ID != all.Items[2].ID {
 			t.Fatalf("last page: %+v", last)
 		}
-		byTime := follow(first.Items[0].Time.Format(time.RFC3339Nano))
+		byTime := follow(first.Items[1].Time.Format(time.RFC3339Nano))
 		if len(byTime.Items) != 1 || byTime.Items[0].ID != last.Items[0].ID {
 			t.Fatalf("legacy timestamp cursor: %+v", byTime)
 		}
@@ -153,12 +153,11 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 		for _, query := range []string{"before=invalid", "limit=0", "limit=-1", "limit=invalid"} {
 			decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/query?"+query, "", ""), 400)
 		}
-		for _, tc := range []struct{ body, trust, effect string }{
-			{`{"tool_id":"svc.develop"}`, "declared", "allow"},
-			{`{"tool_id":"svc.develop","actor":"watcher"}`, "declared", "deny"},
+		for _, tc := range []struct{ body, effect string }{
+			{`{"tool_id":"svc.develop"}`, "allow"},
 		} {
 			result := decodeM1Response[apitypes.PolicyEvaluateResult](t, f.call(t, "POST", "/api/policies/evaluate", "", tc.body), 200)
-			if result.Trust != tc.trust || result.Effect != tc.effect {
+			if result.Effect != tc.effect {
 				t.Fatalf("dry run: %+v", result)
 			}
 		}
@@ -169,7 +168,7 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 }
 
 func TestObservationModeKeepsSignedToolsVisibleAndNarrowsSimulatedScope(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	ctx := t.Context()
 	cwd := t.TempDir()
 	repo, err := f.svcs.Scope.SaveRepository(ctx, scope.SaveRepositoryRequest{Name: "Scoped", Path: cwd})
@@ -203,7 +202,7 @@ func TestObservationModeKeepsSignedToolsVisibleAndNarrowsSimulatedScope(t *testi
 		Effect: "deny", Enabled: true, RepoKey: repo.ID, ServiceID: "svc", Access: "rw",
 	}))), 200)
 	deny := decodeM1Response[apitypes.Error](t, signedM1Request(t, f, cwd, "POST", "/api/invoke", "invoke_tool", args), 403)
-	if deny.Code != "policy_denied" || f.developerCalls.Load() != 1 {
+	if deny.Code != "policy_denied" || f.upstreamCalls.Load() != 1 {
 		t.Fatalf("repo-specific deny did not block the signed invoke: %+v", deny)
 	}
 	page, err := f.svcs.Activity.Query(activity.Filter{RepoID: repo.ID, Query: "svc.deploy", Decision: "deny"})
@@ -226,7 +225,7 @@ func TestObservationModeKeepsSignedToolsVisibleAndNarrowsSimulatedScope(t *testi
 }
 
 func TestUnboundSignedWorkspaceUsesObservationModeAndGlobalDeny(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	cwd := t.TempDir()
 	catalog := func() []string {
 		t.Helper()
@@ -246,7 +245,7 @@ func TestUnboundSignedWorkspaceUsesObservationModeAndGlobalDeny(t *testing.T) {
 	}
 	args := map[string]any{"tool_id": "svc.deploy", "arguments": map[string]any{}}
 	deny := decodeM1Response[apitypes.Error](t, signedM1Request(t, f, cwd, "POST", "/api/invoke", "invoke_tool", args), 403)
-	if deny.Code != "policy_denied" || f.developerCalls.Load() != 0 {
+	if deny.Code != "policy_denied" || f.upstreamCalls.Load() != 0 {
 		t.Fatalf("wildcard deny did not block the signed invoke: %+v", deny)
 	}
 	page, err := f.svcs.Activity.Query(activity.Filter{Decision: "deny"})
@@ -261,7 +260,7 @@ func TestUnboundSignedWorkspaceUsesObservationModeAndGlobalDeny(t *testing.T) {
 	}
 }
 
-func signedM1Request(t *testing.T, f *actorFixture, cwd, method, path, op string, args map[string]any) *httptest.ResponseRecorder {
+func signedM1Request(t *testing.T, f *gatewayFixture, cwd, method, path, op string, args map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	claims := signMCPArgs(t, f.svcs.DataDir, "codex", cwd, false, op, args)
 	token, ok := claims[workspace.CurrentContextField()].(string)

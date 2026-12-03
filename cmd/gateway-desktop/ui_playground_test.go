@@ -22,10 +22,10 @@ func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
 				{ID: "off", Name: "Disabled", Enabled: false},
 			},
 			Tools: []apitypes.Tool{
-				{ID: "gh.list", ServerID: "gh", Name: "list", Enabled: true, Actors: []string{"developer", "observer"}},
-				{ID: "gh.merge", ServerID: "gh", Name: "merge", Enabled: true, Actors: []string{"developer"}},
-				{ID: "demo.ping", ServerID: "demo", Name: "ping", Enabled: true, Actors: []string{"*"}},
-				{ID: "off.fn", ServerID: "off", Name: "fn", Enabled: true, Actors: []string{"*"}},
+				{ID: "gh.list", ServerID: "gh", Name: "list", Enabled: true},
+				{ID: "gh.merge", ServerID: "gh", Name: "merge", Enabled: true},
+				{ID: "demo.ping", ServerID: "demo", Name: "ping", Enabled: true},
+				{ID: "off.fn", ServerID: "off", Name: "fn", Enabled: true},
 			},
 		},
 		Scopes: apitypes.ScopeOverview{
@@ -50,9 +50,6 @@ func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
 	}
 
 	vm := buildPlaygroundViewModel(state, st)
-	if vm.effectiveActor != "developer" {
-		t.Fatalf("effectiveActor = %q, want developer", vm.effectiveActor)
-	}
 	if vm.eligibleCount != 2 {
 		t.Fatalf("eligibleCount = %d, want 2 (gh.list + gh.merge)", vm.eligibleCount)
 	}
@@ -75,11 +72,10 @@ func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
 	st.result = &apitypes.DiscoverResult{Status: "selected"}
 	pgApplyReplayHandoff(st, state, playgroundReplayIntent{
 		intent:   "list issues",
-		actor:    "observer",
 		repoKey:  "r2",
 		hasScope: true,
 	})
-	if st.intent != "list issues" || st.actor != "observer" || st.simRepoKey != "r2" || st.includeDemo || st.result != nil {
+	if st.intent != "list issues" || st.simRepoKey != "r2" || st.includeDemo || st.result != nil {
 		t.Fatalf("unexpected state after replay handoff: %+v", st)
 	}
 }
@@ -102,10 +98,9 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 		reqs = append(reqs, in)
 		mu.Unlock()
 		_ = json.NewEncoder(w).Encode(apitypes.PolicyEvaluateResult{
-			Effect: "approve", RuleID: "policy:pol-2", Reason: "merge needs review", Trust: "declared",
+			Effect: "approve", RuleID: "policy:pol-2", Reason: "merge needs review",
 			Trace: []apitypes.PolicyTraceStep{
-				{Stage: "internal"},
-				{Stage: "identity", Matched: true, Effect: "allow", RuleID: "identity"},
+				{Stage: "availability", Matched: true, Effect: "allow", RuleID: "availability"},
 				{Stage: "deny"},
 				{Stage: "baseline", Matched: true, Effect: "allow", RuleID: "scope:repo-1"},
 				{Stage: "approve", Matched: true, Effect: "approve", RuleID: "policy:pol-2", Reason: "merge needs review"},
@@ -118,8 +113,8 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 		Registry: apitypes.Registry{
 			Servers: []apitypes.Server{{ID: "gh", Name: "gh CLI", Enabled: true}, {ID: "demo", Name: "Demo", Enabled: true, Demo: true}},
 			Tools: []apitypes.Tool{
-				{ID: "gh.pr.merge", ServerID: "gh", Enabled: true, Actors: []string{"*"}},
-				{ID: "demo.echo", ServerID: "demo", Enabled: true, Actors: []string{"*"}},
+				{ID: "gh.pr.merge", ServerID: "gh", Enabled: true},
+				{ID: "demo.echo", ServerID: "demo", Enabled: true},
 			},
 		},
 		Scopes: apitypes.ScopeOverview{Repositories: []apitypes.Repository{{ID: "repo-1", Name: "alpha-repo"}}},
@@ -129,7 +124,6 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 	u.Loading = false
 	ps := u.playgroundState().policyState()
 	ps.repoLabel = "alpha-repo"
-	ps.actor = " developer "
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.enterHeadlessFrame()()
 		u.renderPlayground(c)
@@ -145,16 +139,13 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 	waitAsyncIdle(t, tester, u)
 
 	mu.Lock()
-	if len(reqs) != 1 || reqs[0] != (apitypes.PolicyEvaluateRequest{ToolID: "gh.pr.merge", RepoID: "repo-1", Actor: "developer"}) {
+	if len(reqs) != 1 || reqs[0] != (apitypes.PolicyEvaluateRequest{ToolID: "gh.pr.merge", RepoID: "repo-1"}) {
 		t.Fatalf("unexpected evaluate requests: %+v", reqs)
 	}
 	mu.Unlock()
-	for _, want := range []string{"approve", "policy:pol-2", "trust: declared", "身份上限", "显式 Deny", "仓库基线", "显式 Approve", "未命中，继续", "approve · policy:pol-2 · merge needs review"} {
+	for _, want := range []string{"approve", "policy:pol-2", "启用状态", "显式 Deny", "仓库基线", "显式 Approve", "未命中，继续", "approve · policy:pol-2 · merge needs review"} {
 		if !tester.HasText(want) {
 			t.Fatalf("policy result missing %q: %v", want, tester.Texts())
 		}
-	}
-	if tester.HasText("内部请求") {
-		t.Fatal("unmatched internal stage must stay hidden")
 	}
 }

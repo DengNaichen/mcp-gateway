@@ -1,4 +1,4 @@
-// Package policy evaluates a tool request against identity, repository grants,
+// Package policy evaluates a tool request against availability, repository grants,
 // and explicit policy rules.
 package policy
 
@@ -26,7 +26,6 @@ type Rule struct {
 	ServiceID string   `json:"service_id"`
 	ToolIDs   []string `json:"tool_ids,omitempty"`
 	Access    string   `json:"access"`
-	Actor     string   `json:"actor,omitempty"`
 	Reason    string   `json:"reason,omitempty"`
 	UpdatedAt string   `json:"updated_at"`
 }
@@ -44,10 +43,8 @@ type SkillAdmission struct {
 }
 
 type Input struct {
-	IdentityAllowed bool
-	IdentityReason  string
+	Available       bool
 	ScopeMode       ScopeMode
-	InternalBypass  bool
 	RepoID          string
 	BaselineRuleKey string
 	BaselineGrants  []BaselineGrant
@@ -76,19 +73,15 @@ type Decision struct {
 // Evaluate stops at the first terminal stage. Within the same effect the
 // first matching rule wins, so the caller supplies rules in stable order.
 func Evaluate(in Input, rules []Rule) Decision {
-	stages := 6
+	stages := 5
 	if in.SkillID != "" {
 		stages++
 	}
 	trace := make([]Step, 0, stages)
-	if in.InternalBypass {
-		return finish(trace, "internal", EffectAllow, "internal", "Internal request")
+	if !in.Available {
+		return finish(trace, "availability", EffectDeny, "availability", "Tool or service is disabled")
 	}
-	trace = append(trace, Step{Stage: "internal"})
-	if !in.IdentityAllowed {
-		return finish(trace, "identity", EffectDeny, "identity", in.IdentityReason)
-	}
-	trace = append(trace, Step{Stage: "identity", Matched: true, Effect: EffectAllow, RuleID: "identity", Reason: in.IdentityReason})
+	trace = append(trace, Step{Stage: "availability", Matched: true, Effect: EffectAllow, RuleID: "availability"})
 	if in.SkillID != "" {
 		ruleID := "skill:" + in.SkillID
 		if !in.Skill.Enabled || !admits(in.Skill.AllowedRepos, in.RepoID) || !admits(in.Skill.AllowedServices, in.ServiceID) {

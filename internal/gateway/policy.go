@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
@@ -31,25 +30,16 @@ type PolicyOverview struct {
 type PolicyEvalRequest struct {
 	ToolID string
 	RepoID string
-	Actor  string
 }
 
-type PolicyEvalResult struct {
-	Decision policy.Decision
-	Trust    string
+func (g *Gateway) authorize(ctx context.Context, t registry.Tool) policy.Decision {
+	return g.authorizeWithSkill(ctx, t, "")
 }
 
-func (g *Gateway) authorize(ctx context.Context, t registry.Tool, actor string) policy.Decision {
-	return g.authorizeWithSkill(ctx, t, actor, "")
-}
-
-func (g *Gateway) authorizeWithSkill(ctx context.Context, t registry.Tool, actor, skillID string) policy.Decision {
-	if skillID == "" && scope.HasInternalBypass(ctx) {
-		return policy.Evaluate(policy.Input{InternalBypass: true}, nil)
-	}
+func (g *Gateway) authorizeWithSkill(ctx context.Context, t registry.Tool, skillID string) policy.Decision {
 	resolved := g.scope.ExecutionScope(ctx)
 	in := policy.Input{
-		IdentityAllowed: access.Allowed(t, actor),
+		Available:       t.Enabled,
 		ScopeMode:       policy.ScopeEnforced,
 		RepoID:          resolved.Event.RepoID,
 		BaselineRuleKey: resolved.Rule.RepoKey,
@@ -58,10 +48,7 @@ func (g *Gateway) authorizeWithSkill(ctx context.Context, t registry.Tool, actor
 		ReadOnly:        t.ReadOnly,
 		SkillID:         skillID,
 	}
-	if !in.IdentityAllowed {
-		in.IdentityReason = "Tool is disabled or outside the caller's permissions"
-	}
-	if in.IdentityAllowed && skillID != "" {
+	if in.Available && skillID != "" {
 		in.Skill = g.skillAdmission(skillID)
 	}
 	switch resolved.Mode {
@@ -161,12 +148,11 @@ func (g *Gateway) DeletePolicyRule(id string) error {
 	return nil
 }
 
-func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (PolicyEvalResult, error) {
-	trust := "declared"
+func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (policy.Decision, error) {
 	if req.RepoID != "" {
 		resolved, err := g.scope.EvaluateSimulatedScope(scope.SimScope{RepoKey: req.RepoID})
 		if err != nil {
-			return PolicyEvalResult{}, err
+			return policy.Decision{}, err
 		}
 		ctx = scope.WithRequestScope(ctx, resolved)
 	}
@@ -176,11 +162,10 @@ func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (Po
 		if tool.ID != req.ToolID {
 			continue
 		}
-		// Availability is part of the identity gate for registered tools.
 		tool.Enabled = tool.Enabled && slices.ContainsFunc(reg.Servers, func(s registry.Server) bool {
 			return s.ID == tool.ServerID && s.Enabled
 		})
-		return PolicyEvalResult{Decision: g.authorize(ctx, tool, req.Actor), Trust: trust}, nil
+		return g.authorize(ctx, tool), nil
 	}
-	return PolicyEvalResult{}, fault.New(fault.NotFound, "工具不存在", nil)
+	return policy.Decision{}, fault.New(fault.NotFound, "工具不存在", nil)
 }

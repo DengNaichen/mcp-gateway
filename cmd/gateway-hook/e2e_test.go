@@ -51,7 +51,7 @@ func TestLifecycleMultiRepoEndToEnd(t *testing.T) {
 		for _, method := range []string{"GET", "POST"} {
 			tool := registry.Tool{
 				ID: service + "." + strings.ToLower(method), Name: strings.ToLower(method), ServerID: service,
-				Description: "Fixture tool", Enabled: true, Actors: []string{"*"}, ReadOnly: method == "GET",
+				Description: "Fixture tool", Enabled: true, ReadOnly: method == "GET",
 				Method: method, Path: "/", InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 			}
 			if err := svcs.Registry.SaveTool(tool); err != nil {

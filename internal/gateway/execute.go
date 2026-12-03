@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/cliexec"
 	"gatewaylab/internal/fault"
@@ -77,7 +76,7 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 					return registry.Registry{}, fmt.Errorf("encode updated schema: %w", err)
 				}
 				t.Enabled = old.Enabled && old.Description == t.Description && bytes.Equal(a, b)
-				t.Actors, t.Tags, t.Example = old.Actors, old.Tags, old.Example
+				t.Tags, t.Example = old.Tags, old.Example
 				updated.Tools[i] = t
 			} else {
 				updated.Tools = append(updated.Tools, t)
@@ -92,7 +91,6 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 }
 
 func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
-	req.Actor = access.ActorName(req.Actor)
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
 	if req.SkillID != "" && !registry.ValidID(req.SkillID) {
@@ -102,7 +100,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if req.CLIServiceID != "" {
 		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
 	}
-	ctx, request := g.startToolTrace(ctx, "invoke_tool", started, req.Actor)
+	ctx, request := g.startToolTrace(ctx, "invoke_tool", started)
 	defer func() {
 		status := "success"
 		detail := map[string]any{"tool_id": req.ToolID, "fields": req.Fields, "scope": scopeEv}
@@ -118,7 +116,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			detail["error"] = invokeAuditError(retErr)
 		}
 		detail["trace"] = request.Finish(status, time.Now())
-		g.activity.RecordAudit("invoke", req.Actor, status, req.ToolID, started, audit, detail)
+		g.activity.RecordAudit("invoke", status, req.ToolID, started, audit, detail)
 	}()
 	if err := g.scope.CheckExecutionScope(ctx); err != nil {
 		return result, err
@@ -139,10 +137,10 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		audit.Protocol = r.Servers[j].Kind
 	}
 	t.Enabled = t.Enabled && available
-	decision := g.authorizeWithSkill(ctx, t, req.Actor, req.SkillID)
+	decision := g.authorizeWithSkill(ctx, t, req.SkillID)
 	audit.Decision, audit.RuleID = decision.Effect, decision.RuleID
 	if j < 0 || (req.ApprovalID == "" && (decision.Effect == policy.EffectDeny || !available)) {
-		return result, fault.WithCode(fault.New(fault.Forbidden, "工具已禁用，或当前身份没有调用权限", nil), "policy_denied")
+		return result, fault.WithCode(fault.New(fault.Forbidden, "工具已禁用或没有调用权限", nil), "policy_denied")
 	}
 	needsApproval := decision.Effect == policy.EffectApprove || req.ApprovalID != ""
 	s := r.Servers[j]

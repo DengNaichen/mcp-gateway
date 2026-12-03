@@ -94,8 +94,7 @@ func TestPatchClientSendsOnlySetFields(t *testing.T) {
 	if _, err := c.PatchServer(ctx, "clear", apitypes.PatchServerRequest{Headers: &cleared}); err != nil {
 		t.Fatal(err)
 	}
-	actors := []string{"developer"}
-	if tool, err := c.PatchTool(ctx, "svc.read", apitypes.PatchToolRequest{Enabled: &disabled, Actors: &actors}); err != nil || tool.ID != "saved" {
+	if tool, err := c.PatchTool(ctx, "svc.read", apitypes.PatchToolRequest{Enabled: &disabled}); err != nil || tool.ID != "saved" {
 		t.Fatalf("PatchTool: %+v %v", tool, err)
 	}
 	if err := c.DeleteTool(ctx, "svc.read"); err != nil {
@@ -114,7 +113,7 @@ func TestPatchClientSendsOnlySetFields(t *testing.T) {
 	for request, want := range map[string]string{
 		"PATCH /api/servers/svc":     `{"enabled":false}`,
 		"PATCH /api/servers/clear":   `{"headers":{}}`,
-		"PATCH /api/tools/svc.read":  `{"enabled":false,"actors":["developer"]}`,
+		"PATCH /api/tools/svc.read":  `{"enabled":false}`,
 		"DELETE /api/tools/svc.read": ``,
 		// The plain save keeps its wire form: neither flag appears.
 		"PUT /api/model-profiles": `{"id":"spare","base_url":"","model":"m","max_tools":0,"timeout_seconds":0,"active":false,"key_configured":false}`,

@@ -44,7 +44,7 @@ func TestRecordPublishesWithoutHoldingLockDuringDatabaseWrite(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() {
-		s.Record("invoke", "", "ok", "hello", time.Now(), map[string]string{"value": "original"})
+		s.Record("invoke", "ok", "hello", time.Now(), map[string]string{"value": "original"})
 		close(done)
 	}()
 	<-repo.entered
@@ -53,7 +53,7 @@ func TestRecordPublishesWithoutHoldingLockDuringDatabaseWrite(t *testing.T) {
 	go func() { recent <- s.Recent() }()
 	select {
 	case events := <-recent:
-		if len(events) != 1 || events[0].Actor != "developer" {
+		if len(events) != 1 {
 			t.Fatalf("cache: %+v", events)
 		}
 		if _, err := uuid.Parse(events[0].ID); err != nil {
@@ -79,7 +79,7 @@ func TestRecordRetentionAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 105; i++ {
-		s.Record("test", "actor", "ok", "event", time.Now(), i)
+		s.Record("test", "ok", "event", time.Now(), i)
 	}
 	events := s.Recent()
 	if len(events) != 100 {
@@ -113,8 +113,8 @@ func TestRecordRetentionAndReload(t *testing.T) {
 	if latest, err := reloaded.LatestAgent(); err != nil || latest != nil {
 		t.Fatalf("expected nil latest agent, got %+v %v", latest, err)
 	}
-	reloaded.Record("agent", "codex", "ok", "discover", time.Now(), map[string]string{"intent": "search"})
-	reloaded.Record("invoke", "codex", "ok", "call", time.Now(), nil)
+	reloaded.Record("agent", "ok", "discover", time.Now(), map[string]string{"intent": "search"})
+	reloaded.Record("invoke", "ok", "call", time.Now(), nil)
 	latest, err := reloaded.LatestAgent()
 	if err != nil || latest == nil || latest.Kind != "agent" || latest.Title != "discover" {
 		t.Fatalf("latest agent mismatch: %+v %v", latest, err)
@@ -205,11 +205,11 @@ func TestFollowDeliversAnEventCommittedAfterALaterOne(t *testing.T) {
 			time.Sleep(time.Millisecond)
 			committed := make(chan struct{})
 			go func() {
-				s.Record("invoke", "", "ok", "first", time.Now(), nil)
+				s.Record("invoke", "ok", "first", time.Now(), nil)
 				close(committed)
 			}()
 			<-repo.entered
-			s.Record("invoke", "", "ok", "second", time.Now(), nil)
+			s.Record("invoke", "ok", "second", time.Now(), nil)
 
 			// Polled while "first" is still uncommitted.
 			page := query(Filter{After: began})
@@ -250,7 +250,7 @@ func TestQueryCursorForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Record("invoke", "", "ok", "one", time.Now(), nil)
+	s.Record("invoke", "ok", "one", time.Now(), nil)
 	one := s.Recent()[0]
 	for _, after := range []string{"seq:0", "seq:1", "seq:99", Cursor(one), one.Time.Format(time.RFC3339Nano), "2026-01-01T00:00:00Z"} {
 		page, err := s.Query(Filter{After: after})
@@ -268,7 +268,7 @@ func TestQueryCursorForms(t *testing.T) {
 		}
 	}
 	// A page that is not following pages back in time with a time cursor.
-	s.Record("invoke", "", "ok", "two", time.Now(), nil)
+	s.Record("invoke", "ok", "two", time.Now(), nil)
 	page, err := s.Query(Filter{Limit: 1})
 	if err != nil || !page.HasMore || page.NextCursor != Cursor(s.Recent()[0]) {
 		t.Fatalf("history page: %+v, %v", page, err)

@@ -138,8 +138,8 @@ func TestCatalogServices(t *testing.T) {
 		call         func() (apitypes.ServiceCatalog, error)
 		query, scope string
 	}{
-		{"defaults", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, "", false) }, "", ""},
-		{"actor and demo", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, "developer", true) }, "actor=developer&include_demo=true", ""},
+		{"defaults", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, false) }, "", ""},
+		{"include demo", func() (apitypes.ServiceCatalog, error) { return c.CatalogServices(ctx, true) }, "include_demo=true", ""},
 		{"scope token", func() (apitypes.ServiceCatalog, error) {
 			return c.CatalogServicesWithScope(ctx, "codex", "signed-token", false)
 		}, "agent=codex", "signed-token"},

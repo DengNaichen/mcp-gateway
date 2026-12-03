@@ -501,7 +501,7 @@ func (m *Maintainer) execute(r MaintenanceRun) {
 	autoPublish := m.sources[r.ServerID].AutoPublish
 	m.mu.Unlock()
 	if r.Status == "ready" && r.Source.AutoPublish && autoPublish && r.Acceptance.Passed && !r.Review.Required {
-		if err := m.publish(publishOptions{ID: r.ID, Actor: "scheduler"}); err != nil {
+		if err := m.publish(publishOptions{ID: r.ID, PublishedBy: "scheduler"}); err != nil {
 			m.mu.Lock()
 			r = m.runs[r.ID]
 			if r.Status != "ready" {
@@ -518,7 +518,7 @@ func (m *Maintainer) execute(r MaintenanceRun) {
 	m.mu.Lock()
 	r = m.runs[r.ID]
 	m.mu.Unlock()
-	m.recorder.Record("maintenance", "developer", r.Status, r.ServerID, r.CreatedAt, map[string]any{"run_id": r.ID, "summary": r.Summary, "error": r.Error})
+	m.recorder.Record("maintenance", r.Status, r.ServerID, r.CreatedAt, map[string]any{"run_id": r.ID, "summary": r.Summary, "error": r.Error})
 }
 func (m *Maintainer) directory(id string) string { return filepath.Join(m.dir, "maintenance", id) }
 func (m *Maintainer) runtimeStatus() map[string]any {

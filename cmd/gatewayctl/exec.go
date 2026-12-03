@@ -64,7 +64,7 @@ func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
 		return errors.New("exec -scope must be auto or off")
 	}
 
-	in := apitypes.CLIExecRequest{ServiceID: *service, SkillID: *skill, ApprovalID: *approval, Actor: opts.Actor, Argv: fs.Args()}
+	in := apitypes.CLIExecRequest{ServiceID: *service, SkillID: *skill, ApprovalID: *approval, Argv: fs.Args()}
 	out, err := c.client.CLIExec(c.ctx, in, signScope)
 	if err != nil {
 		return err

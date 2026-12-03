@@ -34,7 +34,7 @@ func (u *Service) ImportTools(ctx context.Context, server Server) ([]Tool, error
 		if _, err := registry.CompileSchema(schema); err != nil {
 			return nil, failure("下游工具 schema 无法编译", err)
 		}
-		tool := Tool{ID: id + "." + t.Name, ServerID: id, Name: t.Name, Description: t.Description, InputSchema: schema, Tags: []string{}, Actors: []string{"developer"}}
+		tool := Tool{ID: id + "." + t.Name, ServerID: id, Name: t.Name, Description: t.Description, InputSchema: schema, Tags: []string{}}
 		if t.Annotations != nil {
 			tool.ReadOnly = t.Annotations.ReadOnlyHint
 		}

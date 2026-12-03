@@ -375,11 +375,9 @@ func (m *Maintainer) validateBundleTool(ctx context.Context, r MaintenanceRun, d
 		}
 	}
 	// Permissions and existing owner enablement cannot be enlarged by generated text.
-	t.Actors = []string{"developer"}
 	t.Enabled = false
 	t.Revision = ""
 	if j := slices.IndexFunc(r.Before, func(old Tool) bool { return old.ID == t.ID }); j >= 0 {
-		t.Actors = r.Before[j].Actors
 		t.Enabled = r.Before[j].Enabled
 	}
 	if t.Adapter != "" {
@@ -484,7 +482,7 @@ Each tool: {"id":"SERVER_ID.tool_name","server_id":"SERVER_ID","name":"tool_name
 The tools array is the COMPLETE replacement catalog for this server. Omitted tools are removed.
 Use an empty array only when evidence shows the server no longer has any usable tools.
 Never invent API operations, schema fields or endpoint paths. Explicitly describe gaps in summary.
-The gateway controls actors, enabled and revision. Do not set them yourself.
+The gateway controls enabled and revision. Do not set them yourself.
 For native MCP use exact upstream tool names and input schemas. You may improve descriptions/tags.
 For HTTP, fixed path GET/DELETE encode all arguments as query parameters; other methods send JSON.
 For dynamic paths, nested query/body mapping, CI/log transformations, write a standalone Node .mjs adapter.

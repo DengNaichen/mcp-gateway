@@ -48,7 +48,6 @@ type RoutingCase struct {
 	Name      string   `json:"name"`
 	Intent    string   `json:"intent"`
 	Context   string   `json:"context,omitempty"`
-	Actor     string   `json:"actor,omitempty"`
 	Expected  []string `json:"expected"`
 	Forbidden []string `json:"forbidden,omitempty"`
 	NoMatch   bool     `json:"no_match,omitempty"`

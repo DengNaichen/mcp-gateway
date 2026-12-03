@@ -135,13 +135,13 @@ func approvalRepoLabel(a apitypes.Approval) string {
 	return i18n.T("policy.repo-unbound")
 }
 
-// approvalSourceLine is the redacted one-line origin: actor / repo / service / action.
+// approvalSourceLine is the redacted one-line origin: client / repo / service / action.
 func approvalSourceLine(a apitypes.Approval) string {
-	actor := a.Actor
-	if actor == "" {
-		actor = "anonymous"
+	var parts []string
+	if a.Agent != "" {
+		parts = append(parts, a.Agent)
 	}
-	parts := []string{actor, approvalRepoLabel(a)}
+	parts = append(parts, approvalRepoLabel(a))
 	for _, p := range []string{a.ServiceID, a.Action} {
 		if p != "" {
 			parts = append(parts, p)
@@ -390,7 +390,6 @@ func (u *DesktopUI) renderApprovalReviewPanel(c *ui.Context, st *logsPageState, 
 				repo = strings.TrimSpace(repo + " (" + a.RepoID + ")")
 			}
 			rows := []struct{ key, value string }{
-				{"actor", a.Actor},
 				{"agent", a.Agent},
 				{"repo", repo},
 				{"service_id", a.ServiceID},

@@ -440,11 +440,8 @@ func (c *Client) GetHookSnippet(ctx context.Context, agent string) (apitypes.Sco
 	return out, err
 }
 
-func (c *Client) Catalog(ctx context.Context, actor string, includeDemo bool) (apitypes.Catalog, error) {
+func (c *Client) Catalog(ctx context.Context, includeDemo bool) (apitypes.Catalog, error) {
 	q := url.Values{}
-	if actor != "" {
-		q.Set("actor", actor)
-	}
 	if includeDemo {
 		q.Set("include_demo", "true")
 	}
@@ -459,11 +456,8 @@ func (c *Client) Catalog(ctx context.Context, actor string, includeDemo bool) (a
 
 // CatalogServices calls GET /api/catalog/services: the authorized services
 // without their tools, with an etag that changes when the summary does.
-func (c *Client) CatalogServices(ctx context.Context, actor string, includeDemo bool) (apitypes.ServiceCatalog, error) {
+func (c *Client) CatalogServices(ctx context.Context, includeDemo bool) (apitypes.ServiceCatalog, error) {
 	q := url.Values{}
-	if actor != "" {
-		q.Set("actor", actor)
-	}
 	var out apitypes.ServiceCatalog
 	err := c.doJSON(ctx, http.MethodGet, catalogServicesPath(q, includeDemo), nil, &out)
 	return out, err
@@ -493,16 +487,13 @@ func catalogServicesPath(q url.Values, includeDemo bool) string {
 	return path
 }
 
-func (c *Client) ToolSchema(ctx context.Context, toolID, actor string) (apitypes.ToolSchema, error) {
-	return c.ToolSchemaScoped(ctx, toolID, actor, nil)
+func (c *Client) ToolSchema(ctx context.Context, toolID string) (apitypes.ToolSchema, error) {
+	return c.ToolSchemaScoped(ctx, toolID, nil)
 }
 
-func (c *Client) ToolSchemaScoped(ctx context.Context, toolID, actor string, simScope *apitypes.SimScope) (apitypes.ToolSchema, error) {
+func (c *Client) ToolSchemaScoped(ctx context.Context, toolID string, simScope *apitypes.SimScope) (apitypes.ToolSchema, error) {
 	path := "/tools/" + pathSegment(toolID) + "/schema"
 	q := url.Values{}
-	if actor != "" {
-		q.Set("actor", actor)
-	}
 	if simScope != nil {
 		q.Set("sim_scope", simScope.RepoKey)
 	}

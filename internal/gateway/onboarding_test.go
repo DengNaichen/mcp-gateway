@@ -48,7 +48,7 @@ func TestModelVerificationPersistenceAndReset(t *testing.T) {
 	if err := g.SaveServer(registry.Server{ID: "svc1", Name: "Service 1", Kind: "http", Endpoint: "https://api.example.com", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.read", ServerID: "svc1", Name: "read", Description: "Read item", Method: "GET", Path: "/items", ReadOnly: true, Enabled: true, Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{})}); err != nil {
+	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.read", ServerID: "svc1", Name: "read", Description: "Read item", Method: "GET", Path: "/items", ReadOnly: true, Enabled: true, InputSchema: objectSchema(map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,7 +87,7 @@ func TestModelVerificationPersistenceAndReset(t *testing.T) {
 	}
 
 	// 2. Adding or toggling real tools does NOT invalidate model verification.
-	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.write", ServerID: "svc1", Name: "write", Description: "Write item", Method: "POST", Path: "/items", ReadOnly: false, Enabled: true, Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{})}); err != nil {
+	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.write", ServerID: "svc1", Name: "write", Description: "Write item", Method: "POST", Path: "/items", ReadOnly: false, Enabled: true, InputSchema: objectSchema(map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 	if err := g.EnableTools("svc1", []string{"svc1.read"}); err != nil {
@@ -204,7 +204,7 @@ func TestLegacySingletonModelCheckCompatibility(t *testing.T) {
 	if err := g.SaveServer(registry.Server{ID: "svc1", Name: "Service 1", Kind: "http", Endpoint: "https://api.example.com", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.read", ServerID: "svc1", Name: "read", Description: "Read item", Method: "GET", Path: "/items", ReadOnly: true, Enabled: true, Actors: []string{"developer"}, InputSchema: objectSchema(map[string]any{})}); err != nil {
+	if err := g.registry.SaveTool(registry.Tool{ID: "svc1.read", ServerID: "svc1", Name: "read", Description: "Read item", Method: "GET", Path: "/items", ReadOnly: true, Enabled: true, InputSchema: objectSchema(map[string]any{})}); err != nil {
 		t.Fatal(err)
 	}
 

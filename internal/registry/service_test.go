@@ -11,7 +11,7 @@ import (
 )
 
 func fixture() Registry {
-	return Registry{Servers: []Server{{ID: "svc", Name: "Service", Kind: "http", Endpoint: "https://example.com", Headers: map[string]string{"Authorization": "${TOKEN}"}, Args: []string{"arg"}, Env: map[string]string{"KEY": "${KEY}"}, RedactFields: []string{"secret"}}}, Tools: []Tool{{ID: "svc.tool", ServerID: "svc", Name: "tool", Description: "description", Actors: []string{"developer"}, Tags: []string{"tag"}, InputSchema: map[string]any{"type": "object", "required": []string{"key"}, "properties": map[string]any{"key": map[string]any{"type": "string"}}}, Example: map[string]any{"nested": []any{map[string]any{"key": "value"}}}, HTTP: &HTTPMapping{Parameters: []HTTPParameter{{Name: "key", In: "query", Style: "form"}}, Responses: map[string]HTTPResponse{"200": {MediaType: "application/json", Schema: map[string]any{"type": "object"}}}}}}}
+	return Registry{Servers: []Server{{ID: "svc", Name: "Service", Kind: "http", Endpoint: "https://example.com", Headers: map[string]string{"Authorization": "${TOKEN}"}, Args: []string{"arg"}, Env: map[string]string{"KEY": "${KEY}"}, RedactFields: []string{"secret"}}}, Tools: []Tool{{ID: "svc.tool", ServerID: "svc", Name: "tool", Description: "description", Tags: []string{"tag"}, InputSchema: map[string]any{"type": "object", "required": []string{"key"}, "properties": map[string]any{"key": map[string]any{"type": "string"}}}, Example: map[string]any{"nested": []any{map[string]any{"key": "value"}}}, HTTP: &HTTPMapping{Parameters: []HTTPParameter{{Name: "key", In: "query", Style: "form"}}, Responses: map[string]HTTPResponse{"200": {MediaType: "application/json", Schema: map[string]any{"type": "object"}}}}}}}
 }
 
 func TestSnapshotsOwnNestedValues(t *testing.T) {
@@ -27,7 +27,6 @@ func TestSnapshotsOwnNestedValues(t *testing.T) {
 	tool.InputSchema["required"].([]string)[0] = "changed"
 	tool.InputSchema["properties"].(map[string]any)["key"].(map[string]any)["type"] = "changed"
 	tool.Example["nested"].([]any)[0].(map[string]any)["key"] = "changed"
-	tool.Actors[0] = "changed"
 	tool.Tags[0] = "changed"
 	tool.HTTP.Parameters[0].Name = "changed"
 	tool.HTTP.Responses["200"].Schema["type"] = "changed"

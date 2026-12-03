@@ -174,7 +174,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	}
 }
 
-func TestComputeGatewayTelemetryAndActorMatrix(t *testing.T) {
+func TestComputeGatewayTelemetry(t *testing.T) {
 	now := time.Now()
 	detailHit, _ := json.Marshal(map[string]any{
 		"eligible":      10,
@@ -195,14 +195,14 @@ func TestComputeGatewayTelemetryAndActorMatrix(t *testing.T) {
 				{ID: "demo", Name: "Built-in", Kind: "mcp", Endpoint: "http://127.0.0.1:8788/demo/mcp", Enabled: true, Demo: true},
 			},
 			Tools: []apitypes.Tool{
-				{ID: "srv.list_items", ServerID: "srv", Name: "list_items", Enabled: true, ReadOnly: true, Actors: []string{"developer", "observer"}},
-				{ID: "srv.create_item", ServerID: "srv", Name: "create_item", Enabled: true, ReadOnly: false, Actors: []string{"developer"}},
+				{ID: "srv.list_items", ServerID: "srv", Name: "list_items", Enabled: true, ReadOnly: true},
+				{ID: "srv.create_item", ServerID: "srv", Name: "create_item", Enabled: true, ReadOnly: false},
 			},
 		},
 		Events: []apitypes.Event{
-			{ID: "1", Time: now, Kind: "discover", Actor: "developer", Status: "selected", Title: "list items", DurationMS: 42, Detail: detailHit},
-			{ID: "2", Time: now.Add(-time.Second), Kind: "discover", Actor: "observer", Status: "no_match", Title: "drop db", DurationMS: 80},
-			{ID: "3", Time: now.Add(-2 * time.Second), Kind: "invoke", Actor: "developer", Status: "error", Title: "srv.create_item", DurationMS: 120, Detail: detailErr},
+			{ID: "1", Time: now, Kind: "discover", Status: "selected", Title: "list items", DurationMS: 42, Detail: detailHit},
+			{ID: "2", Time: now.Add(-time.Second), Kind: "discover", Status: "no_match", Title: "drop db", DurationMS: 80},
+			{ID: "3", Time: now.Add(-2 * time.Second), Kind: "invoke", Status: "error", Title: "srv.create_item", DurationMS: 120, Detail: detailErr},
 		},
 	}
 
@@ -238,14 +238,14 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		"eligible":      12,
 		"prompt_tokens": 240,
 		"output_tokens": 45,
-		"summary":       "Selected GitHub PR query tools for developer.",
+		"summary":       "Selected GitHub PR query tools.",
 		"tools": []map[string]any{
 			{"id": "github.list_prs", "reason": "Direct match for open pull requests"},
 		},
 	})
 	detailNoMatch, _ := json.Marshal(map[string]any{
 		"eligible": 12,
-		"reason":   "No billing delete tool enabled for observer.",
+		"reason":   "No billing delete tool enabled.",
 	})
 	detailErr, _ := json.Marshal(map[string]any{
 		"error": "upstream HTTP 502: bad gateway",
@@ -293,7 +293,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 					Description: "List open pull requests for a repository.",
 					Enabled:     true,
 					ReadOnly:    true,
-					Actors:      []string{"developer", "observer"},
 					Tags:        []string{"git", "pr"},
 					InputSchema: schemaJSON,
 					Adapter:     "mcp",
@@ -306,7 +305,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 					Description: "Issue a partial or full refund for a charge ID.",
 					Enabled:     true,
 					ReadOnly:    false,
-					Actors:      []string{"developer"},
 					Tags:        []string{"finance", "write"},
 					Method:      "POST",
 					Path:        "/charges/{id}/refund",
@@ -321,7 +319,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 					Description: "Fetch invoice details by ID.",
 					Enabled:     false,
 					ReadOnly:    true,
-					Actors:      []string{"developer", "observer"},
 					Method:      "GET",
 					Path:        "/invoices/{id}",
 					InputSchema: schemaJSON,
@@ -362,7 +359,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 				ID:         "ev-1",
 				Time:       now,
 				Kind:       "discover",
-				Actor:      "developer",
 				Status:     "selected",
 				Title:      "list open pull requests",
 				DurationMS: 38,
@@ -372,7 +368,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 				ID:         "ev-2",
 				Time:       now.Add(-5 * time.Second),
 				Kind:       "discover",
-				Actor:      "observer",
 				Status:     "no_match",
 				Title:      "refund customer invoice",
 				DurationMS: 64,
@@ -382,7 +377,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 				ID:         "ev-3",
 				Time:       now.Add(-10 * time.Second),
 				Kind:       "invoke",
-				Actor:      "developer",
 				Status:     "error",
 				Title:      "billing.refund_charge",
 				DurationMS: 145,

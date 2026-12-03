@@ -14,12 +14,12 @@ import (
 
 func TestPolicyAndAuditRequests(t *testing.T) {
 	filter := apitypes.EventFilter{
-		Actor: "owner", RepoID: "*", ServiceID: "svc", Protocol: "mcp", Decision: "deny",
+		RepoID: "*", ServiceID: "svc", Protocol: "mcp", Decision: "deny",
 		Status: "error", Query: "a + b", Before: "2026-11-23T12:00:00+08:00|event-id", Limit: 37,
 		Kind: "invoke", RuleID: "pol-1", ApprovalID: "apv_1", After: "2026-11-23T03:00:00Z|older-id",
 	}
 	wantQuery := url.Values{
-		"actor": {"owner"}, "repo_id": {"*"}, "service_id": {"svc"}, "protocol": {"mcp"},
+		"repo_id": {"*"}, "service_id": {"svc"}, "protocol": {"mcp"},
 		"decision": {"deny"}, "status": {"error"}, "q": {"a + b"}, "before": {filter.Before}, "limit": {"37"},
 		"kind": {"invoke"}, "rule_id": {"pol-1"}, "approval_id": {"apv_1"}, "after": {filter.After},
 	}
@@ -37,10 +37,10 @@ func TestPolicyAndAuditRequests(t *testing.T) {
 			_, _ = w.Write([]byte(`{"deleted":true}`))
 		case "POST /api/policies/evaluate":
 			var req apitypes.PolicyEvaluateRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ToolID != "svc.get" || req.RepoID != "*" || req.Actor != "owner" {
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ToolID != "svc.get" || req.RepoID != "*" {
 				t.Errorf("evaluation payload: %+v, %v", req, err)
 			}
-			_, _ = w.Write([]byte(`{"effect":"deny","rule_id":"scope:*","trace":[],"trust":"declared"}`))
+			_, _ = w.Write([]byte(`{"effect":"deny","rule_id":"scope:*","trace":[]}`))
 		case "GET /api/events/query":
 			if got := r.URL.Query(); !maps.EqualFunc(got, wantQuery, slices.Equal[[]string]) {
 				t.Errorf("audit query: %v, want %v", got, wantQuery)
@@ -64,7 +64,7 @@ func TestPolicyAndAuditRequests(t *testing.T) {
 	if err := client.DeletePolicyRule(ctx, "pol-test"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := client.EvaluatePolicy(ctx, apitypes.PolicyEvaluateRequest{ToolID: "svc.get", RepoID: "*", Actor: "owner"}); err != nil || got.RuleID != "scope:*" || got.Trust != "declared" {
+	if got, err := client.EvaluatePolicy(ctx, apitypes.PolicyEvaluateRequest{ToolID: "svc.get", RepoID: "*"}); err != nil || got.RuleID != "scope:*" {
 		t.Fatalf("evaluate: %+v, %v", got, err)
 	}
 	if page, err := client.QueryEvents(ctx, filter); err != nil || len(page.Items) != 1 || page.Items[0].Decision != "deny" || page.NextCursor != "next" || !page.HasMore {

@@ -111,7 +111,7 @@ Webhook 队列保证以下行为：
 在允许发布前，服务负责人需要通过控制面为该服务保存一份独立的验收套件（`PUT /api/maintenance/sources/{id}/acceptance`），包含：
 
 - `contracts`（最多 200 条）：验证工具输入 Schema、对本地 mock 服务的真实请求（方法、路径、查询参数、请求头、请求体）及脱敏后的输出结果，也支持 `expect_error: true` 覆盖错误路径。
-- `routing`（1–200 条）：验证真实路由引擎在给定 `intent`、`context` 和可选 `actor`（默认 `developer`）下是否能命中 `expected`、避开 `forbidden` 或返回 `no_match`。
+- `routing`（1–200 条）：验证真实路由引擎在给定 `intent` 和 `context`下是否能命中 `expected`、避开 `forbidden` 或返回 `no_match`。
 
 参考完整示例 [`examples/gitlab-acceptance.json`](../../examples/gitlab-acceptance.json)（配套 OpenAPI 文档见 [`examples/gitlab-openapi.yaml`](../../examples/gitlab-openapi.yaml)）。
 
@@ -126,7 +126,7 @@ Webhook 队列保证以下行为：
 验收通过后，网关把候选工具集与当前基线逐项比对，生成 `review` 报告。命中以下任意条件都会将 `review.required` 设为 `true`，强制等待负责人人工确认：
 
 - `new_capability` 或 `removed`：新增或移除工具。
-- `write_expansion`、`permission_expansion` 或 `enablement`：只读工具变为写工具、工具允许的 `actors` 扩大，或启用了原先禁用的工具。
+- `write_expansion` 或 `enablement`：只读工具变为写工具，或启用了原先禁用的工具。
 - `input_breaking` 或 `output_changed`：输入 Schema 无法证明兼容（仅在 `additionalProperties: false` 且只新增可选属性等严格兼容扩展时免审），或输出 Schema 语义发生变化。
 - `destination_changed`、`execution_changed` 或 `http_contract_changed`：工具名/HTTP 方法/路径变更、直连 HTTP 与适配器脚本互换，或 HTTP 参数编码与状态码响应契约变化。
 - `adapter_code_changed`：`.mjs` 适配器文件的内容哈希发生变化。
@@ -135,7 +135,7 @@ Webhook 队列保证以下行为：
 
 ### 草稿禁用、原子发布与回退
 
-- 权限边界由网关接管：无论模型在 `manifest.json` 中写了什么，网关都会覆盖 `actors`、`enabled` 和 `revision`。已有工具保留原有的开关状态和 `actors`；**新增工具在草稿阶段一律保持禁用，只有在负责人确认发布后才启用**。
+- 权限边界由网关接管：无论模型在 `manifest.json` 中写了什么，网关都会覆盖 `enabled` 和 `revision`。已有工具保留原有的开关状态；**新增工具在草稿阶段一律保持禁用，只有在负责人确认发布后才启用**。
 - 原子发布：发布在同一 SQLite 事务中同时写入新注册表和任务状态，并切换运行时内存快照，使发现与调用读取同一份目录。
 - 防漂移校验：验收用例变化、维护配置变化、路由配置/模型/其他服务工具集合/执行模式/静态策略变化、目标服务工具基线已被人工修改，或 `revision/` 目录产物哈希与记录不符时，发布都会被 `409` 拒绝，必须重新执行检查。
 - 原子回退：对已发布任务执行 `gatewayctl maintenance rollback <run_id>`（或 `POST /api/maintenance/runs/{id}/rollback`）会恢复发布前的 `before` 工具快照；若该服务在发布后已被人工编辑或被更新的发布替代，回退会拒绝覆盖。任务记录保留 `published_by`/`published_at` 与 `rolled_back_by`/`rolled_back_at`。

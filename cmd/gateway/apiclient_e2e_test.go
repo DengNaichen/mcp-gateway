@@ -80,7 +80,7 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 	// Tools: create two, toggle one, delete the other.
 	for _, name := range []string{"read", "write"} {
 		_, err := admin.SaveTool(ctx, apitypes.Tool{ID: "api." + name, ServerID: "api", Name: name, Description: name + " records", Enabled: true,
-			Actors: []string{"developer"}, Tags: []string{}, Method: "POST", Path: "/" + name, InputSchema: map[string]any{"type": "object"}})
+			Tags: []string{}, Method: "POST", Path: "/" + name, InputSchema: map[string]any{"type": "object"}})
 		must(err)
 	}
 	tool, err := admin.PatchTool(ctx, "api.read", apitypes.PatchToolRequest{Enabled: &disabled})
@@ -120,7 +120,7 @@ func TestManagementClientAgainstRealBackend(t *testing.T) {
 	// Approvals: a 202 challenge, read and decided with the bearer token alone.
 	_, err = admin.SavePolicyRule(ctx, apitypes.PolicyRule{Effect: "approve", Enabled: true, RepoKey: "*", ServiceID: "api", Access: "rw"})
 	must(err)
-	invoke := apitypes.InvokeRequest{ToolID: "api.write", Arguments: map[string]any{}, Actor: "developer"}
+	invoke := apitypes.InvokeRequest{ToolID: "api.write", Arguments: map[string]any{}}
 	out, err := admin.InvokeWithOptions(ctx, invoke, apiclient.WithAgent("gatewayctl"))
 	must(err)
 	challenge, pending := apiclient.PendingApproval(out)

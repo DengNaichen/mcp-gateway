@@ -243,7 +243,7 @@ func TestHostileEventKindAndGrantAccessAreSanitized(t *testing.T) {
 	const osc52 = "\x1b]52;c;ZXZpbA==\x07"
 	g := newFakeGateway(t)
 	g.set(func(g *fakeGateway) {
-		g.events = append([]apitypes.Event{{ID: "ev-x", Time: fixedNow.Add(-time.Minute), Kind: "evil" + osc52 + "\x1b[2J", Status: "success", Title: "t", Actor: "a"}}, g.events...)
+		g.events = append([]apitypes.Event{{ID: "ev-x", Time: fixedNow.Add(-time.Minute), Kind: "evil" + osc52 + "\x1b[2J", Status: "success", Title: "t"}}, g.events...)
 		g.scopes.Rules[0].Grants[0].Access = "ro" + osc52
 	})
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})

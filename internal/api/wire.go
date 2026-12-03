@@ -80,7 +80,7 @@ func domainHTTPMapping(m apitypes.HTTPMapping) registry.HTTPMapping {
 func wireTool(t registry.Tool) apitypes.Tool {
 	return apitypes.Tool{
 		ID: t.ID, ServerID: t.ServerID, Name: t.Name, Description: t.Description, Tags: t.Tags,
-		InputSchema: t.InputSchema, Enabled: t.Enabled, ReadOnly: t.ReadOnly, Actors: t.Actors,
+		InputSchema: t.InputSchema, Enabled: t.Enabled, ReadOnly: t.ReadOnly,
 		Method: t.Method, Path: t.Path, Example: t.Example, Adapter: t.Adapter, Revision: t.Revision,
 		HTTP: mapPtr(t.HTTP, wireHTTPMapping), OutputSchema: t.OutputSchema,
 	}
@@ -93,7 +93,7 @@ func wireToolSchema(schema gateway.ToolSchema) apitypes.ToolSchema {
 func domainTool(t apitypes.Tool) registry.Tool {
 	return registry.Tool{
 		ID: t.ID, ServerID: t.ServerID, Name: t.Name, Description: t.Description, Tags: t.Tags,
-		InputSchema: t.InputSchema, Enabled: t.Enabled, ReadOnly: t.ReadOnly, Actors: t.Actors,
+		InputSchema: t.InputSchema, Enabled: t.Enabled, ReadOnly: t.ReadOnly,
 		Method: t.Method, Path: t.Path, Example: t.Example, Adapter: t.Adapter, Revision: t.Revision,
 		HTTP: mapPtr(t.HTTP, domainHTTPMapping), OutputSchema: t.OutputSchema,
 	}
@@ -142,11 +142,11 @@ func wireServiceCatalog(c gateway.ServiceCatalog) apitypes.ServiceCatalog {
 // --- discovery and invocation ---
 
 func domainDiscoverRequest(in apitypes.DiscoverRequest) gateway.DiscoverRequest {
-	return gateway.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, Actor: in.Actor, IncludeDemo: in.IncludeDemo, SummaryOnly: in.SummaryOnly}
+	return gateway.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, IncludeDemo: in.IncludeDemo, SummaryOnly: in.SummaryOnly}
 }
 
 func domainInvokeRequest(in apitypes.InvokeRequest) gateway.InvokeRequest {
-	return gateway.InvokeRequest{SkillID: in.SkillID, ApprovalID: in.ApprovalID, ToolID: in.ToolID, Arguments: in.Arguments, Fields: in.Fields, Actor: in.Actor}
+	return gateway.InvokeRequest{SkillID: in.SkillID, ApprovalID: in.ApprovalID, ToolID: in.ToolID, Arguments: in.Arguments, Fields: in.Fields}
 }
 
 func wireSelection(s gateway.Selection) apitypes.Selection {

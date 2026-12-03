@@ -4,15 +4,14 @@ import (
 	"context"
 	"time"
 
-	"gatewaylab/internal/access"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/tooltrace"
 )
 
-func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.Time, actor string) (context.Context, *tooltrace.Request) {
+func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.Time) (context.Context, *tooltrace.Request) {
 	host := scope.VerifiedTrace(ctx)
 	return g.tracer.Start(ctx, name, started, tooltrace.Correlation{
-		Actor: actor, Agent: host.Agent, Session: host.Session, Turn: host.Turn, CallID: host.CallID,
+		Agent: host.Agent, Session: host.Session, Turn: host.Turn, CallID: host.CallID,
 	})
 }
 
@@ -24,8 +23,7 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	if name == "invoke_tool" {
 		kind = "invoke"
 	}
-	actor := access.ActorName("")
-	_, request := g.startToolTrace(ctx, name, started, actor)
+	_, request := g.startToolTrace(ctx, name, started)
 	detail := map[string]any{"error": g.ErrorDetail(err), "scope": evScope, "trace": request.Finish("error", time.Now())}
 	if kind == "invoke" {
 		detail["error"] = invokeAuditError(err)
@@ -33,5 +31,5 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	if kind != "discover" && title != name {
 		detail["tool_id"] = title
 	}
-	g.activity.Record(kind, actor, "error", title, started, detail)
+	g.activity.Record(kind, "error", title, started, detail)
 }

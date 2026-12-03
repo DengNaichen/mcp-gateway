@@ -18,7 +18,7 @@ const invalidJSONMessage = "请求不是有效的 JSON"
 // TestUnknownServerReturns404: an ID that names no server is "not found" on
 // every per-server route, not a malformed request and not a silent success.
 func TestUnknownServerReturns404(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	for _, ep := range []struct{ method, path, body string }{
 		{"GET", "/api/servers/missing/credentials", ""},
 		{"PUT", "/api/servers/missing/credentials", `{"values":{"TOKEN":"secret"}}`},
@@ -111,7 +111,7 @@ func TestActionRoutesAcceptEmptyBody(t *testing.T) {
 // TestSetupSourceReportsWhetherTheSourceWasSaved: both failures are 400; the
 // code says which one left a source behind.
 func TestSetupSourceReportsWhetherTheSourceWasSaved(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	registered := func(id string) bool {
 		return f.call(t, "GET", "/api/servers/"+id, "", "").Code == 200
 	}
@@ -132,7 +132,7 @@ func TestSetupSourceReportsWhetherTheSourceWasSaved(t *testing.T) {
 }
 
 func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	settings := func() apitypes.SettingsStatus {
 		t.Helper()
 		return decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200)
@@ -177,7 +177,7 @@ func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
 // The values are valid and the connection is unchanged, but the save itself
 // fails: nothing is saved, and the code says so.
 func TestSetupModelReportsAFailedSaveAsNotSaved(t *testing.T) {
-	f := newActorFixture(t, false)
+	f := newGatewayFixture(t)
 	start := decodeM1Response[apitypes.SettingsStatus](t, f.call(t, "GET", "/api/settings", "", ""), 200)
 	db, err := sql.Open("sqlite", filepath.Join(f.svcs.DataDir, "gateway.db"))
 	if err != nil {

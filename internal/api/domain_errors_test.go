@@ -96,7 +96,6 @@ func TestDomainErrorHTTPCompatibility(t *testing.T) {
 			Name:        "get",
 			Description: "get item",
 			Enabled:     true,
-			Actors:      []string{"developer"},
 			Method:      "GET",
 			Path:        "/items/{id}",
 			InputSchema: objectSchema(map[string]any{"path": objectSchema(map[string]any{"id": map[string]any{"type": "string"}}, "id")}, "path"),

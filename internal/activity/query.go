@@ -29,9 +29,9 @@ var (
 // keep following with, because an event can be committed after one that
 // carries a later time.
 type Filter struct {
-	Actor, RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
-	Kind, RuleID, ApprovalID, After                                                      string
-	Limit                                                                                int
+	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
+	Kind, RuleID, ApprovalID, After                                               string
+	Limit                                                                         int
 }
 
 type EventPage struct {
@@ -82,7 +82,7 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 	}
 	limit = min(limit, 500)
 	filter := store.ActivityFilter{
-		Actor: f.Actor, RepoID: f.RepoID, ServiceID: f.ServiceID,
+		RepoID: f.RepoID, ServiceID: f.ServiceID,
 		Protocol: f.Protocol, Decision: f.Decision, Status: f.Status, Query: f.Query,
 		Action: f.Action, SkillID: f.SkillID,
 		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, Limit: limit,
