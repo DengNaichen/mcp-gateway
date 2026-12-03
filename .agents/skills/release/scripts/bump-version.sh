@@ -72,4 +72,4 @@ fi
 git tag "$TAG"
 git push origin "$TAG"
 
-echo "Pushed $TAG — monitor workflow with: gh run list -R DengNaichen/mcp-gateway --workflow release.yml --limit 3"
+echo "Pushed $TAG; workflow release.yml triggered on DengNaichen/mcp-gateway."

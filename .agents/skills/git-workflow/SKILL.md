@@ -5,7 +5,7 @@ description: "管理 mcp-gateway 的分支、.worktrees/ 隔离工作区、依�
 
 # Git Workflow
 
-本 skill 拥有 `mcp-gateway` 的 Git 与 worktree 操作流程。远端为 GitHub `DengNaichen/mcp-gateway`（`origin`），使用 `gh` 操作，首次使用前可检查 `gh auth status`。
+本 skill 拥有 `mcp-gateway` 的 Git 与 worktree 操作流程。远端为 GitHub `DengNaichen/mcp-gateway`（`origin`）。
 
 ## 开始前检查
 
@@ -130,9 +130,9 @@ PR 默认以 rebase 方式合并，分支上的每个提交都会原样进入 `m
 ## Pull Request
 
 - 显式推送分支：`git push -u origin <branch>`。
-- 使用 `gh pr create --repo DengNaichen/mcp-gateway --base main --head <branch>` 创建 PR，写明改动内容、实际运行的验证命令与结果。
+- 在 `DengNaichen/mcp-gateway` 以 `main` 为基线、`<branch>` 为源分支创建 PR，写明改动内容、实际运行的验证命令与结果。
 - **“开 PR”与“合并”是两次授权**：仅要求创建 PR 时，交付 PR 链接后停止，不自动合并或开启 auto-merge。
-- 合并方式：默认 rebase（`gh pr merge <number> --rebase`），保留每个提交。只有分支提交无法整理成独立单元的小改动才用 `--squash`。仓库要求线性历史，不使用 merge commit。
+- 合并方式：默认 rebase，保留每个提交。只有分支提交无法整理成独立单元的小改动才用 squash。仓库要求线性历史，不使用 merge commit。
 
 ## 合并后清理
 
@@ -144,7 +144,7 @@ PR 合并后从干净的**主 checkout** 运行 [scripts/finish-branch](scripts/
 ```
 
 脚本按顺序执行以下核对与清理（任一步不满足即停止）：
-1. 查询 `gh pr list --repo DengNaichen/mcp-gateway --head <branch> --state merged`，确认存在唯一已合入 PR。
+1. 查询 `DengNaichen/mcp-gateway` 上 `<branch>` 的 PR 记录，确认存在唯一已合入 PR。
 2. 校验本地分支与 `origin/<branch>` 的 SHA 都严格等于 PR 的 `headRefOid`。
 3. 确认目标 worktree 无未提交或未跟踪文件，且主 checkout 处于干净的 `main`，fast-forward 到 `origin/main` 并验证 `mergeCommit` 已进入 `origin/main`。
 4. 运行 `node .agents/skills/git-workflow/scripts/worktree-runtime.mjs clean <worktree>` 并 `git worktree remove <worktree>`。
