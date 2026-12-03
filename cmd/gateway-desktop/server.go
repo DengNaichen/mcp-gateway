@@ -67,8 +67,8 @@ func validateListenAddr(addr string) error {
 		return fmt.Errorf("invalid listen address %q: %w", addr, err)
 	}
 	ip := net.ParseIP(host)
-	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) && os.Getenv("GATEWAY_AUTH_FILE") == "" {
-		return fmt.Errorf("non-loopback listener (%s) requires GATEWAY_AUTH_FILE", addr)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return fmt.Errorf("only loopback listen addresses are supported (got %q)", addr)
 	}
 	return nil
 }
