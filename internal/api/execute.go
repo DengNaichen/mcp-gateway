@@ -26,7 +26,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		respond(w, 200, discoveryPresentation(out, in.SummaryOnly))
+		respond(w, 200, wireDiscoverResult(out))
 	})
 	mux.HandleFunc("POST /api/invoke", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.InvokeRequest

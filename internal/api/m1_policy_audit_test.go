@@ -48,13 +48,12 @@ func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
 		t.Fatalf("approval missing from schema: %+v", schema)
 	}
 	discovered := decodeM1Response[apitypes.DiscoverResult](t, f.call(t, "POST", "/api/discover", "", `{"intent":"develop"}`), 200)
-	if !slices.ContainsFunc(discovered.Tools, func(tool apitypes.Selection) bool { return tool.ID == "svc.develop" && tool.NeedsApproval }) {
+	if !slices.ContainsFunc(discovered.Tools, func(tool apitypes.Selection) bool {
+		return tool.ID == "svc.develop" && tool.NeedsApproval && tool.InputSchema != nil
+	}) {
 		t.Fatalf("approval missing from discovery: %+v", discovered)
 	}
-	summary := decodeM1Response[apitypes.DiscoverSummaryResult](t, f.call(t, "POST", "/api/discover", "", `{"intent":"develop","summary_only":true}`), 200)
-	if !slices.ContainsFunc(summary.Tools, func(tool apitypes.Capability) bool { return tool.ID == "svc.develop" && tool.NeedsApproval }) {
-		t.Fatalf("approval missing from summary discovery: %+v", summary)
-	}
+	decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/discover", "", `{"intent":"develop","summary_only":true}`), 400)
 
 	invoke := func(status int, code string) {
 		t.Helper()

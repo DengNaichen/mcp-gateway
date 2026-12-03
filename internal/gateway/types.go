@@ -10,7 +10,6 @@ type DiscoverRequest struct {
 	Context     string   `json:"context,omitempty" jsonschema:"Relevant known information and actions already attempted; avoid secrets"`
 	Services    []string `json:"services,omitempty" jsonschema:"Optional service IDs to search within when the task names a service; leave empty to search every service"`
 	IncludeDemo bool     `json:"include_demo,omitempty"`
-	SummaryOnly bool     `json:"summary_only,omitempty"`
 }
 
 type Selection struct {

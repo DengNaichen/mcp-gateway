@@ -2252,7 +2252,6 @@
     let playgroundContext = "";
     let playgroundServiceScope = "";
     let playgroundIncludeDemo = false;
-    let playgroundSummaryOnly = false;
     let playgroundInspectorTab = "schema"; // schema | invoke
     let playgroundInvokeArgs = `{\n  "namespace": "prod-core",\n  "pod_name": "checkout",\n  "since_minutes": 30\n}`;
     let playgroundInvokeResult = "";
@@ -5402,7 +5401,6 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:12px;">
                   <label class="quiet-meta" style="cursor:pointer;gap:5px;"><input type="checkbox" ${playgroundIncludeDemo?"checked":""} onchange="playgroundIncludeDemo=this.checked;render();" /><span>演示工具</span></label>
-                  <label class="quiet-meta" style="cursor:pointer;gap:5px;"><input type="checkbox" ${playgroundSummaryOnly?"checked":""} onchange="playgroundSummaryOnly=this.checked;render();" /><span>仅摘要</span></label>
                   <button class="btn btn-primary" type="button" onclick="showToast('路由发现完成');render();">${svgIcon("play", 12)}<span>运行路由发现</span></button>
                 </div>
               </div>
@@ -5453,17 +5451,10 @@
             </div>
 
             ${playgroundInspectorTab === "schema" ? `
-              ${playgroundSummaryOnly ? `
-                <div class="sail-alert info">
-                  <span>当前启用了「仅摘要」模式，Schema 按需懒加载。</span>
-                  <button class="btn btn-sm" type="button" onclick="playgroundSummaryOnly=false;render();">拉取 Schema</button>
-                </div>
-              ` : `
-                <div class="code-navy">
-                  <div class="code-navy-hdr"><span>INPUT SCHEMA</span><button class="endpoint-copy" style="color:#fff;" type="button" onclick="copyText(TOOLS[1].schema,'已复制 Input Schema')">复制</button></div>
-                  <pre>${esc(sample.schema)}</pre>
-                </div>
-              `}
+              <div class="code-navy">
+                <div class="code-navy-hdr"><span>INPUT SCHEMA</span><button class="endpoint-copy" style="color:#fff;" type="button" onclick="copyText(TOOLS[1].schema,'已复制 Input Schema')">复制</button></div>
+                <pre>${esc(sample.schema)}</pre>
+              </div>
             ` : `
               <div style="display:flex;flex-direction:column;gap:12px;">
                 <div>

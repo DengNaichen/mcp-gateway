@@ -5,17 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/scope"
 )
-
-// discoveryPresentation formats POST /api/discover responses.
-func discoveryPresentation(result gateway.DiscoverResult, summary bool) any {
-	if summary {
-		return wireDiscoverSummary(result)
-	}
-	return wireDiscoverResult(result)
-}
 
 func (g *server) registerCapabilities(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/catalog", func(w http.ResponseWriter, r *http.Request) {

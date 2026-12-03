@@ -398,9 +398,6 @@
           "read_only": {
             "type": "boolean"
           },
-          "reason": {
-            "type": "string"
-          },
           "server_id": {
             "type": "string"
           },
@@ -613,9 +610,6 @@
                 "type": "null"
               }
             ]
-          },
-          "summary_only": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -675,77 +669,6 @@
           "tools": {
             "items": {
               "$ref": "#/components/schemas/Selection"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "duration_ms",
-          "eligible",
-          "id",
-          "output_tokens",
-          "prompt_tokens",
-          "status",
-          "summary",
-          "tools"
-        ],
-        "type": "object"
-      },
-      "DiscoverSummaryResult": {
-        "additionalProperties": false,
-        "properties": {
-          "duration_ms": {
-            "type": "integer"
-          },
-          "eligible": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "output_tokens": {
-            "type": "integer"
-          },
-          "prompt_tokens": {
-            "type": "integer"
-          },
-          "question": {
-            "type": "string"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EventScope"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "servers": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "status": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "tools": {
-            "items": {
-              "$ref": "#/components/schemas/Capability"
             },
             "type": [
               "array",
@@ -4106,14 +4029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/DiscoverResult"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DiscoverSummaryResult"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DiscoverResult"
                 }
               }
             },

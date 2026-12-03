@@ -32,10 +32,6 @@ func invocationServer(t *testing.T) (*Client, *[]recordedCall) {
 		case "/api/tools/svc.read/schema":
 			_, _ = w.Write([]byte(`{"id":"svc.read","needs_approval":true}`))
 		case "/api/discover":
-			if bytes.Contains(body, []byte(`"summary_only":true`)) {
-				_, _ = w.Write([]byte(`{"id":"d1","status":"selected","tools":[{"id":"svc.read","read_only":true}]}`))
-				return
-			}
 			_, _ = w.Write([]byte(`{"id":"d1","status":"selected","tools":[{"id":"svc.read","input_schema":{"type":"object"},"reason":"match"}]}`))
 		case "/api/invoke", "/api/cli/exec":
 			// The request names the 202 body it wants back: "accepted:" + body.
@@ -78,12 +74,12 @@ func TestInvocationOptionsCarryScopeAgentAndSimulation(t *testing.T) {
 	if out, err := c.ToolSchemaWithOptions(ctx, "svc.read", WithSimScope("")); err != nil || out.ID != "svc.read" || !out.NeedsApproval {
 		t.Fatalf("tool schema: %+v %v", out, err)
 	}
-	discover := apitypes.DiscoverRequest{Intent: "read status", SummaryOnly: true}
+	discover := apitypes.DiscoverRequest{Intent: "read status"}
 	if out, err := c.DiscoverWithOptions(ctx, discover, signer); err != nil || len(out.Tools) != 1 || out.Tools[0].Reason != "match" || out.Tools[0].InputSchema == nil {
 		t.Fatalf("discover: %+v %v", out, err)
 	}
-	if out, err := c.DiscoverSummaryWithOptions(ctx, apitypes.DiscoverRequest{Intent: "read status"}, WithSimScope("repo-a")); err != nil || len(out.Tools) != 1 || !out.Tools[0].ReadOnly {
-		t.Fatalf("discover summary: %+v %v", out, err)
+	if out, err := c.DiscoverWithOptions(ctx, apitypes.DiscoverRequest{Intent: "read status"}, WithSimScope("repo-a")); err != nil || len(out.Tools) != 1 || out.Tools[0].InputSchema == nil {
+		t.Fatalf("discover with simulated scope: %+v %v", out, err)
 	}
 	invoke := apitypes.InvokeRequest{ToolID: "svc.read", Arguments: map[string]any{"id": 1}}
 	if out, err := c.InvokeWithOptions(ctx, invoke, WithAgent("gatewayctl"), signer); err != nil || out.ID != "i1" {
@@ -95,7 +91,7 @@ func TestInvocationOptionsCarryScopeAgentAndSimulation(t *testing.T) {
 		{"GET", "/api/catalog/services", "agent=codex", "presigned", "", ""},
 		{"GET", "/api/tools/svc.read/schema", "sim_scope=", "", "", ""},
 		{"POST", "/api/discover", "", "signed-token", "", `{"intent":"read status"}`},
-		{"POST", "/api/discover", "", "", "", `{"intent":"read status","summary_only":true,"sim_scope":{"repo_key":"repo-a"}}`},
+		{"POST", "/api/discover", "", "", "", `{"intent":"read status","sim_scope":{"repo_key":"repo-a"}}`},
 		{"POST", "/api/invoke", "agent=gatewayctl", "signed-token", "", `{"tool_id":"svc.read","arguments":{"id":1}}`},
 	}
 	if len(*calls) != len(want) {

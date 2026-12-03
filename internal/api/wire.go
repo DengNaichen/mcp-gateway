@@ -142,7 +142,7 @@ func wireServiceCatalog(c gateway.ServiceCatalog) apitypes.ServiceCatalog {
 // --- discovery and invocation ---
 
 func domainDiscoverRequest(in apitypes.DiscoverRequest) gateway.DiscoverRequest {
-	return gateway.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, IncludeDemo: in.IncludeDemo, SummaryOnly: in.SummaryOnly}
+	return gateway.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, IncludeDemo: in.IncludeDemo}
 }
 
 func domainInvokeRequest(in apitypes.InvokeRequest) gateway.InvokeRequest {
@@ -157,22 +157,6 @@ func wireDiscoverResult(r gateway.DiscoverResult) apitypes.DiscoverResult {
 	return apitypes.DiscoverResult{
 		ID: r.ID, Status: r.Status, Model: r.Model, Summary: r.Summary, Question: r.Question,
 		Tools: mapSlice(r.Tools, wireSelection), Servers: r.Servers, Eligible: r.Eligible,
-		DurationMS: r.DurationMS, PromptTokens: r.PromptTokens, OutputTokens: r.OutputTokens,
-		Scope: mapPtr(r.Scope, wireEventScope),
-	}
-}
-
-func wireDiscoverSummary(r gateway.DiscoverResult) apitypes.DiscoverSummaryResult {
-	tools := make([]apitypes.Capability, 0, len(r.Tools))
-	for _, t := range r.Tools {
-		c := routing.Summarize(t.Tool)
-		c.Reason = t.Reason
-		c.NeedsApproval = t.NeedsApproval
-		tools = append(tools, wireCapability(c))
-	}
-	return apitypes.DiscoverSummaryResult{
-		ID: r.ID, Status: r.Status, Model: r.Model, Summary: r.Summary, Question: r.Question,
-		Tools: tools, Servers: r.Servers, Eligible: r.Eligible,
 		DurationMS: r.DurationMS, PromptTokens: r.PromptTokens, OutputTokens: r.OutputTokens,
 		Scope: mapPtr(r.Scope, wireEventScope),
 	}

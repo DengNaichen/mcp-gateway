@@ -82,7 +82,7 @@ sequenceDiagram
 
 关键约束：
 
-- 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。直接附带完整 `input_schema` 比拆成 `summary_only` 加 `get_tool_schema` 多走一轮模型推理更快也更省总成本，因此 MCP 侧不暴露 `summary_only` 参数与 `get_tool_schema` 工具。控制面仍保留 `POST /api/discover`（含 `summary_only`）和 `GET /api/tools/{id}/schema` 供桌面端、`gatewayctl` 与路由评测使用。
+- 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。MCP 的 `discover_tools` 与控制面的 `POST /api/discover` 都在命中项中直接附带完整的 `input_schema`，省去单独查询 Schema 的一轮交互。`gatewayctl schema` 可通过 `GET /api/tools/{id}/schema` 直接读取已知工具的定义。
 - `skill_id` 通过 `X-Gateway-Skill` Header 声明；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
 - 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`。[`internal/api/mcp.go`](../../internal/api/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，拒绝未知字段或错位参数。
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。

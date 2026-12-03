@@ -81,14 +81,14 @@ func score(c caseSpec, status string, got []string) outcome {
 // could not absorb within its own retry budget: on HTTP 429 it sleeps for the
 // Retry-After delay the gateway passes on from the provider. Other failures
 // are returned at once.
-func discoverWithRetry(ctx context.Context, client *apiclient.Client, intent string, sleep func(time.Duration)) (apitypes.DiscoverSummaryResult, error) {
+func discoverWithRetry(ctx context.Context, client *apiclient.Client, intent string, sleep func(time.Duration)) (apitypes.DiscoverResult, error) {
 	const attempts = 4
 	if sleep == nil {
 		sleep = time.Sleep
 	}
-	req := apitypes.DiscoverRequest{Intent: intent, SummaryOnly: true}
+	req := apitypes.DiscoverRequest{Intent: intent}
 	for attempt := 1; ; attempt++ {
-		d, err := client.DiscoverSummary(ctx, req)
+		d, err := client.Discover(ctx, req)
 		if err == nil {
 			return d, nil
 		}

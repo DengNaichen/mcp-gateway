@@ -15,7 +15,6 @@ type Capability struct {
 	Description   string   `json:"description"`
 	Tags          []string `json:"tags"`
 	ReadOnly      bool     `json:"read_only"`
-	Reason        string   `json:"reason,omitempty"`
 	NeedsApproval bool     `json:"needs_approval,omitempty"`
 }
 

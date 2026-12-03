@@ -38,20 +38,18 @@ type playgroundState struct {
 	simRepoLabel      string
 	simRepoKey        string // "": 管理员全量, "*": 未绑定新仓库, or repo.ID
 	includeDemo       bool
-	summaryOnly       bool
 
 	routing    bool
 	routeError string
 	result     *apitypes.DiscoverResult
 
-	selectedTool  *apitypes.Selection
-	loadingSchema bool
-	inspectorTab  int // 0: Input Schema, 1: 发起试调用
-	argsText      string
-	fieldsText    string
-	invoking      bool
-	invokeError   string
-	invocation    *apitypes.InvokeResult
+	selectedTool *apitypes.Selection
+	inspectorTab int // 0: Input Schema, 1: 发起试调用
+	argsText     string
+	fieldsText   string
+	invoking     bool
+	invokeError  string
+	invocation   *apitypes.InvokeResult
 
 	policy *pgPolicyState
 }
@@ -75,7 +73,6 @@ func (st *playgroundState) clearSelection() {
 
 type playgroundViewModel struct {
 	serversByID    map[string]apitypes.Server
-	toolsByID      map[string]apitypes.Tool
 	scopeOptions   []string
 	scopeLabelToID map[string]string
 	repoOptions    []string
@@ -149,16 +146,14 @@ func pgCountEligibleTools(
 	state *apitypes.Bootstrap,
 	st *playgroundState,
 	serversByID map[string]apitypes.Server,
-) (map[string]apitypes.Tool, int) {
+) int {
 	var simGrants []apitypes.ServiceGrant
 	if st.simRepoKey != "" {
 		simGrants, _, _ = resolveEffectiveScopeRule(state.Scopes, st.simRepoKey)
 	}
 
 	eligibleCount := 0
-	toolsByID := make(map[string]apitypes.Tool, len(state.Registry.Tools))
 	for _, t := range state.Registry.Tools {
-		toolsByID[t.ID] = t
 		if !t.Enabled {
 			continue
 		}
@@ -174,22 +169,20 @@ func pgCountEligibleTools(
 		}
 		eligibleCount++
 	}
-	return toolsByID, eligibleCount
+	return eligibleCount
 }
 
 func buildPlaygroundViewModel(state *apitypes.Bootstrap, st *playgroundState) playgroundViewModel {
 	serversByID, scopeOptions, scopeLabelToID := pgBuildScopeOptions(state.Registry.Servers, st)
 	repoOptions, repoLabelToKey := pgBuildRepoOptions(state.Scopes.Repositories, st)
-	toolsByID, eligibleCount := pgCountEligibleTools(state, st, serversByID)
 
 	return playgroundViewModel{
 		serversByID:    serversByID,
-		toolsByID:      toolsByID,
 		scopeOptions:   scopeOptions,
 		scopeLabelToID: scopeLabelToID,
 		repoOptions:    repoOptions,
 		repoLabelToKey: repoLabelToKey,
-		eligibleCount:  eligibleCount,
+		eligibleCount:  pgCountEligibleTools(state, st, serversByID),
 	}
 }
 
@@ -218,7 +211,7 @@ func (u *DesktopUI) renderPlayground(c *ui.Context) {
 			u.renderPlaygroundPolicyPanel(c, st, state, vm)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(24).Children(func() {
-			u.renderPlaygroundInspector(c, st, vm.toolsByID)
+			u.renderPlaygroundInspector(c, st)
 		})
 	})
 }
@@ -342,14 +335,9 @@ func pgRenderComposerScopeSelectors(c *ui.Context, st *playgroundState, state *a
 
 func (u *DesktopUI) pgRenderComposerFooter(c *ui.Context, st *playgroundState) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Wrap().Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-			if ui.Checkbox(c.Key("pg-include-demo"), &st.includeDemo, i18n.T("ops.demo-tools")).Changed() {
-				st.clearSelection()
-			}
-			if ui.Checkbox(c.Key("pg-summary-only"), &st.summaryOnly, i18n.T("ops.summary-only")).Changed() {
-				st.clearSelection()
-			}
-		})
+		if ui.Checkbox(c.Key("pg-include-demo"), &st.includeDemo, i18n.T("ops.demo-tools")).Changed() {
+			st.clearSelection()
+		}
 
 		btnLabel := i18n.T("ops.start-routing")
 		if st.routing {
@@ -411,7 +399,6 @@ func (u *DesktopUI) renderPlaygroundResults(c *ui.Context, st *playgroundState, 
 				srvName:    srvName,
 				isSelected: st.selectedTool != nil && st.selectedTool.ID == sel.ID,
 				isLast:     idx == len(res.Tools)-1,
-				toolsByID:  vm.toolsByID,
 			})
 		}
 	})
@@ -466,7 +453,6 @@ type pgResultRowProps struct {
 	srvName    string
 	isSelected bool
 	isLast     bool
-	toolsByID  map[string]apitypes.Tool
 }
 
 func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgResultRowProps) {
@@ -512,15 +498,11 @@ func (u *DesktopUI) pgRenderResultRow(c *ui.Context, st *playgroundState, p pgRe
 	})
 
 	if rowBtn.Clicked() {
-		u.selectPlaygroundTool(st, sel, p.toolsByID)
+		st.selectTool(sel)
 	}
 }
 
-func (u *DesktopUI) renderPlaygroundInspector(
-	c *ui.Context,
-	st *playgroundState,
-	toolsByID map[string]apitypes.Tool,
-) {
+func (u *DesktopUI) renderPlaygroundInspector(c *ui.Context, st *playgroundState) {
 	SailCard(c, func() {
 		SailCardTitle(c, i18n.T("ops.tool-inspector"), "", func() {
 			if st.selectedTool != nil {
@@ -551,30 +533,9 @@ func (u *DesktopUI) renderPlaygroundInspector(
 		ui.Segmented(c.Key("pg-inspector-tab"), &st.inspectorTab, "Input Schema", i18n.T("ops.start-trial-call")).Label(i18n.T("ops.inspector-mode"))
 
 		if st.inspectorTab == 0 {
-			if sel.InputSchema == nil {
-				SailSubtleCard(c, func() {
-					ui.Text(c, i18n.T("ops.summary-mode-no-schema")).FontSize(12.5).FontWeight(600).TextColor(SailInkStrong)
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						btnText := i18n.T("ops.fetch-schema")
-						if st.loadingSchema {
-							btnText = i18n.T("ops.loading")
-						}
-						if SailSmallPrimaryButton(c.Key("pg-fetch-schema"), btnText).Disabled(st.loadingSchema).Clicked() {
-							u.fetchPlaygroundToolSchema(st, sel.ID)
-						}
-						if full, ok := toolsByID[sel.ID]; ok && full.InputSchema != nil {
-							if SailSmallButton(c.Key("pg-use-local-schema"), i18n.T("ops.use-local-cache")).Clicked() {
-								sel.Tool = full
-								st.argsText = initialArgsForTool(full)
-							}
-						}
-					})
-				})
-			} else {
-				SailCodeBlock(c, "INPUT SCHEMA", PrettyJSON(sel.InputSchema), func() {
-					u.Notify(i18n.T("ops.copied-schema"))
-				})
-			}
+			SailCodeBlock(c, "INPUT SCHEMA", PrettyJSON(sel.InputSchema), func() {
+				u.Notify(i18n.T("ops.copied-schema"))
+			})
 
 			if SailPrimaryButton(c.Key("pg-goto-invoke"), i18n.T("ops.try-this-tool")).Clicked() {
 				st.inspectorTab = 1
@@ -587,13 +548,7 @@ func (u *DesktopUI) renderPlaygroundInspector(
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Text(c, i18n.T("ops.arguments-json")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
 				if SailSmallButton(c.Key("pg-reset-args"), i18n.T("ops.example-args")).Clicked() {
-					toolForArgs := sel.Tool
-					if toolForArgs.InputSchema == nil {
-						if full, ok := toolsByID[sel.ID]; ok {
-							toolForArgs = full
-						}
-					}
-					st.argsText = initialArgsForTool(toolForArgs)
+					st.argsText = initialArgsForTool(sel.Tool)
 					st.invokeError = ""
 				}
 			})
@@ -634,25 +589,10 @@ func (u *DesktopUI) renderPlaygroundInspector(
 	})
 }
 
-func (u *DesktopUI) selectPlaygroundTool(
-	st *playgroundState,
-	sel apitypes.Selection,
-	toolsByID map[string]apitypes.Tool,
-) {
-	chosen := sel
-	// When summary_only is off, Discover returns full schema/example;
-	// if summary_only was on, try local registry first for example args,
-	// while preserving sel.InputSchema == nil until explicitly loaded or invoked,
-	// or auto-fill argsText from local registry/example.
-	argsSource := chosen.Tool
-	if argsSource.InputSchema == nil && argsSource.Example == nil {
-		if full, ok := toolsByID[chosen.ID]; ok {
-			argsSource = full
-		}
-	}
-	st.selectedTool = &chosen
+func (st *playgroundState) selectTool(sel apitypes.Selection) {
+	st.selectedTool = &sel
 	st.inspectorTab = 0
-	st.argsText = initialArgsForTool(argsSource)
+	st.argsText = initialArgsForTool(sel.Tool)
 	st.fieldsText = ""
 	st.invokeError = ""
 	st.invocation = nil
@@ -678,7 +618,6 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 		Intent:      intent,
 		Context:     st.context,
 		IncludeDemo: st.includeDemo,
-		SummaryOnly: st.summaryOnly,
 	}
 	if st.selectedServiceID != "" {
 		req.Services = []string{st.selectedServiceID}
@@ -719,45 +658,10 @@ func (u *DesktopUI) runPlaygroundDiscover(st *playgroundState, intent string) {
 			st.routing = false
 			st.result = &res
 			if len(res.Tools) > 0 {
-				var toolsByID map[string]apitypes.Tool
-				if u.State != nil {
-					toolsByID = make(map[string]apitypes.Tool, len(u.State.Registry.Tools))
-					for _, t := range u.State.Registry.Tools {
-						toolsByID[t.ID] = t
-					}
-				}
-				u.selectPlaygroundTool(st, res.Tools[0], toolsByID)
+				st.selectTool(res.Tools[0])
 			}
 		})
 		_ = u.RefreshSync()
-		return nil
-	})
-}
-
-func (u *DesktopUI) fetchPlaygroundToolSchema(st *playgroundState, toolID string) {
-	if st.loadingSchema || u.Client == nil {
-		return
-	}
-	st.loadingSchema = true
-	simScope := activePlaygroundSimScope(st)
-	u.RunAsync(func() error {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		tool, err := u.Client.ToolSchemaScoped(ctx, toolID, simScope)
-		if err != nil {
-			u.updateUI(func() { st.loadingSchema = false })
-			return err
-		}
-		u.updateUI(func() {
-			st.loadingSchema = false
-			if st.selectedTool != nil && st.selectedTool.ID == toolID {
-				st.selectedTool.Tool = tool.Tool
-				st.selectedTool.NeedsApproval = tool.NeedsApproval
-				if strings.TrimSpace(st.argsText) == "" || strings.TrimSpace(st.argsText) == "{}" {
-					st.argsText = initialArgsForTool(tool.Tool)
-				}
-			}
-		})
 		return nil
 	})
 }

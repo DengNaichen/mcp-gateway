@@ -166,27 +166,13 @@ func (c *Client) ToolSchemaWithOptions(ctx context.Context, toolID string, opts 
 
 // DiscoverWithOptions calls POST /api/discover with per-call scope options and
 // decodes the full result. req is sent as given, apart from WithSimScope
-// setting its SimScope and SummaryOnly being cleared.
+// setting its SimScope.
 func (c *Client) DiscoverWithOptions(ctx context.Context, req apitypes.DiscoverRequest, opts ...CallOption) (apitypes.DiscoverResult, error) {
 	o := newCallOptions(opts)
-	req.SummaryOnly = false
 	if o.simScope != nil {
 		req.SimScope = o.simScope
 	}
 	var out apitypes.DiscoverResult
-	err := c.invocation(ctx, http.MethodPost, "/discover", url.Values{}, req, &out, o)
-	return out, err
-}
-
-// DiscoverSummaryWithOptions is DiscoverWithOptions with summary_only set: the
-// tools come back as capability summaries without their schemas.
-func (c *Client) DiscoverSummaryWithOptions(ctx context.Context, req apitypes.DiscoverRequest, opts ...CallOption) (apitypes.DiscoverSummaryResult, error) {
-	o := newCallOptions(opts)
-	req.SummaryOnly = true
-	if o.simScope != nil {
-		req.SimScope = o.simScope
-	}
-	var out apitypes.DiscoverSummaryResult
 	err := c.invocation(ctx, http.MethodPost, "/discover", url.Values{}, req, &out, o)
 	return out, err
 }
