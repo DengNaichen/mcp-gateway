@@ -1,4 +1,4 @@
-package main
+package playground
 
 import (
 	"context"
@@ -16,15 +16,15 @@ import (
 
 // pgPolicyState holds the tool, repository and result of a policy simulation.
 type pgPolicyState struct {
-	toolID    string
-	repoLabel string
+	ToolID    string
+	RepoLabel string
 
 	evaluating bool
 	err        string
 	result     *apitypes.PolicyEvaluateResult
 }
 
-func (st *playgroundState) policyState() *pgPolicyState {
+func (st *PlaygroundState) PolicyState() *pgPolicyState {
 	if st.policy == nil {
 		st.policy = &pgPolicyState{}
 	}
@@ -46,16 +46,16 @@ func pgPolicyToolOptions(state *apitypes.Bootstrap, ps *pgPolicyState) []string 
 			out = append(out, t.ID)
 		}
 	}
-	if len(out) > 0 && !slices.Contains(out, ps.toolID) {
-		ps.toolID = out[0]
+	if len(out) > 0 && !slices.Contains(out, ps.ToolID) {
+		ps.ToolID = out[0]
 	}
 	return out
 }
 
 func pgPolicyRequest(ps *pgPolicyState, repoLabelToKey map[string]string) apitypes.PolicyEvaluateRequest {
 	return apitypes.PolicyEvaluateRequest{
-		ToolID: ps.toolID,
-		RepoID: repoLabelToKey[ps.repoLabel],
+		ToolID: ps.ToolID,
+		RepoID: repoLabelToKey[ps.RepoLabel],
 	}
 }
 
@@ -68,11 +68,11 @@ func pgPolicyStageLabel(stage string) string {
 	}
 }
 
-func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
-	ps := st.policyState()
+func (u *Page) renderPlaygroundPolicyPanel(c *ui.Context, st *PlaygroundState, state *apitypes.Bootstrap, vm playgroundViewModel) {
+	ps := st.PolicyState()
 	tools := pgPolicyToolOptions(state, ps)
-	if _, ok := vm.repoLabelToKey[ps.repoLabel]; !ok && len(vm.repoOptions) > 0 {
-		ps.repoLabel = vm.repoOptions[0]
+	if _, ok := vm.repoLabelToKey[ps.RepoLabel]; !ok && len(vm.repoOptions) > 0 {
+		ps.RepoLabel = vm.repoOptions[0]
 	}
 
 	theme.SailCard(c.Key("pg-policy-card"), func() {
@@ -84,12 +84,12 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 					ui.Text(c, i18n.T("policy.sim-no-tools")).FontSize(12.5).TextColor(theme.SailInkFaint).SingleLine()
 					return
 				}
-				if theme.SailSelect(c.Key("pg-policy-tool"), &ps.toolID, tools).MinWidth(200).Changed() {
+				if theme.SailSelect(c.Key("pg-policy-tool"), &ps.ToolID, tools).MinWidth(200).Changed() {
 					ps.result = nil
 				}
 			})
 			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
-				if theme.SailSelect(c.Key("pg-policy-repo"), &ps.repoLabel, vm.repoOptions).MinWidth(156).Changed() {
+				if theme.SailSelect(c.Key("pg-policy-repo"), &ps.RepoLabel, vm.repoOptions).MinWidth(156).Changed() {
 					ps.result = nil
 				}
 			})
@@ -101,7 +101,7 @@ func (u *DesktopUI) renderPlaygroundPolicyPanel(c *ui.Context, st *playgroundSta
 				lbl = i18n.T("policy.sim-running")
 			}
 			if theme.SailPrimaryButton(c.Key("pg-policy-run"), lbl).
-				Disabled(ps.evaluating || ps.toolID == "" || u.Client == nil).
+				Disabled(ps.evaluating || ps.ToolID == "" || u.Client == nil).
 				Clicked() {
 				u.runPlaygroundPolicyEval(ps, pgPolicyRequest(ps, vm.repoLabelToKey))
 			}
@@ -176,7 +176,7 @@ func policyEffectInk(effect string) ui.Color {
 	}
 }
 
-func (u *DesktopUI) runPlaygroundPolicyEval(ps *pgPolicyState, req apitypes.PolicyEvaluateRequest) {
+func (u *Page) runPlaygroundPolicyEval(ps *pgPolicyState, req apitypes.PolicyEvaluateRequest) {
 	if ps.evaluating || u.Client == nil || req.ToolID == "" {
 		return
 	}

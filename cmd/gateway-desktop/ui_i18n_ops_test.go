@@ -116,7 +116,7 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.renderRepos }},
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.renderLogs }},
 		{name: "traces", title: "Call Traces", build: func(u *DesktopUI) func(*ui.Context) { return u.Traces.RenderTraces }},
-		{name: "playground", title: "Routing sandbox", build: func(u *DesktopUI) func(*ui.Context) { return u.renderPlayground }},
+		{name: "playground", title: "Routing sandbox", build: func(u *DesktopUI) func(*ui.Context) { return u.Playground.RenderPlayground }},
 	}
 	for _, view := range views {
 		t.Run(view.name, func(t *testing.T) {

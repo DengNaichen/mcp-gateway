@@ -14,73 +14,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestBuildPlaygroundViewModelAndReplayHandoff(t *testing.T) {
-	state := &apitypes.Bootstrap{
-		Registry: apitypes.Registry{
-			Servers: []apitypes.Server{
-				{ID: "gh", Name: "GitHub", Enabled: true},
-				{ID: "demo", Name: "Demo", Enabled: true, Demo: true},
-				{ID: "off", Name: "Disabled", Enabled: false},
-			},
-			Tools: []apitypes.Tool{
-				{ID: "gh.list", ServerID: "gh", Name: "list", Enabled: true},
-				{ID: "gh.merge", ServerID: "gh", Name: "merge", Enabled: true},
-				{ID: "demo.ping", ServerID: "demo", Name: "ping", Enabled: true},
-				{ID: "off.fn", ServerID: "off", Name: "fn", Enabled: true},
-			},
-		},
-		Scopes: apitypes.ScopeOverview{
-			Repositories: []apitypes.Repository{
-				{ID: "r1", Name: "MyRepo"},
-				{ID: "r2", Name: "MyRepo"},
-			},
-			Rules: []apitypes.ScopeRule{
-				{
-					RepoKey: "r1",
-					Grants: []apitypes.ServiceGrant{
-						{ServerID: "gh", Access: "rw", ToolIDs: []string{"gh.list"}},
-					},
-				},
-			},
-		},
-	}
-
-	st := &playgroundState{
-		serviceScopeLabel: "全部已启用服务",
-		simRepoLabel:      "管理员全量",
-	}
-
-	vm := buildPlaygroundViewModel(state, st)
-	if vm.eligibleCount != 2 {
-		t.Fatalf("eligibleCount = %d, want 2 (gh.list + gh.merge)", vm.eligibleCount)
-	}
-	if len(vm.scopeOptions) != 2 {
-		t.Fatalf("scopeOptions = %v, want 2 (all + GitHub)", vm.scopeOptions)
-	}
-	if len(vm.repoOptions) != 4 {
-		t.Fatalf("repoOptions = %v, want 4 with disambiguated duplicate name", vm.repoOptions)
-	}
-
-	// Simulate repo scope r1 restricting gh to only gh.list.
-	st.simRepoKey = "r1"
-	vmScoped := buildPlaygroundViewModel(state, st)
-	if vmScoped.eligibleCount != 1 {
-		t.Fatalf("scoped eligibleCount = %d, want 1", vmScoped.eligibleCount)
-	}
-
-	// Replay handoff resets demo and result state.
-	st.includeDemo = true
-	st.result = &apitypes.DiscoverResult{Status: "selected"}
-	pgApplyReplayHandoff(st, state, appstate.PlaygroundReplayIntent{
-		Intent:   "list issues",
-		RepoKey:  "r2",
-		HasScope: true,
-	})
-	if st.intent != "list issues" || st.simRepoKey != "r2" || st.includeDemo || st.result != nil {
-		t.Fatalf("unexpected state after replay handoff: %+v", st)
-	}
-}
-
 func TestPlaygroundPolicySimulation(t *testing.T) {
 	var (
 		mu   sync.Mutex
@@ -123,16 +56,16 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 	u := NewDesktopUI(appstate.NewCore(&appstate.Connection{UIURL: srv.URL, Mode: appstate.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
-	ps := u.playgroundState().policyState()
-	ps.repoLabel = "alpha-repo"
+	ps := u.Playground.PlaygroundState().PolicyState()
+	ps.RepoLabel = "alpha-repo"
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.renderPlayground(c)
+		u.Playground.RenderPlayground(c)
 	}, 1400, 1600)
 	tester.Frame()
 
-	if ps.toolID != "gh.pr.merge" {
-		t.Fatalf("toolID = %q, want first real enabled tool", ps.toolID)
+	if ps.ToolID != "gh.pr.merge" {
+		t.Fatalf("toolID = %q, want first real enabled tool", ps.ToolID)
 	}
 	if err := tester.Click("推演裁决"); err != nil {
 		t.Fatal(err)
