@@ -8,27 +8,33 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
+
+	"gatewaylab/internal/sailpalette"
 )
 
-// Sail palette, mapped 1:1 from cmd/gateway-desktop/ui_theme.go
-// (setSailPalette). Light and dark values resolve through the program's own
-// renderer, never the global lipgloss renderer.
+// Sail palette from internal/sailpalette. Light and dark values resolve
+// through the program's own renderer, never the global lipgloss renderer.
 var (
-	sailInkStrong     = lipgloss.AdaptiveColor{Light: "#0d253d", Dark: "#f4f4f5"}
-	sailInkBody       = lipgloss.AdaptiveColor{Light: "#273951", Dark: "#d4d4d8"}
-	sailInkMuted      = lipgloss.AdaptiveColor{Light: "#64748d", Dark: "#a1a1aa"}
-	sailInkFaint      = lipgloss.AdaptiveColor{Light: "#8d9bae", Dark: "#71717a"}
-	sailDivider       = lipgloss.AdaptiveColor{Light: "#a8c3de", Dark: "#3a3a42"}
-	sailBorderStrong  = lipgloss.AdaptiveColor{Light: "#a8c3de", Dark: "#43434c"}
-	sailAccent        = lipgloss.AdaptiveColor{Light: "#533afd", Dark: "#7b68ff"}
-	sailAccentSoft    = lipgloss.AdaptiveColor{Light: "#eeecff", Dark: "#251f4d"}
-	sailSuccessInk    = lipgloss.AdaptiveColor{Light: "#15803d", Dark: "#4ade80"}
-	sailSuccessBorder = lipgloss.AdaptiveColor{Light: "#16a34a", Dark: "#22c55e"}
-	sailWarningInk    = lipgloss.AdaptiveColor{Light: "#b45309", Dark: "#fbbf24"}
-	sailWarningBg     = lipgloss.AdaptiveColor{Light: "#fef3c7", Dark: "#2c2211"}
-	sailDangerInk     = lipgloss.AdaptiveColor{Light: "#b91c1c", Dark: "#f87171"}
-	sailDangerBg      = lipgloss.AdaptiveColor{Light: "#fee2e2", Dark: "#2e161a"}
-	sailCodeBg        = lipgloss.AdaptiveColor{Light: "#f6f9fc", Dark: "#111114"}
+	sailInkStrong    = lipgloss.AdaptiveColor{Light: sailpalette.Light.InkStrong, Dark: sailpalette.Dark.InkStrong}
+	sailInkBody      = lipgloss.AdaptiveColor{Light: sailpalette.Light.InkBody, Dark: sailpalette.Dark.InkBody}
+	sailInkMuted     = lipgloss.AdaptiveColor{Light: sailpalette.Light.InkMuted, Dark: sailpalette.Dark.InkMuted}
+	sailInkFaint     = lipgloss.AdaptiveColor{Light: sailpalette.Light.InkFaint, Dark: sailpalette.Dark.InkFaint}
+	sailBorderStrong = lipgloss.AdaptiveColor{Light: sailpalette.Light.BorderStrong, Dark: sailpalette.Dark.BorderStrong}
+	sailAccent       = lipgloss.AdaptiveColor{Light: sailpalette.Light.Accent, Dark: sailpalette.Dark.Accent}
+	sailSuccessInk   = lipgloss.AdaptiveColor{Light: sailpalette.Light.SuccessInk, Dark: sailpalette.Dark.SuccessInk}
+	sailWarningInk   = lipgloss.AdaptiveColor{Light: sailpalette.Light.WarningInk, Dark: sailpalette.Dark.WarningInk}
+	sailWarningBg    = lipgloss.AdaptiveColor{Light: sailpalette.Light.WarningBg, Dark: sailpalette.Dark.WarningBg}
+	sailDangerInk    = lipgloss.AdaptiveColor{Light: sailpalette.Light.DangerInk, Dark: sailpalette.Dark.DangerInk}
+	sailDangerBg     = lipgloss.AdaptiveColor{Light: sailpalette.Light.DangerBg, Dark: sailpalette.Dark.DangerBg}
+	// The terminal maps these roles to different palette fields than the
+	// desktop: the light selected-row tint is the info fill, and code blocks
+	// sit on the subtle canvas in light mode and on navy in dark mode.
+	sailAccentSoft = lipgloss.AdaptiveColor{Light: sailpalette.Light.InfoBg, Dark: sailpalette.Dark.AccentSoft}
+	sailCodeBg     = lipgloss.AdaptiveColor{Light: sailpalette.Light.BgSubtle, Dark: sailpalette.Dark.NavyBg}
+	// Terminal-only values with no desktop counterpart: the dark divider and
+	// the dark success pill outline.
+	sailDivider       = lipgloss.AdaptiveColor{Light: sailpalette.Light.BorderStrong, Dark: "#3a3a42"}
+	sailSuccessBorder = lipgloss.AdaptiveColor{Light: sailpalette.Light.SuccessDot, Dark: "#22c55e"}
 )
 
 // Theme holds the styles of one program. The canvas background is never
