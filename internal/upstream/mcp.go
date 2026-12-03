@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"gatewaylab/internal/procutil"
@@ -144,6 +146,8 @@ func closeSession(session *mcp.ClientSession) {
 
 type stdioSession struct {
 	fingerprint string
+	ready       chan struct{}
+	err         error
 	session     *mcp.ClientSession
 	cancel      context.CancelFunc
 }
@@ -162,53 +166,99 @@ func (u *Service) Session(ctx context.Context, s Server) (*mcp.ClientSession, fu
 	if err != nil {
 		return nil, nil, err
 	}
-	u.sessionMu.Lock()
-	defer u.sessionMu.Unlock()
-	if u.sessions == nil {
-		u.sessions = map[string]stdioSession{}
-	}
-	if current, ok := u.sessions[s.ID]; ok {
-		if current.fingerprint == fingerprint {
-			return current.session, func() {}, nil
-		}
-		closeSession(current.session)
-		current.cancel()
-		delete(u.sessions, s.ID)
-	}
-	processContext, cancel := context.WithCancel(context.Background())
-	session, err := u.connectMCP(ctx, processContext, s)
-	if err != nil {
-		cancel()
+	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	u.sessions[s.ID] = stdioSession{fingerprint, session, cancel}
-	return session, func() {}, nil
+	u.sessionMu.Lock()
+	current := u.sessions[s.ID]
+	if current == nil || current.fingerprint != fingerprint {
+		previous := current
+		processContext, cancel := context.WithCancel(context.Background())
+		current = &stdioSession{fingerprint: fingerprint, cancel: cancel, ready: make(chan struct{})}
+		if u.sessions == nil {
+			u.sessions = make(map[string]*stdioSession)
+		}
+		u.sessions[s.ID] = current
+		u.sessionMu.Unlock()
+		s.Env, s.Headers, s.Args = maps.Clone(s.Env), maps.Clone(s.Headers), slices.Clone(s.Args)
+		go u.startSession(processContext, s, current, previous)
+	} else {
+		u.sessionMu.Unlock()
+	}
+	select {
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	case <-current.ready:
+		if current.err != nil {
+			return nil, nil, current.err
+		}
+		return current.session, func() {}, nil
+	}
+}
+
+func (u *Service) startSession(ctx context.Context, s Server, flight, previous *stdioSession) {
+	if previous != nil {
+		if err := previous.close(); err != nil {
+			slog.Debug("close replaced stdio session", "error", err)
+		}
+	}
+	session, err := u.connectMCP(ctx, ctx, s)
+	u.sessionMu.Lock()
+	if u.sessions[s.ID] != flight {
+		err = context.Canceled
+	} else if err != nil {
+		delete(u.sessions, s.ID)
+	}
+	flight.session, flight.err = session, err
+	close(flight.ready)
+	u.sessionMu.Unlock()
+	if err != nil {
+		flight.cancel()
+	}
+}
+
+func (s *stdioSession) close() error {
+	select {
+	case <-s.ready:
+	default:
+		s.cancel()
+		<-s.ready
+	}
+	defer s.cancel()
+	if s.session != nil {
+		return s.session.Close()
+	}
+	return nil
 }
 
 func (u *Service) ForgetClosedSession(id string, session *mcp.ClientSession, err error) {
-	if !errors.Is(err, mcp.ErrConnectionClosed) {
+	if session == nil || !errors.Is(err, mcp.ErrConnectionClosed) {
 		return
 	}
 	u.sessionMu.Lock()
-	defer u.sessionMu.Unlock()
-	if current, ok := u.sessions[id]; ok && current.session == session {
-		closeSession(current.session)
-		current.cancel()
-		delete(u.sessions, id)
+	current := u.sessions[id]
+	if current == nil || current.session != session {
+		u.sessionMu.Unlock()
+		return
+	}
+	delete(u.sessions, id)
+	u.sessionMu.Unlock()
+	if err := current.close(); err != nil {
+		slog.Debug("close stdio session", "error", err)
 	}
 }
 
 func (u *Service) Close() error {
 	u.closeOAuthAttempts()
 	u.sessionMu.Lock()
-	defer u.sessionMu.Unlock()
+	sessions := u.sessions
+	u.sessions = nil
+	u.sessionMu.Unlock()
 	var result error
-	for id, current := range u.sessions {
-		if err := current.session.Close(); err != nil {
+	for id, current := range sessions {
+		if err := current.close(); err != nil {
 			result = errors.Join(result, fmt.Errorf("close stdio server %s: %w", id, err))
 		}
-		current.cancel()
-		delete(u.sessions, id)
 	}
 	return result
 }
