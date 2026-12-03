@@ -149,16 +149,6 @@ func (g docGenerator) responseContent(body any) (map[string]any, error) {
 	switch body := body.(type) {
 	case binary:
 		return map[string]any{body.MediaType: map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}}, nil
-	case oneOf:
-		variants := make([]any, 0, len(body))
-		for _, v := range body {
-			s, err := g.schema(reflect.TypeOf(v))
-			if err != nil {
-				return nil, err
-			}
-			variants = append(variants, s)
-		}
-		return jsonContent(map[string]any{"oneOf": variants}), nil
 	default:
 		s, err := g.schema(reflect.TypeOf(body))
 		if err != nil {

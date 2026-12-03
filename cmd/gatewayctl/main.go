@@ -40,7 +40,6 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	args := fs.String("args", "{}", "Tool arguments as JSON")
 	fields := fs.String("fields", "", "Comma-separated response projection paths")
 	contextText := fs.String("context", "", "Context for discovery")
-	summary := fs.Bool("summary", false, "Return capability summaries without schemas")
 	includeDemo := fs.Bool("demo", false, "Include built-in demo tools in discovery")
 	scopeMode := fs.String("scope", "auto", "Sign a scope automatically (auto) or turn signing off (off)")
 	agent := fs.String("agent", "gatewayctl", "Agent identity for scope signing")
@@ -79,7 +78,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	var runErr error
 	switch group {
 	case "exec", "list", "search", "schema", "call":
-		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, Summary: *summary, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
+		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
 	default:
 		runErr = c.manage(argsLeft)
 	}
@@ -91,7 +90,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 
 type gatewayCommandOptions struct {
 	RawJSONArgs, Fields, ContextText, ScopeMode, Agent string
-	Summary, IncludeDemo                               bool
+	IncludeDemo                                        bool
 }
 
 func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
@@ -112,11 +111,7 @@ func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 		}
 		in := apitypes.DiscoverRequest{Intent: strings.Join(args[1:], " "), Context: o.ContextText, IncludeDemo: o.IncludeDemo}
 		opts := options("discover_tools", "")
-		if o.Summary {
-			_, err = c.client.DiscoverSummaryWithOptions(c.ctx, in, opts...)
-		} else {
-			_, err = c.client.DiscoverWithOptions(c.ctx, in, opts...)
-		}
+		_, err = c.client.DiscoverWithOptions(c.ctx, in, opts...)
 	case "schema":
 		if len(args) != 2 {
 			return errors.New("schema requires one tool id")

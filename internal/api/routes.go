@@ -46,7 +46,7 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/catalog", Summary: "Authorized services and tool summaries", Invocation: true, Query: []query{simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.Catalog{})},
 	{Method: "GET", Path: "/api/catalog/services", Summary: "Authorized service summaries with a change-detection etag", Invocation: true, Query: []query{simScopeQuery, {"include_demo", "boolean", "Include demo services"}}, Responses: ok(apitypes.ServiceCatalog{})},
 	{Method: "GET", Path: "/api/tools/{id}/schema", Summary: "Full definition of one authorized tool", Invocation: true, Query: []query{simScopeQuery}, Responses: ok(apitypes.ToolSchema{})},
-	{Method: "POST", Path: "/api/discover", Summary: "Route an intent to a small set of authorized tools", Invocation: true, Request: apitypes.DiscoverRequest{}, Responses: ok(oneOf{apitypes.DiscoverResult{}, apitypes.DiscoverSummaryResult{}})},
+	{Method: "POST", Path: "/api/discover", Summary: "Route an intent to a small set of authorized tools", Invocation: true, Request: apitypes.DiscoverRequest{}, Responses: ok(apitypes.DiscoverResult{})},
 	{Method: "POST", Path: "/api/invoke", Summary: "Invoke a registered tool", Invocation: true, Request: apitypes.InvokeRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
 	{Method: "POST", Path: "/api/cli/exec", Summary: "Invoke a controlled GitHub CLI tool", Invocation: true, Request: apitypes.CLIExecRequest{}, Responses: map[int]any{200: apitypes.InvokeResult{}, 202: apitypes.InvokeResult{}}},
 
@@ -121,9 +121,6 @@ type route struct {
 }
 
 type query struct{ Name, Type, Description string }
-
-// oneOf documents a response whose shape depends on the request.
-type oneOf []any
 
 // binary documents a non-JSON response body.
 type binary struct{ MediaType string }

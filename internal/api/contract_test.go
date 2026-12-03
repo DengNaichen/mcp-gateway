@@ -291,13 +291,7 @@ func TestHandlersUseDocumentedTypes(t *testing.T) {
 
 			want := map[int][]string{}
 			for status, body := range r.Responses {
-				switch body := body.(type) {
-				case binary:
-				case oneOf:
-					for _, v := range body {
-						want[status] = append(want[status], typeName(v))
-					}
-				default:
+				if _, isBinary := body.(binary); !isBinary {
 					want[status] = []string{typeName(body)}
 				}
 			}

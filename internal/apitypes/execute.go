@@ -6,7 +6,6 @@ type DiscoverRequest struct {
 	Context     string   `json:"context,omitempty"`
 	Services    []string `json:"services,omitempty"`
 	IncludeDemo bool     `json:"include_demo,omitempty"`
-	SummaryOnly bool     `json:"summary_only,omitempty"`
 	// SimScope simulates a repository scope from the control plane.
 	SimScope *SimScope `json:"sim_scope,omitempty"`
 }
@@ -32,23 +31,6 @@ type DiscoverResult struct {
 	PromptTokens int         `json:"prompt_tokens"`
 	OutputTokens int         `json:"output_tokens"`
 	Scope        *EventScope `json:"scope,omitempty"`
-}
-
-// DiscoverSummaryResult is returned by POST /api/discover when summary_only is
-// set: the same envelope, with tools reduced to capability summaries.
-type DiscoverSummaryResult struct {
-	ID           string       `json:"id"`
-	Status       string       `json:"status"`
-	Model        string       `json:"model,omitempty"`
-	Summary      string       `json:"summary"`
-	Question     string       `json:"question,omitempty"`
-	Tools        []Capability `json:"tools"`
-	Servers      []string     `json:"servers,omitempty"`
-	Eligible     int          `json:"eligible"`
-	DurationMS   int64        `json:"duration_ms"`
-	PromptTokens int          `json:"prompt_tokens"`
-	OutputTokens int          `json:"output_tokens"`
-	Scope        *EventScope  `json:"scope,omitempty"`
 }
 
 // InvokeRequest is sent to POST /api/invoke.

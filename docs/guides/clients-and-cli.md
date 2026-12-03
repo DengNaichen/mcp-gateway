@@ -119,8 +119,8 @@ Agent 命令（`list`、`search`、`schema`、`call`、`exec`）默认输出格�
 # 列出当前身份可见的服务与工具
 gatewayctl list
 
-# 摘要模式发现工具（不返回完整 input_schema），再按需查单个 Schema
-gatewayctl -summary search 'CI job log trace'
+# 发现匹配的工具及其输入 Schema，也可直接查询已知工具
+gatewayctl search 'CI job log trace'
 gatewayctl schema gitlab.job_trace
 
 # 附加上下文或包含内置演示工具

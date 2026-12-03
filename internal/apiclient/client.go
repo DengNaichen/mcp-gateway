@@ -380,14 +380,6 @@ func (c *Client) DiscoverScoped(ctx context.Context, req apitypes.DiscoverReques
 	return out, err
 }
 
-// DiscoverSummary calls POST /api/discover with summary_only=true and decodes the capability summary envelope.
-func (c *Client) DiscoverSummary(ctx context.Context, req apitypes.DiscoverRequest) (apitypes.DiscoverSummaryResult, error) {
-	req.SummaryOnly = true
-	var out apitypes.DiscoverSummaryResult
-	err := c.doJSON(ctx, http.MethodPost, "/discover", req, &out)
-	return out, err
-}
-
 func (c *Client) Invoke(ctx context.Context, req apitypes.InvokeRequest) (apitypes.InvokeResult, error) {
 	return c.InvokeScoped(ctx, req, nil)
 }

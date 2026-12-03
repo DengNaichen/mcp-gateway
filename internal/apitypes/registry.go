@@ -132,7 +132,7 @@ type EnableToolsRequest struct {
 	IDs []string `json:"ids"`
 }
 
-// Capability is the compact tool summary used by the catalog and summary discovery.
+// Capability is the compact tool summary used by the catalog.
 type Capability struct {
 	ID            string   `json:"id"`
 	ServerID      string   `json:"server_id"`
@@ -140,7 +140,6 @@ type Capability struct {
 	Description   string   `json:"description"`
 	Tags          []string `json:"tags"`
 	ReadOnly      bool     `json:"read_only"`
-	Reason        string   `json:"reason,omitempty"`
 	NeedsApproval bool     `json:"needs_approval,omitempty"`
 }
 

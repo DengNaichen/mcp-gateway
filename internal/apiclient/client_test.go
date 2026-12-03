@@ -21,11 +21,11 @@ func TestClientJSONAndBinaryRequests(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Fatalf("decode discover: %v", err)
 			}
-			if !req.SummaryOnly {
-				t.Fatalf("expected summary_only=true, got %+v", req)
+			if req.Intent != "list prs" {
+				t.Fatalf("unexpected discover request: %+v", req)
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"id":"d1","status":"selected","summary":"ok","tools":[{"id":"github.list_prs","server_id":"github","name":"list_prs","description":"list","tags":[],"read_only":true}],"duration_ms":42,"prompt_tokens":100}`))
+			_, _ = w.Write([]byte(`{"id":"d1","status":"selected","summary":"ok","tools":[{"id":"github.list_prs","server_id":"github","name":"list_prs","description":"list","tags":[],"input_schema":{"type":"object"},"read_only":true}],"duration_ms":42,"prompt_tokens":100}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/market/icon":
 			w.Header().Set("Content-Type", "image/svg+xml")
 			_, _ = w.Write([]byte(`<svg/>`))
@@ -37,9 +37,9 @@ func TestClientJSONAndBinaryRequests(t *testing.T) {
 
 	ctx := context.Background()
 	client := New(srv.URL, WithTimeout(5*time.Second))
-	disc, err := client.DiscoverSummary(ctx, apitypes.DiscoverRequest{Intent: "list prs"})
-	if err != nil || len(disc.Tools) != 1 || disc.Tools[0].ID != "github.list_prs" || disc.PromptTokens != 100 {
-		t.Fatalf("DiscoverSummary unexpected: res=%+v err=%v", disc, err)
+	disc, err := client.Discover(ctx, apitypes.DiscoverRequest{Intent: "list prs"})
+	if err != nil || len(disc.Tools) != 1 || disc.Tools[0].ID != "github.list_prs" || disc.Tools[0].InputSchema == nil || disc.PromptTokens != 100 {
+		t.Fatalf("Discover unexpected: res=%+v err=%v", disc, err)
 	}
 	icon, ct, err := client.MarketIcon(ctx, "github", "")
 	if err != nil || string(icon) != "<svg/>" || ct != "image/svg+xml" {
@@ -76,7 +76,7 @@ func TestRateLimitAndErrorMetadata(t *testing.T) {
 	c := New(srv.URL)
 	ctx := context.Background()
 
-	_, err := c.DiscoverSummary(ctx, apitypes.DiscoverRequest{Intent: "x"})
+	_, err := c.Discover(ctx, apitypes.DiscoverRequest{Intent: "x"})
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *APIError, got %v", err)

@@ -33,7 +33,7 @@ When working inside shell pipelines or inspecting outputs offline, `gatewayctl` 
 
 ```sh
 gatewayctl list
-gatewayctl -summary search "inspect recent error logs"
+gatewayctl search "inspect recent error logs"
 gatewayctl schema observability.search_error_logs
 gatewayctl -args '{"service":"billing","minutes":10}' -fields 'logs.timestamp,logs.message' call observability.search_error_logs
 ```
