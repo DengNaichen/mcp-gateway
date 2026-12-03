@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Gateway — 工具更新原型</title>
+  <style>
+    :root {
+      --bg-canvas: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-sidebar: #f8fafc;
+      --bg-subtle: #f7f9fc;
+      --bg-muted: #eef2f6;
+      --bg-hover: #f3f6fa;
+      --ink-strong: #111827;
+      --ink-body: #374151;
+      --ink-muted: #6b7280;
+      --ink-faint: #9ca3af;
+      --border: #e5e9f0;
+      --divider: #edf1f6;
+      --border-strong: #cbd5e1;
+      --accent: #635bff;
+      --accent-hover: #5248f5;
+      --accent-soft: #f5f6ff;
+      --accent-border: #d5d2ff;
+      --success: #15803d;
+      --success-dot: #16a34a;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-dot: #d97706;
+      --warning-bg: #fef3c7;
+      --warning-border: #fde68a;
+      --danger: #b91c1c;
+      --danger-dot: #dc2626;
+      --danger-bg: #fee2e2;
+      --danger-border: #fecaca;
+      --diff-add-bg: #ecfdf3;
+      --diff-del-bg: #fef2f2;
+      --shadow-control: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-floating: 0 8px 24px rgba(15, 23, 42, 0.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    html[data-theme="dark"] {
+      --bg-canvas: #1a1a1e;
+      --bg-surface: #232327;
+      --bg-sidebar: #1a1a1e;
+      --bg-subtle: #1c1c20;
+      --bg-muted: #303037;
+      --bg-hover: #2c2c33;
+      --ink-strong: #f4f4f5;
+      --ink-body: #d4d4d8;
+      --ink-muted: #a1a1aa;
+      --ink-faint: #71717a;
+      --border: #303036;
+      --divider: #2b2b31;
+      --border-strong: #43434c;
+      --accent: #7a73ff;
+      --accent-hover: #8f89ff;
+      --accent-soft: #272546;
+      --accent-border: #454185;
+      --success: #4ade80;
+      --success-dot: #22c55e;
+      --success-bg: #132b20;
+      --warning: #fbbf24;
+      --warning-dot: #f59e0b;
+      --warning-bg: #2c2211;
+      --warning-border: #564019;
+      --danger: #f87171;
+      --danger-dot: #ef4444;
+      --danger-bg: #2e161a;
+      --danger-border: #5c252c;
+      --diff-add-bg: #12261b;
+      --diff-del-bg: #2a1518;
+      --shadow-control: 0 2px 6px rgba(0, 0, 0, 0.22);
+      --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.36);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%;
+      font-family: var(--sans);
+      background: var(--bg-canvas);
+      color: var(--ink-body);
+      font-size: 13.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; }
+    code, .mono { font-family: var(--mono); font-size: 12px; }
+
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px; flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+    }
+    .traffic { display: flex; gap: 7px; padding: 14px 16px 6px; }
+    .traffic span { width: 11px; height: 11px; border-radius: 50%; }
+    .brand { display: flex; align-items: center; gap: 9px; padding: 10px 16px 14px; font-weight: 650; color: var(--ink-strong); }
+    .brand-icon { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); }
+    .nav { padding: 4px 8px; display: flex; flex-direction: column; gap: 1px; }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 7px; cursor: pointer;
+      color: var(--ink-muted); border: 0; background: none; text-align: left;
+    }
+    .nav-item:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .nav-item.active { background: var(--bg-muted); color: var(--ink-strong); font-weight: 600; }
+    .nav-item.disabled { opacity: .55; cursor: default; }
+    .nav-item.disabled:hover { background: none; color: var(--ink-muted); }
+    .nav-badge {
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+      background: var(--accent); color: #fff; font-size: 11px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Main */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+      padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--bg-subtle);
+      font-size: 12px; color: var(--ink-muted);
+    }
+    .proto-label { font-weight: 600; letter-spacing: .02em; }
+    .seg { display: inline-flex; background: var(--bg-muted); border-radius: 7px; padding: 2px; }
+    .seg button {
+      border: 0; background: none; padding: 4px 10px; border-radius: 5px; cursor: pointer;
+      font-size: 12px; color: var(--ink-muted);
+    }
+    .seg button.active { background: var(--bg-surface); color: var(--ink-strong); box-shadow: var(--shadow-control); font-weight: 600; }
+    .content { flex: 1; overflow: auto; }
+    .page { max-width: 920px; margin: 0 auto; padding: 28px 32px 120px; }
+    h1 { font-size: 20px; font-weight: 650; color: var(--ink-strong); margin: 0; }
+    h2 { font-size: 14px; font-weight: 650; color: var(--ink-strong); margin: 0; }
+    .muted { color: var(--ink-muted); }
+    .faint { color: var(--ink-faint); }
+    .small { font-size: 12px; }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--bg-surface); border-radius: 7px;
+      padding: 6px 12px; cursor: pointer; font-size: 13px; color: var(--ink-strong);
+      box-shadow: var(--shadow-control); white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--ink-muted); }
+    .btn.ghost:hover { color: var(--ink-strong); background: var(--bg-hover); }
+    .btn.sm { padding: 4px 10px; font-size: 12px; }
+    .link { color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; font-size: inherit; }
+    .link:hover { text-decoration: underline; }
+
+    .card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); }
+    .rows > .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--divider); }
+    .rows > .row:first-child { border-top: 0; }
+    .row.clickable { cursor: pointer; }
+    .row.clickable:hover { background: var(--bg-hover); }
+    .grow { flex: 1; min-width: 0; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot.ok { background: var(--success-dot); }
+    .dot.warn { background: var(--warning-dot); }
+    .dot.bad { background: var(--danger-dot); }
+    .dot.off { background: var(--ink-faint); }
+    .svc-icon {
+      width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--bg-muted); color: var(--ink-strong); font-weight: 700; font-size: 12px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px;
+      font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .pill.accent { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger); }
+    .pill.neutral { background: var(--bg-muted); color: var(--ink-muted); font-weight: 500; }
+    .tag {
+      font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px;
+      background: var(--bg-muted); color: var(--ink-muted); flex-shrink: 0;
+    }
+    .tag.rw { background: var(--danger-bg); color: var(--danger); }
+
+    /* Pending strip on overview */
+    .pending { border: 1px solid var(--accent-border); background: var(--accent-soft); border-radius: 10px; }
+    .pending .row { border-color: var(--accent-border) !important; }
+    .kind { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); width: 64px; flex-shrink: 0; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .stat { padding: 14px 16px; }
+    .stat .v { font-size: 22px; font-weight: 650; color: var(--ink-strong); font-feature-settings: "tnum"; }
+
+    /* Detail */
+    .crumb { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-muted); margin-bottom: 14px; }
+    .crumb button { border: 0; background: none; color: var(--ink-muted); cursor: pointer; padding: 0; }
+    .crumb button:hover { color: var(--ink-strong); }
+    .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin: 22px 0 20px; }
+    .tabs button {
+      border: 0; background: none; padding: 0 0 10px; cursor: pointer; color: var(--ink-muted);
+      border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tabs button.active { color: var(--ink-strong); border-color: var(--ink-strong); font-weight: 600; }
+    .tabs .nav-badge { height: 16px; min-width: 16px; font-size: 10.5px; }
+
+    .update-hero { padding: 18px 20px; display: flex; gap: 16px; align-items: flex-start; }
+    .update-hero .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    .switch { position: relative; width: 34px; height: 20px; flex-shrink: 0; cursor: pointer; }
+    .switch input { display: none; }
+    .switch span { position: absolute; inset: 0; border-radius: 10px; background: var(--border-strong); transition: .15s; }
+    .switch span::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; transition: .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+    }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(14px); }
+
+    .adv { padding: 4px 16px 16px; display: grid; grid-template-columns: 140px 1fr; gap: 12px 16px; align-items: center; }
+    .adv label { font-size: 12.5px; font-weight: 600; color: var(--ink-body); }
+    .adv .hint { grid-column: 2; font-size: 12px; color: var(--ink-faint); margin-top: -6px; }
+    .input, select.input, textarea.input {
+      border: 1px solid var(--border); background: var(--bg-surface); color: var(--ink-strong);
+      border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px; width: 100%;
+    }
+    textarea.input { min-height: 64px; resize: vertical; }
+
+    .alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--danger-border); background: var(--danger-bg); }
+    .alert .t { color: var(--danger); font-weight: 600; }
+
+    .empty { padding: 36px 24px; text-align: center; }
+    .empty h2 { margin-bottom: 6px; }
+    .empty p { margin: 0 auto 16px; max-width: 420px; color: var(--ink-muted); line-height: 1.6; }
+
+    /* Review */
+    .review-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+    .group { margin-bottom: 18px; }
+    .group-title { display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; font-weight: 650; color: var(--ink-strong); }
+    .group-title .ico { width: 18px; text-align: center; }
+    .group.danger .card { border-color: var(--danger-border); }
+    .group.danger .group-title { color: var(--danger); }
+    .change { padding: 12px 16px; border-top: 1px solid var(--divider); }
+    .change:first-child { border-top: 0; }
+    .change-line { display: flex; align-items: center; gap: 10px; }
+    .change-desc { margin: 6px 0 0 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.55; }
+    .arrow { color: var(--ink-faint); }
+    .diff { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-family: var(--mono); font-size: 12px; }
+    .diff div { padding: 4px 12px; white-space: pre; }
+    .diff .add { background: var(--diff-add-bg); color: var(--success); }
+    .diff .del { background: var(--diff-del-bg); color: var(--danger); }
+    .diff .ctx { color: var(--ink-muted); }
+    .check { display: flex; align-items: center; gap: 8px; padding: 6px 16px; font-size: 12.5px; }
+    .check .ok { color: var(--success); }
+
+    .actionbar {
+      position: sticky; bottom: 0; margin-top: 24px; padding: 14px 0;
+      background: linear-gradient(to bottom, transparent, var(--bg-canvas) 30%);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .actionbar .right { display: flex; gap: 8px; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--ink-strong); color: var(--bg-canvas); padding: 10px 16px; border-radius: 9px;
+      box-shadow: var(--shadow-floating); font-size: 13px; display: flex; gap: 14px; align-items: center;
+    }
+    .toast .link { color: var(--accent-border); }
+    .placeholder { padding: 80px 0; text-align: center; color: var(--ink-faint); }
+
+    /* Tool review cards */
+    .summary-bar {
+      display: flex; align-items: center; gap: 16px; padding: 14px 16px; margin-bottom: 16px;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle);
+    }
+    .summary-bar .num { font-size: 18px; font-weight: 650; color: var(--ink-strong); font-feature-settings: "tnum"; }
+    .delta { font-size: 12px; font-weight: 600; margin-left: 4px; }
+    .delta.up { color: var(--accent); }
+    .delta.down { color: var(--ink-muted); }
+    .delta.rw { color: var(--danger); }
+    .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--border); background: var(--bg-surface); border-radius: 14px;
+      padding: 3px 10px; font-size: 12px; cursor: pointer; color: var(--ink-muted);
+    }
+    .chip.active { background: var(--ink-strong); color: var(--bg-canvas); border-color: var(--ink-strong); }
+    .tool { border-top: 1px solid var(--divider); }
+    .tool:first-child { border-top: 0; }
+    .tool-head { display: flex; align-items: center; gap: 10px; padding: 11px 16px; cursor: pointer; }
+    .tool-head:hover { background: var(--bg-hover); }
+    .tool-name { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--ink-strong); }
+    .tool-sum { color: var(--ink-muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tag.new { background: var(--accent-soft); color: var(--accent); }
+    .tag.ai { background: transparent; border: 1px solid var(--accent-border); color: var(--accent); }
+    .tag.warn { background: var(--warning-bg); color: var(--warning); }
+    .chev { color: var(--ink-faint); font-size: 11px; width: 12px; flex-shrink: 0; }
+    .tool-body { padding: 2px 16px 16px 50px; }
+    .field-label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; }
+    .readout {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--bg-subtle);
+      color: var(--ink-strong); line-height: 1.6; font-size: 13px;
+    }
+    .readout.upstream { color: var(--ink-muted); font-size: 12.5px; max-height: 120px; overflow: auto; white-space: pre-wrap; }
+    .note { font-size: 12px; color: var(--ink-muted); margin-top: 8px; line-height: 1.55; }
+    .note.warn { color: var(--warning); }
+    .wdiff del { background: var(--diff-del-bg); color: var(--danger); text-decoration: line-through; }
+    .wdiff ins { background: var(--diff-add-bg); color: var(--success); text-decoration: none; }
+    .decision { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); flex-shrink: 0; }
+    .decision b { color: var(--ink-strong); font-weight: 600; min-width: 28px; text-align: right; }
+    .reason { font-size: 11.5px; color: var(--ink-faint); }
+    .radio-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .radio {
+      border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+      background: var(--bg-surface); color: var(--ink-body);
+    }
+    .radio.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="traffic"><span style="background:#ff5f57"></span><span style="background:#febc2e"></span><span style="background:#28c840"></span></div>
+    <div class="brand"><div class="brand-icon"></div>MCP Gateway</div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <span class="proto-label">原型场景</span>
+      <div class="seg" id="scenario"></div>
+      <span class="proto-label">主题</span>
+      <div class="seg" id="theme"></div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<div id="toast-root"></div>
+
+<script>
+// ---------- Data ----------
+const SERVICES = [
+  { id: "github", name: "GitHub", icon: "GH" },
+  { id: "linear", name: "Linear", icon: "LN", on: 23, total: 23 },
+  { id: "notion", name: "Notion", icon: "NO", on: 9, total: 15 },
+  { id: "supabase", name: "Supabase", icon: "SB", on: 12, total: 28 },
+  { id: "playwright", name: "Playwright", icon: "PW", on: 21, total: 21 },
+  { id: "roster", name: "Roster", icon: "RO", on: 18, total: 18 }
+];
+
+// GitHub catalog used by first-time onboarding. `ai` = AI-rewritten description (null when upstream wording is fine).
+const LONG_SEARCH = "Search for code across GitHub repositories.\n\n## Usage\n- `q` (string, required): search query using [GitHub code search syntax](https://docs.github.com/search-github/searching-on-github/searching-code), e.g. `repo:owner/name language:go path:internal/ symbol:Foo`\n- `sort` / `order`: **deprecated**, ignored\n- `page`, `perPage` (max 100)\n\n> Note: results are limited to the default branch. Forks are excluded unless `fork:true`. Rate limited to 10 req/min for authenticated users.";
+const TOOLS = [
+  ["search_repositories", false, "Search for GitHub repositories", null],
+  ["get_file_contents", false, "Get the contents of a file or directory from a GitHub repository", null],
+  ["search_code", false, LONG_SEARCH, "按关键词搜索 GitHub 上的代码，适合「某个函数在哪里定义」这类问题。只搜默认分支；找仓库请用 search_repositories。"],
+  ["list_commits", false, "Get list of commits of a branch in a GitHub repository", null],
+  ["list_branches", false, "List branches in a GitHub repository", null],
+  ["list_tags", false, "List git tags in a GitHub repository", null],
+  ["list_issues", false, "List issues in a GitHub repository with filtering options", null],
+  ["get_issue", false, "Get details of a specific issue in a GitHub repository.", null],
+  ["search_issues", false, "Search for issues and pull requests across GitHub repositories. Uses GitHub search syntax; see docs. Returns `total_count`, `incomplete_results`, `items[]`.", "跨仓库搜索 Issue 和 PR，支持 GitHub 搜索语法（如 is:open label:bug）。只查一个仓库的列表时用 list_issues 更快。"],
+  ["list_pull_requests", false, "List pull requests in a GitHub repository", null],
+  ["get_pull_request", false, "Get details of a specific pull request", null],
+  ["get_pull_request_diff", false, "Get the diff of a pull request", null],
+  ["get_pull_request_files", false, "Get the list of files changed in a pull request", null],
+  ["get_pull_request_status", false, "Get the combined status of all status checks for a pull request", "查看 PR 的 CI 检查是否通过（汇总所有 status check）。"],
+  ["get_me", false, "Get details of the authenticated GitHub user. Use this when a request includes \"me\", \"my\"...", null],
+  ["list_notifications", false, "List notifications for the authenticated user", null],
+  ["create_issue", true, "Create a new issue in a GitHub repository", null],
+  ["update_issue", true, "Update an existing issue in a GitHub repository", null],
+  ["add_issue_comment", true, "Add a comment to an existing issue", null],
+  ["create_pull_request", true, "Create a new pull request in a GitHub repository", null],
+  ["merge_pull_request", true, "Merge a pull request", "合并一个 PR。会直接改动目标分支，只在用户明确要求合并时使用。"],
+  ["create_or_update_file", true, "Create or update a single file in a GitHub repository", null],
+  ["push_files", true, "Push multiple files to a GitHub repository in a single commit", null],
+  ["delete_file", true, "Delete a file from a GitHub repository", "删除仓库里的一个文件并直接提交，不可通过本工具撤回。"]
+].map(([id, rw, up, ai]) => ({ id, rw, up, ai }));
+
+// Baseline before the update (used by the "pending" scenario).
+const BASE = { total: 24, on: 18, rwOn: 2 };
+
+// Changes found by the latest check.
+const CHANGES = [
+  {
+    id: "list_notifications", kinds: ["rw"], wasOn: true, rwBefore: false, rw: true,
+    up: "List notifications for the authenticated user. Set `mark_as_read` to mark returned notifications as read.", ai: null,
+    upBefore: "List notifications for the authenticated user",
+    params: [["ctx", "  filter?: \"all\" | \"participating\""], ["ctx", "  since?: string"], ["add", "+ mark_as_read?: boolean"]],
+    defaultOn: false, reason: "原来开启，变为可写后默认先关闭"
+  },
+  {
+    id: "create_issue", kinds: ["params"], wasOn: true, rw: true,
+    up: "Create a new issue in a GitHub repository", ai: null,
+    params: [["ctx", "  owner: string        必填"], ["ctx", "  repo: string         必填"], ["ctx", "  title: string        必填"],
+      ["add", "+ type: \"bug\" | \"feature\" | \"task\"   必填"], ["ctx", "  body?: string"]],
+    paramNote: "新增了必填参数。Agent 重新获取工具定义后会按新参数调用；保持现状则按旧定义调用，上游可能拒绝。",
+    defaultOn: true, reason: "原来开启，保持开启"
+  },
+  {
+    id: "search_code", kinds: ["ai"], wasOn: true, rw: false,
+    up: LONG_SEARCH.replace("Forks are excluded", "Archived repositories and forks are excluded"),
+    ai: "按关键词搜索 GitHub 上的代码，适合「某个函数在哪里定义」这类问题。只搜默认分支，不含已归档仓库和 fork；找仓库请用 search_repositories。",
+    aiBefore: TOOLS.find(t => t.id === "search_code").ai,
+    defaultOn: true, reason: "原来开启，保持开启"
+  },
+  {
+    id: "create_branch", kinds: ["new"], wasOn: false, rw: true,
+    up: "Create a new branch in a GitHub repository", ai: null,
+    defaultOn: false, reason: "新工具默认关闭"
+  },
+  {
+    id: "list_workflow_runs", kinds: ["new"], wasOn: false, rw: false,
+    up: "List workflow runs for a repository.\n\nSupports filtering by `branch`, `event`, `status`, **actor** and `created` (ISO 8601 range, e.g. `>=2024-01-01`). Results are paginated (`per_page` max 100). See https://docs.github.com/rest/actions/workflow-runs",
+    ai: "列出仓库的 GitHub Actions 运行记录，可按分支、触发事件、状态筛选。排查「CI 为什么挂了」时先用它找到失败的那次运行。",
+    defaultOn: false, reason: "新工具默认关闭"
+  }
+];
+const AUTO_APPLIED = ["get_issue", "list_tags"];
+
+// ---------- State ----------
+const state = {
+  theme: "light",
+  scenario: "pending",       // onboard | pending | uptodate | failed
+  page: "overview",          // overview | services | detail | review
+  tab: "updates",
+  filter: "all",
+  advanced: false,
+  autoCheck: true, aiRewrite: true, autoMinor: true,
+  showChecks: false,
+  done: false,               // review confirmed
+  kept: false,               // "keep as is"
+  dec: {},
+  toast: null
+};
+
+function freshDecisions() {
+  const dec = {};
+  if (state.scenario === "onboard") {
+    TOOLS.forEach(t => dec[t.id] = { on: false, src: t.ai ? "ai" : "up", custom: null, open: false });
+  } else {
+    CHANGES.forEach(c => dec[c.id] = { on: c.defaultOn, src: c.ai ? "ai" : "up", custom: null, open: true });
+  }
+  state.dec = dec;
+}
+
+const needsReview = () => (state.scenario === "pending" || state.scenario === "onboard") && !state.done && !state.kept;
+const items = () => state.scenario === "onboard" ? TOOLS : CHANGES;
+
+function set(patch) { Object.assign(state, patch); render(); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c])); }
+function toast(msg) {
+  state.toast = msg; render();
+  clearTimeout(toast.t); toast.t = setTimeout(() => { state.toast = null; render(); }, 4200);
+}
+function shownText(t) {
+  const d = state.dec[t.id];
+  if (d.src === "custom") return d.custom ?? (t.ai || t.up);
+  return d.src === "ai" && t.ai ? t.ai : t.up;
+}
+
+// Live consequence of the current decisions.
+function outcome() {
+  if (state.scenario === "onboard") {
+    const on = TOOLS.filter(t => state.dec[t.id].on);
+    return { total: TOOLS.length, on: on.length, dOn: on.length, rwOn: on.filter(t => t.rw).length, dRw: on.filter(t => t.rw).length };
+  }
+  let on = BASE.on, rwOn = BASE.rwOn;
+  for (const c of CHANGES) {
+    const now = state.dec[c.id].on;
+    if (c.wasOn) { on -= 1; if (c.rwBefore ?? c.rw) rwOn -= 1; }
+    if (now) { on += 1; if (c.rw) rwOn += 1; }
+  }
+  const total = BASE.total + CHANGES.filter(c => c.kinds.includes("new")).length;
+  return { total, on, dOn: on - BASE.on, rwOn, dRw: rwOn - BASE.rwOn };
+}
+
+function primaryLabel() {
+  if (state.scenario === "onboard") {
+    const n = TOOLS.filter(t => state.dec[t.id].on).length;
+    return n ? `开启 ${n} 个工具` : "先开启至少一个工具";
+  }
+  const parts = [];
+  const opened = CHANGES.filter(c => !c.wasOn && state.dec[c.id].on).length;
+  const closed = CHANGES.filter(c => c.wasOn && !state.dec[c.id].on).length;
+  const edited = CHANGES.filter(c => state.dec[c.id].src === "custom").length;
+  if (opened) parts.push(`开启 ${opened} 个`);
+  if (closed) parts.push(`关闭 ${closed} 个`);
+  if (edited) parts.push(`改写 ${edited} 条描述`);
+  return "确认更新" + (parts.length ? `（${parts.join("，")}）` : "");
+}
+
+// ---------- Chrome ----------
+function renderNav() {
+  const navItems = [["overview", "概览"], ["services", "服务"], ["catalog", "工具目录"], ["repos", "仓库绑定"],
+    ["clients", "连接客户端"], ["traces", "调用追踪"], ["logs", "审计日志"], ["playground", "路由沙盒"], ["settings", "设置"]];
+  const activeNav = state.page === "detail" || state.page === "review" ? "services" : state.page;
+  document.getElementById("nav").innerHTML = navItems.map(([id, label]) => {
+    const live = id === "overview" || id === "services";
+    const badge = id === "services" && needsReview() ? `<span class="nav-badge">1</span>` : "";
+    return `<button class="nav-item ${activeNav === id ? "active" : ""} ${live ? "" : "disabled"}" data-nav="${id}"><span>${label}</span>${badge}</button>`;
+  }).join("");
+  document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
+    if (b.dataset.nav === "overview" || b.dataset.nav === "services") set({ page: b.dataset.nav });
+  });
+}
+function renderSeg(elId, options, key, onPick) {
+  const el = document.getElementById(elId);
+  el.innerHTML = options.map(([v, l]) => `<button class="${state[key] === v ? "active" : ""}" data-v="${v}">${l}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => onPick(b.dataset.v));
+}
+
+// ---------- Overview / list ----------
+function overviewPage() {
+  // Only real pending items show up; with nothing pending the whole block is absent.
+  const rows = [];
+  if (needsReview()) {
+    const onboard = state.scenario === "onboard";
+    rows.push(`
+      <div class="row">
+        <div class="grow">${onboard
+          ? `<b>GitHub</b> 刚接入，24 个工具等你挑选`
+          : `<b>GitHub</b> 有 5 处变化等你确认 <span class="pill danger" style="margin-left:6px">1 个工具变为可写</span>`}</div>
+        <button class="btn sm primary" data-act="review">${onboard ? "挑选" : "审阅"}</button>
+      </div>`);
+  }
+  const pending = rows.length ? `
+      <div class="group-title" style="padding-left:0">待处理</div>
+      <div class="pending rows" style="margin-bottom:28px">${rows.join("")}</div>` : "";
+  return `
+    <div class="page">
+      <h1 style="margin-bottom:20px">概览</h1>
+      ${pending}
+      <div class="stats">
+        <div class="card stat"><div class="muted small">今日调用</div><div class="v">1,284</div></div>
+        <div class="card stat"><div class="muted small">在线服务</div><div class="v">16 / 18</div></div>
+        <div class="card stat"><div class="muted small">P95 延迟</div><div class="v">412 ms</div></div>
+      </div>
+      <div class="placeholder small">概览其余内容沿用现有设计，不在本原型范围</div>
+    </div>`;
+}
+
+function githubCounts() {
+  if (state.scenario === "onboard" && !state.done) return { on: 0, total: 24 };
+  if (state.done) { const o = outcome(); return { on: o.on, total: o.total }; }
+  return { on: BASE.on, total: BASE.total };
+}
+
+function servicesPage() {
+  return `
+    <div class="page">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <h1>服务</h1>
+        <div class="seg"><button class="active">已接入</button><button>市场</button></div>
+      </div>
+      <div class="card rows">
+        ${SERVICES.map(s => {
+          let c = s.id === "github" ? githubCounts() : { on: s.on, total: s.total };
+          let right = `<span class="faint small">Agent 可见 ${c.on} / ${c.total}</span>`;
+          if (s.id === "github" && needsReview()) right = `<span class="pill accent">${state.scenario === "onboard" ? "待挑选工具" : "有变化待确认"}</span>` + right;
+          if (s.id === "github" && state.scenario === "failed") right = `<span class="pill neutral"><span class="dot warn"></span>更新检查失败</span>` + right;
+          return `
+            <div class="row clickable" data-act="open" data-id="${s.id}">
+              <span class="svc-icon">${s.icon}</span>
+              <div class="grow"><div style="font-weight:600;color:var(--ink-strong)">${s.name}</div>
+                <div class="small muted" style="display:flex;align-items:center;gap:6px;margin-top:2px"><span class="dot ok"></span>在线</div></div>
+              <div style="display:flex;align-items:center;gap:12px">${right}</div>
+            </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+// ---------- Detail ----------
+function detailPage() {
+  const c = githubCounts();
+  const tabs = [["tools", `工具 (${c.total})`], ["conn", "连接与认证"],
+    ["updates", "更新" + (needsReview() ? ` <span class="nav-badge">1</span>` : "")]];
+  const body = state.tab === "updates" ? updatesTab()
+    : `<div class="placeholder small">${state.tab === "tools" ? "工具列表与审阅页共用同一套工具行（Agent 可见开关 + Agent 会读到的描述），不在本原型展开" : "沿用现有设计，不在本原型范围"}</div>`;
+  return `
+    <div class="page">
+      <div class="crumb"><button data-act="go" data-id="services">服务</button><span>›</span><span>GitHub</span></div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="svc-icon" style="width:36px;height:36px;font-size:14px">GH</span>
+        <div><h1>GitHub</h1><div class="small muted" style="display:flex;align-items:center;gap:6px;margin-top:3px"><span class="dot ok"></span>在线 · Agent 能看到 ${c.on} / ${c.total} 个工具</div></div>
+      </div>
+      <div class="tabs">${tabs.map(([id, l]) => `<button class="${state.tab === id ? "active" : ""}" data-act="tab" data-id="${id}">${l}</button>`).join("")}</div>
+      ${body}
+    </div>`;
+}
+
+function sw(key, on) {
+  return `<label class="switch"><input type="checkbox" data-set="${key}" ${on ? "checked" : ""}/><span></span></label>`;
+}
+function settingRow(title, sub, key) {
+  return `<div class="row"><div class="grow"><div style="font-weight:600;color:var(--ink-strong)">${title}</div>
+    <div class="small muted" style="margin-top:2px;line-height:1.5">${sub}</div></div>${sw(key, state[key])}</div>`;
+}
+
+function updatesTab() {
+  let top;
+  if (needsReview() && state.scenario === "onboard") {
+    top = `<div class="card update-hero" style="margin-bottom:16px"><div class="grow">
+        <h2>GitHub 刚接入，Agent 还看不到任何工具</h2>
+        <div class="small muted" style="margin-top:4px">挑出要给 Agent 用的工具，顺便看看 Agent 会读到的描述对不对</div></div>
+        <button class="btn primary" data-act="review">挑选工具</button></div>`;
+  } else if (needsReview()) {
+    top = `<div class="card update-hero" style="margin-bottom:16px"><div class="grow">
+        <h2>上游有 5 处变化等你确认</h2>
+        <div class="small muted" style="margin-top:4px">3 分钟前检测到 · 确认前，Agent 看到的工具不会改变</div>
+        <div class="chips"><span class="pill danger">1 个变为可写</span><span class="pill neutral">新增 2 个</span>
+        <span class="pill neutral">1 个参数变化</span><span class="pill neutral">1 条 AI 改写的描述</span></div></div>
+        <button class="btn primary" data-act="review">审阅变化</button></div>`;
+  } else if (state.scenario === "failed") {
+    top = `<div class="alert" style="margin-bottom:16px"><span class="dot bad" style="margin-top:6px"></span>
+        <div class="grow"><div class="t">上次检查失败</div>
+        <div class="small" style="margin-top:3px;color:var(--ink-body)">连不上上游：<code>401 Unauthorized</code>，通常是登录过期。Agent 目前继续使用上次确认的工具。</div></div>
+        <button class="btn sm" data-act="tab" data-id="conn">去重新登录</button>
+        <button class="btn sm ghost" data-act="recheck">重新检查</button></div>`;
+  } else {
+    top = `<div class="card" style="margin-bottom:16px;padding:14px 16px;display:flex;align-items:center;gap:10px">
+        <span class="dot ok"></span><div class="grow"><b style="color:var(--ink-strong)">和上游一致</b> <span class="muted small">· 5 分钟前检查过</span></div>
+        <button class="btn sm ghost" data-act="recheck">立即检查</button></div>`;
+  }
+
+  const adv = !state.advanced ? "" : `
+    <div class="adv" style="border-top:1px solid var(--divider);padding-top:16px">
+      <label>工具来源</label>
+      <select class="input" style="width:260px"><option selected>上游 MCP 工具列表</option><option>OpenAPI 文档</option></select>
+      <label>只包含这些工具</label><input class="input" placeholder="留空表示全部，逗号分隔" />
+      <label>检查频率</label>
+      <select class="input" style="width:180px"><option>每 15 分钟</option><option selected>每小时</option><option>每天</option></select>
+      <label>自动检查用例</label>
+      <div class="small muted">已根据现有工具和最近的调用记录生成 14 条 <button class="link">查看或编辑</button></div>
+    </div>`;
+
+  const aiBox = state.aiRewrite ? `
+    <div class="row" style="padding-top:0;border-top:0"><textarea class="input" style="min-height:52px" placeholder="改写要求（可选），例如：用中文；写清楚什么时候该用、什么时候不该用"></textarea></div>` : "";
+
+  const history = [
+    ...(state.done ? [{ when: "刚刚", what: state.scenario === "onboard" ? `开启了 ${outcome().on} 个工具` : "确认了 5 处变化", how: "由你确认", undo: true }] : []),
+    ...(state.kept ? [{ when: "刚刚", what: "5 处变化", how: "保持现状", undo: false }] : []),
+    ...(state.scenario === "onboard" ? [] : [
+      { when: "昨天 14:02", what: "get_issue、list_tags 上游说明更新", how: "直接生效", undo: true },
+      { when: "11 月 28 日", what: "开启 list_discussions", how: "由你确认", undo: false },
+      { when: "11 月 20 日", what: "改写 search_issues 的描述", how: "由你修改 · 已锁定", undo: false }
+    ])
+  ];
+
+  return `
+    ${top}
+    <div class="card" style="margin-bottom:16px"><div class="rows">
+      ${settingRow("自动检查上游变化", "每小时检查一次。发现变化时，在概览和这里提醒你", "autoCheck")}
+      ${settingRow("用 AI 改写描述", "上游描述太长或说不清时，改写成 Agent 好理解的说法。AI 写的描述总是先给你看", "aiRewrite")}
+      ${aiBox}
+      ${settingRow("上游只改说明文字时直接生效", "仅限上游原文的措辞变化。新增工具、权限、参数变化和 AI 改写的描述仍需你确认", "autoMinor")}
+      <div class="row" style="padding:8px 16px"><button class="link small" data-act="adv">${state.advanced ? "收起高级设置" : "高级设置"}</button></div>
+    </div>${adv}</div>
+    <div class="group-title" style="padding-left:0;margin-top:24px">记录</div>
+    <div class="card rows">
+      ${history.length ? history.map(h => `
+        <div class="row"><div class="grow">${esc(h.what)}</div>
+          <span class="small muted">${h.how}</span>
+          <span class="small faint" style="width:84px;text-align:right">${h.when}</span>
+          <span style="width:44px;text-align:right">${h.undo ? `<button class="link small" data-act="undo">撤销</button>` : ""}</span></div>`).join("")
+        : `<div class="row faint small">还没有记录</div>`}
+    </div>`;
+}
+
+// ---------- Review ----------
+function tagsFor(t) {
+  const out = [];
+  if (t.kinds?.includes("new")) out.push(`<span class="tag new">新增</span>`);
+  if (t.kinds?.includes("rw")) out.push(`<span class="tag rw">只读 → 可写</span>`);
+  else out.push(`<span class="tag ${t.rw ? "rw" : ""}">${t.rw ? "可写" : "只读"}</span>`);
+  if (t.kinds?.includes("params")) out.push(`<span class="tag warn">参数变化</span>`);
+  if (t.ai) out.push(`<span class="tag ai">AI 改写${t.kinds?.includes("ai") ? "有更新" : ""}</span>`);
+  return out.join("");
+}
+
+function toolCard(t) {
+  const d = state.dec[t.id];
+  const onboard = state.scenario === "onboard";
+  const oneLine = shownText(t).split("\n")[0];
+  const srcOpts = [...(t.ai ? [["ai", "AI 改写"]] : []), ["up", "上游原文"], ["custom", "自己写"]];
+  let readout;
+  if (d.src === "custom") {
+    readout = `<textarea class="input" data-custom="${t.id}" style="min-height:70px">${esc(d.custom ?? (t.ai || t.up))}</textarea>
+      <div class="note">你写的描述会被锁定：上游以后改了说明，也不会覆盖它，只会提醒你。</div>`;
+  } else if (d.src === "ai") {
+    readout = `<div class="readout">${esc(t.ai)}</div>
+      ${t.aiBefore ? `<div class="note">上一版：<span class="wdiff"><del>${esc(t.aiBefore)}</del></span></div>` : ""}
+      <div class="field-label">AI 依据的上游原文</div><div class="readout upstream">${esc(t.up)}</div>`;
+  } else {
+    readout = `<div class="readout ${t.up.length > 120 ? "upstream" : ""}" style="color:var(--ink-strong)">${esc(t.up)}</div>
+      ${t.upBefore ? `<div class="note">上一版：<span class="wdiff"><del>${esc(t.upBefore)}</del></span></div>` : ""}`;
+  }
+  const body = !d.open ? "" : `
+    <div class="tool-body">
+      <div class="field-label">Agent 会读到的描述
+        <span class="radio-row" style="margin-left:auto">${srcOpts.map(([v, l]) =>
+          `<button class="radio ${d.src === v ? "active" : ""}" data-act="src" data-id="${t.id}" data-v="${v}">${l}</button>`).join("")}</span></div>
+      ${readout}
+      ${t.params ? `<div class="field-label">参数</div><div class="diff">${t.params.map(([k, l]) => `<div class="${k}">${esc(l)}</div>`).join("")}</div>
+        ${t.paramNote ? `<div class="note warn">${t.paramNote}</div>` : ""}` : ""}
+      ${t.rw && (onboard || t.kinds.includes("rw") || t.kinds.includes("new")) ? `<div class="note">可写：开启后 Agent 可以用它改动 GitHub 上的数据。哪些仓库能调用、调用前要不要审批，由 <button class="link small">仓库绑定</button> 的规则决定，不在这里设置。</div>` : ""}
+    </div>`;
+  return `
+    <div class="tool">
+      <div class="tool-head" data-act="expand" data-id="${t.id}">
+        <span class="chev">${d.open ? "▾" : "▸"}</span>
+        <span class="tool-name">${t.id}</span>${tagsFor(t)}
+        <span class="tool-sum grow">${d.open ? "" : esc(oneLine)}</span>
+        ${!onboard ? `<span class="reason">${d.on === t.defaultOn ? t.reason : ""}</span>` : ""}
+        <span class="decision"><b>${d.on ? "可见" : "隐藏"}</b>
+          <label class="switch" data-stop="1"><input type="checkbox" data-on="${t.id}" ${d.on ? "checked" : ""}/><span></span></label></span>
+      </div>
+      ${body}
+    </div>`;
+}
+
+function reviewPage() {
+  const onboard = state.scenario === "onboard";
+  const o = outcome();
+  const fmt = (n, cls) => n === 0 ? "" : `<span class="delta ${cls}">${n > 0 ? "+" : ""}${n}</span>`;
+
+  let list = items();
+  if (onboard) {
+    if (state.filter === "rw") list = list.filter(t => t.rw);
+    if (state.filter === "ro") list = list.filter(t => !t.rw);
+    if (state.filter === "ai") list = list.filter(t => t.ai);
+    if (state.filter === "on") list = list.filter(t => state.dec[t.id].on);
+  }
+  const chips = onboard ? `
+    <div class="toolbar">
+      ${[["all", `全部 ${TOOLS.length}`], ["ro", `只读 ${TOOLS.filter(t => !t.rw).length}`], ["rw", `可写 ${TOOLS.filter(t => t.rw).length}`],
+         ["ai", `AI 改写 ${TOOLS.filter(t => t.ai).length}`], ["on", `已选 ${o.on}`]]
+        .map(([v, l]) => `<button class="chip ${state.filter === v ? "active" : ""}" data-act="filter" data-id="${v}">${l}</button>`).join("")}
+      <span class="grow"></span>
+      <button class="btn sm" data-act="bulk" data-id="ro">开启全部只读</button>
+      <button class="btn sm ghost" data-act="bulk" data-id="none">全部隐藏</button>
+    </div>` : "";
+
+  const checks = state.showChecks ? `
+    <div style="border-top:1px solid var(--divider);padding:6px 0">
+      <div class="check"><span class="ok" style="color:var(--success)">✓</span>参数 9 条：用模拟上游真实调用一遍，请求和返回都符合预期</div>
+      <div class="check"><span class="ok" style="color:var(--success)">✓</span>选工具 5 条：「CI 为什么挂了」等常见说法，仍会选中正确的工具</div>
+      <div class="check faint">这些用例根据现有工具和最近的调用记录自动生成，可在「更新 › 高级设置」里编辑</div>
+    </div>` : "";
+
+  return `
+    <div class="page">
+      <div class="crumb"><button data-act="go" data-id="services">服务</button><span>›</span><button data-act="go" data-id="detail">GitHub</button><span>›</span><span>${onboard ? "挑选工具" : "审阅变化"}</span></div>
+      <h1>${onboard ? "挑选 GitHub 给 Agent 用的工具" : "GitHub 有 5 处变化"}</h1>
+      <div class="small muted" style="margin:6px 0 18px;line-height:1.6">${onboard
+        ? "只有你设为「可见」的工具会出现在 Agent 面前。Agent 只靠描述决定什么时候用哪个工具，所以描述值得读一遍。"
+        : "3 分钟前检测到。确认前，Agent 看到的工具和描述都不会改变。"}</div>
+
+      <div class="summary-bar">
+        <div>确认后，Agent 能看到 <span class="num">${o.on}</span><span class="muted"> / ${o.total} 个工具</span>${fmt(o.dOn, o.dOn > 0 ? "up" : "down")}</div>
+        <div style="color:var(--divider)">|</div>
+        <div>其中可写 <span class="num">${o.rwOn}</span>${fmt(o.dRw, o.dRw > 0 ? "rw" : "down")}</div>
+        <span class="grow"></span>
+        <button class="link small" data-act="checks">${state.showChecks ? "收起" : "✓ 已通过 14 项自动检查"}</button>
+      </div>
+      ${checks ? `<div class="card" style="margin:-6px 0 16px">${checks}</div>` : ""}
+
+      ${chips}
+      <div class="card">${list.map(toolCard).join("") || `<div class="row faint small">没有符合条件的工具</div>`}</div>
+      ${!onboard ? `<div class="small faint" style="margin-top:10px">另有 ${AUTO_APPLIED.length} 个工具（${AUTO_APPLIED.join("、")}）只改了上游说明，已按你的设置直接生效 · <button class="link small">查看</button></div>` : ""}
+
+      <div class="actionbar">
+        <div>${onboard ? "" : `<button class="btn ghost" data-act="keep">保持现状</button>
+          <span class="small faint">Agent 继续使用旧的工具定义；上游再有变化会重新提醒</span>`}</div>
+        <div class="right">
+          <button class="btn" data-act="go" data-id="detail">稍后再说</button>
+          <button class="btn primary" data-act="confirm" ${onboard && o.on === 0 ? "disabled style=\"opacity:.5;cursor:default\"" : ""}>${primaryLabel()}</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ---------- Render & events ----------
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  renderNav();
+  renderSeg("scenario", [["onboard", "首次接入"], ["pending", "有变化待确认"], ["uptodate", "和上游一致"], ["failed", "检查失败"]], "scenario", v => {
+    state.scenario = v; state.done = false; state.kept = false; state.filter = "all"; freshDecisions();
+    if (state.page === "review" && !needsReview()) state.page = "detail";
+    render();
+  });
+  renderSeg("theme", [["light", "浅色"], ["dark", "深色"]], "theme", v => set({ theme: v }));
+  const pages = { overview: overviewPage, services: servicesPage, detail: detailPage, review: reviewPage };
+  document.getElementById("content").innerHTML = pages[state.page]();
+  document.getElementById("toast-root").innerHTML = state.toast ? `<div class="toast"><span>${esc(state.toast)}</span></div>` : "";
+}
+
+const content = document.getElementById("content");
+content.addEventListener("click", e => {
+  if (e.target.closest("[data-stop]")) return;
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const id = el.dataset.id;
+  switch (el.dataset.act) {
+    case "go": set({ page: id, tab: "updates" }); content.scrollTop = 0; break;
+    case "tab": set({ tab: id }); break;
+    case "open": id === "github" ? set({ page: "detail", tab: "updates" }) : toast("原型里只有 GitHub 可以打开"); break;
+    case "review": freshDecisions(); set({ page: "review", showChecks: false, filter: "all" }); content.scrollTop = 0; break;
+    case "expand": state.dec[id].open = !state.dec[id].open; render(); break;
+    case "src": state.dec[id].src = el.dataset.v; render(); break;
+    case "filter": set({ filter: id }); break;
+    case "bulk": TOOLS.forEach(t => state.dec[t.id].on = id === "ro" ? (!t.rw || state.dec[t.id].on) : false); render(); break;
+    case "checks": set({ showChecks: !state.showChecks }); break;
+    case "adv": set({ advanced: !state.advanced }); break;
+    case "recheck": toast("正在检查…"); break;
+    case "undo": toast("已撤销，Agent 看到的工具恢复到这次之前"); break;
+    case "keep": set({ kept: true, page: "detail", tab: "updates" }); toast("已保持现状。create_issue 上游参数已变，按旧定义调用可能被拒绝"); break;
+    case "confirm": {
+      if (state.scenario === "onboard" && outcome().on === 0) return;
+      const label = primaryLabel();
+      set({ done: true, page: "detail", tab: "updates" });
+      toast(`${label} · 已生效，可在记录里撤销`);
+      break;
+    }
+  }
+});
+content.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.on) { state.dec[t.dataset.on].on = t.checked; render(); }
+  if (t.dataset.set) { state[t.dataset.set] = t.checked; render(); }
+});
+content.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.custom) state.dec[t.dataset.custom].custom = t.value; // no re-render: keep focus
+});
+
+// Deep link: ?scenario=onboard&page=review&theme=dark&filter=rw&advanced=1&checks=1&open=all
+const q = new URLSearchParams(location.search);
+for (const k of ["page", "scenario", "theme", "tab", "filter"]) if (q.get(k)) state[k] = q.get(k);
+state.advanced = !!q.get("advanced");
+state.showChecks = !!q.get("checks");
+freshDecisions();
+if (q.get("open") === "all") Object.values(state.dec).forEach(d => d.open = true);
+if (q.get("custom")) state.dec[q.get("custom")].src = "custom";
+render();
+</script>
+</body>
+</html>
