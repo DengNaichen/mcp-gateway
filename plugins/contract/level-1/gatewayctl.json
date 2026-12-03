@@ -1,0 +1,135 @@
+{
+  "commands": [
+    "list",
+    "search",
+    "schema",
+    "call"
+  ],
+  "global_flags": {
+    "agent": "string",
+    "args": "string",
+    "context": "string",
+    "demo": "bool",
+    "fields": "string",
+    "o": "string",
+    "output": "string",
+    "scope": "string",
+    "url": "string"
+  },
+  "requests": {
+    "gatewayctl -agent claude -o table list": [
+      {
+        "method": "GET",
+        "path": "/api/catalog",
+        "query": {
+          "agent": [
+            "claude"
+          ]
+        }
+      }
+    ],
+    "gatewayctl -args {\"service\":\"billing\",\"minutes\":10} -fields logs.timestamp,logs.message call observability.search_error_logs": [
+      {
+        "method": "POST",
+        "path": "/api/invoke",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        },
+        "body": {
+          "arguments": {
+            "minutes": 10,
+            "service": "billing"
+          },
+          "fields": [
+            "logs.timestamp",
+            "logs.message"
+          ],
+          "tool_id": "observability.search_error_logs"
+        }
+      }
+    ],
+    "gatewayctl -context billing service search error logs": [
+      {
+        "method": "POST",
+        "path": "/api/discover",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        },
+        "body": {
+          "context": "billing service",
+          "intent": "error logs"
+        }
+      }
+    ],
+    "gatewayctl -demo list": [
+      {
+        "method": "GET",
+        "path": "/api/catalog",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ],
+          "include_demo": [
+            "true"
+          ]
+        }
+      }
+    ],
+    "gatewayctl call --approval approval-1 observability.search_error_logs": [
+      {
+        "method": "POST",
+        "path": "/api/invoke",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        },
+        "body": {
+          "approval_id": "approval-1",
+          "arguments": {},
+          "tool_id": "observability.search_error_logs"
+        }
+      }
+    ],
+    "gatewayctl list": [
+      {
+        "method": "GET",
+        "path": "/api/catalog",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        }
+      }
+    ],
+    "gatewayctl schema observability.search_error_logs": [
+      {
+        "method": "GET",
+        "path": "/api/tools/observability.search_error_logs/schema",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        }
+      }
+    ],
+    "gatewayctl search inspect recent error logs": [
+      {
+        "method": "POST",
+        "path": "/api/discover",
+        "query": {
+          "agent": [
+            "gatewayctl"
+          ]
+        },
+        "body": {
+          "intent": "inspect recent error logs"
+        }
+      }
+    ]
+  }
+}

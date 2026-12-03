@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"time"
+
+	"gatewaylab/internal/i18n"
 )
 
 // SupportsReleaseUpdates reports whether a release feed is available for this platform.
@@ -44,19 +46,22 @@ func (m *Manager) WatchUpdates(ctx context.Context, changed func()) {
 	}
 }
 
-func (m *Manager) latestRelease() (*releaseManifest, []byte) {
+// latestRelease returns the newest checked release this app supports, and the
+// newest release that needs a newer app.
+func (m *Manager) latestRelease() (*releaseManifest, []byte, string) {
 	if !m.SupportsReleaseUpdates() {
-		return nil, nil
+		return nil, nil, ""
 	}
-	raw := m.updates.readState().Release
-	if len(raw) == 0 {
-		return nil, nil
+	state := m.updates.readState()
+	if len(state.Release) == 0 {
+		return nil, nil, state.NeedsNewerApp
 	}
-	release, err := m.updates.parse(raw)
-	if err != nil {
-		return nil, nil
+	// The state may predate an app update that changed the supported levels.
+	release, err := m.updates.parse(state.Release)
+	if err != nil || !m.updates.supports(release) {
+		return nil, nil, state.NeedsNewerApp
 	}
-	return release, raw
+	return release, state.Release, state.NeedsNewerApp
 }
 
 func (m *Manager) activateRelease(release *releaseManifest) func() {
@@ -76,7 +81,13 @@ func (m *Manager) installedRelease(r *pluginReceipt) (*releaseManifest, error) {
 	if m.updates == nil {
 		return nil, fmt.Errorf("installed plugin release %s is unavailable on this platform", r.Version)
 	}
-	return m.updates.cachedRelease(r.Version)
+	release, err := m.updates.cachedRelease(r.Version)
+	if err != nil || m.updates.supports(release) {
+		return release, err
+	}
+	// This app no longer serves the installed release's API level; report and
+	// replace it as the bundled plugin instead.
+	return nil, nil
 }
 
 func (m *Manager) applyRelease(id string, update bool, op func() error) error {
@@ -84,7 +95,7 @@ func (m *Manager) applyRelease(id string, update bool, op func() error) error {
 	if err != nil {
 		return err
 	}
-	latest, raw := m.latestRelease()
+	latest, raw, _ := m.latestRelease()
 	current := m.version
 	if r != nil {
 		current = r.Version
@@ -116,7 +127,10 @@ func (m *Manager) applyRelease(id string, update bool, op func() error) error {
 	return op()
 }
 
-func (m *Manager) markAvailableUpdate(row Status, latest *releaseManifest) Status {
+func (m *Manager) markAvailableUpdate(row Status, latest *releaseManifest, needsNewerApp string) Status {
+	if needsNewerApp != "" && row.CanRemove && releaseIsNewer(needsNewerApp, row.InstalledVersion) {
+		row.Warnings = append(row.Warnings, i18n.T("client.warn-plugin-needs-newer-app", needsNewerApp))
+	}
 	if latest == nil || !row.CanRemove || !releaseIsNewer(latest.Version, row.InstalledVersion) {
 		return row
 	}

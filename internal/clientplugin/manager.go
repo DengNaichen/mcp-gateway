@@ -80,9 +80,9 @@ func (m *Manager) Statuses(endpoint string) []Status {
 
 	ids := clientconfig.ClientIDs()
 	out := make([]Status, 0, len(ids))
-	latest, _ := m.latestRelease()
+	latest, _, needsNewerApp := m.latestRelease()
 	for _, id := range ids {
-		out = append(out, m.markAvailableUpdate(m.observe(id, endpoint, hasLegacy(id)), latest))
+		out = append(out, m.markAvailableUpdate(m.observe(id, endpoint, hasLegacy(id)), latest, needsNewerApp))
 	}
 	return out
 }

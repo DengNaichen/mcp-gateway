@@ -99,5 +99,6 @@
   "client.state.update-required": "Update required",
   "client.state.upgradable": "Upgrade available",
   "client.warn-antigravity-legacy-path": "A same-named config exists at the legacy ~/.gemini/antigravity/mcp_config.json; the CLI and the new desktop app both use ~/.gemini/config/",
-  "client.warn-codex-trust-hook": "If Codex prompts you to review the plugin Hook for the first time, confirm trust in Codex"
+  "client.warn-codex-trust-hook": "If Codex prompts you to review the plugin Hook for the first time, confirm trust in Codex",
+  "client.warn-plugin-needs-newer-app": "Plugin v%s requires a newer MCP Gateway app"
 }

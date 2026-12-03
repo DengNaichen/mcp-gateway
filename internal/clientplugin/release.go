@@ -28,10 +28,15 @@ type releaseManifest struct {
 	Version   string                    `json:"version"`
 	Channel   string                    `json:"channel"`
 	Platform  string                    `json:"platform"`
+	APILevel  int                       `json:"api_level,omitempty"`
 	HookHash  string                    `json:"hook_sha256"`
 	HookSize  int                       `json:"hook_size"`
 	Templates map[string][]renderedFile `json:"templates"`
 }
+
+// apiLevel is the plugin API level the release was built against. Releases
+// published before the field existed all target level 1.
+func (r *releaseManifest) apiLevel() int { return max(r.APILevel, 1) }
 
 type signedRelease struct {
 	Manifest  json.RawMessage `json:"manifest"`
@@ -55,9 +60,9 @@ func parseRelease(raw []byte, key ed25519.PublicKey, channel, platform string) (
 		return nil, fmt.Errorf("invalid plugin release manifest: %w", err)
 	}
 	if release.Channel != channel || release.Platform != platform ||
-		!pluginVersionPattern.MatchString(release.Version) || !sha256Pattern.MatchString(release.HookHash) ||
+		!pluginVersionPattern.MatchString(release.Version) || release.APILevel < 0 || !sha256Pattern.MatchString(release.HookHash) ||
 		release.HookSize <= 0 || release.HookSize > maxReleaseHook {
-		return nil, errors.New("invalid plugin release version, channel, platform or Hook metadata")
+		return nil, errors.New("invalid plugin release version, channel, platform, API level or Hook metadata")
 	}
 	for _, id := range clientconfig.ClientIDs() {
 		files := release.Templates[id]
@@ -110,10 +115,10 @@ func BuildRelease(version, platform string, hook []byte, privateKey string) ([]b
 	if base64.StdEncoding.EncodeToString(public) != releasePublicKey {
 		return nil, errors.New("plugin signing key does not match the publisher's key")
 	}
-	return buildRelease(version, platform, hook, private)
+	return buildRelease(version, platform, buildinfo.PluginAPIRange().Level, hook, private)
 }
 
-func buildRelease(version, platform string, hook []byte, key ed25519.PrivateKey) ([]byte, error) {
+func buildRelease(version, platform string, apiLevel int, hook []byte, key ed25519.PrivateKey) ([]byte, error) {
 	info := buildinfo.Current()
 	m := &Manager{version: version, slug: info.Slug, cli: info.CLI, appName: info.Name}
 	templates, err := m.releaseTemplates()
@@ -121,7 +126,7 @@ func buildRelease(version, platform string, hook []byte, key ed25519.PrivateKey)
 		return nil, err
 	}
 	raw, err := json.Marshal(releaseManifest{
-		Version: version, Channel: info.Channel, Platform: platform,
+		Version: version, Channel: info.Channel, Platform: platform, APILevel: apiLevel,
 		HookHash: sha256Hex(hook), HookSize: len(hook), Templates: templates,
 	})
 	if err != nil {

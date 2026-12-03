@@ -128,6 +128,14 @@ linters:
           deny:
             - pkg: gatewaylab/internal
               desc: "clientconfig may only import buildinfo and i18n"
+        pluginapitest-layer:
+          files: ["**/internal/pluginapitest/**"]
+          list-mode: lax
+          allow:
+            - gatewaylab/internal/buildinfo
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "pluginapitest is a test helper that may only import buildinfo; the contract tests in each package collect their own surfaces"
         clientplugin-layer:
           files: ["**/internal/clientplugin/**"]
           list-mode: lax
@@ -137,9 +145,10 @@ linters:
             - gatewaylab/internal/clientplugin/github
             - gatewaylab/internal/i18n
             - gatewaylab/internal/workspace
+            - gatewaylab/internal/pluginapitest
           deny:
             - pkg: gatewaylab/internal
-              desc: "clientplugin may only import local configuration, identity, i18n, workspace, and its GitHub transport"
+              desc: "clientplugin may only import local configuration, identity, i18n, workspace, and its GitHub transport (plus pluginapitest in contract tests)"
         clientplugin-github-layer:
           files: ["**/internal/clientplugin/github/**"]
           list-mode: lax
@@ -269,6 +278,7 @@ linters:
             - gatewaylab/internal/clientplugin$
             - gatewaylab/internal/uitext$
             - gatewaylab/internal/workspace$
+            - gatewaylab/internal/pluginapitest$
             - gatewaylab/cmd/gatewayctl/internal/redact$
             - gatewaylab/cmd/gatewayctl/tui
             - github.com/charmbracelet/bubbles/

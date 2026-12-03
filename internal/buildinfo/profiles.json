@@ -1,6 +1,10 @@
 {
   "version": "0.3.7",
   "pluginVersion": "0.3.2",
+  "pluginApi": {
+    "level": 1,
+    "minLevel": 1
+  },
   "stable": {
     "name": "MCP Gateway",
     "identifier": "NaichengDeng.mcp-gateway",
