@@ -1,4 +1,4 @@
-package main
+package repos
 
 import (
 	"context"
@@ -20,19 +20,19 @@ var (
 	policyAccessValues = []string{"*", "ro", "rw"}
 )
 
-type policyRuleDraft struct {
-	effectIdx    int // index into policyEffectValues
-	accessIdx    int // index into policyAccessValues
-	repoLabel    string
-	serviceLabel string
-	toolIDs      string
-	reason       string
+type PolicyRuleDraft struct {
+	EffectIdx    int // index into policyEffectValues
+	AccessIdx    int // index into policyAccessValues
+	RepoLabel    string
+	ServiceLabel string
+	ToolIDs      string
+	Reason       string
 }
 
 type policyRulesState struct {
 	adding  bool
 	saving  bool
-	draft   policyRuleDraft
+	draft   PolicyRuleDraft
 	formErr string
 	busy    map[string]bool // rule ID -> mutation in flight
 
@@ -74,7 +74,7 @@ type policyRuleOptions struct {
 	serviceToName  map[string]string
 }
 
-func buildPolicyRuleOptions(state *apitypes.Bootstrap) policyRuleOptions {
+func BuildPolicyRuleOptions(state *apitypes.Bootstrap) policyRuleOptions {
 	allRepos := i18n.T("policy.any-repo")
 	allServices := i18n.T("policy.any-service")
 	o := policyRuleOptions{
@@ -129,33 +129,33 @@ func splitPolicyToolIDs(raw string) []string {
 }
 
 // buildPolicyRuleFromDraft converts the inline form into a new enabled rule.
-func buildPolicyRuleFromDraft(d policyRuleDraft, o policyRuleOptions) (apitypes.PolicyRule, error) {
-	if d.effectIdx < 0 || d.effectIdx >= len(policyEffectValues) || d.accessIdx < 0 || d.accessIdx >= len(policyAccessValues) {
+func BuildPolicyRuleFromDraft(d PolicyRuleDraft, o policyRuleOptions) (apitypes.PolicyRule, error) {
+	if d.EffectIdx < 0 || d.EffectIdx >= len(policyEffectValues) || d.AccessIdx < 0 || d.AccessIdx >= len(policyAccessValues) {
 		return apitypes.PolicyRule{}, errors.New(i18n.T("policy.err-invalid-form"))
 	}
-	repoKey, ok := o.repoLabelToKey[d.repoLabel]
+	repoKey, ok := o.repoLabelToKey[d.RepoLabel]
 	if !ok {
 		repoKey = "*"
 	}
-	serviceID, ok := o.serviceToID[d.serviceLabel]
+	serviceID, ok := o.serviceToID[d.ServiceLabel]
 	if !ok {
 		serviceID = "*"
 	}
 	rule := apitypes.PolicyRule{
-		Effect:    policyEffectValues[d.effectIdx],
+		Effect:    policyEffectValues[d.EffectIdx],
 		Enabled:   true,
 		RepoKey:   repoKey,
 		ServiceID: serviceID,
-		ToolIDs:   splitPolicyToolIDs(d.toolIDs),
-		Access:    policyAccessValues[d.accessIdx],
-		Reason:    strings.TrimSpace(d.reason),
+		ToolIDs:   splitPolicyToolIDs(d.ToolIDs),
+		Access:    policyAccessValues[d.AccessIdx],
+		Reason:    strings.TrimSpace(d.Reason),
 	}
 	return rule, nil
 }
 
-func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
+func (u *Page) renderPolicyRulesSection(c *ui.Context, st *reposPageState, state *apitypes.Bootstrap) {
 	ps := st.policyState()
-	opts := buildPolicyRuleOptions(state)
+	opts := BuildPolicyRuleOptions(state)
 	rules := sortPolicyRulesForDisplay(state.Policies.Rules)
 
 	if ps.showDeleteConfirm && ps.confirmDeleteID != "" {
@@ -178,7 +178,7 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 				if theme.SailSmallButton(c.Key("policy-add-btn"), i18n.T("policy.add-rule")).Disabled(u.Client == nil).Clicked() {
 					ps.adding = true
 					ps.formErr = ""
-					ps.draft = policyRuleDraft{repoLabel: opts.repoOptions[0], serviceLabel: opts.serviceOptions[0]}
+					ps.draft = PolicyRuleDraft{RepoLabel: opts.repoOptions[0], ServiceLabel: opts.serviceOptions[0]}
 				}
 			}
 		})
@@ -199,28 +199,28 @@ func (u *DesktopUI) renderPolicyRulesSection(c *ui.Context, st *reposPageState, 
 	})
 }
 
-func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts policyRuleOptions) {
+func (u *Page) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, opts policyRuleOptions) {
 	ui.Column(c.Key("policy-form")).FillWidth().Padding(14, 20).Gap(12).Background(theme.SailBgSubtle).
 		BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			theme.SailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.effectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
+			theme.SailSmallSegmented(c.Key("policy-form-effect"), &ps.draft.EffectIdx, "Deny", "Approve").Label(i18n.T("policy.effect"))
 			theme.PolicyFormField(c, i18n.T("ops.repo-label"), func() {
-				theme.SailSelect(c.Key("policy-form-repo"), &ps.draft.repoLabel, opts.repoOptions).MinWidth(150)
+				theme.SailSelect(c.Key("policy-form-repo"), &ps.draft.RepoLabel, opts.repoOptions).MinWidth(150)
 			})
 			theme.PolicyFormField(c, i18n.T("ops.services"), func() {
-				theme.SailSelect(c.Key("policy-form-service"), &ps.draft.serviceLabel, opts.serviceOptions).MinWidth(150)
+				theme.SailSelect(c.Key("policy-form-service"), &ps.draft.ServiceLabel, opts.serviceOptions).MinWidth(150)
 			})
 			theme.PolicyFormField(c, i18n.T("ops.access-mode"), func() {
-				theme.SailSmallSegmented(c.Key("policy-form-access"), &ps.draft.accessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
+				theme.SailSmallSegmented(c.Key("policy-form-access"), &ps.draft.AccessIdx, "*", "ro", "rw").Label(i18n.T("ops.access-mode"))
 			})
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			theme.SailTextInput(c.Key("policy-form-tools"), &ps.draft.toolIDs).
+			theme.SailTextInput(c.Key("policy-form-tools"), &ps.draft.ToolIDs).
 				Font("monospace").
 				Placeholder(i18n.T("policy.tool-ids-placeholder")).
 				Label(i18n.T("policy.tool-ids")).
 				Width(260)
-			theme.SailTextInput(c.Key("policy-form-reason"), &ps.draft.reason).
+			theme.SailTextInput(c.Key("policy-form-reason"), &ps.draft.Reason).
 				Placeholder(i18n.T("policy.reason-placeholder")).
 				Label(i18n.T("policy.reason")).
 				Grow(1).
@@ -239,7 +239,7 @@ func (u *DesktopUI) renderPolicyRuleForm(c *ui.Context, ps *policyRulesState, op
 				lbl = i18n.T("ops.saving")
 			}
 			if theme.SailSmallPrimaryButton(c.Key("policy-form-save"), lbl).Disabled(ps.saving || u.Client == nil).Clicked() {
-				rule, err := buildPolicyRuleFromDraft(ps.draft, opts)
+				rule, err := BuildPolicyRuleFromDraft(ps.draft, opts)
 				if err != nil {
 					ps.formErr = err.Error()
 				} else {
@@ -262,7 +262,7 @@ func policyRuleTargetText(rule apitypes.PolicyRule, o policyRuleOptions) string 
 	return fmt.Sprintf("%s · %s · %s", repo, svc, rule.Access)
 }
 
-func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rule apitypes.PolicyRule, o policyRuleOptions, isLast bool) {
+func (u *Page) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rule apitypes.PolicyRule, o policyRuleOptions, isLast bool) {
 	row := ui.Row(c.Key("policy-rule-"+rule.ID)).FillWidth().Padding(12, 20).Gap(14).AlignItems(ui.Center)
 	if !isLast {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
@@ -314,7 +314,7 @@ func (u *DesktopUI) renderPolicyRuleRow(c *ui.Context, ps *policyRulesState, rul
 	})
 }
 
-func (u *DesktopUI) createPolicyRuleAsync(ps *policyRulesState, rule apitypes.PolicyRule) {
+func (u *Page) createPolicyRuleAsync(ps *policyRulesState, rule apitypes.PolicyRule) {
 	if ps.saving || u.Client == nil {
 		return
 	}
@@ -340,7 +340,7 @@ func (u *DesktopUI) createPolicyRuleAsync(ps *policyRulesState, rule apitypes.Po
 	})
 }
 
-func (u *DesktopUI) togglePolicyRuleAsync(ps *policyRulesState, rule apitypes.PolicyRule) {
+func (u *Page) togglePolicyRuleAsync(ps *policyRulesState, rule apitypes.PolicyRule) {
 	if ps.busy[rule.ID] || u.Client == nil {
 		return
 	}
@@ -357,7 +357,7 @@ func (u *DesktopUI) togglePolicyRuleAsync(ps *policyRulesState, rule apitypes.Po
 	})
 }
 
-func (u *DesktopUI) deletePolicyRuleAsync(ps *policyRulesState, id string) {
+func (u *Page) deletePolicyRuleAsync(ps *policyRulesState, id string) {
 	if ps.busy[id] || u.Client == nil {
 		return
 	}
