@@ -12,5 +12,5 @@ const render = (svg, width) => new Resvg(svg, { fitTo: { mode: 'width', value: w
 writeFileSync(resolve(assets, 'icon.png'), render(source, 1024));
 // macOS template images use alpha as a silhouette; omit the favicon's tile.
 const template = source.replace(/<rect\b[^>]*\/>/, '').replaceAll('stroke="white"', 'stroke="black"');
-writeFileSync(resolve(assets, 'tray.png'), render(template, 36));
+writeFileSync(resolve(assets, '../internal/desktop/assets/tray.png'), render(template, 36));
 console.log('Generated desktop icon and template tray icon from mcp.svg.');

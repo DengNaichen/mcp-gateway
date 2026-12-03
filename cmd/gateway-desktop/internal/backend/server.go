@@ -1,0 +1,256 @@
+package backend
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"gatewaylab/cmd/gateway-desktop/internal/instance"
+	"gatewaylab/internal/api"
+	"gatewaylab/internal/buildinfo"
+)
+
+// portConflictError indicates that the target listen address is already bound
+// by a non-Gateway process (health check did not identify MCP Gateway).
+type portConflictError struct {
+	Addr string
+	Err  error
+}
+
+func (e *portConflictError) Error() string {
+	return fmt.Sprintf("address %s is already in use: %v", e.Addr, e.Err)
+}
+
+func (e *portConflictError) Unwrap() error { return e.Err }
+
+type GatewayRuntime struct {
+	instance.Connection
+	shutdownOnce sync.Once
+	shutdownFn   func(context.Context) error
+}
+
+func (r *GatewayRuntime) Shutdown(ctx context.Context) error {
+	if r == nil {
+		return nil
+	}
+	var err error
+	r.shutdownOnce.Do(func() {
+		if r.shutdownFn != nil {
+			err = r.shutdownFn(ctx)
+		}
+	})
+	return err
+}
+
+func ValidateListenAddr(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("invalid listen address %q: %w", addr, err)
+	}
+	ip := net.ParseIP(host)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return fmt.Errorf("only loopback listen addresses are supported (got %q)", addr)
+	}
+	return nil
+}
+
+// connectHostPort normalizes a listen address into a dialable host:port for
+// local health probing and WebView loading.
+func connectHostPort(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", err
+	}
+	switch host {
+	case "", "0.0.0.0":
+		host = "127.0.0.1"
+	case "::":
+		host = "::1"
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
+func loopbackHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			Proxy: nil,
+		},
+	}
+}
+
+// probeGatewayHealth checks whether baseURL is a live MCP Gateway instance via
+// GET /api/health (returning {"status":"ok","version":"..."}).
+func ProbeGatewayHealth(ctx context.Context, baseURL, dataDir string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/api/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := loopbackHTTPClient(1200 * time.Millisecond).Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	if ct := resp.Header.Get("Content-Type"); !strings.Contains(strings.ToLower(ct), "application/json") {
+		return false
+	}
+	var payload struct {
+		Status       string `json:"status"`
+		Version      string `json:"version"`
+		Channel      string `json:"channel"`
+		Application  string `json:"application"`
+		InstanceID   string `json:"instance_id"`
+		DataIdentity string `json:"data_identity"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return false
+	}
+	if payload.Status != "ok" || payload.Version != buildinfo.Current().Version || payload.Channel != buildinfo.Current().Channel || payload.Application != buildinfo.Current().Identifier || payload.InstanceID == "" || payload.DataIdentity != buildinfo.DataIdentity(dataDir) {
+		return false
+	}
+	// Verify the control plane accepts local unauthenticated bootstrap requests so
+	// we do not attach to an incompatible auth-gated gateway on the same port.
+	bootReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/api/bootstrap", nil)
+	if err != nil {
+		return false
+	}
+	bootResp, err := loopbackHTTPClient(1200 * time.Millisecond).Do(bootReq)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = bootResp.Body.Close() }()
+	if bootResp.StatusCode != http.StatusOK {
+		return false
+	}
+	return strings.Contains(strings.ToLower(bootResp.Header.Get("Content-Type")), "application/json")
+}
+
+func waitGatewayReady(ctx context.Context, baseURL, dataDir string) error {
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if ProbeGatewayHealth(ctx, baseURL, dataDir) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for gateway readiness at %s: %w", baseURL, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+// startOrAttachGateway binds addr and starts an embedded Gateway instance. If
+// addr is already occupied by a healthy MCP Gateway instance, it attaches to
+// that instance instead of crashing; if occupied by another process, it returns
+// a *portConflictError so the caller can prompt or fall back cleanly.
+func StartOrAttachGateway(ctx context.Context, addr, dataDir string) (*GatewayRuntime, *portConflictError, error) {
+	if err := ValidateListenAddr(addr); err != nil {
+		return nil, nil, err
+	}
+	ln, listenErr := net.Listen("tcp", addr)
+	if listenErr != nil {
+		dialAddr, err := connectHostPort(addr)
+		if err != nil {
+			return nil, nil, fmt.Errorf("listen %s: %w", addr, listenErr)
+		}
+		candidateUI := "http://" + dialAddr
+		probeCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer cancel()
+		if ProbeGatewayHealth(probeCtx, candidateUI, dataDir) {
+			slog.Info("reusing existing mcp gateway instance", "url", candidateUI)
+			return &GatewayRuntime{
+				Connection: instance.Connection{Mode: instance.ModeAttached,
+					ListenAddr: dialAddr,
+					UIURL:      candidateUI,
+					MCPURL:     candidateUI + "/mcp",
+				},
+			}, nil, nil
+		}
+		return nil, &portConflictError{Addr: addr, Err: listenErr}, nil
+	}
+
+	actualAddr := ln.Addr().String()
+	dialAddr, err := connectHostPort(actualAddr)
+	if err != nil {
+		_ = ln.Close()
+		return nil, nil, err
+	}
+	uiURL := "http://" + dialAddr
+	baseURL := uiURL
+	if public := strings.TrimSpace(os.Getenv(buildinfo.EnvironmentKey("GATEWAY_PUBLIC_URL"))); public != "" {
+		baseURL = strings.TrimRight(public, "/")
+	}
+
+	g, err := api.Open(dataDir, baseURL, api.Options{PersistCredentials: true})
+	if err != nil {
+		_ = ln.Close()
+		return nil, nil, fmt.Errorf("initialize gateway: %w", err)
+	}
+
+	maintCtx, cancelMaint := context.WithCancel(ctx)
+	g.StartMaintenance(maintCtx)
+
+	server := &http.Server{
+		Handler:           g.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       90 * time.Second,
+	}
+	serveDone := make(chan error, 1)
+	go func() {
+		err := server.Serve(ln)
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("gateway http server stopped unexpectedly", "error", err)
+			serveDone <- err
+			return
+		}
+		serveDone <- nil
+	}()
+
+	shutdownFn := func(shutdownCtx context.Context) error {
+		cancelMaint()
+		var joined error
+		if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			joined = errors.Join(joined, fmt.Errorf("shutdown http server: %w", err))
+		}
+		select {
+		case <-serveDone: //nolint:errcheck // the serve goroutine already logs unexpected errors; shutdown only waits for it to exit
+		case <-shutdownCtx.Done():
+		}
+		if err := g.Close(); err != nil {
+			joined = errors.Join(joined, fmt.Errorf("close gateway: %w", err))
+		}
+		return joined
+	}
+
+	readyCtx, cancelReady := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelReady()
+	if err := waitGatewayReady(readyCtx, uiURL, dataDir); err != nil {
+		stopCtx, cancelStop := context.WithTimeout(context.Background(), 3*time.Second)
+		_ = shutdownFn(stopCtx)
+		cancelStop()
+		return nil, nil, err
+	}
+
+	slog.Info("gateway desktop server ready", "url", uiURL, "mcp", baseURL+"/mcp", "data", dataDir)
+	return &GatewayRuntime{
+		Connection: instance.Connection{Mode: instance.ModeOwned,
+			ListenAddr: dialAddr,
+			UIURL:      uiURL,
+			MCPURL:     baseURL + "/mcp",
+			DataDir:    dataDir,
+		},
+		shutdownFn: shutdownFn,
+	}, nil, nil
+}
