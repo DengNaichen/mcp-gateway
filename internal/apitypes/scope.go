@@ -1,12 +1,20 @@
 package apitypes
 
+// ScopeMatrixLayout persists repository row order, service column order, and hidden service columns.
+type ScopeMatrixLayout struct {
+	RepoOrder        []string `json:"repo_order"`
+	ServiceOrder     []string `json:"service_order"`
+	HiddenServiceIDs []string `json:"hidden_service_ids"`
+}
+
 // ScopeOverview is returned by GET /api/scopes and embedded in the bootstrap.
 type ScopeOverview struct {
-	Enforce      bool           `json:"enforce"`
-	HookBinPath  string         `json:"hook_bin_path"`
-	Repositories []Repository   `json:"repositories"`
-	Rules        []ScopeRule    `json:"rules"`
-	Observed     []ObservedRepo `json:"observed"`
+	Enforce      bool              `json:"enforce"`
+	HookBinPath  string            `json:"hook_bin_path"`
+	Repositories []Repository      `json:"repositories"`
+	Rules        []ScopeRule       `json:"rules"`
+	Observed     []ObservedRepo    `json:"observed"`
+	Matrix       ScopeMatrixLayout `json:"matrix"`
 }
 
 type Repository struct {

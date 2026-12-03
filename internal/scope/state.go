@@ -48,22 +48,107 @@ func (g *Service) HookBinPath() string {
 	return workspace.ResolveHookBinary("", g.dir)
 }
 
+type persistedScopeState struct {
+	Enforce          bool     `json:"enforce"`
+	RepoOrder        []string `json:"repo_order,omitempty"`
+	ServiceOrder     []string `json:"service_order,omitempty"`
+	HiddenServiceIDs []string `json:"hidden_service_ids,omitempty"`
+}
+
+func cloneMatrixLayout(in ScopeMatrixLayout) ScopeMatrixLayout {
+	out := ScopeMatrixLayout{
+		RepoOrder:        slices.Clone(in.RepoOrder),
+		ServiceOrder:     slices.Clone(in.ServiceOrder),
+		HiddenServiceIDs: slices.Clone(in.HiddenServiceIDs),
+	}
+	if out.RepoOrder == nil {
+		out.RepoOrder = []string{}
+	}
+	if out.ServiceOrder == nil {
+		out.ServiceOrder = []string{}
+	}
+	if out.HiddenServiceIDs == nil {
+		out.HiddenServiceIDs = []string{}
+	}
+	return out
+}
+
+func sanitizeIDList(in []string, validate bool) ([]string, error) {
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, raw := range in {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if id == "*" || !registry.ValidID(id) {
+			if validate {
+				return nil, invalid("无效的标识: " + id)
+			}
+			continue
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func normalizeMatrixLayout(in ScopeMatrixLayout, validate bool) (ScopeMatrixLayout, error) {
+	repoOrder, err := sanitizeIDList(in.RepoOrder, validate)
+	if err != nil {
+		return ScopeMatrixLayout{}, err
+	}
+	serviceOrder, err := sanitizeIDList(in.ServiceOrder, validate)
+	if err != nil {
+		return ScopeMatrixLayout{}, err
+	}
+	hiddenServiceIDs, err := sanitizeIDList(in.HiddenServiceIDs, validate)
+	if err != nil {
+		return ScopeMatrixLayout{}, err
+	}
+	return ScopeMatrixLayout{
+		RepoOrder:        repoOrder,
+		ServiceOrder:     serviceOrder,
+		HiddenServiceIDs: hiddenServiceIDs,
+	}, nil
+}
+
+func persistScopeState(db store.DBTX, enforce bool, layout ScopeMatrixLayout) error {
+	raw, err := json.Marshal(persistedScopeState{
+		Enforce:          enforce,
+		RepoOrder:        layout.RepoOrder,
+		ServiceOrder:     layout.ServiceOrder,
+		HiddenServiceIDs: layout.HiddenServiceIDs,
+	})
+	if err != nil {
+		return err
+	}
+	return store.ScopeState[json.RawMessage](db).Save(raw)
+}
+
 func (g *Service) loadScopes() error {
 	state := scopePolicyState{
 		Repositories: []Repository{},
 		Rules:        []ScopeRule{},
 		Observed:     []ObservedRepo{},
+		Matrix:       cloneMatrixLayout(ScopeMatrixLayout{}),
 	}
 
 	parsed, err := store.ScopeState[json.RawMessage](g.db).Load()
 	if err == nil {
-		var mode struct {
-			Enforce bool `json:"enforce"`
-		}
-		if err := json.Unmarshal(parsed, &mode); err != nil {
+		var saved persistedScopeState
+		if err := json.Unmarshal(parsed, &saved); err != nil {
 			return fmt.Errorf("decode scope_state: %w", err)
 		}
-		state.Enforce = mode.Enforce
+		state.Enforce = saved.Enforce
+		state.Matrix, _ = normalizeMatrixLayout(ScopeMatrixLayout{
+			RepoOrder:        saved.RepoOrder,
+			ServiceOrder:     saved.ServiceOrder,
+			HiddenServiceIDs: saved.HiddenServiceIDs,
+		}, false)
 	}
 	repos, err := store.Repositories[Repository](g.db).List()
 	if err != nil {
@@ -123,7 +208,7 @@ func (g *Service) loadScopes() error {
 	}
 	state.Observed = observed
 
-	sortRepositories(state.Repositories)
+	sortRepositories(state.Repositories, state.Matrix.RepoOrder)
 	sortScopeRules(state.Rules)
 	g.scope = state
 	return nil
@@ -151,8 +236,22 @@ func normalizeScopeRuleSlices(r ScopeRule) ScopeRule {
 	return r
 }
 
-func sortRepositories(repos []Repository) {
+func sortRepositories(repos []Repository, repoOrder []string) {
+	pos := make(map[string]int, len(repoOrder))
+	for i, id := range repoOrder {
+		pos[id] = i
+	}
 	sort.Slice(repos, func(i, j int) bool {
+		pi, okI := pos[repos[i].ID]
+		pj, okJ := pos[repos[j].ID]
+		if okI || okJ {
+			if okI != okJ {
+				return okI
+			}
+			if pi != pj {
+				return pi < pj
+			}
+		}
 		if !strings.EqualFold(repos[i].Name, repos[j].Name) {
 			return strings.ToLower(repos[i].Name) < strings.ToLower(repos[j].Name)
 		}
@@ -221,21 +320,35 @@ func (g *Service) ScopeOverview() ScopeOverview {
 		Repositories: repos,
 		Rules:        rules,
 		Observed:     observed,
+		Matrix:       cloneMatrixLayout(g.scope.Matrix),
 	}
 }
 
 func (g *Service) SetScopeMode(enforce bool) error {
-	raw, err := json.Marshal(map[string]bool{"enforce": enforce})
-	if err != nil {
-		return err
-	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := store.ScopeState[json.RawMessage](g.db).Save(raw); err != nil {
+	if err := persistScopeState(g.db, enforce, g.scope.Matrix); err != nil {
 		return fmt.Errorf("persist scope mode: %w", err)
 	}
 	g.scope.Enforce = enforce
 	return nil
+}
+
+func (g *Service) SetMatrixLayout(in ScopeMatrixLayout) (ScopeMatrixLayout, error) {
+	normalized, err := normalizeMatrixLayout(in, true)
+	if err != nil {
+		return ScopeMatrixLayout{}, err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if err := persistScopeState(g.db, g.scope.Enforce, normalized); err != nil {
+		return ScopeMatrixLayout{}, fmt.Errorf("persist scope matrix layout: %w", err)
+	}
+	g.scope.Matrix = normalized
+	nextRepos := slices.Clone(g.scope.Repositories)
+	sortRepositories(nextRepos, normalized.RepoOrder)
+	g.scope.Repositories = nextRepos
+	return cloneMatrixLayout(normalized), nil
 }
 
 func (g *Service) SaveRepository(ctx context.Context, in SaveRepositoryRequest) (Repository, error) {
@@ -313,7 +426,7 @@ func (g *Service) SaveRepository(ctx context.Context, in SaveRepositoryRequest) 
 	} else {
 		nextRepos = append(nextRepos, repo)
 	}
-	sortRepositories(nextRepos)
+	sortRepositories(nextRepos, g.scope.Matrix.RepoOrder)
 	g.scope.Repositories = nextRepos
 
 	// Prune any observed entries that now match this bound repository.
@@ -468,6 +581,13 @@ func (g *Service) DeleteRepository(id string) error {
 	if err := store.ScopeRules[ScopeRule](tx).Delete(id); err != nil {
 		return fmt.Errorf("delete repository rules: %w", err)
 	}
+	nextMatrix := cloneMatrixLayout(g.scope.Matrix)
+	if slices.Contains(nextMatrix.RepoOrder, id) {
+		nextMatrix.RepoOrder = slices.DeleteFunc(nextMatrix.RepoOrder, func(item string) bool { return item == id })
+		if err := persistScopeState(tx, g.scope.Enforce, nextMatrix); err != nil {
+			return fmt.Errorf("update matrix repo order: %w", err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit delete repository: %w", err)
 	}
@@ -479,6 +599,7 @@ func (g *Service) DeleteRepository(id string) error {
 	g.scope.Rules = slices.DeleteFunc(slices.Clone(g.scope.Rules), func(rl ScopeRule) bool {
 		return rl.RepoKey == id
 	})
+	g.scope.Matrix = nextMatrix
 	return nil
 }
 

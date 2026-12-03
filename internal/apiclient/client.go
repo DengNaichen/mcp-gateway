@@ -399,6 +399,21 @@ func (c *Client) SetScopeMode(ctx context.Context, enforce bool) error {
 	return c.doJSON(ctx, http.MethodPut, "/scopes/mode", apitypes.ScopeModeRequest{Enforce: enforce}, nil)
 }
 
+func (c *Client) SetScopeMatrixLayout(ctx context.Context, layout apitypes.ScopeMatrixLayout) (apitypes.ScopeMatrixLayout, error) {
+	if layout.RepoOrder == nil {
+		layout.RepoOrder = []string{}
+	}
+	if layout.ServiceOrder == nil {
+		layout.ServiceOrder = []string{}
+	}
+	if layout.HiddenServiceIDs == nil {
+		layout.HiddenServiceIDs = []string{}
+	}
+	var out apitypes.ScopeMatrixLayout
+	err := c.doJSON(ctx, http.MethodPut, "/scopes/matrix", layout, &out)
+	return out, err
+}
+
 func (c *Client) SaveRepository(ctx context.Context, in apitypes.SaveRepositoryRequest) (apitypes.Repository, error) {
 	var out apitypes.Repository
 	err := c.doJSON(ctx, http.MethodPut, "/scopes/repositories", in, &out)

@@ -368,6 +368,11 @@ func TestResponsesMatchSchema(t *testing.T) {
 	check("POST", "/api/servers/openapi", "/api/servers/openapi", apitypes.ImportOpenAPIRequest{Server: server, Spec: openAPIFixture})
 	check("PUT", "/api/servers", "/api/servers", apitypes.Server{ID: "docs", Name: "Docs", Kind: "http", Endpoint: "https://docs.example.com", Enabled: true})
 	check("PUT", "/api/scopes/mode", "/api/scopes/mode", apitypes.ScopeModeRequest{Enforce: false})
+	check("PUT", "/api/scopes/matrix", "/api/scopes/matrix", apitypes.ScopeMatrixLayout{
+		RepoOrder:        []string{"repo"},
+		ServiceOrder:     []string{"ci"},
+		HiddenServiceIDs: []string{"docs"},
+	})
 	check("PUT", "/api/scopes/repositories", "/api/scopes/repositories", apitypes.SaveRepositoryRequest{Name: "repo", RootPaths: []string{t.TempDir()}})
 	for _, path := range []string{"/api/health", "/api/bootstrap", "/api/events", "/api/setup/status", "/api/scopes", "/api/maintenance", "/api/catalog", "/api/catalog/services"} {
 		check("GET", path, path, nil)
