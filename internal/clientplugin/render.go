@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/workspace"
 	pluginassets "gatewaylab/plugins"
@@ -24,6 +27,36 @@ type renderedBundle struct {
 	Digest    string
 	HookBin   string
 	Endpoint  string
+}
+
+// Older apps shipped different plugin documentation under the same plugin
+// version. Replay the receipt digest with the originally installed Markdown
+// so that endpoint, Hook settings and executable/config changes still count.
+func (m *Manager) matchesInstallation(r *pluginReceipt, bundle renderedBundle, root, dataDir string) bool {
+	if r.Version != m.version || r.Release != (m.activeRelease != nil) {
+		return false
+	}
+	if !r.Release && !buildinfo.PluginAPIRange().Supports(max(r.APILevel, 1)) {
+		return false
+	}
+	if r.Digest == bundle.Digest {
+		return true
+	}
+	if r.Release || r.Endpoint != bundle.Endpoint {
+		return false
+	}
+	files := slices.Clone(bundle.RootFiles)
+	for i, f := range files {
+		if filepath.Ext(f.RelPath) != ".md" || sha256Hex(f.Data) == r.Files[f.RelPath] {
+			continue
+		}
+		old, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.RelPath))) //nolint:gosec // G304: path from the bundled plugin template
+		if err != nil || sha256Hex(old) != r.Files[f.RelPath] {
+			return false
+		}
+		files[i].Data = old
+	}
+	return hashRenderedFiles(files, bundle.Endpoint, bundle.HookBin, dataDir, m.version) == r.Digest
 }
 
 func (m *Manager) resolveHookBinaryAndData() (hookBin string, dataDir string) {

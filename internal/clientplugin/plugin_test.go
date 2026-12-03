@@ -939,3 +939,67 @@ func checkRenderedSkillCLI(t *testing.T, m *Manager) {
 		t.Fatal("Dev skill still references the Stable CLI")
 	}
 }
+
+func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
+	home := t.TempDir()
+	mgr := New(Options{HomeDir: home, BinPath: "/test/hook", Runner: &fakeRunner{home: home}, Getenv: func(string) string { return "" }})
+	const endpoint = "http://127.0.0.1:8788/mcp"
+	if err := mgr.Install(ClientCursor, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	r, err := mgr.loadReceipt(ClientCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook, data := mgr.resolveHookBinaryAndData()
+	bundle, err := mgr.renderCursorPlugin(endpoint, hook, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Recreate a pre-API-level receipt and tree from a build with older skill text.
+	for i, f := range bundle.RootFiles {
+		if filepath.Base(f.RelPath) == "SKILL.md" {
+			bundle.RootFiles[i].Data = []byte("previous bundled instructions")
+		}
+	}
+	r.Files, err = writeRenderedTree(r.InstallRoot, bundle.RootFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Digest = hashRenderedFiles(bundle.RootFiles, bundle.Endpoint, hook, data, r.Version)
+	r.APILevel = 0
+	save := func() {
+		t.Helper()
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := atomicWriteFile(mgr.receiptPath(r.Client), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if row := mgr.observeCursor(endpoint, false); row.CanUpdate || !row.CanRemove {
+		t.Fatalf("old bundled skill: %+v", row)
+	}
+	if row := mgr.observeCursor("http://localhost:9999/mcp", false); !row.CanUpdate {
+		t.Fatalf("changed endpoint: %+v", row)
+	}
+	mgr.binPath = "/new/hook"
+	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+		t.Fatalf("changed Hook: %+v", row)
+	}
+	mgr.binPath = hook
+	r.APILevel = buildinfo.PluginAPIRange().Level + 1
+	save()
+	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+		t.Fatalf("incompatible plugin: %+v", row)
+	}
+	if err := mgr.Update(ClientCursor, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	if row := mgr.observeCursor(endpoint, false); row.CanUpdate {
+		t.Fatalf("after update: %+v", row)
+	}
+}

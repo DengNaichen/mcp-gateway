@@ -108,7 +108,7 @@ func (m *Manager) observeAntigravity(endpoint string, legacy bool) Status {
 		s.CanUpdate = true
 		return s
 	}
-	if !verifyTreeMatches(pluginDir, r.Files) || r.Digest != expected.Digest || r.Version != m.version {
+	if !verifyTreeMatches(pluginDir, r.Files) || !m.matchesInstallation(r, expected, pluginDir, dataDir) {
 		s.State = i18n.T("client.state.update-required")
 		s.CanUpdate = true
 		s.Detail = i18n.T("client.detail-antigravity-update")
@@ -139,7 +139,7 @@ func (m *Manager) installAntigravity(endpoint string, update bool) error {
 		return err
 	}
 	if r != nil {
-		if r.Digest == bundle.Digest && verifyTreeMatches(pluginDir, r.Files) && enabled {
+		if (!update || r.Digest == bundle.Digest) && m.matchesInstallation(r, bundle, pluginDir, dataDir) && verifyTreeMatches(pluginDir, r.Files) && enabled {
 			return nil
 		}
 		if !update {
