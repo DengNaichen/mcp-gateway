@@ -33,18 +33,29 @@ func RedactResponseWithLookup(data any, s Server, lookup func(string) string) an
 // RedactAuditDetail applies the shared redactor to the serialized detail so
 // typed structs, slices, and JSON values are all visited before persistence.
 func (u *Service) RedactAuditDetail(detail json.RawMessage, servers []Server, extraSecrets ...string) (json.RawMessage, error) {
+	r := NewAuditRedactor(servers, u.serverLookup, append(u.TokenSecrets(), extraSecrets...))
+	return r.RedactAuditDetail(detail)
+}
+
+type AuditRedactor struct{ referenced, literal []string }
+
+// NewAuditRedactor freezes all secret lookups before entering a write transaction.
+func NewAuditRedactor(servers []Server, lookup func(Server) func(string) string, extra []string) AuditRedactor {
+	r := AuditRedactor{referenced: extra}
+	for _, s := range servers {
+		r.referenced, r.literal = appendServerSecrets(r.referenced, r.literal, s, lookup(s))
+	}
+	return r
+}
+
+func (r AuditRedactor) RedactAuditDetail(detail json.RawMessage) (json.RawMessage, error) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(detail))
 	decoder.UseNumber()
 	if err := decoder.Decode(&value); err != nil {
 		return nil, err
 	}
-	referenced := append(u.TokenSecrets(), extraSecrets...)
-	var literal []string
-	for _, s := range servers {
-		referenced, literal = appendServerSecrets(referenced, literal, s, u.serverLookup(s))
-	}
-	return json.Marshal(redact(value, Server{}, referenced, literal, true))
+	return json.Marshal(redact(value, Server{}, r.referenced, r.literal, true))
 }
 
 func appendServerSecrets(referenced, literal []string, s Server, lookup func(string) string) ([]string, []string) {

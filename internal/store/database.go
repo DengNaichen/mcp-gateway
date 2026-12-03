@@ -21,6 +21,8 @@ func openDatabase(path string) (*sql.DB, error) {
 	query := u.Query()
 	query.Add("_pragma", "busy_timeout(5000)")
 	query.Add("_pragma", "foreign_keys(1)")
+	// Config audit compares changed definitions in a transaction-local temporary table.
+	query.Add("_pragma", "temp_store(MEMORY)")
 	u.RawQuery = query.Encode()
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {

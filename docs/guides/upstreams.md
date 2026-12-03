@@ -40,7 +40,7 @@
 | 受控 CLI | `kind`、`command`、`command_sha256` |
 
 - 名称、描述、启停、`headers`/`env` 中的引用、`redact_*`，以及当前传输方式用不到的字段（例如 HTTP 服务上的 `command`）都不属于目标，修改它们不会清除凭据。
-- `PATCH /api/servers/{id}` 可在只写字段 `credentials` 中为新目标同时提供凭据值，这些键会保留新值，其余键照常清除。响应中的 `cleared_credentials` 只列出被清除的键名，`oauth_cleared` 表示 OAuth 会话已撤销；活动记录中也会写入一条 `kind: "config"`、`status: "credentials_cleared"` 的事件。
+- `PATCH /api/servers/{id}` 可在只写字段 `credentials` 中为新目标同时提供凭据值，这些键会保留新值，其余键照常清除。响应中的 `cleared_credentials` 只列出被清除的键名，`oauth_cleared` 表示 OAuth 会话已撤销。在 `kind=config` 的审计日志中，`server_credentials` 的 `delete` 事件列出移除的键名，`update` 事件列出值已更换的键名。撤销已保存的 OAuth 会话会产生 `oauth` 的 `delete` 事件。
 - 桌面端在保存前提示目标变更会清除凭据；`gatewayctl server save/add/patch/import-openapi` 在写入前把同样的提示输出到 stderr，写入后列出被清除的键名。`gatewayctl` 不接受命令行参数形式的凭据值，`server patch` 的 `credentials` 只能经 `-f <文件>` 或 `-f -`（标准输入）提供。
 - 修改目标后请用 `gatewayctl server cred set <id> <NAME> --from-env <NAME>` 或桌面端「服务凭据」重新填写。
 

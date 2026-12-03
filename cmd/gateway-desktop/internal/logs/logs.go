@@ -23,6 +23,7 @@ type Page struct {
 const logsDefaultTimelineLimit = 150
 
 type LogsPageState struct {
+	configOnly   bool
 	Query        string
 	ProtocolIdx  int // index into logsProtocolValues
 	DecisionIdx  int // index into logsDecisionValues
@@ -53,10 +54,11 @@ func (u *Page) LogsState() *LogsPageState {
 }
 
 func (st *LogsPageState) hasActiveFilters() bool {
-	return strings.TrimSpace(st.Query) != "" || st.ProtocolIdx != 0 || st.DecisionIdx != 0 || st.RepoKey != "" || st.serviceID != ""
+	return st.configOnly || strings.TrimSpace(st.Query) != "" || st.ProtocolIdx != 0 || st.DecisionIdx != 0 || st.RepoKey != "" || st.serviceID != ""
 }
 
 func (st *LogsPageState) resetFilters() {
+	st.configOnly = false
 	st.Query = ""
 	st.ProtocolIdx = 0
 	st.DecisionIdx = 0

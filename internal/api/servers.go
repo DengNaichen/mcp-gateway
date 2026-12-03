@@ -201,7 +201,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		if err := g.registry.SaveTool(domainTool(in)); err != nil {
+		if err := g.gw.SaveTool(domainTool(in)); err != nil {
 			fail(w, err)
 			return
 		}

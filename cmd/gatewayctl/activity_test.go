@@ -120,6 +120,7 @@ func TestMaintenanceAndEventFilters(t *testing.T) {
 		{"maintenance dismiss r", send("POST", "/maintenance/runs/r/dismiss", "{}", "{}")},
 		{"maintenance rollback r", send("POST", "/maintenance/runs/r/rollback", "{}", "{}")},
 		{"events list --kind invoke --decision deny --repo r --service s --protocol cli --approval-id a --rule-id p --q find --limit 4 --before older", get("/events/query?approval_id=a&before=older&decision=deny&kind=invoke&limit=4&protocol=cli&q=find&repo_id=r&rule_id=p&service_id=s", `{"items":[]}`)},
+		{"events list --kind config --limit 4", get("/events/query?kind=config&limit=4", `{"items":[]}`)},
 		{"events show e", get("/events/e", `{"id":"e"}`)},
 	} {
 		t.Run(tc.args, func(t *testing.T) {

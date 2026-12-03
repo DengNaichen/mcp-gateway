@@ -85,8 +85,8 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 	if previous.ID != "" {
 		server.Demo = previous.Demo
 	}
-	saved, cancel, err := g.commitServer(previous, server, nil, false, func() error {
-		return g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+	saved, cancel, err := g.commitServer(previous, server, nil, false, func(persist func(registry.Registry) error) error {
+		return g.registry.UpdateWithCommit(func(current registry.Registry) (registry.Registry, error) {
 			updated := registry.Registry{
 				Servers: slices.Clone(current.Servers),
 				Tools:   slices.Clone(current.Tools),
@@ -105,7 +105,7 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 				}
 			}
 			return updated, nil
-		})
+		}, persist)
 	})
 	join = cancel
 	if err != nil {

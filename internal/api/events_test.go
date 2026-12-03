@@ -1,6 +1,9 @@
 package api
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -139,6 +142,7 @@ func TestEventByIDReturnsDetail(t *testing.T) {
 		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
 		return f.svcs.Activity.Recent()[0].ID
 	}
+	initial := eventIDs(queryEvents(t, f, "", url.Values{}).Items)
 	own, other := record(), record()
 
 	got := decodeM1Response[apitypes.Event](t, f.call(t, "GET", "/api/events/"+own, "", ""), 200)
@@ -148,7 +152,32 @@ func TestEventByIDReturnsDetail(t *testing.T) {
 	if e := decodeM1Response[apitypes.Error](t, f.call(t, "GET", "/api/events/missing", "", ""), 404); e.Code != "event_not_found" {
 		t.Fatalf("GET missing: %+v", e)
 	}
-	if ids := eventIDs(queryEvents(t, f, "", url.Values{}).Items); !slices.Equal(ids, []string{other, own}) {
+	if ids := eventIDs(queryEvents(t, f, "", url.Values{}).Items); !slices.Equal(ids, append([]string{other, own}, initial...)) {
 		t.Fatalf("reads recorded activity: %v", ids)
 	}
+}
+
+// Verify through the public filter so these assertions also cover desktop and CLI reads.
+func configEvents(t *testing.T, h http.Handler) []apitypes.Event {
+	t.Helper()
+	out := httptest.NewRecorder()
+	h.ServeHTTP(out, httptest.NewRequest("GET", "http://localhost/api/events/query?kind=config&limit=500", nil))
+	return decodeM1Response[apitypes.EventPage](t, out, 200).Items
+}
+func requireConfigEvent(t *testing.T, events []apitypes.Event, object, id, op string) {
+	t.Helper()
+	for _, ev := range events {
+		var c struct {
+			Object    string `json:"object_type"`
+			ID        string `json:"object_id"`
+			Operation string `json:"operation"`
+		}
+		if err := json.Unmarshal(ev.Detail, &c); err != nil {
+			t.Fatal(err)
+		}
+		if ev.Kind == "config" && c.Object == object && c.ID == id && c.Operation == op {
+			return
+		}
+	}
+	t.Fatalf("missing %s %s %s", op, object, id)
 }

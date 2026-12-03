@@ -327,7 +327,7 @@ func (g *Service) ScopeOverview() ScopeOverview {
 func (g *Service) SetScopeMode(enforce bool) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := persistScopeState(g.db, enforce, g.scope.Matrix); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.ScopeStateTable, "1", "update", func(tx store.DBTX) error { return persistScopeState(tx, enforce, g.scope.Matrix) }); err != nil {
 		return fmt.Errorf("persist scope mode: %w", err)
 	}
 	g.scope.Enforce = enforce
@@ -341,7 +341,7 @@ func (g *Service) SetMatrixLayout(in ScopeMatrixLayout) (ScopeMatrixLayout, erro
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := persistScopeState(g.db, g.scope.Enforce, normalized); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.ScopeStateTable, "1", "update", func(tx store.DBTX) error { return persistScopeState(tx, g.scope.Enforce, normalized) }); err != nil {
 		return ScopeMatrixLayout{}, fmt.Errorf("persist scope matrix layout: %w", err)
 	}
 	g.scope.Matrix = normalized
@@ -416,7 +416,7 @@ func (g *Service) SaveRepository(ctx context.Context, in SaveRepositoryRequest) 
 	if err != nil {
 		return Repository{}, err
 	}
-	if err := store.Repositories[json.RawMessage](g.db).Put(repo.ID, raw); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.RepositoriesTable, repo.ID, "update", func(tx store.DBTX) error { return store.Repositories[json.RawMessage](tx).Put(repo.ID, raw) }); err != nil {
 		return Repository{}, fmt.Errorf("persist repository: %w", err)
 	}
 
@@ -565,34 +565,25 @@ func (g *Service) DeleteRepository(id string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	tx, err := g.db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin delete repository tx: %w", err)
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = tx.Rollback()
-		}
-	}()
-	if err := store.Repositories[Repository](tx).Delete(id); err != nil {
-		return fmt.Errorf("delete repository: %w", err)
-	}
-	if err := store.ScopeRules[ScopeRule](tx).Delete(id); err != nil {
-		return fmt.Errorf("delete repository rules: %w", err)
-	}
 	nextMatrix := cloneMatrixLayout(g.scope.Matrix)
-	if slices.Contains(nextMatrix.RepoOrder, id) {
-		nextMatrix.RepoOrder = slices.DeleteFunc(nextMatrix.RepoOrder, func(item string) bool { return item == id })
-		if err := persistScopeState(tx, g.scope.Enforce, nextMatrix); err != nil {
-			return fmt.Errorf("update matrix repo order: %w", err)
+	if err := g.configAudit.Run(g.db, []store.ConfigTable{store.RepositoriesTable, store.ScopeRulesTable, store.ScopeStateTable}, []store.ConfigChange{{Object: "repository", ID: id, Operation: "delete"}}, func(tx store.DBTX) error {
+		if err := store.Repositories[Repository](tx).Delete(id); err != nil {
+			return fmt.Errorf("delete repository: %w", err)
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit delete repository: %w", err)
-	}
-	committed = true
+		if err := store.ScopeRules[ScopeRule](tx).Delete(id); err != nil {
+			return fmt.Errorf("delete repository rules: %w", err)
+		}
 
+		if slices.Contains(nextMatrix.RepoOrder, id) {
+			nextMatrix.RepoOrder = slices.DeleteFunc(nextMatrix.RepoOrder, func(item string) bool { return item == id })
+			if err := persistScopeState(tx, g.scope.Enforce, nextMatrix); err != nil {
+				return fmt.Errorf("update matrix repo order: %w", err)
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
 	g.scope.Repositories = slices.DeleteFunc(slices.Clone(g.scope.Repositories), func(r Repository) bool {
 		return r.ID == id
 	})
@@ -664,7 +655,7 @@ func (g *Service) SaveScopeRule(in ScopeRule) (ScopeRule, error) {
 	if err != nil {
 		return ScopeRule{}, err
 	}
-	if err := store.ScopeRules[json.RawMessage](g.db).Put(rule.RepoKey, raw); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.ScopeRulesTable, rule.RepoKey, "update", func(tx store.DBTX) error { return store.ScopeRules[json.RawMessage](tx).Put(rule.RepoKey, raw) }); err != nil {
 		return ScopeRule{}, fmt.Errorf("persist scope rule: %w", err)
 	}
 
@@ -698,7 +689,7 @@ func (g *Service) DeleteScopeRule(repoKey string) error {
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := store.ScopeRules[ScopeRule](g.db).Delete(repoKey); err != nil {
+	if err := g.configAudit.Mutation(g.db, store.ScopeRulesTable, repoKey, "delete", func(tx store.DBTX) error { return store.ScopeRules[ScopeRule](tx).Delete(repoKey) }); err != nil {
 		return fmt.Errorf("delete scope rule: %w", err)
 	}
 	g.scope.Rules = slices.DeleteFunc(slices.Clone(g.scope.Rules), func(r ScopeRule) bool {

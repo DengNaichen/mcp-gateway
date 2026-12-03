@@ -71,6 +71,7 @@ type MaintenanceRun struct {
 }
 
 type Maintainer struct {
+	configAudit     store.ConfigAudit
 	db              *sql.DB
 	dir             string
 	catalog         Catalog
@@ -107,7 +108,7 @@ func New(options Options) (*Maintainer, error) {
 		serverLookupEnv = func(string, string) string { return "" }
 	}
 	m := &Maintainer{
-		db:              options.DB,
+		db: options.DB, configAudit: options.ConfigAudit,
 		dir:             options.Dir,
 		catalog:         options.Catalog,
 		router:          options.Router,
@@ -202,12 +203,12 @@ func (m *Maintainer) signal() {
 	default:
 	}
 }
-func (m *Maintainer) saveSource(s MaintenanceSource) error {
+func (m *Maintainer) saveSource(s MaintenanceSource, audit store.ConfigAudit) error {
 	b, err := json.Marshal(s)
 	if err != nil {
 		return fmt.Errorf("encode maintenance source: %w", err)
 	}
-	if err = store.MaintenanceSources[json.RawMessage](m.db).Put(s.ServerID, b); err != nil {
+	if err = audit.Mutation(m.db, store.SourcesTable, s.ServerID, "update", func(tx store.DBTX) error { return store.MaintenanceSources[json.RawMessage](tx).Put(s.ServerID, b) }); err != nil {
 		return fmt.Errorf("save maintenance source: %w", err)
 	}
 	m.sources[s.ServerID] = s
@@ -239,7 +240,7 @@ func (m *Maintainer) SaveSource(s MaintenanceSource) error {
 		return err
 	}
 	s.NextRunAt = time.Now().Add(time.Duration(s.IntervalMinutes) * time.Minute)
-	if err := m.saveSource(s); err != nil {
+	if err := m.saveSource(s, m.configAudit); err != nil {
 		return err
 	}
 	m.signal()
@@ -412,7 +413,7 @@ func (m *Maintainer) loop() {
 				continue
 			}
 			s.NextRunAt = now.Add(time.Duration(s.IntervalMinutes) * time.Minute)
-			if err := m.saveSource(s); err != nil {
+			if err := m.saveSource(s, store.ConfigAudit{}); err != nil {
 				slog.Error("schedule maintenance", "error", err)
 				continue
 			}

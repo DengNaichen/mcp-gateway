@@ -49,6 +49,7 @@ type Gateway struct {
 	baseURL             string
 	db                  *sql.DB
 	storage             *store.Store
+	configAudit         store.ConfigAudit
 	upstream            *upstream.Service
 	execution           sandbox.Policy
 	routing             routing.Options
@@ -107,8 +108,8 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	if err != nil {
 		return nil, Services{}, err
 	}
-	g.upstream = upstream.New(upstream.Config{LookupEnv: g.lookupServerEnv, LookupSecret: g.lookupServerSecretOnly, OpenBrowser: opts.OpenBrowser, LoadOAuth: g.credentials.Get, SaveOAuth: func(key, value string) error {
-		return g.credentials.Update(map[string]string{key: value}, nil)
+	g.upstream = upstream.New(upstream.Config{LookupEnv: g.lookupServerEnv, LookupSecret: g.lookupServerSecretOnly, OpenBrowser: opts.OpenBrowser, LoadOAuth: g.credentials.Get, SaveOAuth: g.saveOAuthCredential, BeforeOAuthStart: func(id string) error {
+		return g.configAudit.Run(g.db, nil, []store.ConfigChange{oauthChange(id, "create", "login")}, nil)
 	}})
 	if err := g.loadRegistry(); err != nil {
 		return nil, Services{}, err
@@ -123,9 +124,10 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 		}
 	}
 	// Relocate built-in demo endpoints when the listening port changes.
-	g.registry = registry.New(relocateDemoEndpoints(g.registry.Snapshot(), baseURL), store.Registry(db).Save)
+	g.configAudit = store.ConfigAudit{Prepare: g.prepareConfigAudit, Publish: func(row store.ActivityRow) { g.activity.Publish(row) }}
+	g.registry = registry.New(relocateDemoEndpoints(g.registry.Snapshot(), baseURL), func(r registry.Registry) error { return g.persistRegistry(r, nil) })
 	g.scope, err = scope.New(scope.Options{
-		DB: db, Dir: dir, BaseURL: baseURL, Key: scopeKey,
+		ConfigAudit: g.configAudit, DB: db, Dir: dir, BaseURL: baseURL, Key: scopeKey,
 		Clock: time.Now, Snapshot: g.registry.Snapshot,
 		AdminCaller: func(context.Context) bool { return true },
 	})
@@ -136,7 +138,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	if err != nil {
 		return nil, Services{}, err
 	}
-	g.model, err = model.New(db, g.credentials)
+	g.model, err = model.NewWithAudit(db, g.credentials, g.configAudit)
 	if err != nil {
 		return nil, Services{}, err
 	}

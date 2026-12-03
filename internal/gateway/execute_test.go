@@ -69,6 +69,7 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 	if err := g.credentials.Update(map[string]string{key: string(mustJSON(t, session))}, nil); err != nil {
 		t.Fatal(err)
 	}
+	beforeInvoke := len(g.activity.Recent())
 	result, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID, Fields: []string{"text", accessToken, refreshToken, serviceCredential}})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +89,7 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 		Args []map[string]string `json:"args"`
 	}{Args: []map[string]string{{"Access-Token": sensitiveField, "nested": accessToken + " " + refreshToken + " " + serviceCredential}}})
 	page, err := g.activity.Query(activity.Filter{})
-	if err != nil || len(page.Items) != 3 {
+	if err != nil || len(page.Items) != beforeInvoke+3 {
 		t.Fatalf("persisted audit: %+v, %v", page, err)
 	}
 	for _, event := range page.Items {
@@ -98,7 +99,7 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 				t.Fatalf("credential leaked into persisted %s detail: %s", event.Kind, detail)
 			}
 		}
-		if (event.Status == "success" || event.Kind == "test") && !strings.Contains(detail, "[redacted]") {
+		if (event.Kind == "invoke" && event.Status == "success" || event.Kind == "test") && !strings.Contains(detail, "[redacted]") {
 			t.Fatalf("redaction was not exercised for %s: %s", event.Kind, detail)
 		}
 	}

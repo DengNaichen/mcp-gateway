@@ -118,6 +118,7 @@ func TestSetupSourceReportsWhetherTheSourceWasSaved(t *testing.T) {
 	// Nothing listens on this port, so the save succeeds and the check fails.
 	unreachable := `{"id":"unreachable","name":"Unreachable","kind":"http","endpoint":"http://127.0.0.1:1","enabled":true}`
 	e := decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/source", "", unreachable), 400)
+	requireConfigEvent(t, configEvents(t, f.handler), "server", "unreachable", "create")
 	if e.Code != "source_saved_unverified" || e.Error != "配置已保存，连接尚未试通" || e.Detail == "" || !registered("unreachable") {
 		t.Fatalf("saved but unverified: %+v registered=%v", e, registered("unreachable"))
 	}
@@ -166,9 +167,12 @@ func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
 	if err := f.g.EnableTools("svc", nil); err != nil {
 		t.Fatal(err)
 	}
+	prior := len(configEvents(t, f.handler))
 	saved := start.Settings
 	saved.MaxTools = start.MaxTools + 1
 	e = decodeM1Response[apitypes.Error](t, f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, saved))), 400)
+	events := configEvents(t, f.handler)
+	requireConfigEvent(t, events[:len(events)-prior], "settings", "1", "update")
 	if e.Code != "model_saved_unverified" || e.Error != "配置已保存，模型路由尚未试通" || settings().MaxTools != saved.MaxTools {
 		t.Fatalf("saved but unverified: %+v settings=%+v", e, settings())
 	}

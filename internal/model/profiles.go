@@ -41,6 +41,7 @@ type PingModelResult struct {
 }
 
 type Service struct {
+	configAudit   store.ConfigAudit
 	mu            sync.RWMutex
 	db            *sql.DB
 	settings      Settings
@@ -53,6 +54,9 @@ type Service struct {
 }
 
 func New(db *sql.DB, credentials *secrets.Store) (*Service, error) {
+	return NewWithAudit(db, credentials, store.ConfigAudit{})
+}
+func NewWithAudit(db *sql.DB, credentials *secrets.Store, audit store.ConfigAudit) (*Service, error) {
 	g := &Service{db: db, profileKeys: credentials, settings: Settings{BaseURL: "https://api.openai.com/v1", Model: "gpt-6-luna", MaxTools: 6, TimeoutSeconds: 45}}
 	count, err := store.Settings[Settings](db).Count()
 	if err != nil {
@@ -83,6 +87,7 @@ func New(db *sql.DB, credentials *secrets.Store) (*Service, error) {
 	if err := g.initModelProfiles(); err != nil {
 		return nil, err
 	}
+	g.configAudit = audit
 	return g, nil
 }
 
@@ -190,8 +195,12 @@ func (g *Service) SaveSettings(s Settings, key string, clearKey bool) error {
 		}
 		changes["model/"+g.profiles[idx].ID] = key
 	}
+	extra := []store.ConfigChange{{Object: "settings", ID: "1", Operation: "update"}}
+	if len(changes) > 0 && (g.profileKeys.Get("model/"+g.profiles[idx].ID) != key || g.apiKey != key) {
+		extra[0].Fields = []string{"api_key"}
+	}
 	if err := g.profileKeys.Update(changes, func() error {
-		return store.RunTx(g.db, func(tx store.DBTX) error {
+		return g.configAudit.Run(g.db, []store.ConfigTable{store.SettingsTable, store.ProfilesTable}, extra, func(tx store.DBTX) error {
 			if err := persistSettingsTx(tx, s); err != nil {
 				return err
 			}
@@ -312,8 +321,12 @@ func (g *Service) saveModelProfile(p ModelProfile, key string, clearKey, activat
 		}
 		changes["model/"+savedID] = key
 	}
+	extra := []store.ConfigChange{{Object: "model_profile", ID: savedID, Operation: "update"}}
+	if (clearKey || key != "") && (g.profileKeys.Get("model/"+savedID) != key || g.profileKey(savedID) != key) {
+		extra[0].Fields = []string{"api_key"}
+	}
 	if err := g.profileKeys.Update(changes, func() error {
-		return store.RunTx(g.db, func(tx store.DBTX) error {
+		return g.configAudit.Run(g.db, []store.ConfigTable{store.SettingsTable, store.ProfilesTable}, extra, func(tx store.DBTX) error {
 			if err := persistModelProfilesTx(tx, next); err != nil {
 				return err
 			}
@@ -361,7 +374,7 @@ func (g *Service) ActivateModelProfile(id string) (ModelProfile, error) {
 		MaxTools:       chosen.MaxTools,
 		TimeoutSeconds: chosen.TimeoutSeconds,
 	}
-	if err := store.RunTx(g.db, func(tx store.DBTX) error {
+	if err := g.configAudit.Run(g.db, []store.ConfigTable{store.SettingsTable, store.ProfilesTable}, []store.ConfigChange{{Object: "model_profile", ID: id, Operation: "update"}}, func(tx store.DBTX) error {
 		if err := persistModelProfilesTx(tx, next); err != nil {
 			return err
 		}
@@ -403,8 +416,12 @@ func (g *Service) DeleteModelProfile(id string) error {
 		}
 		nextKey = g.profileKey(next[0].ID)
 	}
+	change := store.ConfigChange{Object: "model_profile", ID: id, Operation: "delete"}
+	if g.profileKey(id) != "" || g.profileKeys.Get("model/"+id) != "" {
+		change.Fields = []string{"api_key"}
+	}
 	if err := g.profileKeys.Update(map[string]string{"model/" + id: ""}, func() error {
-		return store.RunTx(g.db, func(tx store.DBTX) error {
+		return g.configAudit.Run(g.db, []store.ConfigTable{store.SettingsTable, store.ProfilesTable}, []store.ConfigChange{change}, func(tx store.DBTX) error {
 			if wasActive {
 				if err := persistSettingsTx(tx, nextSettings); err != nil {
 					return err

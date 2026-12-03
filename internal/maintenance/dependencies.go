@@ -6,6 +6,8 @@ import (
 	"iter"
 	"time"
 
+	"gatewaylab/internal/store"
+
 	"gatewaylab/internal/maintenance/sandbox"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -43,6 +45,7 @@ type Recorder interface {
 type OpenAPIImporter func(string, []byte, []string) ([]Tool, error)
 
 type Options struct {
+	ConfigAudit   store.ConfigAudit
 	DB            *sql.DB
 	Dir           string
 	Catalog       Catalog

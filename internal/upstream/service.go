@@ -9,6 +9,8 @@ import (
 )
 
 type Config struct {
+	BeforeOAuthStart func(serverID string) error
+
 	OAuthSessionTTL time.Duration
 	LookupEnv       func(string, string) string
 	LookupSecret    func(string, string) string
@@ -17,6 +19,8 @@ type Config struct {
 	SaveOAuth       func(string, string) error
 }
 type Service struct {
+	beforeOAuthStart func(string) error
+
 	attemptsMu     sync.Mutex
 	attempts       map[string]*oauthAttempt // keyed by server ID
 	attemptsClosed bool
@@ -44,6 +48,8 @@ func New(config Config) *Service {
 		config.OAuthSessionTTL = 5 * time.Minute
 	}
 	return &Service{
+		beforeOAuthStart: config.BeforeOAuthStart,
+
 		lookupEnv:    config.LookupEnv,
 		lookupSecret: config.LookupSecret,
 		openBrowser:  config.OpenBrowser,

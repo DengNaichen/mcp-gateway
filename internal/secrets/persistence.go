@@ -38,6 +38,7 @@ func Open(backend Backend) (*Store, error) {
 			return nil, errors.New("无法读取已保存的凭据，请检查系统钥匙串")
 		}
 	}
+	s.audit.Store(&auditSnapshot{current: s.values})
 	return s, nil
 }
 
@@ -52,6 +53,19 @@ func (s *Store) Update(changes map[string]string, commit func() error) error {
 // while the write lock is held, so no other write can add a key between the
 // enumeration and the change. Values never leave Store.
 func (s *Store) UpdateKeys(plan func(keys []string) (map[string]string, error), commit func() error) error {
+	return s.UpdateKeysWithCommit(plan, func(_ KeyChanges) error {
+		if commit == nil {
+			return nil
+		}
+		return commit()
+	})
+}
+
+type KeyChanges struct{ Set, Cleared []string }
+
+// UpdateKeysWithCommit passes only the sorted names whose stored values
+// actually changed to the configuration commit while holding the write lock.
+func (s *Store) UpdateKeysWithCommit(plan func([]string) (map[string]string, error), commit func(KeyChanges) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changes, err := plan(slices.Collect(maps.Keys(s.values)))
@@ -62,7 +76,15 @@ func (s *Store) UpdateKeys(plan func(keys []string) (map[string]string, error), 
 	if next == nil {
 		next = map[string]string{}
 	}
+	var changed KeyChanges
 	for k, v := range changes {
+		if s.values[k] != v {
+			if v == "" {
+				changed.Cleared = append(changed.Cleared, k)
+			} else {
+				changed.Set = append(changed.Set, k)
+			}
+		}
 		if v == "" {
 			delete(next, k)
 		} else {
@@ -77,8 +99,12 @@ func (s *Store) UpdateKeys(plan func(keys []string) (map[string]string, error), 
 			return err
 		}
 	}
+	s.audit.Store(&auditSnapshot{current: s.values, pending: maps.Clone(changes)})
+	defer func() { s.audit.Store(&auditSnapshot{current: s.values}) }()
 	if commit != nil {
-		if err := commit(); err != nil {
+		slices.Sort(changed.Set)
+		slices.Sort(changed.Cleared)
+		if err := commit(changed); err != nil {
 			if write {
 				if rollbackErr := s.persist(s.values); rollbackErr != nil {
 					s.dirty = true

@@ -149,6 +149,10 @@ func TestOAuthCancellationDuringLogin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if action == "change endpoint" || action == "patch endpoint" {
+				reader := auditReader{g, "seq:0", []string{peer.URL, start.SessionID, "auth-code-xyz"}}
+				expectChange(t, reader.next(t), "oauth", server.ID, "delete", "login")
+			}
 			if err := <-complete; err == nil {
 				t.Fatal("cancelled exchange succeeded")
 			}

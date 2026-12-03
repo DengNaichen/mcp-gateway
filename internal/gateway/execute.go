@@ -51,7 +51,7 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 	}
 	// Commit all imported definitions atomically. New and changed definitions
 	// remain disabled until their local owner explicitly enables them again.
-	err = g.registry.Update(func(current registry.Registry) (registry.Registry, error) {
+	err = g.registry.UpdateWithCommit(func(current registry.Registry) (registry.Registry, error) {
 		if !slices.ContainsFunc(current.Servers, func(s registry.Server) bool {
 			return s.ID == id && s.Kind == "mcp"
 		}) {
@@ -83,7 +83,7 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 			}
 		}
 		return updated, nil
-	})
+	}, g.registryCommit("mcp_sync", id))
 	if err != nil {
 		return 0, err
 	}

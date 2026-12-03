@@ -88,7 +88,7 @@ func (m *Maintainer) SaveAcceptance(s AcceptanceSuite) error {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return fmt.Errorf("normalize acceptance suite: %w", err)
 	}
-	if err := store.MaintenanceAcceptance[json.RawMessage](m.db).Put(s.ServerID, b); err != nil {
+	if err := m.configAudit.Mutation(m.db, store.AcceptanceTable, s.ServerID, "update", func(tx store.DBTX) error { return store.MaintenanceAcceptance[json.RawMessage](tx).Put(s.ServerID, b) }); err != nil {
 		return fmt.Errorf("save acceptance suite: %w", err)
 	}
 	m.suites[s.ServerID] = s

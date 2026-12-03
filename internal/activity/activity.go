@@ -172,6 +172,16 @@ func (s *Service) RecordAudit(kind, status, title string, started time.Time, met
 		RepoID: meta.RepoID, ServiceID: meta.ServiceID, Protocol: meta.Protocol,
 		Action: meta.Action, Decision: meta.Decision, RuleID: meta.RuleID, ApprovalID: meta.ApprovalID, SkillID: meta.SkillID,
 	}
+	s.Publish(store.ActivityRow(e))
+	if err := s.repo.Insert(store.ActivityRow(e)); err != nil {
+		slog.Error("persist activity log", "error", err)
+	}
+}
+
+// Publish adds a row to the in-memory timeline and pulse.
+func (s *Service) Publish(row store.ActivityRow) {
+	e := eventFromRow(row)
+	now, status := e.Time, e.Status
 	cutoff := now.Add(-pulseWindow - time.Duration(PulseBucketMinutes)*time.Minute)
 	s.mu.Lock()
 	s.events = append([]Event{e}, s.events...)
@@ -187,7 +197,4 @@ func (s *Service) RecordAudit(kind, status, title string, started time.Time, met
 	}
 	s.history = kept
 	s.mu.Unlock()
-	if err := s.repo.Insert(store.ActivityRow(e)); err != nil {
-		slog.Error("persist activity log", "error", err)
-	}
 }
