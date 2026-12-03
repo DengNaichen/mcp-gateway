@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -202,8 +201,7 @@ func (u *DesktopUI) drainToasts(c *ui.Context) {
 }
 
 // RunAsync executes fn in a background goroutine, tracks busy state,
-// surfaces errors via Notify (or transitions to NeedsLogin on 401),
-// and triggers a thread-safe window redraw on completion.
+// surfaces errors via Notify, and triggers a thread-safe window redraw on completion.
 func (u *DesktopUI) RunAsync(fn func() error) {
 	u.updateUI(func() {
 		u.beginBusy()
@@ -213,12 +211,7 @@ func (u *DesktopUI) RunAsync(fn func() error) {
 		u.updateUI(func() {
 			u.endBusy()
 			if err != nil {
-				if apiclient.IsUnauthorized(err) {
-					u.markUnauthorized()
-					u.State = nil
-				} else {
-					u.toasts.push(err.Error())
-				}
+				u.toasts.push(err.Error())
 			}
 		})
 	}()
@@ -239,10 +232,7 @@ func (u *DesktopUI) Refresh() {
 		u.updateUI(func() {
 			u.finishRefresh()
 			if err != nil {
-				if apiclient.IsUnauthorized(err) {
-					u.markUnauthorized()
-					u.State = nil
-				} else if u.State == nil {
+				if u.State == nil {
 					u.BootError = err.Error()
 				} else {
 					u.toasts.push(i18n.T("app.toast.refresh_failed", err.Error()))
@@ -285,7 +275,7 @@ func (u *DesktopUI) applyBootstrapSnapshot(data apitypes.Bootstrap, tel GatewayT
 	u.State = &data
 	u.Telemetry = tel
 	u.applyServerCredentialsSnapshot(data.Registry.Servers, creds)
-	u.markAuthenticated()
+	u.markReady()
 }
 
 func (u *DesktopUI) pollLoop(ctx context.Context) {
@@ -302,7 +292,7 @@ func (u *DesktopUI) pollLoop(ctx context.Context) {
 }
 
 func (u *DesktopUI) pollOnce(ctx context.Context) {
-	if u.window.isHidden() || u.NeedsLogin || u.Client == nil {
+	if u.window.isHidden() || u.Client == nil {
 		return
 	}
 	view := u.CurrentView()
@@ -317,12 +307,6 @@ func (u *DesktopUI) pollOnce(ctx context.Context) {
 	data, tel, creds, err := u.fetchBootstrapSnapshot(reqCtx)
 	cancel()
 	if err != nil {
-		if apiclient.IsUnauthorized(err) {
-			u.updateUI(func() {
-				u.markUnauthorized()
-				u.State = nil
-			})
-		}
 		return
 	}
 	u.updateUI(func() {
@@ -432,13 +416,6 @@ func (u *DesktopUI) scrollState(view ViewID) *ui.ScrollState {
 	return s
 }
 
-func (u *DesktopUI) submitLogin() {
-	if _, ok := u.prepareLogin(u.Client != nil); !ok {
-		return
-	}
-	u.Refresh()
-}
-
 // --- Root View ---
 
 // View renders the entire native mygo/ui window.
@@ -447,12 +424,6 @@ func (u *DesktopUI) View(c *ui.Context) {
 	applySailTheme(c)
 	u.window.setHidden(c.WindowHidden())
 	u.drainToasts(c)
-
-	if u.NeedsLogin {
-		u.renderLoginView(c)
-		u.drainToasts(c)
-		return
-	}
 
 	if u.State == nil {
 		u.renderBootView(c)
@@ -482,50 +453,6 @@ func renderBrandLogo(c *ui.Context, size, radius float32) {
 		Children(func() {
 			ui.Image(c, IconLogo).Size(size, size)
 		})
-}
-
-func (u *DesktopUI) renderLoginView(c *ui.Context) {
-	bar := c.TitleBar()
-	ui.Column(c).Fill().Background(SailBgSidebar).Children(func() {
-		if bar.Height > 0 {
-			ui.Box(c).FillWidth().Height(bar.Height).DragWindow()
-		}
-		ui.Column(c).Grow(1).FillWidth().Center().Padding(24).Children(func() {
-			applyCardElevation(
-				ui.Column(c).
-					Width(380).
-					Padding(28).
-					Gap(16).
-					Radius(10).
-					Background(SailBgSurface),
-			).Children(func() {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-					renderBrandLogo(c, 32, 8)
-					ui.Text(c, buildinfo.Current().Name).FontSize(16).Bold().TextColor(SailInkStrong)
-				})
-
-				if u.LoginError != "" {
-					SailAlertBox(c, ToneDanger, i18n.T("app.login.failed_title"), u.LoginError)
-				}
-
-				ui.Column(c).Gap(6).FillWidth().Children(func() {
-					ui.Text(c, i18n.T("app.login.token_label")).FontSize(12.5).FontWeight(600).TextColor(SailInkBody)
-					if ui.TextInput(c.Key("login-token"), &u.LoginToken).
-						Password().
-						AutoFocus().
-						Placeholder(i18n.T("app.login.token_placeholder")).
-						FillWidth().
-						Submitted() {
-						u.submitLogin()
-					}
-				})
-
-				if SailPrimaryButton(c, i18n.T("app.login.submit")).FillWidth().Disabled(u.LoggingIn || strings.TrimSpace(u.LoginToken) == "").Clicked() {
-					u.submitLogin()
-				}
-			})
-		})
-	})
 }
 
 func (u *DesktopUI) renderBootView(c *ui.Context) {

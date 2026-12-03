@@ -130,7 +130,21 @@ func probeGatewayHealth(ctx context.Context, baseURL, dataDir string) bool {
 	if payload.Status != "ok" || payload.Version != buildinfo.Current().Version || payload.Channel != buildinfo.Current().Channel || payload.Application != buildinfo.Current().Identifier || payload.InstanceID == "" || payload.DataIdentity != buildinfo.DataIdentity(dataDir) {
 		return false
 	}
-	return true
+	// Verify the control plane accepts local unauthenticated bootstrap requests so
+	// we do not attach to an incompatible auth-gated gateway on the same port.
+	bootReq, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+"/api/bootstrap", nil)
+	if err != nil {
+		return false
+	}
+	bootResp, err := loopbackHTTPClient(1200 * time.Millisecond).Do(bootReq)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = bootResp.Body.Close() }()
+	if bootResp.StatusCode != http.StatusOK {
+		return false
+	}
+	return strings.Contains(strings.ToLower(bootResp.Header.Get("Content-Type")), "application/json")
 }
 
 func waitGatewayReady(ctx context.Context, baseURL, dataDir string) error {

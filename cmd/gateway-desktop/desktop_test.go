@@ -658,13 +658,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if !tester.HasText("调用身份与写操作护栏矩阵") || tester.HasText("Decisions 语义路由模型") || tester.HasText("已保存的模型") || tester.HasText("运行路由校验") {
 		t.Fatal("settings should expose access controls without Decisions configuration")
 	}
-
-	// 7. Shared-gateway Login screen.
-	uiApp.NeedsLogin = true
-	tester.Frame()
-	if !tester.HasText("登录") {
-		t.Fatal("expected shared-gateway login screen to render")
-	}
 }
 
 func TestDescriptionCleaningAndStructuredRendering(t *testing.T) {

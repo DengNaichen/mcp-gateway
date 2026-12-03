@@ -289,13 +289,9 @@ func takeIntent[T any](slot **T) (T, bool) {
 	return val, true
 }
 
-// sessionState tracks authentication, bootstrap loading, refresh, and async busy count.
+// sessionState tracks bootstrap loading, refresh, and async busy count.
 // Embedded in DesktopUI so existing callers and tests keep direct field access.
 type sessionState struct {
-	NeedsLogin bool
-	LoginToken string
-	LoginError string
-	LoggingIn  bool
 	Loading    bool
 	BootError  string
 	Refreshing bool
@@ -324,25 +320,7 @@ func (s *sessionState) finishRefresh() {
 	s.Loading = false
 }
 
-func (s *sessionState) markUnauthorized() {
-	s.NeedsLogin = true
-	s.BootError = ""
-}
-
-func (s *sessionState) markAuthenticated() {
-	s.LoginToken = ""
-	s.LoginError = ""
-	s.NeedsLogin = false
+func (s *sessionState) markReady() {
 	s.BootError = ""
 	s.Loading = false
-}
-
-func (s *sessionState) prepareLogin(hasClient bool) (string, bool) {
-	token := strings.TrimSpace(s.LoginToken)
-	if token == "" || s.LoggingIn || !hasClient {
-		return "", false
-	}
-	s.LoggingIn = true
-	s.LoginError = ""
-	return token, true
 }

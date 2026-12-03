@@ -144,11 +144,11 @@ func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) 
 	}
 }
 
-func TestServicesAndRepos401TransitionToNeedsLogin(t *testing.T) {
+func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"error":"session expired"}`))
+		_, _ = w.Write([]byte(`{"error":"authentication required"}`))
 	}))
 	defer srv.Close()
 
@@ -161,7 +161,7 @@ func TestServicesAndRepos401TransitionToNeedsLogin(t *testing.T) {
 		},
 	}
 
-	// 1. Services saveMaintenanceConfig 401 -> NeedsLogin=true, BusyCount=0.
+	// 1. Services saveMaintenanceConfig 401 -> BusyCount=0, maintBusy=false, error queued as toast.
 	uiSvc := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
 	uiSvc.State = &boot
 	uiSvc.Loading = false
@@ -171,18 +171,19 @@ func TestServicesAndRepos401TransitionToNeedsLogin(t *testing.T) {
 	for {
 		leave := uiSvc.enterHeadlessFrame()
 		done := uiSvc.BusyCount == 0 && !uiSvc.servicesState().maintBusy
-		needsLogin := uiSvc.NeedsLogin
+		hasToast := len(uiSvc.toasts.pending) > 0
+		hasState := uiSvc.State != nil
 		leave()
-		if done && needsLogin {
+		if done && hasToast && hasState {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("expected NeedsLogin=true and BusyCount=0 after 401 in saveMaintenanceConfig")
+			t.Fatalf("expected BusyCount=0, preserved State, and toast error after 401 in saveMaintenanceConfig")
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	// 2. Repos mutation 401 -> NeedsLogin=true, BusyCount=0.
+	// 2. Repos mutation 401 -> BusyCount=0, error surfaced, UI remains responsive.
 	uiRepos := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
 	uiRepos.State = &boot
 	uiRepos.Loading = false
@@ -194,8 +195,26 @@ func TestServicesAndRepos401TransitionToNeedsLogin(t *testing.T) {
 		t.Fatalf("click enforce toggle: %v", err)
 	}
 	waitAsyncIdle(t, tester, uiRepos)
-	if !uiRepos.NeedsLogin || uiRepos.BusyCount != 0 {
-		t.Fatal("expected Repos HTTP 401 to transition DesktopUI to NeedsLogin=true with BusyCount=0")
+	if uiRepos.BusyCount != 0 || uiRepos.State == nil {
+		t.Fatalf("expected Repos HTTP 401 to clear BusyCount and preserve State (busy=%d stateNil=%v)", uiRepos.BusyCount, uiRepos.State == nil)
+	}
+
+	// 3. Initial bootstrap 401 -> sets BootError cleanly so the boot retry screen renders.
+	uiBoot := NewDesktopUI(&gatewayRuntime{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: modeAttached})
+	uiBoot.Refresh()
+	deadline = time.Now().Add(3 * time.Second)
+	for {
+		leave := uiBoot.enterHeadlessFrame()
+		done := !uiBoot.Refreshing && !uiBoot.Loading
+		bootErr := uiBoot.BootError
+		leave()
+		if done && bootErr != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("expected initial bootstrap 401 to populate BootError")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
