@@ -40,14 +40,14 @@ var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`
       color-scheme: light dark;
       --bg-canvas: #ffffff;
       --bg-surface: #ffffff;
-      --bg-hover: #f3f6fa;
-      --ink-strong: #111827;
-      --ink-body: #374151;
-      --ink-muted: #6b7280;
-      --ink-faint: #9ca3af;
-      --divider: #edf1f6;
-      --border-strong: #cbd5e1;
-      --accent: #635bff;
+      --bg-hover: #f1f4f9;
+      --ink-strong: #0d253d;
+      --ink-body: #273951;
+      --ink-muted: #64748d;
+      --ink-faint: #8d9bae;
+      --divider: #edf1f5;
+      --border-strong: #a8c3de;
+      --accent: #533afd;
       --dot-success: #16a34a;
       --danger-bg: #fee2e2;
       --danger-border: #fecaca;
@@ -55,9 +55,9 @@ var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`
       --warning-bg: #fef3c7;
       --warning-border: #fde68a;
       --warning-ink: #b45309;
-      --lift-border: rgba(15, 23, 42, 0.065);
-      --card-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
-      --control-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+      --lift-border: rgba(0, 55, 112, 0.08);
+      --card-shadow: 0 1px 3px rgba(0, 55, 112, 0.08);
+      --control-shadow: 0 2px 6px rgba(0, 55, 112, 0.08);
     }
 
     @media (prefers-color-scheme: dark) {
@@ -71,7 +71,7 @@ var oauthCallbackPageTmpl = template.Must(template.New("oauth_callback").Parse(`
         --ink-faint: #71717a;
         --divider: #2b2b31;
         --border-strong: #43434c;
-        --accent: #7a73ff;
+        --accent: #7b68ff;
         --dot-success: #4ade80;
         --danger-bg: #2e161a;
         --danger-border: #5c252c;

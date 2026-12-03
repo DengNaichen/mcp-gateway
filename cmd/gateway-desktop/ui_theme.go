@@ -13,134 +13,85 @@ import (
 //go:embed assets/mcp.svg
 var mcpLogoSVG []byte
 
-// Stripe Sail / Linear design tokens; refreshed from the system appearance each frame.
+// Stripe Sail / Linear design tokens. setSailPalette assigns every token for
+// the light or dark palette; applySailTheme refreshes them each frame from the
+// system appearance.
 var (
-	SailBgCanvas  = ui.Hex("#ffffff")
-	SailBgSurface = ui.Hex("#ffffff")
-	SailBgControl = ui.Hex("#ffffff")
-	SailBgSidebar = ui.Hex("#f8fafc")
-	SailBgSubtle  = ui.Hex("#f7f9fc")
-	SailBgMuted   = ui.Hex("#eef2f6")
-	SailBgHover   = ui.Hex("#f3f6fa")
+	SailBgCanvas, SailBgSurface, SailBgControl, SailBgSidebar ui.Color
+	SailBgSubtle, SailBgMuted, SailBgHover                    ui.Color
 
-	SailNavyBg     = ui.Hex("#0a2540")
-	SailNavyHeader = ui.Hex("#0d2e4d")
-	SailNavyBorder = ui.RGBA(255, 255, 255, 0.14)
-	SailNavyText   = ui.Hex("#e6edf5")
-	SailNavyMuted  = ui.Hex("#93a7be")
+	SailNavyBg, SailNavyHeader, SailNavyBorder, SailNavyText, SailNavyMuted ui.Color
+	SailNavyControl, SailNavyControlHover                                   ui.Color
 
-	SailInkStrong = ui.Hex("#111827")
-	SailInkBody   = ui.Hex("#374151")
-	SailInkMuted  = ui.Hex("#6b7280")
-	SailInkFaint  = ui.Hex("#9ca3af")
+	SailInkStrong, SailInkBody, SailInkMuted, SailInkFaint ui.Color
+	SailBorder, SailDivider, SailBorderStrong              ui.Color
 
-	SailBorder       = ui.Hex("#e5e9f0")
-	SailDivider      = ui.Hex("#edf1f6")
-	SailBorderStrong = ui.Hex("#cbd5e1")
+	SailAccent, SailAccentHover, SailAccentPressed, SailAccentSoft, SailAccentBorder ui.Color
+	SailOnAccent                                                                     ui.Color
 
-	SailAccent        = ui.Hex("#635bff")
-	SailAccentHover   = ui.Hex("#5248f5")
-	SailAccentPressed = ui.Hex("#4338ca")
-	SailAccentSoft    = ui.Hex("#f5f6ff")
-	SailAccentBorder  = ui.Hex("#d5d2ff")
+	SailSuccessBg, SailSuccessBorder, SailSuccessInk ui.Color
+	SailWarningBg, SailWarningBorder, SailWarningInk ui.Color
+	SailWarningHover                                 ui.Color
+	SailDangerBg, SailDangerBorder, SailDangerInk    ui.Color
+	SailInfoBg, SailInfoBorder, SailInfoInk          ui.Color
+	SailNeutralBg, SailNeutralBorder, SailNeutralInk ui.Color
 
-	SailSuccessBg     = ui.Hex("#dcfce7")
-	SailSuccessBorder = ui.Hex("#bbf7d0")
-	SailSuccessInk    = ui.Hex("#15803d")
+	SailSurfaceBorder                                                   ui.Color
+	SailElevationBorderWidth                                            float32
+	SailDarkElevationRim                                                bool
+	SailCardBorderTop, SailCardBorderMid, SailCardBorderBottom          ui.Color
+	SailControlBorderTop, SailControlBorderMid, SailControlBorderBottom ui.Color
 
-	SailWarningBg     = ui.Hex("#fef3c7")
-	SailWarningBorder = ui.Hex("#fde68a")
-	SailWarningInk    = ui.Hex("#b45309")
-
-	SailDangerBg     = ui.Hex("#fee2e2")
-	SailDangerBorder = ui.Hex("#fecaca")
-	SailDangerInk    = ui.Hex("#b91c1c")
-
-	SailInfoBg     = ui.Hex("#e0e7ff")
-	SailInfoBorder = ui.Hex("#c7d2fe")
-	SailInfoInk    = ui.Hex("#3730a3")
-
-	SailNeutralBg     = ui.Hex("#f1f5f9")
-	SailNeutralBorder = ui.Hex("#e2e8f0")
-	SailNeutralInk    = ui.Hex("#475569")
-
-	SailSurfaceBorder                = ui.RGBA(15, 23, 42, 0.065)
-	SailElevationBorderWidth float32 = 1
-	SailDarkElevationRim             = false
-	SailCardBorderTop                = ui.Transparent
-	SailCardBorderMid                = ui.Transparent
-	SailCardBorderBottom             = ui.Transparent
-	SailControlBorderTop             = ui.Transparent
-	SailControlBorderMid             = ui.Transparent
-	SailControlBorderBottom          = ui.Transparent
-	SailControlShadow                = ui.RGBA(15, 23, 42, 0.07)
-	SailCardShadow                   = ui.RGBA(15, 23, 42, 0.04)
-	SailFloatingShadow               = ui.RGBA(15, 23, 42, 0.12)
-	SailModalShadow                  = ui.RGBA(10, 37, 64, 0.25)
-	SailModalBackdrop                = ui.RGBA(10, 37, 64, 0.42)
-	SailDrawerBackdrop               = ui.RGBA(10, 37, 64, 0.22)
+	SailControlShadow, SailCardShadow, SailFloatingShadow  []sailShadowLayer
+	SailModalShadow, SailModalBackdrop, SailDrawerBackdrop ui.Color
 )
+
+// sailShadowLayer is one outer box-shadow layer; elevations stack layers in order.
+type sailShadowLayer struct {
+	Y, Blur float32
+	Color   ui.Color
+}
+
+func init() { setSailPalette(false) }
 
 // setSailPalette swaps the Sail tokens for the light or dark palette.
 func setSailPalette(dark bool) {
+	// Shared by both palettes: white text on filled accent and on the navy code block.
+	SailOnAccent = ui.Hex("#ffffff")
+	SailNavyControl, SailNavyControlHover = ui.RGBA(255, 255, 255, 0.08), ui.RGBA(255, 255, 255, 0.15)
+
 	if !dark {
-		SailBgCanvas = ui.Hex("#ffffff")
-		SailBgSurface = ui.Hex("#ffffff")
-		SailBgControl = ui.Hex("#ffffff")
-		SailBgSidebar = ui.Hex("#f8fafc")
-		SailBgSubtle = ui.Hex("#f7f9fc")
-		SailBgMuted = ui.Hex("#eef2f6")
-		SailBgHover = ui.Hex("#f3f6fa")
-		SailNavyBg = ui.Hex("#0a2540")
-		SailNavyHeader = ui.Hex("#0d2e4d")
-		SailNavyBorder = ui.RGBA(255, 255, 255, 0.14)
-		SailNavyText = ui.Hex("#e6edf5")
-		SailNavyMuted = ui.Hex("#93a7be")
-		SailInkStrong = ui.Hex("#111827")
-		SailInkBody = ui.Hex("#374151")
-		SailInkMuted = ui.Hex("#6b7280")
-		SailInkFaint = ui.Hex("#9ca3af")
-		SailBorder = ui.Hex("#e5e9f0")
-		SailDivider = ui.Hex("#edf1f6")
-		SailBorderStrong = ui.Hex("#cbd5e1")
-		SailAccent = ui.Hex("#635bff")
-		SailAccentHover = ui.Hex("#5248f5")
-		SailAccentPressed = ui.Hex("#4338ca")
-		SailAccentSoft = ui.Hex("#f5f6ff")
-		SailAccentBorder = ui.Hex("#d5d2ff")
-		SailSuccessBg = ui.Hex("#dcfce7")
-		SailSuccessBorder = ui.Hex("#bbf7d0")
-		SailSuccessInk = ui.Hex("#15803d")
-		SailWarningBg = ui.Hex("#fef3c7")
-		SailWarningBorder = ui.Hex("#fde68a")
-		SailWarningInk = ui.Hex("#b45309")
-		SailDangerBg = ui.Hex("#fee2e2")
-		SailDangerBorder = ui.Hex("#fecaca")
-		SailDangerInk = ui.Hex("#b91c1c")
-		SailInfoBg = ui.Hex("#e0e7ff")
-		SailInfoBorder = ui.Hex("#c7d2fe")
-		SailInfoInk = ui.Hex("#3730a3")
-		SailNeutralBg = ui.Hex("#f1f5f9")
-		SailNeutralBorder = ui.Hex("#e2e8f0")
-		SailNeutralInk = ui.Hex("#475569")
-		SailSurfaceBorder = ui.RGBA(15, 23, 42, 0.065)
+		// Stripe palette: indigo primary, deep navy ink, shadow-blue elevation.
+		SailBgCanvas, SailBgSurface, SailBgControl = ui.Hex("#ffffff"), ui.Hex("#ffffff"), ui.Hex("#ffffff")
+		SailBgSidebar, SailBgSubtle = ui.Hex("#f6f9fc"), ui.Hex("#f6f9fc")
+		SailBgMuted, SailBgHover = ui.Hex("#ebeff5"), ui.Hex("#f1f4f9")
+		SailNavyBg, SailNavyHeader = ui.Hex("#0d253d"), ui.Hex("#122d4a")
+		SailNavyBorder = ui.RGBA(255, 255, 255, 0.12)
+		SailNavyText, SailNavyMuted = ui.Hex("#e6edf5"), ui.Hex("#8fa3bb")
+		SailInkStrong, SailInkBody, SailInkMuted, SailInkFaint = ui.Hex("#0d253d"), ui.Hex("#273951"), ui.Hex("#64748d"), ui.Hex("#8d9bae")
+		SailBorder, SailDivider, SailBorderStrong = ui.Hex("#e3e8ee"), ui.Hex("#edf1f5"), ui.Hex("#a8c3de")
+		SailAccent, SailAccentHover, SailAccentPressed = ui.Hex("#533afd"), ui.Hex("#4434d4"), ui.Hex("#2e2b8c")
+		SailAccentSoft, SailAccentBorder = ui.Hex("#f1efff"), ui.Hex("#cfc8fe")
+		SailSuccessBg, SailSuccessBorder, SailSuccessInk = ui.Hex("#dcfce7"), ui.Hex("#bbf7d0"), ui.Hex("#15803d")
+		SailWarningBg, SailWarningBorder, SailWarningInk = ui.Hex("#fef3c7"), ui.Hex("#fde68a"), ui.Hex("#b45309")
+		SailWarningHover = ui.RGBA(180, 83, 9, 0.10)
+		SailDangerBg, SailDangerBorder, SailDangerInk = ui.Hex("#fee2e2"), ui.Hex("#fecaca"), ui.Hex("#b91c1c")
+		SailInfoBg, SailInfoBorder, SailInfoInk = ui.Hex("#eeecff"), ui.Hex("#d4cdfe"), ui.Hex("#4434d4")
+		SailNeutralBg, SailNeutralBorder, SailNeutralInk = ui.Hex("#f1f5f9"), ui.Hex("#e2e8f0"), ui.Hex("#475569")
+		SailSurfaceBorder = ui.RGBA(0, 55, 112, 0.08)
 		SailElevationBorderWidth = 1
 		SailDarkElevationRim = false
-		SailCardBorderTop = ui.Transparent
-		SailCardBorderMid = ui.Transparent
-		SailCardBorderBottom = ui.Transparent
-		SailControlBorderTop = ui.Transparent
-		SailControlBorderMid = ui.Transparent
-		SailControlBorderBottom = ui.Transparent
-		SailControlShadow = ui.RGBA(15, 23, 42, 0.07)
-		SailCardShadow = ui.RGBA(15, 23, 42, 0.04)
-		SailFloatingShadow = ui.RGBA(15, 23, 42, 0.12)
-		SailModalShadow = ui.RGBA(10, 37, 64, 0.25)
-		SailModalBackdrop = ui.RGBA(10, 37, 64, 0.42)
-		SailDrawerBackdrop = ui.RGBA(10, 37, 64, 0.22)
+		SailCardBorderTop, SailCardBorderMid, SailCardBorderBottom = ui.Transparent, ui.Transparent, ui.Transparent
+		SailControlBorderTop, SailControlBorderMid, SailControlBorderBottom = ui.Transparent, ui.Transparent, ui.Transparent
+		SailControlShadow = []sailShadowLayer{{2, 6, ui.RGBA(0, 55, 112, 0.08)}}
+		SailCardShadow = []sailShadowLayer{{1, 3, ui.RGBA(0, 55, 112, 0.08)}}
+		SailFloatingShadow = []sailShadowLayer{{8, 24, ui.RGBA(0, 55, 112, 0.08)}, {2, 6, ui.RGBA(0, 55, 112, 0.04)}}
+		SailModalShadow = ui.RGBA(13, 37, 61, 0.25)
+		SailModalBackdrop = ui.RGBA(13, 37, 61, 0.42)
+		SailDrawerBackdrop = ui.RGBA(13, 37, 61, 0.22)
 		return
 	}
-	SailDivider = ui.Hex("#2b2b31")
+	// Zinc neutrals with the Stripe indigo lifted for contrast on dark surfaces.
 	SailBgCanvas, SailBgSurface, SailBgControl = ui.Hex("#1a1a1e"), ui.Hex("#232327"), ui.Hex("#28282d")
 	SailBgSidebar, SailBgSubtle = ui.Hex("#1a1a1e"), ui.Hex("#1c1c20")
 	SailBgMuted, SailBgHover = ui.Hex("#303037"), ui.Hex("#2c2c33")
@@ -148,29 +99,34 @@ func setSailPalette(dark bool) {
 	SailNavyBorder = ui.RGBA(255, 255, 255, 0.10)
 	SailNavyText, SailNavyMuted = ui.Hex("#f4f4f5"), ui.Hex("#a1a1aa")
 	SailInkStrong, SailInkBody, SailInkMuted, SailInkFaint = ui.Hex("#f4f4f5"), ui.Hex("#d4d4d8"), ui.Hex("#a1a1aa"), ui.Hex("#71717a")
-	SailBorder, SailBorderStrong = ui.Hex("#303036"), ui.Hex("#43434c")
-	SailAccent, SailAccentHover, SailAccentPressed = ui.Hex("#7a73ff"), ui.Hex("#8f89ff"), ui.Hex("#635bff")
-	SailAccentSoft, SailAccentBorder = ui.Hex("#272546"), ui.Hex("#454185")
+	SailBorder, SailDivider, SailBorderStrong = ui.Hex("#303036"), ui.Hex("#2b2b31"), ui.Hex("#43434c")
+	SailAccent, SailAccentHover, SailAccentPressed = ui.Hex("#7b68ff"), ui.Hex("#9082ff"), ui.Hex("#533afd")
+	SailAccentSoft, SailAccentBorder = ui.Hex("#251f4d"), ui.Hex("#44398f")
 	SailSuccessBg, SailSuccessBorder, SailSuccessInk = ui.Hex("#132b20"), ui.Hex("#1f503a"), ui.Hex("#4ade80")
 	SailWarningBg, SailWarningBorder, SailWarningInk = ui.Hex("#2c2211"), ui.Hex("#564019"), ui.Hex("#fbbf24")
+	SailWarningHover = ui.RGBA(251, 191, 36, 0.12)
 	SailDangerBg, SailDangerBorder, SailDangerInk = ui.Hex("#2e161a"), ui.Hex("#5c252c"), ui.Hex("#f87171")
-	SailInfoBg, SailInfoBorder, SailInfoInk = ui.Hex("#202139"), ui.Hex("#363a6a"), ui.Hex("#a5b4fc")
+	SailInfoBg, SailInfoBorder, SailInfoInk = ui.Hex("#211d42"), ui.Hex("#3a3274"), ui.Hex("#b3a8ff")
 	SailNeutralBg, SailNeutralBorder, SailNeutralInk = ui.Hex("#28282d"), ui.Hex("#36363e"), ui.Hex("#a1a1aa")
 	SailSurfaceBorder = ui.RGBA(255, 255, 255, 0.08)
 	SailElevationBorderWidth = 0.5
 	SailDarkElevationRim = true
-	SailCardBorderTop = ui.RGBA(255, 255, 255, 0.055)
-	SailCardBorderMid = ui.RGBA(255, 255, 255, 0.015)
-	SailCardBorderBottom = ui.Transparent
-	SailControlBorderTop = ui.RGBA(255, 255, 255, 0.06)
-	SailControlBorderMid = ui.RGBA(255, 255, 255, 0.015)
-	SailControlBorderBottom = ui.Transparent
-	SailControlShadow = ui.RGBA(0, 0, 0, 0.22)
-	SailCardShadow = ui.RGBA(0, 0, 0, 0.16)
-	SailFloatingShadow = ui.RGBA(0, 0, 0, 0.36)
+	SailCardBorderTop, SailCardBorderMid, SailCardBorderBottom = ui.RGBA(255, 255, 255, 0.055), ui.RGBA(255, 255, 255, 0.015), ui.Transparent
+	SailControlBorderTop, SailControlBorderMid, SailControlBorderBottom = ui.RGBA(255, 255, 255, 0.06), ui.RGBA(255, 255, 255, 0.015), ui.Transparent
+	SailControlShadow = []sailShadowLayer{{2, 6, ui.RGBA(0, 0, 0, 0.22)}}
+	SailCardShadow = []sailShadowLayer{{3, 10, ui.RGBA(0, 0, 0, 0.16)}}
+	SailFloatingShadow = []sailShadowLayer{{6, 18, ui.RGBA(0, 0, 0, 0.36)}}
 	SailModalShadow = ui.RGBA(0, 0, 0, 0.50)
 	SailModalBackdrop = ui.RGBA(0, 0, 0, 0.62)
 	SailDrawerBackdrop = ui.RGBA(0, 0, 0, 0.42)
+}
+
+// applyShadow adds the outer shadow layers of an elevation token.
+func applyShadow(el ui.Element, layers []sailShadowLayer) ui.Element {
+	for _, l := range layers {
+		el.Shadow(0, l.Y, l.Blur, 0, l.Color)
+	}
+	return el
 }
 
 // BadgeTone identifies semantic status styling for high-signal pills and alerts.
@@ -256,7 +212,7 @@ func applySailTheme(c *ui.Context) {
 	t.Accent = SailAccent
 	t.AccentHover = SailAccentHover
 	t.AccentPressed = SailAccentPressed
-	t.AccentText = ui.Hex("#ffffff")
+	t.AccentText = SailOnAccent
 	t.InactiveAccent = SailAccent
 	t.Danger = SailDangerInk
 	t.Warning = SailWarningInk
@@ -276,7 +232,7 @@ func applySailTheme(c *ui.Context) {
 
 // applyCardElevation adds the surface border and outer shadow (with a top-lit border gradient in dark mode).
 func applyCardElevation(el ui.Element) ui.Element {
-	el.Border(SailElevationBorderWidth, SailSurfaceBorder).Shadow(0, 3, 10, 0, SailCardShadow)
+	applyShadow(el.Border(SailElevationBorderWidth, SailSurfaceBorder), SailCardShadow)
 	if SailDarkElevationRim {
 		el.BorderLinearGradient(ui.LinearGradient{
 			Angle: 180,
@@ -293,7 +249,7 @@ func applyCardElevation(el ui.Element) ui.Element {
 
 // applyControlElevation adds the raised control outer shadow (with a top-lit border gradient in dark mode).
 func applyControlElevation(el ui.Element, withRim bool) ui.Element {
-	el.Shadow(0, 2, 6, 0, SailControlShadow)
+	applyShadow(el, SailControlShadow)
 	if withRim && SailDarkElevationRim {
 		el.Border(SailElevationBorderWidth, SailSurfaceBorder).BorderLinearGradient(ui.LinearGradient{
 			Angle: 180,
@@ -532,7 +488,7 @@ func SailKeyValueRow(c *ui.Context, key, value string, mono bool) {
 	})
 }
 
-// SailCodeBlock renders a Deep Navy (#0a2540) code/JSON viewer with a one-click copy button.
+// SailCodeBlock renders a deep navy code/JSON viewer with a one-click copy button.
 func SailCodeBlock(c *ui.Context, title, code string, onCopied func()) {
 	ui.Column(c).
 		FillWidth().
@@ -558,11 +514,11 @@ func SailCodeBlock(c *ui.Context, title, code string, onCopied func()) {
 					copyBtn := ui.ButtonBase(c).
 						Padding(3, 9).
 						Radius(5).
-						Background(ui.RGBA(255, 255, 255, 0.08)).
+						Background(SailNavyControl).
 						Border(1, SailNavyBorder).
 						Cursor(ui.CursorPointer)
 					if copyBtn.Hovered() {
-						copyBtn.Background(ui.RGBA(255, 255, 255, 0.15))
+						copyBtn.Background(SailNavyControlHover)
 					}
 					copyBtn.Children(func() {
 						ui.Text(c, i18n.T("common.copy")).FontSize(11).FontWeight(500).TextColor(SailNavyText).SingleLine()

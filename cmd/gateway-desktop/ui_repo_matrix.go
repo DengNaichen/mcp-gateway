@@ -184,12 +184,11 @@ func (u *DesktopUI) renderRepoMatrixColumnsPopover(
 	market := u.marketState()
 
 	ui.Popover(c, anchor, &st.columnsPopoverOpen, func() {
-		ui.Column(c).
+		applyShadow(ui.Column(c).
 			Width(304).
 			Radius(10).
 			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 10, 28, 0, SailFloatingShadow).
+			Border(1, SailBorder), SailFloatingShadow).
 			Clip().
 			Children(func() {
 				// Popover header with quick actions.

@@ -1071,15 +1071,15 @@ func catalogRenderSelect(c *ui.Context, key string, selected *string, options []
 			Padding(4).
 			Radius(8).
 			Background(SailBgSurface).
-			Border(1, SailBorder).
-			Shadow(0, 6, 18, 0, SailFloatingShadow)
+			Border(1, SailBorder)
+		applyShadow(panel, SailFloatingShadow)
 		for _, opt := range options {
 			o := opt
 			item := sel.Item(o.Value).Padding(6, 10).Radius(5).Cursor(ui.CursorPointer)
 			txtColor := SailInkBody
 			if item.Highlighted() {
 				item.Background(SailAccent)
-				txtColor = ui.Hex("#ffffff")
+				txtColor = SailOnAccent
 			} else if o.Value == *selected {
 				item.Background(SailAccentSoft)
 				txtColor = SailAccent
