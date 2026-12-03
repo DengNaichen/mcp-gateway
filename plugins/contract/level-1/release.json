@@ -1,0 +1,89 @@
+{
+  "asset_base": "plugin-\u003cchannel\u003e-\u003cos\u003e-\u003carch\u003e",
+  "file_perms": [
+    "0644",
+    "0755"
+  ],
+  "limits": {
+    "hook_bytes": 33554432,
+    "manifest_bytes": 1048576
+  },
+  "manifest": {
+    "api_level?": "int",
+    "channel": "string",
+    "hook_sha256": "string",
+    "hook_size": "int",
+    "platform": "string",
+    "templates": {
+      "map[string]": [
+        {
+          "Data": "bytes",
+          "Perm": "uint32",
+          "RelPath": "string"
+        }
+      ]
+    },
+    "version": "string"
+  },
+  "rendered": {
+    "README.md": [
+      "endpoint-json \"https://mcp-gateway-plugin-template.invalid/mcp?agent=claude\"",
+      "hook-json \"__MCP_GATEWAY_PLUGIN_HOOK__\"",
+      "data-args-json [\"--data\",\"__MCP_GATEWAY_PLUGIN_DATA__\"]",
+      "base-url-shell https://mcp-gateway-plugin-template.invalid",
+      "hook-shell __MCP_GATEWAY_PLUGIN_HOOK__",
+      "data-shell __MCP_GATEWAY_PLUGIN_DATA__",
+      "installation-shell x --installation __MCP_GATEWAY_PLUGIN_INSTALLATION__"
+    ],
+    "extension.ts": [
+      "endpoint-json \"http://127.0.0.1:8788/mcp?agent=claude\"",
+      "hook-json \"/opt/hook dir/gateway-hook\"",
+      "data-args-json [\"--data\",\"/data dir\"]",
+      "base-url-shell https://mcp-gateway-plugin-template.invalid",
+      "hook-shell __MCP_GATEWAY_PLUGIN_HOOK__",
+      "data-shell __MCP_GATEWAY_PLUGIN_DATA__",
+      "installation-shell x --installation __MCP_GATEWAY_PLUGIN_INSTALLATION__"
+    ],
+    "index.js": [
+      "endpoint-json \"http://127.0.0.1:8788/mcp?agent=claude\"",
+      "hook-json \"/opt/hook dir/gateway-hook\"",
+      "data-args-json [\"--data\",\"/data dir\"]",
+      "base-url-shell https://mcp-gateway-plugin-template.invalid",
+      "hook-shell __MCP_GATEWAY_PLUGIN_HOOK__",
+      "data-shell __MCP_GATEWAY_PLUGIN_DATA__",
+      "installation-shell x --installation __MCP_GATEWAY_PLUGIN_INSTALLATION__"
+    ],
+    "mcp.json": [
+      "endpoint-json \"http://127.0.0.1:8788/mcp?agent=claude\"",
+      "hook-json \"__MCP_GATEWAY_PLUGIN_HOOK__\"",
+      "data-args-json [\"--data\",\"__MCP_GATEWAY_PLUGIN_DATA__\"]",
+      "base-url-shell https://mcp-gateway-plugin-template.invalid",
+      "hook-shell __MCP_GATEWAY_PLUGIN_HOOK__",
+      "data-shell __MCP_GATEWAY_PLUGIN_DATA__",
+      "installation-shell x --installation __MCP_GATEWAY_PLUGIN_INSTALLATION__"
+    ],
+    "scripts/run-gateway-hook": [
+      "endpoint-json \"http://127.0.0.1:8788/mcp?agent=claude\"",
+      "hook-json \"'/opt/hook dir/gateway-hook'\"",
+      "data-args-json [\"--data\",\"'/data dir'\"]",
+      "base-url-shell http://127.0.0.1:8788",
+      "hook-shell '/opt/hook dir/gateway-hook'",
+      "data-shell '/data dir'",
+      "installation-shell x --installation installation-1"
+    ]
+  },
+  "required_clients": [
+    "codex",
+    "claude",
+    "cursor",
+    "opencode",
+    "pi",
+    "antigravity"
+  ],
+  "signature_prefix": "mcp-gateway/plugin-release/v1\n",
+  "signed_release": {
+    "manifest": "json",
+    "signature": "bytes"
+  },
+  "tag_prefix": "plugin-v"
+}

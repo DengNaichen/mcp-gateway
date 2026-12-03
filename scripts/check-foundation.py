@@ -7,7 +7,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext"],
+    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
@@ -55,6 +55,7 @@ allowed.update({
     "gatewaylab/internal/clientplugin": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
     "gatewaylab/internal/clientplugin/github": set(),
     "gatewaylab/internal/uitext": set(),
+    "gatewaylab/internal/pluginapitest": {"gatewaylab/internal/buildinfo"},
 })
 stdlib = set(subprocess.check_output(["go", "list", "std"], cwd=root, text=True).splitlines())
 decoder = json.JSONDecoder()
@@ -134,6 +135,8 @@ gatewayctl_allowed = {
     "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes", "gatewaylab/internal/buildinfo",
     "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin", "gatewaylab/internal/uitext",
     "gatewaylab/internal/workspace",
+    # Test-only plugin contract snapshots; imports only buildinfo.
+    "gatewaylab/internal/pluginapitest",
 }
 # Reached only through clientconfig and clientplugin, which manage local MCP clients.
 gatewayctl_transitive = {"gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}

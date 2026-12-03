@@ -17,6 +17,7 @@
 | L2 设计文档 | [design/routing.md](design/routing.md) | 本地 BM25F 默认发现与 Decisions 三步路由策略 |
 | L2 设计文档 | [design/security-model.md](design/security-model.md) | 本机回环、`scope.key`、策略 / Skill / 受控 CLI 信任边界与脱敏不变量 |
 | L2 接口契约 | [api/README.md](api/README.md) / [api/openapi.json](api/openapi.json) | 控制面 `/api/*` OpenAPI 3.1 契约与生成校验流程 |
+| L2 接口契约 | [../plugins/contract/README.md](../plugins/contract/README.md) | App 与客户端插件的契约快照、插件 API 级别与兼容矩阵 |
 | L3 评测记录 | [../evals/routing/NOTES.md](../evals/routing/NOTES.md) | 路由策略实验记录与题集约束 |
 | L3 评测记录 | [../evals/context/tool-context-measurement.md](../evals/context/tool-context-measurement.md) | 工具目录与 MCP `tools/list` 上下文 token 估算 |
 | L3 UI 原型 | [../prototypes/README.md](../prototypes/README.md) | 桌面端、CLI TUI 与各功能页原型及设计规范 |

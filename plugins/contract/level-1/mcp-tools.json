@@ -1,0 +1,88 @@
+{
+  "results": {
+    "discover_tools": {
+      "message?": "string",
+      "question?": "string",
+      "status": "string",
+      "tools": [
+        {
+          "description": "string",
+          "example?": {
+            "map[string]": "any"
+          },
+          "input_schema?": {
+            "map[string]": "any"
+          },
+          "needs_approval?": "bool",
+          "read_only": "bool",
+          "service": "string",
+          "tool_id": "string"
+        }
+      ]
+    },
+    "invoke_tool": {
+      "data": "any"
+    },
+    "invoke_tool_approval": {
+      "approval": {
+        "approval_id": "string",
+        "expires_in": "int",
+        "message": "string"
+      },
+      "status": "string"
+    }
+  },
+  "tools": {
+    "discover_tools": {
+      "annotations": {
+        "idempotentHint": true,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": true,
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "type": "object"
+      },
+      "output_schema": null
+    },
+    "invoke_tool": {
+      "annotations": null,
+      "input_schema": {
+        "additionalProperties": true,
+        "properties": {
+          "approval_id": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "object"
+          },
+          "tool_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_id",
+          "arguments"
+        ],
+        "type": "object"
+      },
+      "output_schema": null
+    }
+  }
+}
