@@ -165,7 +165,7 @@ func newApprovalTestUI(t *testing.T, boot apitypes.Bootstrap) (*DesktopUI, *appr
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.Logs.RenderLogs(c)
+		u.logs.RenderLogs(c)
 	}, 1400, 1400)
 	return u, backend, tester
 }
@@ -184,7 +184,7 @@ func TestLogsApprovalDecisionsCallBackendAndRefresh(t *testing.T) {
 					t.Fatalf("review panel missing %q: %v", want, tester.Texts())
 				}
 			}
-			*u.Logs.LogsState().Approvals.Note("apv-1") = "  checked diff  "
+			*u.logs.LogsState().Approvals.Note("apv-1") = "  checked diff  "
 			if err := tester.Click(tc.button); err != nil {
 				t.Fatal(err)
 			}
@@ -221,7 +221,7 @@ func TestLogsApprovalBlocksExpired(t *testing.T) {
 	tester.Frame()
 	time.Sleep(20 * time.Millisecond)
 	tester.Frame()
-	if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.Logs.LogsState().Approvals.Deciding != "" {
+	if decisions, _ := backend.snapshot(); len(decisions) != 0 || u.logs.LogsState().Approvals.Deciding != "" {
 		t.Fatalf("blocked approval must not be decided, got %v", decisions)
 	}
 }
@@ -231,14 +231,14 @@ func TestLogsApprovalQueueSwitchesSelection(t *testing.T) {
 	second := testPendingApproval("apv-2", "carol", -2*time.Minute, 3*time.Minute)
 	second.Summary = "gh release create v2"
 	u, _, tester := newApprovalTestUI(t, approvalBootstrap(first, second))
-	if u.Logs.LogsState().Approvals.SelectedID != "apv-1" {
-		t.Fatalf("newest approval should be selected first, got %q", u.Logs.LogsState().Approvals.SelectedID)
+	if u.logs.LogsState().Approvals.SelectedID != "apv-1" {
+		t.Fatalf("newest approval should be selected first, got %q", u.logs.LogsState().Approvals.SelectedID)
 	}
 	if err := tester.Click("gh release create v2"); err != nil {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	if u.Logs.LogsState().Approvals.SelectedID != "apv-2" || !tester.HasText("carol") {
+	if u.logs.LogsState().Approvals.SelectedID != "apv-2" || !tester.HasText("carol") {
 		t.Fatalf("clicking a queue row should switch the review panel: %v", tester.Texts())
 	}
 }

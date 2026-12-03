@@ -1,46 +1,11 @@
 package shell
 
 import (
-	"encoding/json"
-	"os"
-
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )
-
-func loadDesktopPrefs(dataDir string) appstate.DesktopPrefs {
-	path := appstate.DesktopPrefsPath(dataDir)
-	if path == "" {
-		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
-	}
-	raw, err := os.ReadFile(path) //nolint:gosec // G304: path is resolved inside the user's local desktop data directory
-	if err != nil {
-		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
-	}
-	var prefs appstate.DesktopPrefs
-	if err := json.Unmarshal(raw, &prefs); err != nil {
-		return appstate.DesktopPrefs{Lang: string(i18n.LangZH)}
-	}
-	if norm, ok := i18n.NormalizeLang(prefs.Lang); ok {
-		prefs.Lang = string(norm)
-	} else {
-		prefs.Lang = string(i18n.LangZH)
-	}
-	return prefs
-}
-
-func ApplyDesktopPrefs(dataDir string) i18n.Lang {
-	prefs := loadDesktopPrefs(dataDir)
-	lang, ok := i18n.NormalizeLang(prefs.Lang)
-	if !ok {
-		lang = i18n.LangZH
-	}
-	i18n.Set(lang)
-	return lang
-}
 
 func (u *DesktopUI) renderSidebarLanguageSwitcher(c *ui.Context) {
 	activeLang := i18n.Current()

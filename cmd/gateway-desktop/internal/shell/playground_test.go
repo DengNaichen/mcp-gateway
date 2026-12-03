@@ -57,11 +57,11 @@ func TestPlaygroundPolicySimulation(t *testing.T) {
 	u := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, Mode: instance.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
-	ps := u.Playground.PlaygroundState().PolicyState()
+	ps := u.playground.PlaygroundState().PolicyState()
 	ps.RepoLabel = "alpha-repo"
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.Playground.RenderPlayground(c)
+		u.playground.RenderPlayground(c)
 	}, 1400, 1600)
 	tester.Frame()
 

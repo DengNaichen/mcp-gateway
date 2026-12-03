@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -148,7 +147,7 @@ func (u *Page) submitAddCLIService(st *ServicesPageState) {
 				u.UpdateUI(func() { st.Add.busy = false })
 				return probeErr
 			case probeErr != nil:
-				msg = i18n.T("ops.credentials-saved-probe-failed", telemetry.FormatAPIError(probeErr))
+				msg = i18n.T("ops.credentials-saved-probe-failed", formatAPIError(probeErr))
 			case check.Message != "":
 				msg = check.Message
 			}
@@ -166,7 +165,7 @@ func (u *Page) submitAddCLIService(st *ServicesPageState) {
 // gateway rejects any change that does not match the registered digest.
 func (u *Page) renderServiceConnectionCLIFields(c *ui.Context, server apitypes.Server) {
 	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		theme.SailKeyValueRow(c, i18n.T("services.cli.command_label"), telemetry.ServerTargetText(server), true)
+		theme.SailKeyValueRow(c, i18n.T("services.cli.command_label"), ServerTargetText(server), true)
 		theme.SailKeyValueRow(c, "SHA-256", strings.ToLower(server.CommandSHA256), true)
 		theme.SailKeyValueRow(c, i18n.T("services.field.env"), ghTokenEnv+" = ${"+ghTokenEnv+"}", true)
 	})

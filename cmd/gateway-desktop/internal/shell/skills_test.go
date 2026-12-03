@@ -92,7 +92,7 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
 	uiApp.ViewMode = appstate.ViewServices
-	uiApp.Market.MarketState().Loaded = true
+	uiApp.market.MarketState().Loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1600)
 	waitAsyncIdle(t, tester, uiApp)
 
@@ -115,7 +115,7 @@ func TestServicesSkillAllowlistCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Frame()
-	ks := uiApp.Services.ServicesState().SkillsState()
+	ks := uiApp.services.ServicesState().SkillsState()
 	ks.Draft = services.SkillDraft{Id: "pr-review", Name: "PR Review", Repos: "repo-1", Services: "gh"}
 	if err := tester.Click("保存准入"); err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestServicesSkillAllowlistEnglish(t *testing.T) {
 		uiApp.Loading = false
 		tester := ui.NewTester(func(c *ui.Context) {
 			defer uiApp.EnterHeadlessFrame()()
-			uiApp.Services.RenderSkillAllowlistSection(c, uiApp.Services.ServicesState())
+			uiApp.services.RenderSkillAllowlistSection(c, uiApp.services.ServicesState())
 		}, 1400, 600)
 		for _, want := range []string{"Skill admission allowlist", "All repositories · All services", "Add skill"} {
 			if !tester.HasText(want) {

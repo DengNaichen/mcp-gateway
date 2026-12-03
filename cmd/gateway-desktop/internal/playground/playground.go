@@ -611,7 +611,7 @@ func initialArgsForTool(t apitypes.Tool) string {
 		return telemetry.PrettyJSON(t.Example)
 	}
 	if len(t.InputSchema) > 0 {
-		return telemetry.PrettyJSON(telemetry.ExampleFromSchema(t.InputSchema))
+		return telemetry.PrettyJSON(exampleFromSchema(t.InputSchema))
 	}
 	return "{}"
 }

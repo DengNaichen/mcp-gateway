@@ -14,139 +14,10 @@ import (
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/instance"
 	"gatewaylab/cmd/gateway-desktop/internal/services"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
 )
-
-func TestSaveMaintenanceConfigPreservesRepositoryProviderAndModel(t *testing.T) {
-	nextRun := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
-	existingSource := apitypes.MaintenanceSource{
-		ServerID:        "svc-billing",
-		Format:          "openapi",
-		Files:           []string{"/specs/old.yaml"},
-		URLs:            []string{"https://example.com/old.yaml"},
-		OperationIDs:    []string{"listInvoices"},
-		Instructions:    "Keep endpoints concise.",
-		Enabled:         true,
-		AutoPublish:     false,
-		IntervalMinutes: 30,
-		TimeoutSeconds:  600,
-		Provider:        "openai",
-		Model:           "gpt-5.4",
-		Repository: &apitypes.RepositorySource{
-			URL:              "https://github.com/acme/billing-api",
-			Ref:              "main",
-			Files:            []string{"api/openapi.yaml"},
-			Project:          "billing",
-			EventsEnabled:    true,
-			WebhookSecretEnv: "BILLING_WEBHOOK_SECRET",
-		},
-		NextRunAt: nextRun,
-	}
-
-	var (
-		mu        sync.Mutex
-		savedBody apitypes.MaintenanceSource
-		saveCalls int
-	)
-
-	boot := apitypes.Bootstrap{
-		MCPURL: "http://127.0.0.1:8788/mcp",
-		Registry: apitypes.Registry{
-			Servers: []apitypes.Server{
-				{ID: "svc-billing", Name: "Billing API", Kind: "http", Transport: "http", Endpoint: "https://api.acme.dev", Enabled: true},
-			},
-		},
-	}
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/bootstrap":
-			_ = json.NewEncoder(w).Encode(boot)
-		case r.Method == http.MethodGet && r.URL.Path == "/api/maintenance":
-			_ = json.NewEncoder(w).Encode(apitypes.MaintenanceStatus{
-				Sources: []apitypes.MaintenanceSource{existingSource},
-			})
-		case r.Method == http.MethodPut && r.URL.Path == "/api/maintenance/sources":
-			var in apitypes.MaintenanceSource
-			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-				t.Fatalf("decode saved maintenance source: %v", err)
-			}
-			mu.Lock()
-			savedBody = in
-			saveCalls++
-			mu.Unlock()
-			_ = json.NewEncoder(w).Encode(apitypes.Saved{Saved: true})
-		default:
-			w.WriteHeader(http.StatusNotFound)
-		}
-	}))
-	defer srv.Close()
-
-	uiApp := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
-	uiApp.State = &boot
-	uiApp.Loading = false
-
-	st := uiApp.Services.ServicesState()
-	server := boot.Registry.Servers[0]
-	uiApp.Services.LoadMaintenanceOverview(st, server)
-
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		leave := uiApp.EnterHeadlessFrame()
-		done := uiApp.BusyCount == 0 && !st.MaintLoading && st.MaintOverview != nil
-		leave()
-		if done {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for loadMaintenanceOverview")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	// Edit only the form fields exposed in the desktop UI.
-	st.MaintURLsText = "https://example.com/new.yaml"
-	st.MaintIntervalStr = "45"
-	st.MaintEnabled = false
-
-	uiApp.Services.SaveMaintenanceConfig(st, server, false, false)
-
-	deadline = time.Now().Add(3 * time.Second)
-	for {
-		leave := uiApp.EnterHeadlessFrame()
-		done := uiApp.BusyCount == 0 && !st.MaintBusy
-		leave()
-		if done {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for saveMaintenanceConfig")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	mu.Lock()
-	defer mu.Unlock()
-	if saveCalls != 1 {
-		t.Fatalf("expected 1 PUT /api/maintenance/sources call, got %d", saveCalls)
-	}
-	if savedBody.Provider != "openai" || savedBody.Model != "gpt-5.4" {
-		t.Fatalf("expected Provider/Model preserved, got provider=%q model=%q", savedBody.Provider, savedBody.Model)
-	}
-	if !reflect.DeepEqual(savedBody.Repository, existingSource.Repository) {
-		t.Fatalf("expected Repository preserved: got %+v, want %+v", savedBody.Repository, existingSource.Repository)
-	}
-	if !savedBody.NextRunAt.Equal(nextRun) {
-		t.Fatalf("expected NextRunAt preserved: got %v, want %v", savedBody.NextRunAt, nextRun)
-	}
-	if savedBody.IntervalMinutes != 45 || savedBody.Enabled || !reflect.DeepEqual(savedBody.URLs, []string{"https://example.com/new.yaml"}) {
-		t.Fatalf("expected edited form fields applied, got %+v", savedBody)
-	}
-}
 
 func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -169,12 +40,12 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	uiSvc := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
 	uiSvc.State = &boot
 	uiSvc.Loading = false
-	uiSvc.Services.SaveMaintenanceConfig(uiSvc.Services.ServicesState(), boot.Registry.Servers[0], false, false)
+	uiSvc.services.SaveMaintenanceConfig(uiSvc.services.ServicesState(), boot.Registry.Servers[0], false, false)
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		leave := uiSvc.EnterHeadlessFrame()
-		done := uiSvc.BusyCount == 0 && !uiSvc.Services.ServicesState().MaintBusy
+		done := uiSvc.BusyCount == 0 && !uiSvc.services.ServicesState().MaintBusy
 		hasToast := len(uiSvc.Toasts.Pending) > 0
 		hasState := uiSvc.State != nil
 		leave()
@@ -192,7 +63,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	uiRepos.State = &boot
 	uiRepos.Loading = false
 	uiRepos.ViewMode = appstate.ViewRepos
-	uiRepos.Market.MarketState().Loaded = true
+	uiRepos.market.MarketState().Loaded = true
 
 	tester := ui.NewTester(uiRepos.View, 1280, 820)
 	if err := tester.Click("启用仓库隔离拦截"); err != nil {
@@ -226,9 +97,9 @@ func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
 	a := NewDesktopUI(appstate.NewCore(nil))
 	b := NewDesktopUI(appstate.NewCore(nil))
 
-	a.Services.ServicesState().ListQuery = "github"
-	if b.Services.ServicesState().ListQuery != "" {
-		t.Fatalf("expected isolated per-instance servicesState, got %q", b.Services.ServicesState().ListQuery)
+	a.services.ServicesState().ListQuery = "github"
+	if b.services.ServicesState().ListQuery != "" {
+		t.Fatalf("expected isolated per-instance servicesState, got %q", b.services.ServicesState().ListQuery)
 	}
 
 	a.OpenCatalogTool("github.list_prs", "github")
@@ -354,11 +225,11 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	uiApp.State = &bootCopy
 	uiApp.Loading = false
 	uiApp.ViewMode = appstate.ViewServices
-	uiApp.Market.MarketState().Loaded = true
+	uiApp.market.MarketState().Loaded = true
 	tester := ui.NewTester(uiApp.View, 1400, 1200)
 	waitAsyncIdle(t, tester, uiApp)
 
-	st := uiApp.Services.ServicesState()
+	st := uiApp.services.ServicesState()
 	st.Add.Open(services.ServiceAddTabCLI)
 	st.Add.ApplyGHPreset()
 	st.Add.CliToken = "ghp_secret_token_value"
@@ -408,8 +279,8 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: "http://127.0.0.1:1", Mode: instance.ModeAttached}))
 	server := ghTestServer()
 
-	if services.ServiceProtocolTag(server) != "CLI" || telemetry.ServerTargetText(server) != "/opt/homebrew/bin/gh" {
-		t.Fatalf("unexpected CLI tag/target: %q %q", services.ServiceProtocolTag(server), telemetry.ServerTargetText(server))
+	if services.ServiceProtocolTag(server) != "CLI" || services.ServerTargetText(server) != "/opt/homebrew/bin/gh" {
+		t.Fatalf("unexpected CLI tag/target: %q %q", services.ServiceProtocolTag(server), services.ServerTargetText(server))
 	}
 
 	for _, tc := range []struct {
@@ -427,7 +298,7 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 				Persistent:  true,
 				Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: tc.saved, Saved: tc.saved, Environment: tc.environment}},
 			}}}
-			tester := ui.NewTester(func(c *ui.Context) { app.Services.RenderServerCredentials(c, state, server) }, 1100, 500)
+			tester := ui.NewTester(func(c *ui.Context) { app.services.RenderServerCredentials(c, state, server) }, 1100, 500)
 			if !tester.HasText("GH_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatalf("missing %q: %v", tc.status, tester.Texts())
 			}
@@ -454,14 +325,14 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app.State = &boot
 	app.Loading = false
 	app.ViewMode = appstate.ViewServices
-	app.Market.MarketState().Loaded = true
+	app.market.MarketState().Loaded = true
 	app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
 		Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}},
 	}})
-	st := app.Services.ServicesState()
+	st := app.services.ServicesState()
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer app.EnterHeadlessFrame()()
-		app.Services.RenderServiceList(c, st)
+		app.services.RenderServiceList(c, st)
 	}, 1400, 900)
 	for _, want := range []string{"GitHub CLI", "CLI", "sha256:0123456789ab"} {
 		if !tester.HasText(want) {

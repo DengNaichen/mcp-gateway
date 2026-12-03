@@ -654,7 +654,7 @@ func (u *Page) saveEditedTool(st *ServicesPageState, orig apitypes.Tool) {
 			}
 			u.UpdateUI(func() {
 				st.toolEdit.busy = false
-				st.toolEdit.errMsg = telemetry.FormatAPIError(err)
+				st.toolEdit.errMsg = formatAPIError(err)
 			})
 			return nil
 		}
@@ -695,7 +695,7 @@ func (u *Page) submitAddHTTPTool(st *ServicesPageState, serverID string) {
 			}
 			u.UpdateUI(func() {
 				st.httpTool.busy = false
-				st.httpTool.errMsg = telemetry.FormatAPIError(err)
+				st.httpTool.errMsg = formatAPIError(err)
 			})
 			return nil
 		}

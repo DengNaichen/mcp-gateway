@@ -18,13 +18,13 @@ func TestCatalogRendersControlledCLIToolsIsomorphically(t *testing.T) {
 	boot.Policies.Rules = []apitypes.PolicyRule{{ID: "pol-merge", Effect: "approve", Enabled: true, RepoKey: "*", ServiceID: "gh", ToolIDs: []string{"gh.pr.merge"}, Access: "rw"}}
 	app.State = &boot
 	app.Loading = false
-	st := app.Catalog.CatalogState()
+	st := app.catalog.CatalogState()
 	st.SelectedToolID = "gh.pr.merge"
 	st.DetailTab = 1
 	render := func() *ui.Tester {
 		return ui.NewTester(func(c *ui.Context) {
 			defer app.EnterHeadlessFrame()()
-			app.Catalog.RenderCatalog(c)
+			app.catalog.RenderCatalog(c)
 		}, 1500, 1400)
 	}
 	tester := render()

@@ -82,7 +82,7 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 	u.Loading = false
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.Logs.RenderLogs(c)
+		u.logs.RenderLogs(c)
 	}, 1400, 1200)
 
 	// No filter: Bootstrap.Events render directly, deny gets a red badge.
@@ -98,7 +98,7 @@ func TestLogsUnifiedLedgerQueriesBackend(t *testing.T) {
 	if err := tester.Click("CLI"); err != nil {
 		t.Fatal(err)
 	}
-	waitForUI(t, tester, u, func() bool { return u.Logs.LogsState().Remote.Loaded })
+	waitForUI(t, tester, u, func() bool { return u.logs.LogsState().Remote.Loaded })
 	if !tester.HasText("gh pr merge 482") || tester.HasText("github.list_issues") {
 		t.Fatalf("filtered view should render backend page: %v", tester.Texts())
 	}
@@ -123,11 +123,11 @@ func TestLogsUnboundFilterAndOfflineFallback(t *testing.T) {
 	u := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: "http://127.0.0.1:1", Mode: instance.ModeAttached}))
 	u.State = &boot
 	u.Loading = false
-	st := u.Logs.LogsState()
+	st := u.logs.LogsState()
 	st.RepoLabel = "未绑定仓库"
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer u.EnterHeadlessFrame()()
-		u.Logs.RenderLogs(c)
+		u.logs.RenderLogs(c)
 	}, 1400, 1200)
 	waitForUI(t, tester, u, func() bool { return !st.Remote.Loading && st.Remote.Err != "" })
 	if st.RepoKey != logs.LogsRepoUnbound {
@@ -189,7 +189,7 @@ func TestLogsCLIAndSkillAuditDisplay(t *testing.T) {
 	app.Loading = false
 	tester = ui.NewTester(func(c *ui.Context) {
 		defer app.EnterHeadlessFrame()()
-		app.Logs.RenderLogs(c)
+		app.logs.RenderLogs(c)
 	}, 1400, 1000)
 	for _, want := range []string{"skill:release-notes", "gh.pr.view", "CLI"} {
 		if !tester.HasText(want) {

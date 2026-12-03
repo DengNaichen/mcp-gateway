@@ -126,14 +126,14 @@ func TestCallTracesPage(t *testing.T) {
 			defer u.EnterHeadlessFrame()()
 			u.renderActivePage(c)
 		}, 1400, 1100)
-		if u.Logs.LogsState().SelectedID != "schema" {
-			t.Fatalf("audit log selected %q, want schema", u.Logs.LogsState().SelectedID)
+		if u.logs.LogsState().SelectedID != "schema" {
+			t.Fatalf("audit log selected %q, want schema", u.logs.LogsState().SelectedID)
 		}
 		if tester.HasText("initialize") {
 			t.Fatal("audit log should hide connection handshakes by default")
 		}
 		click("View in call traces")
-		if st := u.Traces.TracesState(); u.CurrentView() != appstate.ViewTraces || st.TurnID != "turn-one" || st.SpanID != "schema" {
+		if st := u.traces.TracesState(); u.CurrentView() != appstate.ViewTraces || st.TurnID != "turn-one" || st.SpanID != "schema" {
 			t.Fatalf("returned to %s turn=%q span=%q", u.CurrentView(), st.TurnID, st.SpanID)
 		}
 	})

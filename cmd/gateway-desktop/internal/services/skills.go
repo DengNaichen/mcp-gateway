@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
@@ -291,7 +290,7 @@ func (u *Page) createSkillAsync(ks *skillsAdmissionState, skill apitypes.Skill) 
 		if _, err := u.Client.SaveSkill(ctx, skill); err != nil {
 			u.UpdateUI(func() {
 				ks.saving = false
-				ks.formErr = telemetry.FormatAPIError(err)
+				ks.formErr = formatAPIError(err)
 			})
 			return nil
 		}

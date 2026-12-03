@@ -25,7 +25,7 @@
 ## 2. 视觉系统
 
 - 画布不设背景色（`lipgloss.NoColor{}`），保留终端自身主题、透明度和 SSH 重绘速度。填充只用于选中行、风险药丸、代码块和浮层。
-- 配色从 [`ui_theme.go`](../../cmd/gateway-desktop/internal/theme/theme.go) 的 Sail 令牌一一映射为 `lipgloss.AdaptiveColor`，绑定到程序自己的 `*lipgloss.Renderer`，不改全局状态。
+- 配色从 [`theme.go`](../../cmd/gateway-desktop/internal/theme/theme.go) 的 Sail 令牌一一映射为 `lipgloss.AdaptiveColor`，绑定到程序自己的 `*lipgloss.Renderer`，不改全局状态。
 - 主题判定不阻塞 SSH：`NO_COLOR`、`TERM=dumb` 或 `-no-color` 直接单色；`-theme dark|light` 或 `GATEWAY_TUI_THEME` 直接使用；`auto` 发送 OSC 11 + DA1 查询，硬上限 80 ms，超时回落到深色。运行中 `T` 切换明暗。
 - 降噪：不画外框、不嵌套卡片，分组只用一条 `─` / `│` 细线，浮层用圆角边框。状态用安静的点（`● 就绪`、`◐ 待检查`、`○ 停用`，单色下错误为 `✕`）；彩色药丸只留给 `RW`、`APPROVE`、`DENY`、`ERR`。列表行最多三个锚点：标识、一句原因、右侧时间或动作。
 - 描述清洗与桌面端共用 [`internal/uitext`](../../internal/uitext)：列表行用 `CleanDescriptionSummary`，检查器用 `ParseStructuredDescription`（首句、要点、参数）。所有外部字符串在渲染时剥离 ANSI / OSC / DCS / C1 控制序列、双向覆盖字符和换行。

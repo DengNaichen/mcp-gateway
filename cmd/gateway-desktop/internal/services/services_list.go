@@ -8,7 +8,6 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -138,7 +137,7 @@ func filterServiceListRows(rows []serviceListRow, statusFilter int, query string
 func serviceRowMatchesQuery(row serviceListRow, lowerQuery string) bool {
 	s := row.server
 	hay := strings.ToLower(strings.Join([]string{
-		s.Name, s.ID, s.Description, telemetry.ServerTargetText(s), ServiceProtocolTag(s),
+		s.Name, s.ID, s.Description, ServerTargetText(s), ServiceProtocolTag(s),
 		strings.Join(row.readiness.MissingVars, " "),
 	}, " "))
 	return strings.Contains(hay, lowerQuery)
@@ -340,7 +339,7 @@ func (u *Page) renderDemoServiceRow(c *ui.Context, st *ServicesPageState, s apit
 				ui.Text(c, s.Name).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 				ui.Text(c, fmt.Sprintf(i18n.T("services.row.tool_count"), len(srvTools))).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum")
 			})
-			theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1)
+			theme.SailDescSummary(c, s.Description, ServerTargetText(s), 1)
 		})
 		if theme.SailSmallButton(c.Key("demo-view-"+s.ID), i18n.T("services.row.view_tools")).Clicked() {
 			st.EnterDetail(s.ID)
@@ -497,13 +496,13 @@ func renderServiceRowStatusLine(c *ui.Context, s apitypes.Server, r appstate.Ser
 			ui.Text(c, strings.Join(r.MissingVars, ", ")).Font("monospace").FontSize(12).TextColor(theme.SailInkFaint).SingleLine().MinWidth(0)
 			return
 		}
-		theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1).Grow(1).MinWidth(0)
+		theme.SailDescSummary(c, s.Description, ServerTargetText(s), 1).Grow(1).MinWidth(0)
 	default:
 		if appstate.ServerIsCLI(s) {
-			ui.Text(c, telemetry.ServerTargetText(s)).Font("monospace").FontSize(12).TextColor(bodyInk).SingleLine().TruncateMiddle().Grow(1).MinWidth(0).Tooltip(telemetry.ServerTargetText(s))
+			ui.Text(c, ServerTargetText(s)).Font("monospace").FontSize(12).TextColor(bodyInk).SingleLine().TruncateMiddle().Grow(1).MinWidth(0).Tooltip(ServerTargetText(s))
 			return
 		}
-		theme.SailDescSummary(c, s.Description, telemetry.ServerTargetText(s), 1).Grow(1).MinWidth(0)
+		theme.SailDescSummary(c, s.Description, ServerTargetText(s), 1).Grow(1).MinWidth(0)
 	}
 }
 

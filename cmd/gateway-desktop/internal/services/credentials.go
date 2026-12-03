@@ -6,7 +6,6 @@ import (
 	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -35,7 +34,7 @@ func (u *Page) loadServerCredentials(st *ServicesPageState, id string) {
 			}
 			st.credentialBusy = false
 			if err != nil {
-				st.credentialError = telemetry.FormatAPIError(err)
+				st.credentialError = formatAPIError(err)
 			} else {
 				st.CredentialState = state
 				if u.State != nil {
@@ -320,13 +319,13 @@ func (u *Page) saveServerCredentialValues(st *ServicesPageState, server apitypes
 			}
 			st.credentialBusy = false
 			if err != nil {
-				st.credentialError = telemetry.FormatAPIError(err)
+				st.credentialError = formatAPIError(err)
 				return
 			}
 			st.CredentialState = state
 			st.CredentialValues = map[string]string{}
 			if probeErr != nil {
-				st.credentialError = i18n.T("ops.credentials-saved-probe-failed", telemetry.FormatAPIError(probeErr))
+				st.credentialError = i18n.T("ops.credentials-saved-probe-failed", formatAPIError(probeErr))
 			}
 		})
 		if err == nil {
@@ -392,12 +391,12 @@ func (u *Page) clearServerOAuth(st *ServicesPageState, server apitypes.Server, r
 			}
 			st.credentialBusy = false
 			if err != nil {
-				st.credentialError = telemetry.FormatAPIError(err)
+				st.credentialError = formatAPIError(err)
 				return
 			}
 			st.CredentialState = state
 			if probeErr != nil {
-				st.credentialError = i18n.T("ops.oauth-reauth-incomplete", telemetry.FormatAPIError(probeErr))
+				st.credentialError = i18n.T("ops.oauth-reauth-incomplete", formatAPIError(probeErr))
 			}
 		})
 		if err == nil {
@@ -409,7 +408,7 @@ func (u *Page) clearServerOAuth(st *ServicesPageState, server apitypes.Server, r
 					}
 					u.Notify(msg)
 				} else {
-					u.Notify(i18n.T("ops.oauth-incomplete", telemetry.FormatAPIError(probeErr)))
+					u.Notify(i18n.T("ops.oauth-incomplete", formatAPIError(probeErr)))
 				}
 			} else {
 				u.Notify(i18n.T("ops.oauth-cleared"))
@@ -464,11 +463,11 @@ func (u *Page) switchServerToOAuth(st *ServicesPageState, server apitypes.Server
 			st.connHydratedID = ""
 			st.CredentialServerID = ""
 			if err != nil {
-				st.connError = telemetry.FormatAPIError(err)
+				st.connError = formatAPIError(err)
 			}
 		})
 		if err != nil {
-			u.Notify(i18n.T("ops.oauth-switch-failed", telemetry.FormatAPIError(err)))
+			u.Notify(i18n.T("ops.oauth-switch-failed", formatAPIError(err)))
 			return nil
 		}
 		msg := check.Message
