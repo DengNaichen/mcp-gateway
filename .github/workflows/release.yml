@@ -387,7 +387,8 @@ jobs:
         run: |
           node scripts/release-policy.mjs
           mkdir -p "$RUNNER_TEMP/checksums"
-          if gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS")' | grep -qx true; then
+          has_sums=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "SHA256SUMS")')
+          if [[ "$has_sums" == true ]]; then
             gh release download "$TAG" -p SHA256SUMS -O "$RUNNER_TEMP/checksums/existing"
           else
             touch "$RUNNER_TEMP/checksums/existing"
