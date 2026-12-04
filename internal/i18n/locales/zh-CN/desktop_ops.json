@@ -30,7 +30,7 @@
   "ops.clear": "清除",
   "ops.clear-filters": "清空筛选",
   "ops.cli-copy-zsh": "复制 zsh 命令",
-  "ops.cli-install": "安装到 ~/.local/bin",
+  "ops.cli-link-missing": "未链接到 ~/.local/bin",
   "ops.cli-linked": "已链接到 ~/.local/bin",
   "ops.cli-missing": "未安装",
   "ops.cli-not-detected": "未检测到 CLI",

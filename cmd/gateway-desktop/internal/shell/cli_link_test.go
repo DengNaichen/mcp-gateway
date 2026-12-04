@@ -89,7 +89,7 @@ func TestLinkCLI(t *testing.T) {
 	}
 }
 
-func TestCLISettingsInstallAndCopy(t *testing.T) {
+func TestCLIStatusAndPATHHint(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix PATH installation")
 	}
@@ -115,12 +115,18 @@ func TestCLISettingsInstallAndCopy(t *testing.T) {
 			}
 		}
 		checkHint(false)
-		if err := tester.Click(i18n.T("ops.cli-install")); err != nil {
+		if tester.HasText("Install to ~/.local/bin") {
+			t.Fatal("CLI card still shows the manual installation button")
+		}
+		if !tester.HasText(i18n.T("ops.cli-link-missing")) {
+			t.Fatalf("missing unlinked status: %v", tester.Texts())
+		}
+		if err := clilink.LinkCLI(src, localBin); err != nil {
 			t.Fatal(err)
 		}
-		waitSettingsIdle(t, tester, u)
-		if !clients.CliLinked(src, localBin) || !tester.HasText(i18n.T("ops.cli-linked")) {
-			t.Fatalf("install did not update link status: %v", tester.Texts())
+		tester.Frame()
+		if !tester.HasText(i18n.T("ops.cli-linked")) {
+			t.Fatalf("missing link status: %v", tester.Texts())
 		}
 		checkHint(true)
 		if err := tester.Click(i18n.T("ops.cli-copy-zsh")); err != nil || tester.Clipboard() != clients.LocalBinHint {
