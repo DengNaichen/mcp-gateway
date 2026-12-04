@@ -186,7 +186,9 @@ mgw server cred set my-service SERVICE_API_KEY --from-env SERVICE_API_KEY
 
 内置 GitHub 连接使用 GitHub 用户 OAuth。通过服务市场的「登录并添加」或 `mgw server oauth login github` 登录。已有的内置连接升级后需要授权一次。
 
-网关启动时从 `GATEWAY_GITHUB_OAUTH_CLIENT_ID` 和 `GATEWAY_GITHUB_OAUTH_CLIENT_SECRET` 读取预先注册的 GitHub OAuth App 凭据。OAuth App 的回调地址配置为 `http://127.0.0.1/callback`，实际监听端口由网关分配。本地开发通过 [`.env.tpl`](../../.env.tpl) 中的 1Password 引用加载凭据，例如 `op run --env-file=.env.tpl -- ./start.sh`。
+正式发布的 Stable 构建内置公开的 GitHub OAuth Client ID。浏览器回调仍返回本机网关。网关通过 MCP Gateway 官网的 HTTPS 接口将授权码和 PKCE verifier 换成令牌，接口使用服务端保存的 Client Secret。个人令牌通过现有网关凭据存储保存。
+
+使用自行注册的 OAuth App 时，同时设置 `GATEWAY_GITHUB_OAUTH_CLIENT_ID` 和 `GATEWAY_GITHUB_OAUTH_CLIENT_SECRET`，网关会直接向 GitHub 换取令牌。OAuth App 的回调地址配置为 `http://127.0.0.1/callback`，实际监听端口由网关分配。本地开发通过 [`.env.tpl`](../../.env.tpl) 中的 1Password 引用加载凭据，例如 `op run --env-file=.env.tpl -- ./start.sh`。
 
 首次授权请求公开仓库权限。上游返回包含所需 scope 的授权挑战时，网关打开浏览器请求追加授权。OAuth 会话使用网关的凭据存储，启用持久化时可在重启后复用。
 

@@ -110,6 +110,7 @@ jobs:
       - name: Check and build
         working-directory: landing
         run: |
+          node --test functions/*.test.cjs
           npm ci
           npm run check
           npm run build

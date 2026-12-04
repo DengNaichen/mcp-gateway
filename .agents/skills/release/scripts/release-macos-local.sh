@@ -45,6 +45,7 @@ when available, or loaded from .env.release / local Keychain fallbacks.
 Environment / .env.release(.tpl) overrides:
   MACOS_SIGNING_IDENTITY    Defaults to op://Release/... or first Developer ID Application in Keychain
   MACOS_NOTARY_PROFILE      Keychain profile from 'xcrun notarytool store-credentials' (default: notary)
+  GATEWAY_GITHUB_OAUTH_CLIENT_ID  Public GitHub OAuth App client ID for Stable builds
   MYGO_UPDATER_PRIVATE_KEY  Ed25519 key (defaults to op://Release/... or ~/Library/Application Support/mygo/update-keys/mcp-gateway/mygo-update.key)
 EOF
       exit 0
@@ -81,6 +82,7 @@ if [[ "$USE_OP" == true && -z "${_MCP_GATEWAY_OP_WRAPPED:-}" ]] && command -v op
     [[ -z "${MACOS_SIGNING_IDENTITY:-}" ]] && need_op=true
     [[ "$SKIP_NOTARIZE" == false && -z "${MACOS_NOTARY_PROFILE:-}" ]] && need_op=true
     [[ "$UPLOAD" == true && -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]] && need_op=true
+    [[ -z "${GATEWAY_GITHUB_OAUTH_CLIENT_ID:-}" ]] && need_op=true
     [[ "$CHECK_ENV" == true ]] && need_op=true
     if [[ "$need_op" == true ]]; then
       op_env_source="$ENV_TPL_FILE"
