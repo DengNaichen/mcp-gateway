@@ -1,6 +1,5 @@
 // The tool wall on the landing page is a crop of this list. Names are the
-// public tool names of each service's MCP server; every number shown on the
-// page is counted from here.
+// public tool names of each service's MCP server.
 
 export type Service = { id: string; name: string; tools: string[] };
 
@@ -188,8 +187,6 @@ export const services: Service[] = [
 		]
 	}
 ];
-
-export const totalTools = services.reduce((n, s) => n + s.tools.length, 0);
 
 // The four clients on the wall. Each one carries its own copy of the list.
 export const wallClients = ['Claude Code', 'Cursor', 'Codex', 'OpenCode'];
