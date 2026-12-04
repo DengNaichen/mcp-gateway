@@ -14,7 +14,6 @@
   "market.catalog.filesystem.dir_description": "仅授予该目录及其子目录的访问权限",
   "market.catalog.filesystem.dir_label": "允许访问的目录路径",
   "market.catalog.github.description": "检索并操作 GitHub 仓库、Issue、Pull Request、Actions 与代码。",
-  "market.catalog.github.token_description": "在 github.com/settings/personal-access-tokens 生成",
   "market.catalog.huggingface.description": "搜索 Hugging Face Hub 上的开源模型、数据集、Spaces 与论文。",
   "market.catalog.linear.description": "查询、创建与更新 Linear Issue、项目进度和团队迭代周期。",
   "market.catalog.microsoft.description": "查询微软官方开发文档、Azure 参考架构与代码示例。",

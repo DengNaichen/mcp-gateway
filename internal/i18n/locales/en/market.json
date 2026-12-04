@@ -14,7 +14,6 @@
   "market.catalog.filesystem.dir_description": "Grants access only to this directory and its subdirectories",
   "market.catalog.filesystem.dir_label": "Directory path to allow",
   "market.catalog.github.description": "Search and act on GitHub repositories, issues, pull requests, Actions, and code.",
-  "market.catalog.github.token_description": "Create one at github.com/settings/personal-access-tokens",
   "market.catalog.huggingface.description": "Search Hugging Face Hub for open models, datasets, Spaces, and papers.",
   "market.catalog.linear.description": "Query, create, and update Linear issues, project progress, and team cycles.",
   "market.catalog.microsoft.description": "Search Microsoft official developer docs, Azure reference architectures, and code samples.",

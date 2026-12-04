@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -217,11 +219,32 @@ func (g *Gateway) Close() error {
 }
 
 func (g *Gateway) loadRegistry() error {
-	initial, err := store.Registry(g.db).Load()
+	repo := store.Registry(g.db)
+	initial, err := repo.Load()
 	if err != nil {
 		return err
 	}
-	g.registry = registry.New(initial, store.Registry(g.db).Save)
+	for i := range initial.Servers {
+		server := &initial.Servers[i]
+		if !server.ApplyBuiltinAuth() {
+			continue
+		}
+		prefix := credentialPrefix(server.ID)
+		refs := serverReferences(*server)
+		err := g.credentials.UpdateKeysWithCommit(func(keys []string) (map[string]string, error) {
+			remove := map[string]string{}
+			for _, key := range keys {
+				if name, ok := strings.CutPrefix(key, prefix); ok && !slices.Contains(refs, name) {
+					remove[key] = ""
+				}
+			}
+			return remove, nil
+		}, func(secrets.KeyChanges) error { return repo.Save(initial) })
+		if err != nil {
+			return fmt.Errorf("apply built-in GitHub authentication: %w", err)
+		}
+	}
+	g.registry = registry.New(initial, repo.Save)
 	return nil
 }
 

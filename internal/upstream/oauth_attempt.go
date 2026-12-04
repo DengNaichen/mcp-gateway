@@ -78,6 +78,11 @@ func (u *Service) RegisterOAuth(ctx context.Context, s Server) (func() (OAuthSta
 	if err := CheckEnvironment(s, u.serverLookup(s)); err != nil {
 		return nil, fault.New(fault.Invalid, "上游服务缺少所需的环境变量", nil)
 	}
+	if s.IsBuiltinGitHub() {
+		if _, err := githubOAuthClientCredentials(); err != nil {
+			return nil, fault.New(fault.Invalid, err.Error(), nil)
+		}
+	}
 	a, err := u.beginOAuth(s)
 	if err != nil {
 		return nil, err
@@ -174,7 +179,7 @@ func (u *Service) runOAuth(ctx context.Context, s Server, cb *oauthCallback, rea
 		}
 	}
 	save := u.oauthSaver(s)
-	handler, err := cb.handler(publish, func(saveCtx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
+	handler, err := newOAuthHandler(s, cb.url, nil, cb.fetch(publish), func(saveCtx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
 		// Logout and configuration edits revoke this writer under the same
 		// lock. They need only wait for a credential write already in progress.
 		u.attemptsMu.Lock()

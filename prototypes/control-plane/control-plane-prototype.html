@@ -1760,22 +1760,16 @@
         enabled: true,
         demo: false,
         endpoint: "https://api.githubcopilot.com/mcp/",
-        headers: { Authorization: "Bearer ${GITHUB_TOKEN}" },
-        credentials: [
-          { name: "GITHUB_TOKEN", configured: false, saved: false, environment: false }
-        ],
+        headers: {},
+        credentials: [],
         lastCheck: {
           status: "success",
           checkedAt: "11-14 17:34:16",
           stale: true,
           message: "MCP 已连接，读取到 28 个工具。"
         },
-        lastInvokeFailure: {
-          time: "17:16:02",
-          tool: "github.list_pull_requests",
-          detail: "下游工具调用失败: gateway process environment is missing: GITHUB_TOKEN"
-        },
-        desc: "Repository, pull requests, issues, and commit operations via official GitHub MCP server.\n\nArgs:\n  GITHUB_TOKEN: Personal access token referenced in Authorization header"
+        lastInvokeFailure: null,
+        desc: "Repository, pull requests, issues, and commit operations via official GitHub MCP server."
       },
       {
         id: "k8s",
@@ -4604,7 +4598,7 @@
       { id: "notion", title: "Notion", publisher: "Notion", icon: "https://github.com/makenotion.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.notion.com/mcp", description: "检索、读取并更新 Notion 工作区页面、数据库与评论上下文。", featured: true, signIn: true, inputs: [] },
       { id: "linear", title: "Linear", publisher: "Linear", icon: "https://github.com/linear.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.linear.app/mcp", description: "查询、创建与更新 Linear Issue、项目进度和团队迭代周期。", featured: true, signIn: true, inputs: [] },
       { id: "figma", title: "Figma", publisher: "Figma", icon: "https://github.com/figma.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.figma.com/mcp", description: "读取 Figma 设计稿节点结构、组件规范与设计系统变量 Token。", featured: true, signIn: true, inputs: [] },
-      { id: "github", title: "GitHub", publisher: "GitHub", icon: "https://github.com/github.png?size=96", transport: "http", runs: "远程", endpoint: "https://api.githubcopilot.com/mcp/", description: "检索并操作 GitHub 仓库、Issue、Pull Request、Actions 与代码。", featured: false, signIn: false, inputs: [{ key: "Authorization", where: "header", label: "Personal Access Token", description: "在 github.com/settings/personal-access-tokens 生成", placeholder: "github_pat_...", secret: true, required: true }] },
+      { id: "github", title: "GitHub", publisher: "GitHub", icon: "https://github.com/github.png?size=96", transport: "http", runs: "远程", endpoint: "https://api.githubcopilot.com/mcp/", description: "检索并操作 GitHub 仓库、Issue、Pull Request、Actions 与代码。", featured: false, signIn: true, inputs: [] },
       { id: "sentry", title: "Sentry", publisher: "Sentry", icon: "https://github.com/getsentry.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.sentry.dev/mcp", description: "查看 Sentry 线上报错堆栈、Issue 状态、Trace 链路与 Seer 诊断分析。", featured: true, signIn: true, inputs: [] },
       { id: "atlassian", title: "Atlassian", publisher: "Atlassian", icon: "https://github.com/atlassian.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.atlassian.com/v1/mcp", description: "访问 Atlassian Cloud 中的 Jira Issue 与 Confluence 团队知识库。", featured: true, signIn: true, inputs: [] },
       { id: "supabase", title: "Supabase", publisher: "Supabase", icon: "https://github.com/supabase.png?size=96", transport: "http", runs: "远程", endpoint: "https://mcp.supabase.com/mcp", description: "管理 Supabase 项目的数据表、SQL 查询、数据库迁移与 Edge Functions。", featured: true, signIn: true, inputs: [] },

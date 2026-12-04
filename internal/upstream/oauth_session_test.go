@@ -98,7 +98,7 @@ func TestOAuthSessionRestartRefreshAndRecovery(t *testing.T) {
 		svc := New(config)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		session, err := svc.connectMCP(ctx, ctx, server)
+		session, cleanup, err := svc.connectMCP(ctx, ctx, server)
 		if wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), wantErr) {
 				t.Fatalf("expected %q, got %v", wantErr, err)
@@ -108,6 +108,7 @@ func TestOAuthSessionRestartRefreshAndRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer cleanup()
 		if _, err := session.ListTools(ctx, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +164,7 @@ func TestOAuthSessionRestartRefreshAndRecovery(t *testing.T) {
 		t.Fatal("endpoint collision")
 	}
 	isolated := New(Config{})
-	if source, err := isolated.restoreOAuth(oauthSessionKey(server)); err != nil || source != nil {
+	if source, err := isolated.restoreOAuth(oauthSessionKey(server), http.DefaultClient); err != nil || source != nil {
 		t.Fatal("instance isolation failed")
 	}
 }
@@ -176,7 +177,7 @@ func TestOAuthSessionPersistenceFailureRetriesWithoutLeaking(t *testing.T) {
 		}
 		return nil
 	}})
-	src, err := svc.newOAuthSource("key", &oauth2.Config{}, &oauth2.Token{AccessToken: "one"})
+	src, err := svc.newOAuthSource("key", &oauth2.Config{}, &oauth2.Token{AccessToken: "one"}, context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +203,7 @@ func TestConcurrentOAuthRestoreSharesRefreshSource(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 16 {
 		wg.Go(func() {
-			source, err := service.cachedOAuth("key")
+			source, err := service.cachedOAuth("key", http.DefaultClient)
 			if err != nil {
 				t.Error(err)
 			}

@@ -104,24 +104,27 @@ func TestInstallMarketServerSecretsAndArgs(t *testing.T) {
 	installCtx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	// Missing required token returns error.
-	if _, err := g.InstallMarketServer(installCtx, InstallMarketRequest{ID: "github"}); err == nil {
-		t.Fatalf("expected error installing github without required PAT")
+	github, err := g.InstallMarketServer(installCtx, InstallMarketRequest{ID: "github"})
+	if err != nil {
+		t.Fatalf("install GitHub: %v", err)
+	}
+	if !github.Server.OAuth || len(github.Server.Headers) != 0 || len(github.Server.Env) != 0 {
+		t.Fatalf("GitHub should install with OAuth and no manual credentials: %+v", github.Server)
 	}
 
-	// Installing github stores ${ENV_VAR} placeholder on disk and keeps raw token only in memory.
+	// An API-key provider still stores the value separately from its definition.
 	res, err := g.InstallMarketServer(installCtx, InstallMarketRequest{
-		ID:     "github",
-		Inputs: map[string]string{"Authorization": "github_pat_secret123"},
+		ID:     "context7",
+		Inputs: map[string]string{"CONTEXT7_API_KEY": "ctx7_secret123"},
 	})
 	if err != nil {
-		t.Fatalf("install github: %v", err)
+		t.Fatalf("install Context7: %v", err)
 	}
-	hdr := res.Server.Headers["Authorization"]
-	if !strings.Contains(hdr, "${") || strings.Contains(hdr, "github_pat_secret123") {
+	hdr := res.Server.Headers["CONTEXT7_API_KEY"]
+	if !strings.Contains(hdr, "${") || strings.Contains(hdr, "ctx7_secret123") {
 		t.Fatalf("expected env var placeholder in header, got %q", hdr)
 	}
-	if got := os.Expand(hdr, g.secrets.Lookup); got != "Bearer github_pat_secret123" {
+	if got := os.Expand(hdr, g.secrets.Lookup); got != "ctx7_secret123" {
 		t.Fatalf("expected in-memory secret expansion, got %q", got)
 	}
 	if err := upstream.CheckEnvironment(res.Server, g.secrets.Lookup); err != nil {
@@ -148,8 +151,8 @@ func TestInstallMarketServerSecretsAndArgs(t *testing.T) {
 			installedCount++
 		}
 	}
-	if installedCount != 2 {
-		t.Fatalf("expected 2 installed servers in market listing, got %d", installedCount)
+	if installedCount != 3 {
+		t.Fatalf("expected 3 installed servers in market listing, got %d", installedCount)
 	}
 }
 

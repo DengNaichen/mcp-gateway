@@ -87,18 +87,18 @@ func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.base.RoundTrip(r)
 }
 
-func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mcp.ClientSession, error) {
+func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mcp.ClientSession, func(), error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}, nil)
 	if err := CheckEnvironment(s, u.serverLookup(s)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if s.Transport == "stdio" {
 		command, err := procutil.CommandContext(processContext, s.Command, s.Args...)
 		if err != nil {
-			return nil, fmt.Errorf("prepare stdio mcp server: %w", err)
+			return nil, nil, fmt.Errorf("prepare stdio mcp server: %w", err)
 		}
 		command.Dir = s.WorkDir
 		shimEnv := command.Env
@@ -110,20 +110,26 @@ func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mc
 		command.Stderr = os.Stderr
 		session, err := client.Connect(ctx, stdioTransport(command), nil)
 		if err != nil {
-			return nil, fmt.Errorf("start stdio mcp server: %w", err)
+			return nil, nil, fmt.Errorf("start stdio mcp server: %w", err)
 		}
-		return session, nil
+		return session, func() {}, nil
 	}
 	var oauthHandler auth.OAuthHandler
+	cleanup := func() {}
 	if s.OAuth && s.Headers["Authorization"] == "" {
-		h, cleanup, err := u.oauthHandlerForServer(s)
+		h, closeCallback, err := u.oauthHandlerForServer(s)
 		if err != nil {
-			return nil, fmt.Errorf("setup oauth handler: %w", err)
+			return nil, nil, fmt.Errorf("setup oauth handler: %w", err)
 		}
-		defer cleanup()
+		cleanup = closeCallback
 		oauthHandler = h
 	}
-	return u.connectHTTPMCP(ctx, s, client, oauthHandler)
+	session, err := u.connectHTTPMCP(ctx, s, client, oauthHandler)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	return session, cleanup, nil
 }
 
 func (u *Service) connectHTTPMCP(ctx context.Context, s Server, client *mcp.Client, handler auth.OAuthHandler) (*mcp.ClientSession, error) {
@@ -159,11 +165,14 @@ type stdioSession struct {
 // preserve their session. Reconfiguration or gateway shutdown closes it.
 func (u *Service) Session(ctx context.Context, s Server) (*mcp.ClientSession, func(), error) {
 	if s.Transport != "stdio" {
-		session, err := u.connectMCP(ctx, ctx, s)
+		session, cleanup, err := u.connectMCP(ctx, ctx, s)
 		if err != nil {
 			return nil, nil, err
 		}
-		return session, func() { closeSession(session) }, nil
+		return session, func() {
+			cleanup()
+			closeSession(session)
+		}, nil
 	}
 	fingerprint, err := Fingerprint(s, u.serverLookup(s))
 	if err != nil {
@@ -205,7 +214,7 @@ func (u *Service) startSession(ctx context.Context, s Server, flight, previous *
 			slog.Debug("close replaced stdio session", "error", err)
 		}
 	}
-	session, err := u.connectMCP(ctx, ctx, s)
+	session, _, err := u.connectMCP(ctx, ctx, s)
 	u.sessionMu.Lock()
 	if u.sessions[s.ID] != flight {
 		err = context.Canceled

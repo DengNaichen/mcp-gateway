@@ -40,7 +40,7 @@ func TestDiagnosticSupabaseOAuth(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	start := time.Now()
-	session, err := svc.connectMCP(ctx, ctx, Server{ID: "supabase-diag", Endpoint: "https://mcp.supabase.com/mcp", Transport: "http", OAuth: true})
+	session, cleanup, err := svc.connectMCP(ctx, ctx, Server{ID: "supabase-diag", Endpoint: "https://mcp.supabase.com/mcp", Transport: "http", OAuth: true})
 	if err != nil {
 		var retrieve *oauth2.RetrieveError
 		if errors.As(err, &retrieve) {
@@ -49,6 +49,7 @@ func TestDiagnosticSupabaseOAuth(t *testing.T) {
 		t.Fatalf("OAuth/MCP connection failed after %s; raw errors withheld to avoid logging credentials", time.Since(start))
 	}
 	defer closeSession(session)
+	defer cleanup()
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil {
 		t.Fatal("authenticated tools/list failed; raw errors withheld to avoid logging credentials")

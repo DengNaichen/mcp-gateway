@@ -1,5 +1,10 @@
 package registry
 
+import (
+	"maps"
+	"strings"
+)
+
 type Server struct {
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
@@ -18,6 +23,36 @@ type Server struct {
 	WorkDir       string            `json:"work_dir,omitempty"`
 	RedactFields  []string          `json:"redact_fields,omitempty"`
 	RedactEmails  bool              `json:"redact_emails,omitempty"`
+}
+
+const GitHubMCPEndpoint = "https://api.githubcopilot.com/mcp/"
+
+func (s Server) IsBuiltinGitHub() bool {
+	return s.ID == "github" && s.Kind == "mcp" && (s.Transport == "http" || s.Transport == "") &&
+		(s.Endpoint == GitHubMCPEndpoint || s.Endpoint == strings.TrimSuffix(GitHubMCPEndpoint, "/"))
+}
+
+// ApplyBuiltinAuth enforces the curated GitHub connection's OAuth policy on definitions.
+func (s *Server) ApplyBuiltinAuth() bool {
+	if !s.IsBuiltinGitHub() {
+		return false
+	}
+	changed := !s.OAuth
+	s.OAuth = true
+	headers := maps.Clone(s.Headers)
+	for name := range headers {
+		if strings.EqualFold(name, "Authorization") {
+			delete(headers, name)
+			changed = true
+		}
+	}
+	s.Headers = headers
+	if _, ok := s.Env["GITHUB_TOKEN"]; ok {
+		s.Env = maps.Clone(s.Env)
+		delete(s.Env, "GITHUB_TOKEN")
+		changed = true
+	}
+	return changed
 }
 
 type Tool struct {

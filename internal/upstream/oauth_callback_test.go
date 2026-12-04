@@ -77,7 +77,7 @@ func TestOAuthFailureDoesNotRestartBrowserDuringProtocolFallback(t *testing.T) {
 			}})
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			_, err := svc.connectMCP(ctx, ctx, Server{ID: "test", Endpoint: endpoint + "/mcp", OAuth: true})
+			_, _, err := svc.connectMCP(ctx, ctx, Server{ID: "test", Endpoint: endpoint + "/mcp", OAuth: true})
 			want := "token exchange failed"
 			if failure == "issuer" {
 				want = "iss parameter support"
