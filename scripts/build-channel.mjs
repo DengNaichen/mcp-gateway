@@ -18,7 +18,7 @@ try {
 } catch { /* Source archives have no Git metadata. */ }
 const ldflags = `-X gatewaylab/internal/buildinfo.channel=${channel} -X gatewaylab/internal/buildinfo.revision=${revision}`;
 const env = {...process.env, CGO_ENABLED:'0', GATEWAY_BUILD_CHANNEL:channel, MYGO_LDFLAGS:ldflags};
-if (channel === 'dev') { delete env.MYGO_UPDATER_PRIVATE_KEY; delete env.MACOS_SIGNING_IDENTITY; delete env.MACOS_NOTARY_PROFILE; delete env.NOTARY_KEYCHAIN; }
+if (channel === 'dev') { delete env.MYGO_UPDATER_PRIVATE_KEY; delete env.MACOS_SIGNING_IDENTITY; delete env.MACOS_NOTARY_PROFILE; delete env.NOTARY_KEYCHAIN; delete env.WINDOWS_CERTIFICATE_FILE; delete env.MYGO_WINDOWS_CERTIFICATE_PASSWORD; }
 
 function parsePlatforms(cliArgs) {
  for (let i = 0; i < cliArgs.length; i++) {

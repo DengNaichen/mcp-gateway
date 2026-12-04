@@ -4,6 +4,8 @@
 
 ## 安装正式版
 
+Windows 用户从 [GitHub Releases](https://github.com/DengNaichen/mcp-gateway/releases) 下载对应架构的 `mcp-gateway-setup-…-amd64.exe` 或 `mcp-gateway-setup-…-arm64.exe`。安装器按当前用户安装桌面端，并把 `mgw` 加入用户 PATH。打开新的 PowerShell 或 Windows Terminal 会话后即可使用 `mgw`。
+
 在 macOS 或 Linux 上使用日常登录账户运行，重复执行即可原地升级。安装脚本会拒绝 `root` 用户。
 
 ```sh

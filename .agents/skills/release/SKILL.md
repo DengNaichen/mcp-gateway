@@ -67,11 +67,13 @@ python3 scripts/check-foundation.py
 
 Tag 推送触发 [.github/workflows/release.yml](../../../.github/workflows/release.yml)（仓库内串行执行，不取消进行中的发布），跟进该工作流运行状态直至发布完成。
 
-流水线包含四个 job：
+流水线按以下 job 构建和发布：
 1. `draft-release`（`ubuntu-latest`）：核对 tag 与 `profiles.json` 版本一致，运行 `node scripts/release-policy.mjs`，创建 Draft Release（版本号含 `-` 时自动加 `--prerelease`）。
 2. `build`（`macos-latest`，默认 `darwin/arm64,darwin/amd64`）：运行 Go 测试；若配置全部签名/公证 Secrets（`MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_PASSWORD`）则导入临时 keychain 签名与公证，否则回退为 ad-hoc 未签名构建并保持 Draft；配置 `MYGO_UPDATER_PRIVATE_KEY` 时，mygo 用 `-upload` 生成并上传更新归档、Ed25519 清单及校验和。签名且已上传时，使用临时 HOME 和本地归档实际运行该版本的安装脚本，验证应用替换、CLI、Hook 和卸载。
-3. `linux-cli`（`ubuntu-latest`）构建 amd64 和 arm64 的 Linux CLI 归档，并渲染统一的 `install.sh`。通过 ShellCheck 及本地归档安装、升级、卸载测试后，上传 Linux 归档，用统一安装脚本替换草稿中的 mygo 脚本，并合并两端产物的 `SHA256SUMS`。
-4. `publish`（`ubuntu-latest`）在 tag 推送、macOS 已签名并上传、`linux-cli` 成功后将草稿正式发布。
+3. `linux-cli`（`ubuntu-latest`）构建 amd64 和 arm64 的 Linux CLI 归档，渲染统一的 `install.sh`，并在本地归档上验证安装、升级与卸载。
+4. `windows-desktop`（`windows-latest`）构建 Windows amd64 和 arm64 的 NSIS 安装器，验证 PE 架构，并在 x64 runner 上验证安装、重复安装、CLI 和卸载。配置了 `WINDOWS_CERTIFICATE`（Base64 编码的 PFX）、所需的 `WINDOWS_CERTIFICATE_PASSWORD` 和 `MYGO_UPDATER_PRIVATE_KEY` 时，验证 Authenticode 后交付安装器、更新清单和归档。缺少证书或更新密钥时仅保留未签名的工作流产物。
+5. `collect` 收集 Linux 与已签名的 Windows 产物，上传到草稿，并统一合并 macOS、Linux 和 Windows 的 `SHA256SUMS`。
+6. `publish` 在 tag 推送、macOS 已签名并上传、产物汇总成功后正式发布。
 
 若需对已存在的未发布 tag 手动补跑构建，可在 GitHub Actions 触发 `workflow_dispatch`（传入 `git_ref` 与可选 `platform`）；`workflow_dispatch` 不会自动运行 `publish`，构建完成后仍为 Draft，需人工核对产物后再发布。
 
@@ -105,7 +107,7 @@ make package && python3 .agents/skills/desktop-dev/scripts/verify-build-channels
 
 - **版本来源**：插件发布版本直接取自 tag（`X.Y.Z`）；[profiles.json](../../../internal/buildinfo/profiles.json) 的 `pluginVersion` 记录 App 随附的插件基线版本，`version` 记录 App 版本。
 - **插件 API 级别（兼容矩阵）**：[profiles.json](../../../internal/buildinfo/profiles.json) 的 `pluginApi.level` 是 App 提供的插件契约版本，`pluginApi.minLevel` 是 App 仍支持的最低插件级别；插件清单写入构建时的 `api_level`，App 只提供 `minLevel ≤ api_level ≤ level` 的 Release。契约面包括 `discover_tools` / `invoke_tool` 的 MCP schema、`gateway-hook` 调用的 Gateway HTTP 接口、skills 与规则中使用的 `mgw` 命令及输出，以及安装器渲染模板的占位变量。改动契约面时：插件需要新能力则在同一 PR 将 `level` +1（新插件只会提供给新 App）；App 不再兼容旧插件则同时提高 `minLevel`（旧插件在新 App 中显示为需要更新）。仅升级 App 或插件版本号而契约不变时，不改动级别。契约面由 [plugins/contract](../../../plugins/contract/README.md) 下按级别保存的快照强制：`go test ./...`（CI 与插件发布流水线均运行）发现契约变化而级别未升时失败，并给出升级与记录快照的步骤。
-- **签名产物与构建器**：工作流按 macOS 架构（`darwin-arm64`、`darwin-amd64`）和渠道（`stable`、`dev`）分别编译 `cmd/gateway-hook`，再通过 [cmd/gateway-plugin-release](../../../cmd/gateway-plugin-release/main.go) 生成签名清单 `plugin-<channel>-darwin-<arch>.json` 及对应的 `plugin-<channel>-darwin-<arch>-hook`。清单包含 6 个客户端的插件模板、版本、平台、渠道、插件 API 级别以及 Hook 的 SHA-256 和字节数。
+- **签名产物与构建器**：工作流按 macOS 与 Windows 的 arm64、amd64 架构和渠道（`stable`、`dev`）分别编译 `cmd/gateway-hook`，再通过 [cmd/gateway-plugin-release](../../../cmd/gateway-plugin-release/main.go) 生成签名清单 `plugin-<channel>-darwin-<arch>.json` 及对应的 `plugin-<channel>-darwin-<arch>-hook`。Windows 资产使用 `windows-<arch>`，Hook 文件名带 `.exe`。清单包含 6 个客户端的插件模板、版本、平台、渠道、插件 API 级别以及 Hook 的 SHA-256 和字节数。
 - **签名域与 Release 隔离**：签名复用 `MYGO_UPDATER_PRIVATE_KEY`（Ed25519），消息前缀使用专用插件签名域 `mcp-gateway/plugin-release/v1\n`（与桌面更新器归档摘要隔离）。发布时使用 `--latest=false` 保留独立 tag，不覆盖 GitHub 最新正式 App Release，桌面 App 更新器继续指向最新 App Release。
 - **后台检查与退避策略**：Gateway 启动后按上次成功检查时间决定是否拉取，此后每 6 小时检查一次；后台检查只获取并校验清单，不自动覆盖安装。网络错误按 15 分钟、1 小时、6 小时退避；若 GitHub 返回更长的重试等待时间，则采用服务端要求。用户可在桌面端「连接客户端」或运行 `mgw plugin check` 立即检查。
 - **应用更新与收据追踪**：用户触发更新后，Gateway 校验 Hook 哈希与字节数，将清单和 Hook 缓存在版本目录，再由现有安装器写入本机 MCP 地址、Hook 参数与客户端配置。每个客户端的安装收据单独记录其实际使用的插件版本。Gateway 只更新自身管理的安装，宿主自行管理的插件由宿主更新。

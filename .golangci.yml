@@ -307,6 +307,8 @@ linters:
             - github.com/mattn/go-isatty$
             - github.com/muesli/termenv$
             - golang.org/x/sys/unix$
+            - golang.org/x/sys/windows$
+            - golang.org/x/sys/windows/registry$
         # The desktop UI talks to the backend only through the /api HTTP
         # contract. It may import the wire types, typed apiclient, and the few
         # local-only packages listed; every other internal package is backend code.
