@@ -72,28 +72,27 @@ mgw plugin status
 
 ## 控制台概览
 
-MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端交互，侧栏包含 9 个顶层页面：
+MyGo 原生桌面端（`cmd/gateway-desktop`）侧栏包含 8 个顶层页面：
 
 **工作台**
 
-1. **概览（`overview`）**：接入向导、近 12 小时运行脉冲与最近 MCP 请求状态。
-2. **服务（`services`）**：管理 MCP stdio / Streamable HTTP（含浏览器 OAuth）、HTTP / OpenAPI 与受控 CLI 上游，内置「MCP 市场」标签、Keychain 凭据配置、Skill 准入列表与自动维护入口。
-3. **工具目录（`catalog`）**：按服务与读写属性浏览当前已启用工具的摘要与 Schema。
-4. **仓库绑定（`repos`）**：维护仓库锚点、仓库授权矩阵、静态策略规则（`deny` / `approve`）与 `enforce` 隔离开关。
-5. **连接客户端（`clients`）**：安装、更新、卸载 6 大客户端官方插件及用户级 MCP 配置。
-6. **访问与路由（`settings`）**：管理访问模式、路由引擎（本地 BM25F / Decisions 模型档案）与 CLI 链接。
+1. **概览**：接入向导、近 12 小时运行脉冲与最近 MCP 请求状态。
+2. **服务**：管理 MCP stdio / Streamable HTTP（含浏览器 OAuth）、HTTP / OpenAPI 与受控 CLI 上游，内置「MCP 市场」标签、Keychain 凭据配置、Skill 准入列表与自动维护入口。
+3. **工具目录**：按服务与读写属性浏览当前已启用工具的摘要与 Schema。
+4. **仓库绑定**：维护仓库锚点、仓库授权矩阵、静态策略规则（`deny` / `approve`）与 `enforce` 隔离开关。
+5. **连接客户端**：安装、更新、卸载 6 大客户端官方插件及用户级 MCP 配置，并查看 `mgw` CLI 状态。
 
 **观测与调试**
 
-7. **调用追踪（`traces`）**：按 Agent 回合展示找工具、查 Schema 与上游调用的瀑布图，支持 OTLP 导出。
-8. **审计日志（`logs`）**：置顶待审批请求，按协议、决策、仓库与服务筛选请求记录。
-9. **路由沙盒（`playground`）**：输入自然语言意图（可选模拟仓库作用域）测试路由结果并试调用工具。
+6. **调用追踪**：按 Agent 回合展示找工具、查 Schema 与上游调用的瀑布图，支持 OTLP 导出。
+7. **审计日志**：置顶待审批请求，按协议、决策、仓库与服务筛选请求记录。
+8. **路由沙盒**：输入自然语言意图（可选模拟仓库作用域）测试路由结果并试调用工具。
 
-无界面或 SSH 场景可运行 `mgw tui`，在终端内操作概览、上游服务、工具、仓库授权、调用追踪、审计与模型 7 个视图。
+无界面或 SSH 场景可运行 `mgw tui`，在终端内操作概览（Overview）、服务（Services）、工具（Tools）、作用域（Scopes）、调用追踪（Traces）、审计（Audit）与模型（Models）7 个视图。
 
 ## 文档导航
 
-完整索引与文档分层规则见 [docs/README.md](docs/README.md)。
+完整索引（含 UI 原型与路由评测）及文档分层规则见 [docs/README.md](docs/README.md)。
 
 ### 使用指南（`docs/guides/`）
 
@@ -109,8 +108,3 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 - [路由策略](docs/design/routing.md)：本地 BM25F 默认发现与 Decisions 三步路由策略。
 - [安全模型](docs/design/security-model.md)：本机回环、`scope.key`、策略 / Skill / 受控 CLI 信任边界与脱敏不变量。
 - [控制面 HTTP API](docs/api/README.md)：REST 接口说明与受契约测试守护的 [OpenAPI 3.1 规范](docs/api/openapi.json)。
-
-### 原型与评测
-
-- [UI 与交互原型索引](prototypes/README.md)：桌面端、TUI 与页面交互设计规范。
-- [路由评测笔记](evals/routing/NOTES.md) 与 [工具上下文 Token 测量](evals/context/tool-context-measurement.md)：阶段性基线实验与估算说明。
