@@ -52,3 +52,14 @@ npm run build
 ```
 
 You can preview the production build with `npm run preview`.
+
+## Deploying
+
+The [Landing page workflow](../.github/workflows/landing.yml) checks and builds
+the site on pull requests. Pushes to `main` that change the site or workflow
+deploy the static build to Vercel production. The workflow can also be run
+manually from `main`.
+
+In the repository's GitHub Actions settings, set `VERCEL_ORG_ID` and
+`VERCEL_PROJECT_ID` as variables for the target Vercel project, and set
+`VERCEL_TOKEN` as a secret with access to that project.
