@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+/* Colors mirror the app's light palette in internal/sailpalette. */
+@theme {
+	--color-canvas: #ffffff;
+	--color-subtle: #f6f9fc;
+	--color-ink: #0d253d;
+	--color-body: #273951;
+	--color-muted: #64748d;
+	--color-line: #e3e8ee;
+	--color-accent: #533afd;
+	--color-accent-hover: #4434d4;
+	--color-accent-pressed: #2e2b8c;
+	--color-accent-soft: #f1efff;
+	--color-accent-border: #cfc8fe;
+	--color-warning-bg: #fef3c7;
+	--color-warning-ink: #b45309;
+	--color-danger-ink: #b91c1c;
+
+	--font-sans:
+		'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+	--shadow-control: 0 2px 6px #00377014;
+	--shadow-floating: 0 8px 24px #00377014, 0 2px 6px #0037700a;
+}
+
+:root {
+	--nav: 56px;
+	--gutter: clamp(20px, 3.4vw, 56px);
+}
+
+html {
+	background: var(--color-canvas);
+	color: var(--color-body);
+	font-family: var(--font-sans);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+body {
+	margin: 0;
+	overflow-x: clip;
+}
+
+:focus-visible {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
+
+/* One button grammar for the whole page: 6px radius, presses in, springs back. */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 16px;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 160ms ease,
+		scale 160ms cubic-bezier(0.3, 1.6, 0.5, 1),
+		box-shadow 160ms ease;
+}
+.btn:active {
+	scale: 0.97;
+	transition-duration: 80ms;
+}
+.btn-primary {
+	background: var(--color-accent);
+	color: #fff;
+	box-shadow: var(--shadow-control);
+}
+.btn-primary:hover {
+	background: var(--color-accent-hover);
+}
+.btn-primary:active {
+	background: var(--color-accent-pressed);
+}
+
+.link {
+	color: var(--color-accent);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+.link:hover {
+	color: var(--color-accent-hover);
+	text-decoration: underline;
+}
