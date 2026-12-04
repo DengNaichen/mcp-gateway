@@ -118,7 +118,7 @@ func (m *Manager) renderSkillMarkdown() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return bytes.ReplaceAll(skill, []byte("gatewayctl"), []byte(m.cli)), nil
+	return bytes.ReplaceAll(skill, []byte("mgw"), []byte(m.cli)), nil
 }
 
 // The checked-in hooks are also the install templates. Only the server name

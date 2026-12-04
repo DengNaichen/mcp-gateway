@@ -31,19 +31,14 @@ func (u *Page) RenderClientCLI(c *ui.Context, st *appstate.ClientsPageState) {
 	src := filepath.Join(home, rel)
 	info, err := os.Stat(src)
 	installed := err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
-	linked := installed && clilink.PointsTo(filepath.Join(localBin, cli.CLIAlias), src)
-	compatible := installed && clilink.PointsTo(filepath.Join(localBin, cli.CLI), src)
-	name := cli.CLIAlias
-	if !linked && compatible {
-		name = cli.CLI
-	}
+	linked := installed && clilink.PointsTo(filepath.Join(localBin, cli.CLI), src)
 	inPath := slices.ContainsFunc(filepath.SplitList(st.LoginPath), func(p string) bool {
 		return filepath.Clean(p) == localBin
 	})
 	theme.SailFlushCard(c, func() {
-		theme.SailListCardHeader(c, name, "~/"+rel, func() {
+		theme.SailListCardHeader(c, cli.CLI, "~/"+rel, func() {
 			switch {
-			case linked || compatible:
+			case linked:
 				theme.SailQuietStatus(c, i18n.T("ops.cli-linked"), theme.SailSuccessInk, theme.SailInkMuted)
 			case installed:
 				theme.SailQuietStatus(c, i18n.T("ops.cli-link-missing"), theme.SailWarningInk, theme.SailInkMuted)
@@ -51,7 +46,7 @@ func (u *Page) RenderClientCLI(c *ui.Context, st *appstate.ClientsPageState) {
 				theme.SailQuietStatus(c, i18n.T("ops.cli-missing"), theme.SailWarningInk, theme.SailInkMuted)
 			}
 		})
-		if (linked || compatible) && st.LoginPath != "" && !inPath {
+		if linked && st.LoginPath != "" && !inPath {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(14, 20).Children(func() {
 				ui.Column(c).Grow(1).Gap(4).Children(func() {
 					ui.Text(c, i18n.T("ops.cli-path-missing")).FontSize(12).TextColor(theme.SailInkMuted)

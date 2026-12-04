@@ -36,7 +36,7 @@ func TestLinkCLI(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "Dev's $HOME")
 	src := installedTestCLI(t, home)
 	dir := filepath.Join(home, ".local", "bin")
-	link := filepath.Join(dir, buildinfo.Current().CLIAlias)
+	link := filepath.Join(dir, buildinfo.Current().CLI)
 	if err := clilink.LinkCLI(src, link); err != nil {
 		t.Fatal(err)
 	}
@@ -127,13 +127,6 @@ func TestCLIStatusAndPATHHint(t *testing.T) {
 		}
 		tester.Frame()
 		if !tester.HasText(profile.CLI) || !tester.HasText(i18n.T("ops.cli-linked")) {
-			t.Fatalf("missing compatibility command: %v", tester.Texts())
-		}
-		if err := clilink.LinkCLI(src, filepath.Join(localBin, profile.CLIAlias)); err != nil {
-			t.Fatal(err)
-		}
-		tester.Frame()
-		if !tester.HasText(profile.CLIAlias) || !tester.HasText(i18n.T("ops.cli-linked")) {
 			t.Fatalf("missing link status: %v", tester.Texts())
 		}
 		checkHint(true)

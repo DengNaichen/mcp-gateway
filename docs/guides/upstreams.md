@@ -17,7 +17,7 @@
 
 ### 新工具默认禁用
 
-无论是同步 MCP 服务（`POST /api/servers/{id}/sync`）、导入 OpenAPI（`POST /api/servers/openapi`），还是首次注册受控 CLI，新生成的工具默认都是禁用状态（`enabled: false`），不会立刻暴露给 Agent 的 `discover_tools`。操作者需要在桌面端「服务」页面的工具白名单中勾选启用，或通过 `gatewayctl tool enable <tool_id>`、`POST /api/servers/{id}/tools` 显式放行。
+无论是同步 MCP 服务（`POST /api/servers/{id}/sync`）、导入 OpenAPI（`POST /api/servers/openapi`），还是首次注册受控 CLI，新生成的工具默认都是禁用状态（`enabled: false`），不会立刻暴露给 Agent 的 `discover_tools`。操作者需要在桌面端「服务」页面的工具白名单中勾选启用，或通过 `mgw tool enable <tool_id>`、`POST /api/servers/{id}/tools` 显式放行。
 
 对已存在的 MCP 服务重新同步时，如果某个工具的描述或 `input_schema` 发生了变化，网关也会将该工具重置为禁用，防止上游变更在未经确认的情况下生效；未变化的工具保留原有开关、标签和权限配置。
 
@@ -41,8 +41,8 @@
 
 - 名称、描述、启停、`headers`/`env` 中的引用、`redact_*`，以及当前传输方式用不到的字段（例如 HTTP 服务上的 `command`）都不属于目标，修改它们不会清除凭据。
 - `PATCH /api/servers/{id}` 可在只写字段 `credentials` 中为新目标同时提供凭据值，这些键会保留新值，其余键照常清除。响应中的 `cleared_credentials` 只列出被清除的键名，`oauth_cleared` 表示 OAuth 会话已撤销。在 `kind=config` 的审计日志中，`server_credentials` 的 `delete` 事件列出移除的键名，`update` 事件列出值已更换的键名。撤销已保存的 OAuth 会话会产生 `oauth` 的 `delete` 事件。
-- 桌面端在保存前提示目标变更会清除凭据；`gatewayctl server save/add/patch/import-openapi` 在写入前把同样的提示输出到 stderr，写入后列出被清除的键名。`gatewayctl` 不接受命令行参数形式的凭据值，`server patch` 的 `credentials` 只能经 `-f <文件>` 或 `-f -`（标准输入）提供。
-- 修改目标后请用 `gatewayctl server cred set <id> <NAME> --from-env <NAME>` 或桌面端「服务凭据」重新填写。
+- 桌面端在保存前提示目标变更会清除凭据；`mgw server save/add/patch/import-openapi` 在写入前把同样的提示输出到 stderr，写入后列出被清除的键名。`mgw` 不接受命令行参数形式的凭据值，`server patch` 的 `credentials` 只能经 `-f <文件>` 或 `-f -`（标准输入）提供。
+- 修改目标后请用 `mgw server cred set <id> <NAME> --from-env <NAME>` 或桌面端「服务凭据」重新填写。
 
 ## 2. 通过 MCP 市场一键安装
 
@@ -56,7 +56,7 @@
 
 ### 通用 stdio 服务配置
 
-在桌面端「服务」页面选择「MCP Stdio 本地进程」，或通过 `PUT /api/servers` / `gatewayctl server save` 注册：
+在桌面端「服务」页面选择「MCP Stdio 本地进程」，或通过 `PUT /api/servers` / `mgw server save` 注册：
 
 ```json
 {
@@ -134,7 +134,7 @@
 3. 授权完成后，客户端注册信息、access token 与 refresh token 按 `oauth/<server_id>/<sha256(endpoint)>` 隔离存入当前实例的凭据存储，不写入 SQLite。
 4. macOS 桌面端默认使用系统钥匙串，重启后自动恢复会话；令牌到期时自动刷新并将轮换后的新令牌写回存储。如果上游返回 `invalid_grant` 或 `invalid_client`，网关会清除失效会话并提示重新登录；临时网络错误则保留会话供重试。内存模式（无界面部署默认）重启后需要重新授权。
 
-在无图形界面的远程主机上，可以使用 `gatewayctl server oauth start/complete` 或 `server oauth login` 完成两步授权，操作见 [连接客户端与命令行使用](clients-and-cli.md)。
+在无图形界面的远程主机上，可以使用 `mgw server oauth start/complete` 或 `server oauth login` 完成两步授权，操作见 [连接客户端与命令行使用](clients-and-cli.md)。
 
 ### Supabase OAuth 真实链路诊断
 
@@ -160,7 +160,7 @@ GATEWAY_DIAG_SUPABASE=1 go test ./internal/upstream -run '^TestDiagnosticSupabas
 
 ### 导入 OpenAPI 3.0/3.1 与原生参数映射
 
-可通过桌面端「服务 → OpenAPI / Swagger 导入」、`gatewayctl server import-openapi` 或 `POST /api/servers/openapi` 直接从 OpenAPI 文档生成服务与工具：
+可通过桌面端「服务 → OpenAPI / Swagger 导入」、`mgw server import-openapi` 或 `POST /api/servers/openapi` 直接从 OpenAPI 文档生成服务与工具：
 
 - 文档格式与限制：支持 JSON 和 YAML 格式的 OpenAPI 3.0 与 3.1，文档大小上限 `4 MB`，单次最多生成 `200` 个操作（超出时在 `POST /api/servers/openapi` 请求中通过 `operation_ids` 指定子集）。支持文档内局部 `$ref`（`#/...`），拒绝外部 `$ref`、`TRACE` 方法以及 multipart 等未支持的媒体类型，遇到不支持的写法直接报错，不静默降级。
 - 基地址解析：未显式传入 `endpoint` 时，网关读取文档的 `servers[0].url` 并展开变量默认值。从远程 URL 导入时，相对路径以文档 URL 为基准解析（省略 `servers` 时取站点根路径）；粘贴或本地文件导入必须具备绝对地址，或显式提供基地址。
@@ -180,7 +180,7 @@ GATEWAY_DIAG_SUPABASE=1 go test ./internal/upstream -run '^TestDiagnosticSupabas
 
 ### 注册、固定二进制与保存凭据
 
-1. 通过 `PUT /api/servers` 或 `gatewayctl server save -f gh.json` 注册服务（`gatewayctl exec` 默认服务 ID 为 `gh`）：
+1. 通过 `PUT /api/servers` 或 `mgw server save -f gh.json` 注册服务（`mgw exec` 默认服务 ID 为 `gh`）：
 
 ```json
 {
@@ -200,14 +200,14 @@ GATEWAY_DIAG_SUPABASE=1 go test ./internal/upstream -run '^TestDiagnosticSupabas
 2. 将 GitHub 令牌写入网关凭据库（受控 CLI 不读取网关进程环境变量）：
 
 ```sh
-gatewayctl server cred set gh GH_TOKEN --from-env GH_TOKEN
+mgw server cred set gh GH_TOKEN --from-env GH_TOKEN
 ```
 
 3. 启用需要的工具：
 
 ```sh
-gatewayctl tool enable gh.pr.list
-gatewayctl tool enable gh.pr.view
+mgw tool enable gh.pr.list
+mgw tool enable gh.pr.view
 ```
 
    也可以通过桌面端或 `POST /api/servers/gh/tools` 批量启用。
@@ -230,14 +230,14 @@ gatewayctl tool enable gh.pr.view
 - `pr.comment`：需提供编号与 `--body` / `-b`（最长 65536 字节）。
 - `pr.merge`：需提供编号，并从 `--squash`、`--merge`、`--rebase` 中选定一种方式。
 
-### 通过 `gatewayctl exec` 调用
+### 通过 `mgw exec` 调用
 
 ```sh
-gatewayctl exec -- pr view 42 -R owner/repo
-gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
+mgw exec -- pr view 42 -R owner/repo
+mgw exec -skill release -- pr merge 42 -R owner/repo --squash
 ```
 
-`gatewayctl exec` 底层调用 `POST /api/cli/exec`（这 8 个工具同样可以通过 MCP `invoke_tool` 或 `gatewayctl call gh.pr.view` 调用）。需要为写入操作配置人工审批、通过 `-approval=<id>` 重试，或配置 `-skill` 对应的 Skill 准入规则时，见 [权限作用域与护栏配置](scopes-and-guardrails.md)。
+`mgw exec` 底层调用 `POST /api/cli/exec`（这 8 个工具同样可以通过 MCP `invoke_tool` 或 `mgw call gh.pr.view` 调用）。需要为写入操作配置人工审批、通过 `-approval=<id>` 重试，或配置 `-skill` 对应的 Skill 准入规则时，见 [权限作用域与护栏配置](scopes-and-guardrails.md)。
 
 ### 升级本机 `gh` 后的校验更新
 
@@ -246,5 +246,5 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 新的 `command_sha256` 或 `command` 属于上游目标变更（见[修改上游目标会清除已保存凭据](#修改上游目标会清除已保存凭据)），网关会同时清除已保存的 `GH_TOKEN`。更新后重新写入：
 
 ```sh
-gatewayctl server cred set gh GH_TOKEN --from-env GH_TOKEN
+mgw server cred set gh GH_TOKEN --from-env GH_TOKEN
 ```

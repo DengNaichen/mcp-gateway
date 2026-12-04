@@ -1,6 +1,7 @@
 package clilink
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -59,4 +60,35 @@ func LinkCLI(src, link string) error {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// RemovePreviousCLI retires the old installation after its replacement is available.
+func RemovePreviousCLI(src, dir string) error {
+	info, err := os.Stat(src)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		return nil
+	}
+
+	name := "gatewayctl"
+	if buildinfo.Current().Channel == "dev" {
+		name = "gatewayctl-dev"
+	}
+	oldBin := filepath.Join(filepath.Dir(src), name)
+	oldLink := filepath.Join(dir, name)
+
+	var linkErr error
+	if PointsTo(oldLink, oldBin) {
+		linkErr = os.Remove(oldLink)
+		if errors.Is(linkErr, os.ErrNotExist) {
+			linkErr = nil
+		}
+	}
+	oldInfo, err := os.Lstat(oldBin)
+	if err == nil && oldInfo.Mode().IsRegular() {
+		err = os.Remove(oldBin)
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	return errors.Join(linkErr, err)
 }

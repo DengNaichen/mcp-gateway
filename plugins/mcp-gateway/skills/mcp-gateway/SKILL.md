@@ -1,6 +1,6 @@
 ---
 name: mcp-gateway
-description: Discover and invoke external tools routed through MCP Gateway (`discover_tools`, `invoke_tool`) or `gatewayctl`. Use whenever the task needs external services, SaaS APIs, GitLab/GitHub/Observability tools, or Gateway-managed MCP integrations.
+description: Discover and invoke external tools routed through MCP Gateway (`discover_tools`, `invoke_tool`) or `mgw`. Use whenever the task needs external services, SaaS APIs, GitLab/GitHub/Observability tools, or Gateway-managed MCP integrations.
 ---
 
 # MCP Gateway
@@ -27,15 +27,15 @@ Use MCP Gateway as a two-step discovery-then-execution gateway rather than guess
 - **403 read-only (`RO`) / `allow_write` denial**: Do not retry write operations in a read-only scope; report the boundary clearly.
 - **Transient upstream errors**: Follow any `retry_after_seconds` guidance in structured tool errors instead of tight retry loops.
 
-## Terminal / Script Alternative (`gatewayctl`)
+## Terminal / Script Alternative (`mgw`)
 
-When working inside shell pipelines or inspecting outputs offline, `gatewayctl` exposes the same flow as JSON on stdout:
+When working inside shell pipelines or inspecting outputs offline, `mgw` exposes the same flow as JSON on stdout:
 
 ```sh
-gatewayctl list
-gatewayctl search "inspect recent error logs"
-gatewayctl schema observability.search_error_logs
-gatewayctl -args '{"service":"billing","minutes":10}' -fields 'logs.timestamp,logs.message' call observability.search_error_logs
+mgw list
+mgw search "inspect recent error logs"
+mgw schema observability.search_error_logs
+mgw -args '{"service":"billing","minutes":10}' -fields 'logs.timestamp,logs.message' call observability.search_error_logs
 ```
 
-If your shell cannot find `gatewayctl`, run `~/.mcp-gateway/bin/gatewayctl`.
+If your shell cannot find `mgw`, run `~/.mcp-gateway/bin/mgw`.

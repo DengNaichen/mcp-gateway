@@ -65,13 +65,18 @@ uninstall() {
         done
     fi
     if managed_link; then rm "$link"; fi
-    if [ "$(readlink "$short_link" 2>/dev/null)" = "$tools/gatewayctl" ]; then
-        rm "$short_link"
-    fi
-    rm -f "$tools/gatewayctl" "$tools/mcp-gateway-hook"
+    remove_previous_cli
+    rm -f "$tools/mgw" "$tools/mcp-gateway-hook"
     if [ "$os" = Linux ]; then rm -f "$tools/mcp-gateway-server"; fi
     printf 'Removed user tools. User data preserved in %s\n' "$data"
     return "$status"
+}
+
+remove_previous_cli() {
+    if [ "$(readlink "$bin_dir/gatewayctl" 2>/dev/null)" = "$tools/gatewayctl" ]; then
+        rm -f "$bin_dir/gatewayctl"
+    fi
+    rm -f "$tools/gatewayctl"
 }
 
 configure_service() {
@@ -122,7 +127,7 @@ install_mac() {
     next=$app_stage/$bundle
     is_gateway_app "$next" || die "Unexpected bundle identifier in $asset"
     spctl -a -t exec "$next"
-    for name in gatewayctl mcp-gateway-hook; do
+    for name in mgw mcp-gateway-hook; do
         install -m 0755 "$next/Contents/Resources/$name" "$bin_stage/$name"
     done
 
@@ -147,7 +152,7 @@ path_hint() {
     case ${shell##*/} in
         fish) echo 'Run: fish_add_path ~/.local/bin' ;;
         zsh|bash) echo "Add to ~/.${shell##*/}rc: export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
-        *) echo "Add ~/.local/bin to PATH to run $1." ;;
+        *) echo "Add ~/.local/bin to PATH to run mgw." ;;
     esac
 }
 
@@ -168,8 +173,7 @@ main() {
     os=$(uname -s)
     tools=$HOME/.mcp-gateway/bin
     bin_dir=$HOME/.local/bin
-    link=$bin_dir/gatewayctl
-    short_link=$bin_dir/mgw
+    link=$bin_dir/mgw
     unit=mcp-gateway.service
     unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
     bundle='MCP Gateway.app'
@@ -219,24 +223,16 @@ main() {
     if [ "$os" = Darwin ]; then
         install_mac
     else
-        tar -xzf "$work/archive" -C "$bin_stage" gatewayctl mcp-gateway-hook mcp-gateway-server
+        tar -xzf "$work/archive" -C "$bin_stage" mgw mcp-gateway-hook mcp-gateway-server
     fi
     mv -f "$bin_stage"/* "$tools/"
-    if [ "$(readlink "$link" 2>/dev/null)" != "$tools/gatewayctl" ]; then
+    if [ "$(readlink "$link" 2>/dev/null)" != "$tools/mgw" ]; then
         rm -f "$link"
-        ln -s "$tools/gatewayctl" "$link"
+        ln -s "$tools/mgw" "$link"
     fi
-    if [ ! -e "$short_link" ] && [ ! -L "$short_link" ]; then
-        ln -s "$tools/gatewayctl" "$short_link" || :
-    fi
-    if [ "$(readlink "$short_link" 2>/dev/null)" = "$tools/gatewayctl" ]; then
-        cli=$short_link
-    else
-        printf 'Could not link %s. Use gatewayctl.\n' "$short_link" >&2
-        cli=$link
-    fi
-    printf 'Installed MCP Gateway %s. CLI: %s\n' "$version" "$cli"
-    path_hint "${cli##*/}"
+    remove_previous_cli
+    printf 'Installed MCP Gateway %s. CLI: %s\n' "$version" "$link"
+    path_hint
     if [ "$os" = Darwin ]; then
         open "$app"
     else

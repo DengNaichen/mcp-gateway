@@ -37,7 +37,8 @@ test('Linux release installer', { skip: process.platform !== 'linux' }, async t 
   const bin = path.join(home, '.mcp-gateway/bin');
   const binDir = path.join(home, '.local/bin');
   const link = path.join(binDir, stable.cli);
-  const shortLink = path.join(binDir, stable.cliAlias);
+  const previousLink = path.join(binDir, 'gatewayctl');
+  const previousBin = path.join(bin, 'gatewayctl');
   const unit = path.join(config, 'systemd/user/mcp-gateway.service');
   const data = path.join(config, 'mcp-gateway');
   const commands = path.join(scratch, 'commands');
@@ -87,30 +88,31 @@ esac
     rmSync(link);
   });
 
-  const names = ['gatewayctl', 'mcp-gateway-hook', 'mcp-gateway-server'];
-  await t.test('fresh install runs both command names', () => {
+  const names = ['mcp-gateway-hook', 'mcp-gateway-server', stable.cli];
+  await t.test('fresh install runs mgw', () => {
     assert.deepEqual(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n').sort(), names);
     assert.match(run(), /--service/);
-    assert.equal(readlinkSync(link), path.join(bin, 'gatewayctl'));
+    assert.equal(readlinkSync(link), path.join(bin, stable.cli));
     assert.deepEqual(readdirSync(bin).sort(), names);
     for (const name of names) assert.equal(statSync(path.join(bin, name)).mode & 0o777, 0o755);
-    assert.equal(readlinkSync(shortLink), path.join(bin, 'gatewayctl'));
-    assert.match(execFileSync(shortLink, ['--help'], { env, encoding: 'utf8' }), /^Usage: mgw /);
-    assert.match(execFileSync(link, ['--help'], { env, encoding: 'utf8' }), /^Usage: gatewayctl /);
+    assert.match(execFileSync(link, ['--help'], { env, encoding: 'utf8' }), /^Usage: mgw /);
+    assert.equal(lstatSync(previousLink, { throwIfNoEntry: false }), undefined);
   });
 
-  await t.test('reinstall replaces old binaries and restarts an active user service', () => {
+  await t.test('upgrade removes gatewayctl and restarts an active user service', () => {
     const hook = path.join(bin, 'mcp-gateway-hook');
     const original = readFileSync(hook);
     writeFileSync(hook, 'old version');
     rmSync(link);
     symlinkSync(path.join(bin, 'old-cli'), link);
-    rmSync(shortLink);
+    writeFileSync(previousBin, 'old CLI', { mode: 0o755 });
+    symlinkSync(previousBin, previousLink);
     assert.match(run('--service'), /systemctl --user enable --now mcp-gateway.service/);
     assert.match(readFileSync(unit, 'utf8'), /^ExecStart=%h\/\.mcp-gateway\/bin\/mcp-gateway-server -data %E\/mcp-gateway$/m);
     assert.deepEqual(readFileSync(hook), original);
-    assert.equal(readlinkSync(link), path.join(bin, 'gatewayctl'));
-    assert.equal(readlinkSync(shortLink), path.join(bin, 'gatewayctl'));
+    assert.equal(readlinkSync(link), path.join(bin, stable.cli));
+    assert.equal(lstatSync(previousLink, { throwIfNoEntry: false }), undefined);
+    assert.equal(existsSync(previousBin), false);
     const offline = spawnSync('sh', [installer], { env, encoding: 'utf8' });
     assert.equal(offline.status, 0);
     assert.match(offline.stderr, /systemd user bus.*try-restart/);
@@ -134,19 +136,17 @@ esac
     assert.equal(existsSync(unit), false);
     assert.deepEqual(readdirSync(bin), []);
     assert.equal(lstatSync(link, { throwIfNoEntry: false }), undefined);
-    assert.equal(lstatSync(shortLink, { throwIfNoEntry: false }), undefined);
     assert.equal(readFileSync(path.join(data, 'settings'), 'utf8'), 'keep me');
     run('--uninstall');
   });
 
-  await t.test('short name conflicts preserve the user file and legacy command', () => {
+  await t.test('a user-owned gatewayctl survives installation and removal', () => {
     rmSync(path.join(home, 'active'), { force: true });
-    writeFileSync(shortLink, 'mine');
-    const result = spawnSync('sh', [installer], { env, encoding: 'utf8' });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /Could not link .*mgw/);
-    assert.equal(readlinkSync(link), path.join(bin, 'gatewayctl'));
+    writeFileSync(previousLink, 'mine');
+    run();
+    assert.equal(readlinkSync(link), path.join(bin, stable.cli));
+    assert.equal(readFileSync(previousLink, 'utf8'), 'mine');
     run('--uninstall');
-    assert.equal(readFileSync(shortLink, 'utf8'), 'mine');
+    assert.equal(readFileSync(previousLink, 'utf8'), 'mine');
   });
 });

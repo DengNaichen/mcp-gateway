@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"errors"
 
-	"gatewaylab/cmd/gatewayctl/internal/redact"
+	"gatewaylab/cmd/mgw/internal/redact"
 
 	"gatewaylab/internal/apitypes"
 )

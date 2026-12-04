@@ -213,7 +213,7 @@ func GatewayBaseURL(endpoint string) string {
 }
 
 // ResolveClientDataDir resolves the Gateway data directory for local client
-// integrations (gatewayctl / clientplugin) in precedence order:
+// integrations (mgw / clientplugin) in precedence order:
 //  1. explicit (--data)
 //  2. channel-specific env var (buildinfo.EnvironmentKey("GATEWAY_DATA_DIR"))
 //  3. GATEWAY_DATA_DIR

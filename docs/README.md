@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 入口 | [README.md](../README.md) | 项目简介、正式版安装、源码启动、控制台概览与文档地图 |
 | 入口 | [AGENTS.md](../AGENTS.md) | 仓库协作规范、工作树、Lint 与发版硬约束 |
-| L1 使用指南 | [guides/clients-and-cli.md](guides/clients-and-cli.md) | 6 大客户端插件、MCP 接入、`gatewayctl`、`gatewayctl tui` 与 Decisions 模型档案 |
+| L1 使用指南 | [guides/clients-and-cli.md](guides/clients-and-cli.md) | 6 大客户端插件、MCP 接入、`mgw`、`mgw tui` 与 Decisions 模型档案 |
 | L1 使用指南 | [guides/upstreams.md](guides/upstreams.md) | MCP stdio / 浏览器 OAuth、OpenAPI 原生 HTTP 映射、受控 `gh` CLI、`gateway-sshlogs` 与 MCP 市场 |
 | L1 使用指南 | [guides/scopes-and-guardrails.md](guides/scopes-and-guardrails.md) | 仓库绑定、`gateway-hook`、静态策略、审批队列、Skill 准入与 Keychain 凭据脱敏 |
 | L1 使用指南 | [guides/maintenance.md](guides/maintenance.md) | OpenAPI / MCP 确定性同步、Webhook、Pi + Docker 编码沙箱、独立验收与回退 |

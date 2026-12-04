@@ -19,7 +19,7 @@ MCP 协议出入参边界见 [MCP 调用链路与追踪边界](../design/call-fl
 | `pi` | Pi | `$PI_CODING_AGENT_DIR` 或 `~/.pi/agent` | `mcp.json`（`mcpServers`） |
 | `antigravity` | Antigravity | `~/.gemini/config` | `~/.gemini/config/mcp_config.json`（`mcpServers`） |
 
-Dev 与 Stable 渠道在客户端配置中相互隔离，可以同时安装运行：Stable 写入条目名为 `mcp-gateway`（默认端口 `8788`，终端命令 `mgw`），Dev 为 `mcp-gateway-dev`（默认端口 `8789`，终端命令 `mgw-dev`）。 安装时会在 `~/.local/bin` 创建短命令链接，同时保留 `gatewayctl` 和 `gatewayctl-dev` 供现有脚本和插件使用。
+Dev 与 Stable 渠道在客户端配置中相互隔离，可以同时安装运行：Stable 写入条目名为 `mcp-gateway`（默认端口 `8788`，终端命令 `mgw`），Dev 为 `mcp-gateway-dev`（默认端口 `8789`，终端命令 `mgw-dev`）。 安装时会在 `~/.local/bin` 创建对应的命令链接。已有脚本须改用新命令，已安装的官方插件须更新到插件 API 第 2 级。
 
 ### 使用 `mgw plugin` 管理插件
 

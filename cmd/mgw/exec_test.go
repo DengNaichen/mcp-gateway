@@ -30,7 +30,7 @@ func TestGatewayctlExecSubprocess(t *testing.T) {
 	if err := json.Unmarshal([]byte(args), &argv); err != nil {
 		t.Fatal(err)
 	}
-	os.Args = append([]string{"gatewayctl"}, argv...)
+	os.Args = append([]string{commandName()}, argv...)
 	main()
 	os.Exit(0)
 }
@@ -222,7 +222,7 @@ func TestGatewayctlRESTCommandsSignScope(t *testing.T) {
 	}
 }
 
-func gatewayctlSubprocess(t *testing.T, ctx context.Context, args []string) *exec.Cmd {
+func mgwSubprocess(t *testing.T, ctx context.Context, args []string) *exec.Cmd {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -235,7 +235,7 @@ func gatewayctlSubprocess(t *testing.T, ctx context.Context, args []string) *exe
 
 func execGatewayctl(t *testing.T, args []string) ([]byte, string, int) {
 	t.Helper()
-	cmd := gatewayctlSubprocess(t, t.Context(), args)
+	cmd := mgwSubprocess(t, t.Context(), args)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

@@ -20,7 +20,7 @@ import (
 	"gatewaylab/internal/pluginapitest"
 )
 
-// pluginCommands are the gatewayctl commands plugin skills and rules may use.
+// pluginCommands are the mgw commands plugin skills and rules may use.
 // Using another command from a plugin makes it part of the plugin contract.
 var pluginCommands = []string{"list", "search", "schema", "call"}
 
@@ -39,7 +39,7 @@ var pluginInvocations = [][]string{
 
 var globalFlagLine = regexp.MustCompile(`^  -(\S+)(?: (\S+))?$`)
 
-// globalFlags reads gatewayctl's global flags from its help output.
+// globalFlags reads mgw's global flags from its help output.
 func globalFlags(t *testing.T) map[string]string {
 	t.Helper()
 	var help bytes.Buffer
@@ -54,12 +54,12 @@ func globalFlags(t *testing.T) map[string]string {
 		}
 	}
 	if len(flags) == 0 {
-		t.Fatal("no global flags found in gatewayctl --help")
+		t.Fatal("no global flags found in mgw --help")
 	}
 	return flags
 }
 
-// TestPluginContractGatewayctl snapshots the gatewayctl surface plugin skills
+// TestPluginContractGatewayctl snapshots the mgw surface plugin skills
 // document: global flags, the plugin commands and the requests they send.
 func TestPluginContractGatewayctl(t *testing.T) {
 	type recorded struct {
@@ -84,18 +84,18 @@ func TestPluginContractGatewayctl(t *testing.T) {
 		got = nil
 		full := append([]string{"-url", server.URL, "-scope", "off"}, args...)
 		if err := execute(context.Background(), full, strings.NewReader(""), io.Discard, io.Discard); err != nil {
-			t.Fatalf("gatewayctl %s: %v", strings.Join(args, " "), err)
+			t.Fatalf("mgw %s: %v", strings.Join(args, " "), err)
 		}
-		requests["gatewayctl "+strings.Join(args, " ")] = got
+		requests["mgw "+strings.Join(args, " ")] = got
 	}
-	pluginapitest.Check(t, "gatewayctl", map[string]any{
+	pluginapitest.Check(t, "mgw", map[string]any{
 		"global_flags": globalFlags(t),
 		"commands":     pluginCommands,
 		"requests":     requests,
 	})
 }
 
-// TestPluginDocsUseContractCommands keeps plugin assets within the gatewayctl
+// TestPluginDocsUseContractCommands keeps plugin assets within the mgw
 // surface that TestPluginContractGatewayctl snapshots.
 func TestPluginDocsUseContractCommands(t *testing.T) {
 	flags := globalFlags(t)
@@ -114,7 +114,7 @@ func TestPluginDocsUseContractCommands(t *testing.T) {
 		}
 		for _, line := range strings.Split(string(raw), "\n") {
 			fields := shellFields(strings.TrimSpace(line))
-			if len(fields) < 2 || fields[0] != "gatewayctl" {
+			if len(fields) < 2 || fields[0] != "mgw" {
 				continue
 			}
 			lines++
@@ -127,13 +127,13 @@ func TestPluginDocsUseContractCommands(t *testing.T) {
 				name, _, hasValue := strings.Cut(strings.TrimLeft(fields[i], "-"), "=")
 				kind, ok := flags[name]
 				if !ok {
-					t.Errorf("%s: gatewayctl flag %s is not a global flag", path, fields[i])
+					t.Errorf("%s: mgw flag %s is not a global flag", path, fields[i])
 				} else if kind != "bool" && !hasValue {
 					i++
 				}
 			}
 			if !slices.Contains(pluginCommands, command) {
-				t.Errorf("%s: %q uses gatewayctl command %q outside the plugin contract %v; "+
+				t.Errorf("%s: %q uses mgw command %q outside the plugin contract %v; "+
 					"add it to pluginCommands and pluginInvocations (this changes the plugin contract)", path, line, command, pluginCommands)
 			}
 		}
@@ -143,7 +143,7 @@ func TestPluginDocsUseContractCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if lines == 0 {
-		t.Fatal("found no gatewayctl invocations in plugin assets")
+		t.Fatal("found no mgw invocations in plugin assets")
 	}
 }
 

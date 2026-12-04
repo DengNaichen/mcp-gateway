@@ -10,8 +10,8 @@
 curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh
 ```
 
-- **macOS**：安装并启动 `MCP Gateway.app`，同时在 `~/.local/bin` 添加 `mgw` 和兼容命令 `gatewayctl`。
-- **Linux**：安装无界面服务端、Hook 与 CLI（`mgw` 和兼容命令 `gatewayctl`）。追加 `--service` 可注册 systemd 用户服务，默认监听 `127.0.0.1:8788`，采用本机回环护栏模式：
+- **macOS**：安装并启动 `MCP Gateway.app`，同时在 `~/.local/bin` 添加 `mgw`。
+- **Linux**：安装无界面服务端、Hook 与 CLI（`mgw`）。追加 `--service` 可注册 systemd 用户服务，默认监听 `127.0.0.1:8788`，采用本机回环护栏模式：
 
 ```sh
 curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh -s -- --service
@@ -31,7 +31,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 make setup          # 下载 Go 依赖
 make dev            # 启动 Dev 原生桌面端（内嵌网关，默认 127.0.0.1:8789）
 ./start.sh          # 启动无界面 Dev 网关（可用 -addr 改端口）
-make build          # 构建 bin/dev/{gateway,gatewayctl,gateway-sshlogs,gateway-hook}
+make build          # 构建 bin/dev/{gateway,mgw-dev,gateway-sshlogs,gateway-hook}
 go test ./...       # 运行单元测试
 ```
 

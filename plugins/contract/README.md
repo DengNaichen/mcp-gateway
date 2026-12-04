@@ -5,12 +5,12 @@
 | 文件 | 契约面 | 生成测试 |
 | --- | --- | --- |
 | `mcp-tools.json` | `discover_tools` / `invoke_tool` 的输入 schema、注解与结果结构 | [internal/api](../../internal/api/plugin_contract_test.go) |
-| `http.json` | Hook 与 `gatewayctl` 代理命令访问的 `/api` 操作及其 schema，取自 [openapi.json](../../docs/api/openapi.json) | [internal/api](../../internal/api/plugin_contract_test.go) |
+| `http.json` | Hook 与 `mgw` 代理命令访问的 `/api` 操作及其 schema，取自 [openapi.json](../../docs/api/openapi.json) | [internal/api](../../internal/api/plugin_contract_test.go) |
 | `scope-token.json` | Hook 签发、App 校验的 scope token：格式、参数哈希、保留上下文字段、Agent 列表与签名测试向量 | [internal/api](../../internal/api/plugin_contract_test.go) |
-| `gatewayctl.json` | 插件 skills 可用的 `gatewayctl` 全局参数、命令及其发出的请求 | [cmd/gatewayctl](../../cmd/gatewayctl/plugin_contract_test.go) |
+| `mgw.json` | 插件 skills 可用的 `mgw` 全局参数、命令及其发出的请求 | [cmd/mgw](../../cmd/mgw/plugin_contract_test.go) |
 | `release.json` | 插件 Release 清单格式、必需客户端与模板占位符的渲染规则 | [internal/clientplugin](../../internal/clientplugin/plugin_contract_test.go) |
 
-快照不含描述文案；改写描述不影响兼容性，不会触发测试失败。`TestPluginDocsUseContractCommands` 另外检查插件 Markdown 中的每条 `gatewayctl` 命令只使用上述命令与全局参数。
+快照不含描述文案；改写描述不影响兼容性，不会触发测试失败。`TestPluginDocsUseContractCommands` 另外检查插件 Markdown 中的每条 `mgw` 命令只使用上述命令与全局参数。
 
 ## 契约变化时
 

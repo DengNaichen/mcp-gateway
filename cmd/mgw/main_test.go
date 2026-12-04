@@ -159,18 +159,18 @@ func TestPluginCLIDataDirParityWithDesktopAndChannelEnv(t *testing.T) {
 		t.Fatalf("desktop install cursor: %v", err)
 	}
 
-	// Running gatewayctl plugin status without -data must resolve <UserConfigDir>/<slug>
+	// Running mgw plugin status without -data must resolve <UserConfigDir>/<slug>
 	// and match Desktop's digest instead of falsely reporting "需要更新".
 	var out bytes.Buffer
 	if err := runWithArgs([]string{"-url", "http://127.0.0.1:8864", "plugin", "status", "-client", "cursor"}, &out); err != nil {
-		t.Fatalf("gatewayctl plugin status: %v", err)
+		t.Fatalf("mgw plugin status: %v", err)
 	}
 	var st clientplugin.Status
 	if err := json.Unmarshal(out.Bytes(), &st); err != nil {
 		t.Fatalf("decode status: %v\n%s", err, out.String())
 	}
 	if st.State != "已安装" || st.CanUpdate {
-		t.Fatalf("expected desktop-installed plugin to stay 已安装 in gatewayctl, got %+v", st)
+		t.Fatalf("expected desktop-installed plugin to stay 已安装 in mgw, got %+v", st)
 	}
 
 	// Channel-specific env var (GATEWAY_DEV_DATA_DIR in dev) overrides fallback.
@@ -183,7 +183,7 @@ func TestPluginCLIDataDirParityWithDesktopAndChannelEnv(t *testing.T) {
 
 	out.Reset()
 	if err := runWithArgs([]string{"-url", "http://127.0.0.1:8864", "plugin", "update", "-client", "cursor"}, &out); err != nil {
-		t.Fatalf("gatewayctl plugin update under channel env: %v", err)
+		t.Fatalf("mgw plugin update under channel env: %v", err)
 	}
 	st = clientplugin.Status{}
 	if err := json.Unmarshal(out.Bytes(), &st); err != nil {

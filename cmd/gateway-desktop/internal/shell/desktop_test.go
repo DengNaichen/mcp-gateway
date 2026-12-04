@@ -532,7 +532,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if err := tester.Click("连接客户端"); err != nil {
 		t.Fatalf("nav clients: %v", err)
 	}
-	if !tester.HasText(buildinfo.Current().CLIAlias) {
-		t.Fatalf("clients page should include %s status card", buildinfo.Current().CLIAlias)
+	if !tester.HasText(buildinfo.Current().CLI) {
+		t.Fatalf("clients page should include %s status card", buildinfo.Current().CLI)
 	}
 }

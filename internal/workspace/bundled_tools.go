@@ -79,7 +79,7 @@ func syncBundledTools(homeDir string, dirs []string) error {
 	hook := info.Slug + "-hook"
 	return errors.Join(
 		syncBinary(findBuiltTool(dirs, hook, "gateway-hook"), bundledToolPath(homeDir, hook)),
-		syncBinary(findBuiltTool(dirs, info.CLI, "gatewayctl"), bundledToolPath(homeDir, info.CLI)),
+		syncBinary(findBuiltTool(dirs, info.CLI, info.CLI), bundledToolPath(homeDir, info.CLI)),
 	)
 }
 

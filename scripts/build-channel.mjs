@@ -29,7 +29,7 @@ function parsePlatforms(cliArgs) {
 }
 
 const { slug, cli } = profiles[channel];
-const helpers = [['./cmd/gateway-hook', `${slug}-hook`], ['./cmd/gatewayctl', cli]];
+const helpers = [['./cmd/gateway-hook', `${slug}-hook`], ['./cmd/mgw', cli]];
 
 function buildBundledHelpers() {
  const targets = parsePlatforms(args);

@@ -2,7 +2,7 @@
 
 自动维护机制用于持续同步上游服务接口变更，并保证新旧工具切换可验证、可审核、可回退。Go 后端负责来源快照、定时与 Webhook 调度、独立验收、发布与回退；只有声明式导入无法覆盖的定制适配才交给 Pi RPC 编码 Agent。
 
-所有 `/api/maintenance/*` HTTP 路由、参数与响应结构以 [控制面 HTTP API 契约](../api/README.md) 和 [`openapi.json`](../api/openapi.json) 为准，本文只说明配置方法、运行规则与运维排障。命令行下可通过 `gatewayctl maintenance status|run|show|artifact|cancel|publish|dismiss|rollback` 操作维护任务。
+所有 `/api/maintenance/*` HTTP 路由、参数与响应结构以 [控制面 HTTP API 契约](../api/README.md) 和 [`openapi.json`](../api/openapi.json) 为准，本文只说明配置方法、运行规则与运维排障。命令行下可通过 `mgw maintenance status|run|show|artifact|cancel|publish|dismiss|rollback` 操作维护任务。
 
 ## 1. 选择来源格式
 
@@ -142,9 +142,9 @@ Webhook 队列保证以下行为：
 - 权限边界由网关接管：无论模型在 `manifest.json` 中写了什么，网关都会覆盖 `enabled` 和 `revision`。已有工具保留原有的开关状态；**新增工具在草稿阶段一律保持禁用，只有在负责人确认发布后才启用**。
 - 逐个工具决定：`POST /api/maintenance/runs/{id}/publish` 可携带可选请求体 `{"tools": {"<tool_id>": {"enabled": false, "description": "..."}}}`，覆盖候选工具的可见性与描述（描述去除首尾空白后不能为空，且不超过 4000 字节）。未列出的工具沿用默认值：新增工具启用，已有工具保留原开关。请求体只接受文档列出的字段，工具 ID 必须属于该任务的候选工具，否则返回 `400`。决定写入任务的 `tools`，回退以此为准。
 - 原子发布：发布在同一 SQLite 事务中同时写入新注册表和任务状态，并切换运行时内存快照，使发现与调用读取同一份目录。
-- 保持现状：对 `ready` 任务执行 `gatewayctl maintenance dismiss <run_id>`（或 `POST /api/maintenance/runs/{id}/dismiss`）会保留当前工具并把任务标记为 `dismissed`，记录 `dismissed_by`/`dismissed_at`。被搁置的任务仍算作该服务最近一次检查过的版本：来源内容与工具基线都未变化时，后续检查以 `no_change` 结束，不会再次提醒；上游内容变化后会生成新的待确认任务。
+- 保持现状：对 `ready` 任务执行 `mgw maintenance dismiss <run_id>`（或 `POST /api/maintenance/runs/{id}/dismiss`）会保留当前工具并把任务标记为 `dismissed`，记录 `dismissed_by`/`dismissed_at`。被搁置的任务仍算作该服务最近一次检查过的版本：来源内容与工具基线都未变化时，后续检查以 `no_change` 结束，不会再次提醒；上游内容变化后会生成新的待确认任务。
 - 防漂移校验：验收用例变化、维护配置变化、路由配置/模型/其他服务工具集合/执行模式/静态策略变化、目标服务工具基线已被人工修改，或 `revision/` 目录产物哈希与记录不符时，发布都会被 `409` 拒绝，必须重新执行检查。
-- 原子回退：对已发布任务执行 `gatewayctl maintenance rollback <run_id>`（或 `POST /api/maintenance/runs/{id}/rollback`）会恢复发布前的 `before` 工具快照；若该服务在发布后已被人工编辑或被更新的发布替代，回退会拒绝覆盖。任务记录保留 `published_by`/`published_at` 与 `rolled_back_by`/`rolled_back_at`。
+- 原子回退：对已发布任务执行 `mgw maintenance rollback <run_id>`（或 `POST /api/maintenance/runs/{id}/rollback`）会恢复发布前的 `before` 工具快照；若该服务在发布后已被人工编辑或被更新的发布替代，回退会拒绝覆盖。任务记录保留 `published_by`/`published_at` 与 `rolled_back_by`/`rolled_back_at`。
 
 ## 4. Pi 与 Docker 沙箱配置
 

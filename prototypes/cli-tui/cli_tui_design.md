@@ -1,8 +1,8 @@
-# gatewayctl tui · SSH 终端控制面
+# mgw tui · SSH 终端控制面
 
-状态：已实现（[`cmd/gatewayctl/tui/`](../../cmd/gatewayctl/tui)，入口 [`cmd/gatewayctl/tui_cmd.go`](../../cmd/gatewayctl/tui_cmd.go)）。
+状态：已实现（[`cmd/mgw/tui/`](../../cmd/mgw/tui)，入口 [`cmd/mgw/tui_cmd.go`](../../cmd/mgw/tui_cmd.go)）。
 
-网关跑在远程 Linux 主机上时，运维人员通过 SSH 操作，没有桌面端。`gatewayctl tui` 是桌面端在终端里的对应物：同一套 `/api` HTTP 契约、同一套就绪度分诊和观测模型，按终端的约束重新排版。脚本和管道继续用 `gatewayctl list | search | schema | call` 的 JSON 输出。
+网关跑在远程 Linux 主机上时，运维人员通过 SSH 操作，没有桌面端。`mgw tui` 是桌面端在终端里的对应物：同一套 `/api` HTTP 契约、同一套就绪度分诊和观测模型，按终端的约束重新排版。脚本和管道继续用 `mgw list | search | schema | call` 的 JSON 输出。
 
 沿用的设计：[control_plane_design.md](../control-plane/control_plane_design.md)（就绪度三层解耦、仓库矩阵、零信任审批）、[observability_split_design.md](../observability-split/observability_split_design.md)（调用追踪与审计日志拆分、30% 间隙压缩）、[credentials_design.md](../credentials/credentials_design.md)（凭据不回显、易失存储提示）。
 
@@ -20,7 +20,7 @@
 | `6` | `g a` | Audit | 顶部固定待审批队列（本地 1 秒倒计时）+ 请求账本，默认隐藏连接握手 | 红色 `●N`，仅当待审批 > 0 |
 | `7` | `g m` | Models | 模型配置切换、只读 Ping、掩码 API Key 编辑、身份与凭据持久性诊断 | 琥珀 `◐`，未配置或 Ping 失败时 |
 
-不做的内容：审批不单独成页（放在 Audit 顶部，另有全局 `A` 和 Overview 横条）；不做 Clients 页（插件安装用 `gatewayctl plugin`，Hook 片段在 Scopes 按 `s`）；MCP 市场、路由沙盒、维护产物对比留到之后。
+不做的内容：审批不单独成页（放在 Audit 顶部，另有全局 `A` 和 Overview 横条）；不做 Clients 页（插件安装用 `mgw plugin`，Hook 片段在 Scopes 按 `s`）；MCP 市场、路由沙盒、维护产物对比留到之后。
 
 ## 2. 视觉系统
 
@@ -70,7 +70,7 @@ Recent activity                                          7 │ Service readiness
 - **Traces ↔ Audit**：回合内先合并重叠的根请求区间，再标记 `>= 300 ms` 的网关外间隙；压缩模式下每段间隙显示为 `min(D, max(1ms, 0.30 × 网关覆盖时间))`，`x` 切换真实线性时间轴。被拦截或等待审批的执行没有 `upstream.call` 子行。瀑布图上按 `e` 打开对应审计事件，若当前过滤会隐藏它则暂时挂起过滤；`Esc` 恢复过滤、光标和展开状态并回到原页。审计事件上按 `t` 打开所在回合并选中该请求；没有回合 ID 的事件说明原因。
 - **仓库矩阵（Scopes）**：`Space` 授予或撤销（新授权默认 `ro`），`w` 切换 `ro` / `rw` 并保留工具子集，`Enter` 编辑单仓库工具子集（`r` 只选只读工具）。按键时按画面记下目标状态（授予 / 撤销、`ro` / `rw`），而不是对网关的最新值取反：另一位管理员已经做了同样的修改时，不会被反转回去。继承 `*` 的仓库第一次编辑时先复制完整的有效授权（含 `tool_ids`）再改一处；撤销最后一个服务保存显式空规则，避免悄悄回到继承。每次保存前重读 `GET /api/scopes` 并在其上重放这一处修改；结果与现状相同则不写入，继承关系保持不变。工具子集里显式列表即使勾选了当前全部工具也保持为显式列表；授予全部工具（包括以后导入的）是单独的选项 `u`。`b` 绑定观测到的仓库，`e` 切换 `enforce`（关闭前确认，并说明关闭后普通请求进入兼容模式：仓库授权和全局默认都不再检查，只剩 Deny / Approve 规则），`p` 进入规则列表（`Space` 启停、`x` 删除），`s` 打开 Hook 片段（`y` 复制画面上显示的清洗后片段，仅在当前所选 Agent 的片段加载成功后可用）。
 - **连接测试（Services `t`）**：MCP 服务按 ID 同步工具（`POST /api/servers/{id}/sync`），不会用刚读到的定义覆盖并发的停用或修改；同步结果在本地代替更早的检查结果参与就绪度判断。其他类型只能用 setup 检查，它会先保存所发送的定义，界面上标注为 “re-saves the definition”。
-- **展示脱敏**：服务的 endpoint 与模型 Base URL 去掉 userinfo、query 和 fragment；命令参数中带凭据选项时整体显示为 `[redacted]`，带认证信息的 URL 参数单独替换，规则与 `gatewayctl` 的 server 输出共用 [`cmd/gatewayctl/internal/redact`](../../cmd/gatewayctl/internal/redact/redact.go)。编辑模型配置时 Base URL 输入框只预填去掉私密部分的地址；不改动该字段保存时沿用原地址（含私密部分），新填写的地址若含凭据则拒绝。
+- **展示脱敏**：服务的 endpoint 与模型 Base URL 去掉 userinfo、query 和 fragment；命令参数中带凭据选项时整体显示为 `[redacted]`，带认证信息的 URL 参数单独替换，规则与 `mgw` 的 server 输出共用 [`cmd/mgw/internal/redact`](../../cmd/mgw/internal/redact/redact.go)。编辑模型配置时 Base URL 输入框只预填去掉私密部分的地址；不改动该字段保存时沿用原地址（含私密部分），新填写的地址若含凭据则拒绝。
 
 ## 5. 运行时
 
@@ -94,12 +94,12 @@ Recent activity                                          7 │ Service readiness
 
 ## 6. 包边界与依赖
 
-- `cmd/gatewayctl/tui/` 只经 `internal/apiclient`（窄接口 `GatewayAPI`）和 `internal/apitypes` 访问网关。`.golangci.yml` 的 `gatewayctl-http-contract` 与 [`scripts/check-foundation.py`](../../scripts/check-foundation.py) 共同约束 `cmd/gatewayctl/**`：直接依赖只允许 `apiclient`、`apitypes`、`buildinfo`、`clientconfig`、`clientplugin`、`i18n`、`uitext`、`workspace` 以及 `cmd/gatewayctl` 自己的子包（如共用脱敏规则的 `internal/redact`），传递依赖中不得出现 `gateway`、`store`、`api` 等后端包。
+- `cmd/mgw/tui/` 只经 `internal/apiclient`（窄接口 `GatewayAPI`）和 `internal/apitypes` 访问网关。`.golangci.yml` 的 `mgw-http-contract` 与 [`scripts/check-foundation.py`](../../scripts/check-foundation.py) 共同约束 `cmd/mgw/**`：直接依赖只允许 `apiclient`、`apitypes`、`buildinfo`、`clientconfig`、`clientplugin`、`i18n`、`uitext`、`workspace` 以及 `cmd/mgw` 自己的子包（如共用脱敏规则的 `internal/redact`），传递依赖中不得出现 `gateway`、`store`、`api` 等后端包。
 - [`internal/uitext`](../../internal/uitext) 是只依赖标准库的叶子包，桌面端通过别名和薄封装继续使用原有名字。
 - 第三方依赖：`bubbletea v1.3.11`、`lipgloss v1.1.1`、`bubbles v1.0.1`（只用 `textinput`、`viewport`、`spinner`、`key`，以及 `textinput` 自带的 `cursor` 设为常亮，避免 SSH 上每 530 ms 重绘）。不引入 `glamour`、`chroma`、`huh`。
 - 入口：stdin 或 stdout 不是终端时，在进入备用屏幕之前以状态码 1 退出并给出说明。`q`、`Ctrl+C`、上下文取消和 panic 都会恢复终端。SIGINT / SIGTERM 只有一个处理者：命令在自动主题探测改动 termios 之前就安装信号处理，并以取消上下文的方式结束 Bubble Tea（`tea.WithoutSignalHandler`）；探测期间收到 SIGINT 会先恢复 termios 再退出。OSC 11 探测以非阻塞方式打开终端，写入和等待回复共用 80 ms 期限。
-- bubbletea v1 的包初始化会通过 lipgloss 查询终端背景色（termenv 固定 5 秒超时），而 TUI 链接在 `gatewayctl` 里，这会拖慢包括 `list` 在内的每条命令。[`tui/termquiet`](../../cmd/gatewayctl/tui/termquiet/termquiet.go) 依靠 Go 按导入路径排序的初始化顺序抢先把默认渲染器的背景标为已知；Linux 上的 PTY 测试（`cmd/gatewayctl/tui_pty_linux_test.go`）确认启动时没有任何终端查询，`q` 与 `Ctrl+C` 都会退出备用屏幕并恢复光标。
+- bubbletea v1 的包初始化会通过 lipgloss 查询终端背景色（termenv 固定 5 秒超时），而 TUI 链接在 `mgw` 里，这会拖慢包括 `list` 在内的每条命令。[`tui/termquiet`](../../cmd/mgw/tui/termquiet/termquiet.go) 依靠 Go 按导入路径排序的初始化顺序抢先把默认渲染器的背景标为已知；Linux 上的 PTY 测试（`cmd/mgw/tui_pty_linux_test.go`）确认启动时没有任何终端查询，`q` 与 `Ctrl+C` 都会退出备用屏幕并恢复光标。
 
 ## 7. 测试
 
-`cmd/gatewayctl/tui` 的测试不依赖 PTY：纯视图模型测试（四桶分诊、回合分组、区间合并与压缩、KPI 与脉冲、控制序列剥离），用真实 `apiclient` 对 `httptest` 假网关跑的工作流测试（凭据不回显、两步 OAuth、审批去重与过期、继承复制、乱序响应与实例重启、断线、Traces ↔ Audit 往返），评审回归测试（授权按目标状态保存、私密输入与 token 不进画面、展示脱敏、上游 kind / access 不能注入终端序列、身份变化关闭所有浮层、迟到的写入完成、表单接受顺序、浮层期间的列表读取、跟随游标、窄屏焦点与尺寸提示、剪贴板内容、渲染不改状态），以及在 `80×24`、`100×30`、`140×40`、`119/120` 边界和 `60×16` 下、深色真彩与 `NO_COLOR` 两种模式的逐帧检查：行数不超过高度，每行单元格宽度不超过宽度，只允许 SGR 转义，且夹带控制序列的上游字符串不会泄漏到画面。终端生命周期由 Linux PTY 测试覆盖（`cmd/gatewayctl/tui_pty_linux_test.go`）：启动时无终端查询，`q`、`Ctrl+C` 与 SIGTERM 都恢复终端，主题探测期间的 SIGINT 不会留下关闭回显的 termios。
+`cmd/mgw/tui` 的测试不依赖 PTY：纯视图模型测试（四桶分诊、回合分组、区间合并与压缩、KPI 与脉冲、控制序列剥离），用真实 `apiclient` 对 `httptest` 假网关跑的工作流测试（凭据不回显、两步 OAuth、审批去重与过期、继承复制、乱序响应与实例重启、断线、Traces ↔ Audit 往返），评审回归测试（授权按目标状态保存、私密输入与 token 不进画面、展示脱敏、上游 kind / access 不能注入终端序列、身份变化关闭所有浮层、迟到的写入完成、表单接受顺序、浮层期间的列表读取、跟随游标、窄屏焦点与尺寸提示、剪贴板内容、渲染不改状态），以及在 `80×24`、`100×30`、`140×40`、`119/120` 边界和 `60×16` 下、深色真彩与 `NO_COLOR` 两种模式的逐帧检查：行数不超过高度，每行单元格宽度不超过宽度，只允许 SGR 转义，且夹带控制序列的上游字符串不会泄漏到画面。终端生命周期由 Linux PTY 测试覆盖（`cmd/mgw/tui_pty_linux_test.go`）：启动时无终端查询，`q`、`Ctrl+C` 与 SIGTERM 都恢复终端，主题探测期间的 SIGINT 不会留下关闭回显的 termios。
