@@ -193,39 +193,75 @@ export const wallClients = ['Claude Code', 'Cursor', 'Codex', 'OpenCode'];
 
 export const allClients = ['Claude Code', 'Cursor', 'Codex', 'OpenCode', 'Pi', 'Antigravity'];
 
+import type { Lang } from '#lib/i18n.svelte.js';
+
 export type Pick = {
 	service: string;
 	tool: string;
-	does: string;
+	does: Record<Lang, string>;
 	/** Changes something live, so the gateway asks before running it. */
 	asks?: boolean;
 };
 
-export type Task = { say: string; picks: [Pick, Pick, Pick] };
+export type Task = { say: Record<Lang, string>; picks: [Pick, Pick, Pick] };
 
 export const tasks: Task[] = [
 	{
-		say: '把这个 PR 合了',
+		say: { en: 'Merge this PR', 'zh-CN': '把这个 PR 合了' },
 		picks: [
-			{ service: 'github', tool: 'get_pull_request', does: '读这个 PR' },
-			{ service: 'github', tool: 'get_pull_request_status', does: '看检查过没过' },
-			{ service: 'github', tool: 'merge_pull_request', does: '合并', asks: true }
+			{ service: 'github', tool: 'get_pull_request', does: { en: 'Read this PR', 'zh-CN': '读这个 PR' } },
+			{
+				service: 'github',
+				tool: 'get_pull_request_status',
+				does: { en: 'Check CI status', 'zh-CN': '看检查过没过' }
+			},
+			{
+				service: 'github',
+				tool: 'merge_pull_request',
+				does: { en: 'Merge', 'zh-CN': '合并' },
+				asks: true
+			}
 		]
 	},
 	{
-		say: '查一下线上为什么报错',
+		say: { en: 'Check why production is failing', 'zh-CN': '查一下线上为什么报错' },
 		picks: [
-			{ service: 'vercel', tool: 'list_deployments', does: '找到最近一次部署' },
-			{ service: 'supabase', tool: 'get_logs', does: '读数据库日志' },
-			{ service: 'supabase', tool: 'execute_sql', does: '查出问题的那几行', asks: true }
+			{
+				service: 'vercel',
+				tool: 'list_deployments',
+				does: { en: 'Find latest deploy', 'zh-CN': '找到最近一次部署' }
+			},
+			{
+				service: 'supabase',
+				tool: 'get_logs',
+				does: { en: 'Read DB logs', 'zh-CN': '读数据库日志' }
+			},
+			{
+				service: 'supabase',
+				tool: 'execute_sql',
+				does: { en: 'Query failing rows', 'zh-CN': '查出问题的那几行' },
+				asks: true
+			}
 		]
 	},
 	{
-		say: '给这个 bug 截图，建个 issue',
+		say: { en: 'Screenshot this bug and file an issue', 'zh-CN': '给这个 bug 截图，建个 issue' },
 		picks: [
-			{ service: 'playwright', tool: 'browser_take_screenshot', does: '截下出错的页面' },
-			{ service: 'linear', tool: 'list_issue_labels', does: '找到合适的标签' },
-			{ service: 'linear', tool: 'create_issue', does: '建 issue' }
+			{
+				service: 'playwright',
+				tool: 'browser_take_screenshot',
+				does: { en: 'Capture broken page', 'zh-CN': '截下出错的页面' }
+			},
+			{
+				service: 'linear',
+				tool: 'list_issue_labels',
+				does: { en: 'Find matching label', 'zh-CN': '找到合适的标签' }
+			},
+			{
+				service: 'linear',
+				tool: 'create_issue',
+				does: { en: 'Create issue', 'zh-CN': '建 issue' }
+			}
 		]
 	}
 ];
