@@ -62,6 +62,9 @@ jobs:
                 case "$path" in
                   landing/*|.github/workflows/landing.yml) landing=true ;;
                   .github/workflows/ci.yml) app=true; landing=true ;;
+                  # Only repository prose can skip app checks. Plugins embed Markdown,
+                  # and non-Markdown files such as the OpenAPI contract still need tests.
+                  AGENTS.md|README.md|README.zh-CN.md|docs/*.md|evals/*.md|prototypes/*.md|.agents/skills/*.md) ;;
                   *) app=true ;;
                 esac
               done < "$paths"
