@@ -25,7 +25,8 @@ function parsePlatforms(cliArgs) {
   if (cliArgs[i] === '-platform' && cliArgs[i + 1]) return cliArgs[i + 1].split(',').map(s => s.trim()).filter(Boolean);
   if (cliArgs[i].startsWith('-platform=')) return cliArgs[i].slice('-platform='.length).split(',').map(s => s.trim()).filter(Boolean);
  }
- return [`${process.platform === 'darwin' ? 'darwin' : process.platform}/${process.arch === 'x64' ? 'amd64' : process.arch}`];
+ const goos = process.platform === 'win32' ? 'windows' : process.platform;
+ return [`${goos}/${process.arch === 'x64' ? 'amd64' : process.arch}`];
 }
 
 const { slug, cli } = profiles[channel];
@@ -87,7 +88,10 @@ if (action === 'cli') {
 let command;
 if (action === 'package') command=['tool','mygo','build',...args];
 else if (action === 'run') command=['run','-ldflags',ldflags,'./cmd/gateway-desktop',...args];
-else command=['build','-ldflags',ldflags,'-o',`bin/${channel}/gateway-desktop`,...args,'./cmd/gateway-desktop'];
+else {
+ const ext = (env.GOOS || (process.platform === 'win32' ? 'windows' : process.platform)) === 'windows' ? '.exe' : '';
+ command=['build','-ldflags',ldflags,'-o',`bin/${channel}/gateway-desktop${ext}`,...args,'./cmd/gateway-desktop'];
+}
 
 let exitCode = 1;
 try {

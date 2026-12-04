@@ -3,6 +3,7 @@ package workspace
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"gatewaylab/internal/buildinfo"
@@ -18,7 +19,7 @@ func TestSyncBundledTools(t *testing.T) {
 	if err := os.MkdirAll(checkoutBin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	names := []string{profile.Slug + "-hook", profile.CLI}
+	names := []string{executableName(profile.Slug + "-hook"), executableName(profile.CLI)}
 	for _, name := range names {
 		if err := os.WriteFile(filepath.Join(checkoutBin, name), []byte("stale"), 0o755); err != nil {
 			t.Fatal(err)
@@ -55,7 +56,7 @@ func TestSyncBundledTools(t *testing.T) {
 			t.Fatal(err)
 		}
 		after, err := os.Stat(path)
-		if err != nil || !os.SameFile(before, after) || after.Mode().Perm() != 0o755 {
+		if err != nil || !os.SameFile(before, after) || (runtime.GOOS != "windows" && after.Mode().Perm() != 0o755) {
 			t.Fatalf("unchanged %s was replaced or has wrong mode: %v", name, err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("v2"), 0o755); err != nil {

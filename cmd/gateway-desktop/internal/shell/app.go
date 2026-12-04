@@ -364,7 +364,7 @@ func (u *DesktopUI) renderTopBar(c *ui.Context, bar ui.TitleBar) {
 	ui.Row(c).
 		FillWidth().
 		Height(topH).
-		Padding(0, 32).
+		Padding(0, max(32, bar.Right+12), 0, 32).
 		Gap(12).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).

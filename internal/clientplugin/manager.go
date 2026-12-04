@@ -211,3 +211,7 @@ func (m *Manager) VerificationPrompt(id, endpoint string) string {
 func SyncBundledTools(homeDir string) error {
 	return workspace.SyncBundledTools(homeDir)
 }
+
+func BundledCLIPath(homeDir string) string {
+	return workspace.BundledCLIPath(homeDir)
+}
