@@ -9,18 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"gatewaylab/internal/secrets"
-
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/fault"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/upstream"
 )
 
 type appError struct {
@@ -58,100 +48,22 @@ var faultHTTPStatus = map[fault.Kind]int{
 	fault.Unavailable:  http.StatusServiceUnavailable,
 }
 
-var maintenanceHTTPStatus = map[error]int{
-	maintenance.ErrInvalid:      http.StatusBadRequest,
-	maintenance.ErrNotFound:     http.StatusNotFound,
-	maintenance.ErrConflict:     http.StatusConflict,
-	maintenance.ErrUnavailable:  http.StatusServiceUnavailable,
-	maintenance.ErrUnauthorized: http.StatusUnauthorized,
-	maintenance.ErrForbidden:    http.StatusForbidden,
-}
-
-func modelHTTPStatus(err error) int {
-	for _, entry := range []struct {
-		target error
-		status int
-	}{
-		{model.ErrNotFound, http.StatusNotFound},
-		{model.ErrRateLimited, http.StatusTooManyRequests},
-		{model.ErrTimeout, http.StatusGatewayTimeout},
-		{model.ErrUpstream, http.StatusBadGateway},
-	} {
-		if errors.Is(err, entry.target) {
-			return entry.status
-		}
-	}
-	return http.StatusBadRequest
-}
-
 func httpError(err error) *appError {
-	var app *appError
-	if errors.As(err, &app) {
+	if app, ok := errors.AsType[*appError](err); ok {
 		return app
 	}
-	var cross *fault.Error
-	if errors.As(err, &cross) {
-		status := faultHTTPStatus[cross.Kind]
-		if status == 0 {
-			status = http.StatusInternalServerError
+	classified, ok := errors.AsType[*fault.Error](err)
+	if !ok {
+		classified = domainFault(err)
+		if classified == nil {
+			return nil
 		}
-		return &appError{status: status, code: cross.Code, message: cross.Message, cause: cross.Cause, retryAfter: cross.RetryAfter}
 	}
-	var modelErr *model.Error
-	if errors.As(err, &modelErr) {
-		return &appError{status: modelHTTPStatus(modelErr), code: modelErr.Code, message: modelErr.Message, cause: modelErr.Cause, retryAfter: modelErr.RetryAfter}
+	status := faultHTTPStatus[classified.Kind]
+	if status == 0 {
+		status = http.StatusInternalServerError
 	}
-	var scopeErr *scope.Error
-	if errors.As(err, &scopeErr) {
-		status := http.StatusBadRequest
-		if errors.Is(scopeErr, scope.ErrForbidden) {
-			status = http.StatusForbidden
-		} else if errors.Is(scopeErr, scope.ErrConflict) {
-			status = http.StatusConflict
-		}
-		return &appError{status: status, code: scopeErr.Code, message: scopeErr.Message, cause: scopeErr.Cause}
-	}
-	var routingErr *routing.Error
-	if errors.As(err, &routingErr) {
-		status := http.StatusBadGateway
-		if errors.Is(routingErr, routing.ErrInvalid) {
-			status = http.StatusBadRequest
-		}
-		return &appError{status: status, message: routingErr.Message, cause: routingErr.Cause}
-	}
-	var upstreamErr *upstream.Error
-	if errors.As(err, &upstreamErr) {
-		status := http.StatusBadGateway
-		if errors.Is(upstreamErr, upstream.ErrInvalid) {
-			status = http.StatusBadRequest
-		}
-		return &appError{status: status, message: upstreamErr.Message, cause: upstreamErr.Cause}
-	}
-	var domain *maintenance.Error
-	if errors.As(err, &domain) {
-		status := maintenanceHTTPStatus[domain.Kind]
-		if status == 0 {
-			status = http.StatusInternalServerError
-		}
-		return &appError{status: status, message: domain.Message, cause: domain.Cause}
-	}
-	var credentialErr *secrets.Error
-	if errors.As(err, &credentialErr) {
-		return &appError{status: http.StatusServiceUnavailable, message: credentialErr.Message}
-	}
-	var validation *registry.ValidationError
-	if errors.As(err, &validation) {
-		return &appError{status: http.StatusBadRequest, message: validation.Message, cause: validation.Cause}
-	}
-	var openapiValidation *openapi.ValidationError
-	if errors.As(err, &openapiValidation) {
-		return &appError{status: http.StatusBadRequest, message: openapiValidation.Message}
-	}
-	var sandboxValidation *sandbox.ValidationError
-	if errors.As(err, &sandboxValidation) {
-		return &appError{status: http.StatusBadRequest, message: sandboxValidation.Message}
-	}
-	return nil
+	return &appError{status: status, code: classified.Code, message: classified.Message, cause: classified.Cause, retryAfter: classified.RetryAfter}
 }
 
 // retryAfterSeconds rounds up: waiting less than the provider asked is useless.
