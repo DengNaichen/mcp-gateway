@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"gatewaylab/internal/buildinfo"
@@ -16,13 +17,25 @@ import (
 func DefaultHookBinPath(homeDir string) string {
 	homeDir, err := toolHome(homeDir)
 	if err != nil {
-		return filepath.Join("bin", "gateway-hook")
+		return filepath.Join("bin", executableName("gateway-hook"))
 	}
 	return bundledToolPath(homeDir, buildinfo.Current().Slug+"-hook")
 }
 
+// BundledCLIPath is the installed location of the CLI shipped with this channel.
+func BundledCLIPath(homeDir string) string {
+	return bundledToolPath(homeDir, buildinfo.Current().CLI)
+}
+
 func bundledToolPath(homeDir, name string) string {
-	return filepath.Join(homeDir, "."+buildinfo.Current().Slug, "bin", name)
+	return filepath.Join(homeDir, "."+buildinfo.Current().Slug, "bin", executableName(name))
+}
+
+func executableName(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }
 
 func toolHome(homeDir string) (string, error) {
@@ -56,7 +69,7 @@ func findBuiltTool(dirs []string, name, localName string) string {
 	}
 	for _, dir := range dirs {
 		for _, file := range names {
-			p := filepath.Join(dir, file)
+			p := filepath.Join(dir, executableName(file))
 			if isExecutableFile(p) {
 				return p
 			}
@@ -101,7 +114,7 @@ func syncBinary(src, target string) error {
 		return err
 	}
 	if info, err := os.Lstat(target); err == nil && info.Mode().IsRegular() && info.Size() == source.Size() && sameDigest(src, target) {
-		if info.Mode().Perm() != 0o755 {
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
 			return os.Chmod(target, 0o755) //nolint:gosec // installed tools must be executable
 		}
 		return nil
