@@ -7,7 +7,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
@@ -17,6 +17,7 @@ allowed = {
     "gatewaylab/internal/cliexec": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input"},
     "gatewaylab/internal/routing": {"gatewaylab/internal/registry"},
     "gatewaylab/internal/tooltrace": set(),
+    "gatewaylab/internal/tracetask": set(),
     "gatewaylab/internal/upstream": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/sailpalette"},
 }
 allowed.update({
@@ -69,7 +70,7 @@ while output.strip():
     if package["ImportPath"] in {"gatewaylab/internal/routing", "gatewaylab/internal/policy"}:
         forbidden = {"database/sql", "net/http", "os", "log/slog", "sync", "sync/atomic"}
         assert not forbidden.intersection(package.get("Imports", [])), f'{package["ImportPath"]} must stay pure'
-    if package["ImportPath"] in {"gatewaylab/internal/uitext", "gatewaylab/internal/sailpalette"}:
+    if package["ImportPath"] in {"gatewaylab/internal/uitext", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask"}:
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f'{package["ImportPath"]} imports non-standard packages {sorted(external)}'
     if package["ImportPath"] == "gatewaylab/internal/policy":
@@ -135,7 +136,7 @@ print("PASS: process environment and platform cancellation implementations stay 
 mgw_allowed = {
     "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes", "gatewaylab/internal/buildinfo",
     "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin", "gatewaylab/internal/uitext",
-    "gatewaylab/internal/sailpalette", "gatewaylab/internal/workspace",
+    "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask", "gatewaylab/internal/workspace",
     # Test-only plugin contract snapshots; imports only buildinfo.
     "gatewaylab/internal/pluginapitest",
 }
@@ -172,7 +173,7 @@ while output.strip():
         desktop_allowed = {
             "gatewaylab/internal/api", "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes",
             "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin",
-            "gatewaylab/internal/i18n", "gatewaylab/internal/sailpalette", "gatewaylab/internal/uitext",
+            "gatewaylab/internal/i18n", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask", "gatewaylab/internal/uitext",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
     if name == "gatewaylab/cmd/mgw" or name.startswith("gatewaylab/cmd/mgw/"):
