@@ -277,6 +277,7 @@ jobs:
           node scripts/build-channel.mjs cli stable -platform linux/amd64,linux/arm64
           sed "s/__VERSION__/$VERSION/g" scripts/install.sh > build/stable/install.sh
           cd build/stable
+          sha256sum -- mcp-gateway-cli-*.tar.gz > SHA256SUMS
           shellcheck install.sh
 
       - name: Install, upgrade and uninstall from local release assets
