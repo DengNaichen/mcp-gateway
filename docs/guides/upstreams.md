@@ -176,7 +176,7 @@ GATEWAY_DIAG_SUPABASE=1 go test ./internal/upstream -run '^TestDiagnosticSupabas
 
 ## 6. 受控命令行服务（GitHub CLI）
 
-网关内置了 `kind: "cli"` 服务类型，用来把本机 GitHub CLI（`gh`）收口到固定白名单能力中，避免 Agent 进程直接持有 `GH_TOKEN`。二进制快照隔离、设备号/inode 校验与完整信任边界说明见 [安全模型与信任边界](../design/security-model.md)。
+网关内置了 `kind: "cli"` 服务类型，用来把本机 GitHub CLI（`gh`）收口到固定白名单能力中，避免 Agent 进程直接持有 `GH_TOKEN`。二进制快照隔离、文件身份校验与完整信任边界说明见 [安全模型与信任边界](../design/security-model.md)。
 
 ### 注册、固定二进制与保存凭据
 

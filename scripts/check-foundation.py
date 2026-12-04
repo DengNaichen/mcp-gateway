@@ -53,7 +53,7 @@ allowed.update({
     "gatewaylab/internal/i18n": set(),
     "gatewaylab/internal/workspace": {"gatewaylab/internal/buildinfo"},
     "gatewaylab/internal/clientconfig": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/i18n"},
-    "gatewaylab/internal/clientplugin": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
+    "gatewaylab/internal/clientplugin": {"gatewaylab/internal/procutil", "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
     "gatewaylab/internal/clientplugin/github": set(),
     "gatewaylab/internal/uitext": set(),
     "gatewaylab/internal/sailpalette": set(),
@@ -141,7 +141,7 @@ mgw_allowed = {
     "gatewaylab/internal/pluginapitest",
 }
 # Reached only through clientconfig and clientplugin, which manage local MCP clients.
-mgw_transitive = {"gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
+mgw_transitive = {"gatewaylab/internal/procutil", "gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
 mgw_seen = False
 
 # Enforce reverse edges across all buildable production packages, including commands.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gatewaylab/internal/buildinfo"
+	"gatewaylab/internal/procutil"
 	"gatewaylab/internal/workspace"
 )
 
@@ -24,7 +25,7 @@ func TestWindowsCommandShim(t *testing.T) {
 		t.Fatal(err)
 	}
 	const arg = "quoted & literal %PATH% ! text"
-	cmd, err := hostCLICommand(t.Context(), shim, []string{arg})
+	cmd, err := procutil.CommandContext(t.Context(), shim, arg)
 	if err != nil {
 		t.Fatal(err)
 	}

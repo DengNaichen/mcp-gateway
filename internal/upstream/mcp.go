@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/http"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 
@@ -97,15 +96,19 @@ func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mc
 		return nil, err
 	}
 	if s.Transport == "stdio" {
-		command := exec.CommandContext(processContext, s.Command, s.Args...) //nolint:gosec // G204: command and arguments are fixed or come from the user's own local configuration; launching them is this component's purpose
+		command, err := procutil.CommandContext(processContext, s.Command, s.Args...)
+		if err != nil {
+			return nil, fmt.Errorf("prepare stdio mcp server: %w", err)
+		}
 		command.Dir = s.WorkDir
+		shimEnv := command.Env
 		command.Env = procutil.ProcessEnvironment(nil)
 		for key, value := range s.Env {
 			command.Env = append(command.Env, key+"="+os.Expand(value, u.serverLookup(s)))
 		}
+		command.Env = append(command.Env, shimEnv...)
 		command.Stderr = os.Stderr
-		procutil.ConfigureProcess(command)
-		session, err := client.Connect(ctx, &mcp.CommandTransport{Command: command}, nil)
+		session, err := client.Connect(ctx, stdioTransport(command), nil)
 		if err != nil {
 			return nil, fmt.Errorf("start stdio mcp server: %w", err)
 		}

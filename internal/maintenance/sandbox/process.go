@@ -48,15 +48,17 @@ type CommandOptions struct {
 }
 
 func RunCommand(ctx context.Context, opts CommandOptions) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, opts.Name, opts.Args...) //nolint:gosec // G204: command and arguments are fixed or come from the user's own local configuration; launching them is this component's purpose
+	cmd, err := procutil.CommandContext(ctx, opts.Name, opts.Args...)
+	if err != nil {
+		return nil, fmt.Errorf("prepare %s: %w", opts.Name, err)
+	}
 	cmd.Dir = opts.Dir
-	cmd.Env = procutil.ProcessEnvironment(opts.Env)
+	cmd.Env = append(procutil.ProcessEnvironment(opts.Env), cmd.Env...)
 	cmd.Stdin = bytes.NewReader(opts.Input)
 	out := &limitedOutput{limit: opts.Limit}
 	cmd.Stdout = out
 	cmd.Stderr = &limitedOutput{limit: 4096}
-	procutil.ConfigureProcess(cmd)
-	if err := cmd.Run(); err != nil {
+	if err := procutil.Run(cmd); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -148,13 +150,16 @@ func startPiSession(ctx, childCtx context.Context, opts PiRunOptions) (*piSessio
 	if opts.Model.Provider != "" {
 		args = append(args, "--provider", opts.Model.Provider)
 	}
-	cmd := exec.CommandContext(childCtx, opts.Command, args...) //nolint:gosec // G204: command and arguments are fixed or come from the user's own local configuration; launching them is this component's purpose
+	cmd, err := procutil.CommandContext(childCtx, opts.Command, args...)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
 	cmd.Dir = opts.Dir
 	// Pi owns its local provider configuration and credentials. Do not put them in
 	// argv, the job's JSON artifacts, or event logs.
-	cmd.Env = piEnvironment(sandboxEnv)
+	cmd.Env = append(piEnvironment(sandboxEnv), cmd.Env...)
 	cmd.Stderr = &limitedOutput{limit: 8192}
-	procutil.ConfigureProcess(cmd)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cleanup()
@@ -165,11 +170,15 @@ func startPiSession(ctx, childCtx context.Context, opts PiRunOptions) (*piSessio
 		cleanup()
 		return nil, fmt.Errorf("open pi input: %w", err)
 	}
-	if err := cmd.Start(); err != nil {
+	stop, err := procutil.Start(cmd)
+	if err != nil {
 		cleanup()
 		return nil, fmt.Errorf("start pi (install pi 1.4+ or set GATEWAY_PI_COMMAND): %w", err)
 	}
-	return &piSession{cmd: cmd, stdout: stdout, stdin: stdin, export: export, cleanup: cleanup}, nil
+	return &piSession{cmd: cmd, stdout: stdout, stdin: stdin, export: export, cleanup: func() {
+		stop()
+		cleanup()
+	}}, nil
 }
 
 func consumePiEvents(stdout io.Reader, stdin io.Closer, progress func(string) error, state *piEventState, cancel context.CancelFunc) {

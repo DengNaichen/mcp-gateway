@@ -170,7 +170,7 @@ docker pull node@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb
 - 宿主 Pi 会话以 `--mode rpc` 启动，显式关闭自动加载的扩展、skills、提示词模板、上下文文件、MCP 与内建文件/shell 工具（`--no-extensions --no-skills --no-prompt-templates --no-themes --no-context-files --no-mcp --no-approve --offline --no-builtin-tools`），只加载网关内嵌的受信任工具桥（`pi-sandbox.ts`）。
 - 编码容器使用 `--network=none`、`--read-only`、`--cap-drop=ALL`、`--security-opt=no-new-privileges`、非 root 用户、64 进程上限、512 MB 内存、1 CPU、128 MB `/job` tmpfs 和 64 MB `/tmp` tmpfs。任务输入以只读方式挂载在 `/input`，独立验收用例、网关数据库、Git checkout、宿主 HOME 与 Docker socket 均不挂载。
 - 编码完成后，网关通过大小受限的 JSON 导出 `/job/output` 下的顶层普通文件（最多 64 个文件、单文件不超过 1 MB、合计不超过 8 MB，拒绝子目录和符号链接），再固化到只读的 `revision/` 快照目录，并记录所有产物哈希。
-- 编码容器带有 `sleep` 存活上限（任务超时再加 60 秒），宿主崩溃后容器也会自动退出；取消或超时时网关会终止进程组并强制移除容器。
+- 编码容器带有 `sleep` 存活上限（任务超时再加 60 秒），宿主崩溃后容器也会自动退出。取消或超时时，网关通过 Unix 进程组或 Windows Job Object 终止进程树，并强制移除容器。Windows 下的 Docker Desktop 需要运行 Linux 容器，任务使用容器内的 `1000:1000` 用户。
 - `verify.mjs` 在无网络、只读挂载 `revision/` 的短生命周期容器中运行（超时 60 秒），可连接同容器内的本地 mock 服务。
 - 已发布 `.mjs` 适配器调用运行在独立的短生命周期容器中，只读挂载 `revision/`，启动前校验文件哈希，端点、参数和当前服务凭据通过 stdin 注入。宿主 loopback 地址通过 `--add-host=host.docker.internal:host-gateway` 映射为 `host.docker.internal`。**该容器具备出网能力，且目前没有按目标主机限制的出网代理**，务必为上游服务配置最小权限令牌。
 
