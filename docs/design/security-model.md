@@ -26,9 +26,9 @@ MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Codin
 
 ### 3.1 策略评估与审批单绑定
 
-[`internal/policy/policy.go`](../../internal/policy/policy.go) 是零 I/O 纯函数，按 `internal -> identity -> skill -> deny -> baseline -> approve -> allow` 顺序求值并在首个终结阶段返回。
+[`internal/policy/policy.go`](../../internal/policy/policy.go) 是零 I/O 纯引擎，按 `availability -> skill -> deny -> baseline -> approve -> allow` 顺序求值并在首个终结阶段返回。[`internal/governance`](../../internal/governance) 提供策略规则与 Skill 准入数据。
 
-当调用命中 `approve` 规则时，[`internal/gateway/approval.go`](../../internal/gateway/approval.go) 计算 SHA-256 `request_hash` 并创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
+当调用命中 `approve` 规则时，[`internal/governance/approval.go`](../../internal/governance/approval.go) 计算 SHA-256 `request_hash` 并创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
 
 - 客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
 - 协议 `kind`、服务 ID、工具 ID、工具 `input_schema` 的 SHA-256、剥离 `_gw_ctx*` 后的规范化参数哈希
@@ -38,12 +38,12 @@ MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Codin
 审批生命周期不变量：
 
 - **TTL 与上限**：待审批有效期 30 分钟，批准后可执行窗口 5 分钟，单次执行租约 2 分钟（长于上游 45 秒调用超时）；同一 客户端 `agent` 最多同时存在 20 条待审批请求，超出返回 `429 rate_limited`。
-- **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`，先验证哈希与受控 CLI 二进制指纹未漂移，再以当前最新规则重新执行 `authorizeWithSkill`。若策略已收紧为 `deny` 或工具已禁用，网关主动撤销审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
+- **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`。治理服务先校验审批哈希与受控 CLI 的二进制指纹，再调用网关的 `authorizeWithSkill` 按当前规则复检。若策略已收紧为 `deny` 或工具已禁用，治理服务撤销已批准的审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
 - **脱敏存储**：审批单的 `args_redacted` 与人工审批备注 `decision_note` 在落盘前均经过响应与审计脱敏器处理。
 
 ### 3.2 声明式 Skill 的信任定位
 
-REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调用方声明所属 Skill。网关会核对 `skills` 表的 `enabled`、`allowed_repos` 与 `allowed_services`，但**该字段属于调用方自声明，而非加密认证的 Skill 身份**。
+REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调用方声明所属 Skill。治理服务读取 `skills` 表，策略引擎核对 `enabled`、`allowed_repos` 与 `allowed_services`。`skill_id` 的信任级别是调用方自声明。
 
 - HMAC 签名证明的是请求体完整性与本机工作区作用域，不证明进程内究竟由哪个提示词或 Skill 发起调用。
 - 审计日志显式记录 `skill_trust: "declared"`，提醒审阅者区分「已验签的仓库上下文」与「自声明的 Skill 标签」。省略 `skill_id` 时按普通策略链评估。

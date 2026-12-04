@@ -11,7 +11,8 @@ sequenceDiagram
     autonumber
     participant Agent as Agent / 宿主客户端
     participant Hook as gateway-hook
-    participant GW as Gateway (MCP 边界 + Policy)
+    participant GW as Gateway (MCP 边界与编排)
+    participant Gov as governance (策略、Skill 准入、审批)
     participant Route as Routing (BM25F / 路由模型)
     participant Up as 上游服务 (MCP/HTTP/CLI)
 
@@ -29,7 +30,8 @@ sequenceDiagram
     Hook-->>Agent: 注入签名的 _gw_ctx*（repo / session / turn / call_id）
     Agent->>GW: MCP tools/call discover_tools
     GW->>GW: ensureMCPCallScope 验签剥离 _gw_ctx* + decodeMCPArgs 严格解码
-    GW->>GW: CheckExecutionScope + Policy 过滤得到 eligible 工具集
+    GW->>GW: CheckExecutionScope
+    GW->>Gov: 评估 Skill 准入及策略规则，过滤得到 eligible 工具集
     alt 默认本地路由
         GW->>Route: [span: routing.bm25] BM25F 排序并最多返回 max_tools 个工具
     else GATEWAY_ROUTING=hierarchical,bm25,refine
@@ -50,8 +52,14 @@ sequenceDiagram
     Agent->>Hook: PreToolUse: invoke_tool(tool_id, arguments, approval_id?)
     Hook-->>Agent: 注入 _gw_ctx*
     Agent->>GW: MCP tools/call invoke_tool（Header 可带 X-Gateway-Skill）
-    GW->>GW: 验签剥离 -> decodeMCPArgs 严格解码 -> Policy/Skill 与 Schema 校验
+    GW->>GW: 验签剥离 + decodeMCPArgs 严格解码
+    GW->>Gov: 评估 Skill 准入及策略规则
+    opt 携带 approval_id 重试
+        GW->>Gov: 持 publicationConfigMu 读锁复检，批准且仍允许时领取租约
+    end
+    GW->>GW: 校验工具参数
     alt 命中审批策略且无 approval_id
+        GW->>Gov: 创建或复用审批单
         GW-->>Agent: status=approval_required + approval(approval_id, expires_in, message)
         Note over Agent,GW: 人工批准后，带完全相同的 arguments + approval_id 再次 invoke_tool
     else 允许执行或审批已通过
@@ -69,7 +77,7 @@ sequenceDiagram
    - 未传 `services` 且候选覆盖至少 2 个服务时，调用 `SelectServices`（最多保留 3 个服务）。
    - 过滤后的 `eligible` 工具数超过 `30` 时，[`internal/routing/bm25.go`](../../internal/routing/bm25.go) 按工具名/ID、标签、服务 ID、描述与两层 `InputSchema` 属性名召回 Top `30`（英文走 Snowball/Porter2 词干，中日韩走 unigram 与 bigram）；无区分性命中时回退全量候选。
    - `SelectTools` 逐工具打分（阈值 `0.5`，最多取 `8` 个），再由 `refineSelection` 与 `none` 竞争概率分布产出最终结果，并直接附带每个命中工具的完整 `input_schema` 与 `example`。
-3. **阶段 2：`invoke_tool`（[`internal/gateway/execute.go`](../../internal/gateway/execute.go)）**。验签、严格解码、身份/Skill/策略/作用域鉴权及参数校验全部通过后才发出上游调用。命中审批规则时返回审批挑战，待人工批准后带原参数与 `approval_id` 重试；上游响应在返回前先经 `upstream.RedactResponse` 脱敏。
+3. **阶段 2：`invoke_tool`（[`internal/gateway/execute.go`](../../internal/gateway/execute.go)）**。验签、严格解码、身份/Skill/策略/作用域鉴权及参数校验全部通过后才发出上游调用。命中审批规则时返回审批挑战，待人工批准后带原参数与 `approval_id` 重试。[`internal/governance`](../../internal/governance) 在重试时复检并领取执行租约，执行结束后将审批标为已消费。上游响应在返回前先经 `upstream.RedactResponse` 脱敏。
 
 ## 2. MCP 出入参边界
 

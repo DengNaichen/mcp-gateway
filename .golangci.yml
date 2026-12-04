@@ -193,6 +193,23 @@ linters:
               desc: "store may only import registry"
             - pkg: gatewaylab/internal/model
               desc: "store may only import registry"
+            - pkg: gatewaylab/internal/governance
+              desc: "store may only import registry"
+        governance-layer:
+          files: ["**/internal/governance/**"]
+          list-mode: lax
+          allow:
+            - gatewaylab/internal/activity$
+            - gatewaylab/internal/fault$
+            - gatewaylab/internal/policy$
+            - gatewaylab/internal/registry$
+            - gatewaylab/internal/store$
+            - gatewaylab/internal/workspace$
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "governance uses injected capabilities for cross-domain coordination"
+            - pkg: net/http
+              desc: "governance must stay independent of HTTP transport"
         cliexec-layer:
           files: ["**/internal/cliexec/**"]
           list-mode: lax

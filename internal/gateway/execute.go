@@ -14,6 +14,7 @@ import (
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/cliexec"
 	"gatewaylab/internal/fault"
+	"gatewaylab/internal/governance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
@@ -93,8 +94,10 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
-	if req.SkillID != "" && !registry.ValidID(req.SkillID) {
-		return result, invalid("Invalid skill ID")
+	if req.SkillID != "" {
+		if err := governance.ValidateSkillID(req.SkillID); err != nil {
+			return result, err
+		}
 	}
 	audit := activity.AuditMeta{RepoID: scopeEv.RepoID, Action: req.ToolID, SkillID: req.SkillID}
 	if req.CLIServiceID != "" {
@@ -169,8 +172,8 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			return out, err
 		}
 		defer func() {
-			if err := g.storage.MarkConsumed(req.ApprovalID, lease, time.Now()); err != nil {
-				retErr = errors.Join(retErr, fmt.Errorf("finalize approval: %w", err))
+			if err := g.governance.ConsumeApproval(req.ApprovalID, lease); err != nil {
+				retErr = errors.Join(retErr, err)
 			}
 		}()
 	}

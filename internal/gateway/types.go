@@ -42,13 +42,6 @@ type InvokeRequest struct {
 	Fields       []string       `json:"fields,omitempty" jsonschema:"Optional dot-separated response fields to retain; arrays are traversed automatically"`
 }
 
-type ApprovalChallenge struct {
-	ApprovalID string `json:"approval_id"`
-	ExpiresIn  int    `json:"expires_in"`
-	Message    string `json:"message"`
-	Summary    string `json:"summary"`
-}
-
 type InvokeResult struct {
 	Status     string             `json:"status,omitempty"`
 	Approval   *ApprovalChallenge `json:"approval,omitempty"`

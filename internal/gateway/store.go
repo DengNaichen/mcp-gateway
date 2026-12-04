@@ -21,11 +21,11 @@ import (
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/demo"
 	"gatewaylab/internal/fault"
+	"gatewaylab/internal/governance"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
 	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
@@ -39,8 +39,8 @@ import (
 type Gateway struct {
 	market     *market.Service
 	instanceID string
-	// publicationConfigMu serializes model mutations with final maintenance
-	// fingerprint validation and catalog publication; domain state owns its own locks.
+	// publicationConfigMu orders configuration mutations with approval retries
+	// and final maintenance publication. Domains own their state locks.
 	publicationConfigMu sync.RWMutex
 	registry            *registry.Service
 	model               *model.Service
@@ -57,7 +57,7 @@ type Gateway struct {
 	routing             routing.Options
 	maintenance         *maintenance.Maintainer
 	scope               *scope.Service
-	policies            policyState
+	governance          *governance.Service
 }
 
 type Options struct {
@@ -136,7 +136,14 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	if err != nil {
 		return nil, Services{}, err
 	}
-	g.policies.rules, err = store.PolicyRules[policy.Rule](db).List()
+	g.governance, err = governance.New(governance.Options{
+		Storage: storage, ConfigAudit: g.configAudit,
+		HasRepository: g.scope.HasRepository, Snapshot: g.registry.Snapshot,
+		RedactAuditDetail: g.redactActivityDetail,
+		RecordAudit: func(kind, status, title string, started time.Time, meta activity.AuditMeta, detail any) {
+			g.activity.RecordAudit(kind, status, title, started, meta, detail)
+		},
+	})
 	if err != nil {
 		return nil, Services{}, err
 	}
