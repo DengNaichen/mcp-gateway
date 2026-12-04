@@ -98,6 +98,12 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
 ## 提交与验证
 
+### GitHub Actions
+
+PR 和 `main` 推送先检查 Markdown 链接，再按改动选择 Go 测试、站点、原型、工作流或维护工具检查。Go 源码变更覆盖改动包和依赖它的包，测试文件变更覆盖所在包，契约变更覆盖消费它的包。共享依赖、未知路径或无法定位的包会运行完整的普通 Go 测试。`Checks (Linux)` 汇总结果并作为合并门禁。
+
+夜间和手动 CI 运行全量 Go 测试、race、Stable 渠道、落地页、macOS 交叉打包和 Windows 安装包验收。应用与插件正式发布按各自的 tag 运行发布验证。
+
 ### Git hooks（lefthook）
 
 配置见 [lefthook.yml](../../../lefthook.yml)，lefthook 固定在独立的 [tools/go.mod](../../../tools/go.mod)（不进入应用模块依赖图，Dependabot 单独跟踪 `/tools`）；[scripts/setup-worktree](scripts/setup-worktree) 将其构建到公共 git 目录下的 `lefthook-bin/` 并执行 `install`（幂等；手动运行用 `go tool -modfile=tools/go.mod lefthook ...`；hook 位于所有 worktree 共享的公共 git 目录，在执行提交的 worktree 内运行该 worktree 的 `lefthook.yml`）。主 checkout 需自行运行一次 `.agents/skills/git-workflow/scripts/setup-worktree`。
