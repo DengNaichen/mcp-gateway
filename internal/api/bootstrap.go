@@ -15,7 +15,7 @@ func (g *server) registerBootstrap(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
 		settings, key := g.model.Config()
-		setup, err := g.gw.Setup()
+		registry, setup, err := g.gw.SetupSnapshot()
 		if err != nil {
 			fail(w, err)
 			return
@@ -34,7 +34,7 @@ func (g *server) registerBootstrap(mux *http.ServeMux) {
 			Skills:                mapSlice(skills, wireSkill),
 			Approvals:             mapSlice(rows, wireApproval),
 			PendingApprovals:      pending,
-			Registry:              wireRegistry(g.registry.Snapshot()),
+			Registry:              wireRegistry(registry),
 			Settings:              apitypes.Settings(settings),
 			KeyConfigured:         key,
 			CredentialsPersistent: g.credentialsPersistent,

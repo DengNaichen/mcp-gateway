@@ -21,11 +21,6 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 	invokeFailAt := time.Date(2026, 11, 17, 19, 10, 0, 0, time.Local)
 	recoveredCheckAt := time.Date(2026, 11, 18, 15, 5, 0, 0, time.Local)
 
-	invokeErrDetail, _ := json.Marshal(map[string]any{
-		"tool_id": "github.list_pull_requests",
-		"error":   "下游工具调用失败: gateway process environment is missing: GITHUB_TOKEN; export the variables and restart the gateway",
-	})
-
 	const secretToken = "ghp_super_secret_dogfood_token_value"
 
 	var (
@@ -49,6 +44,20 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 			chk.CheckedAt = recoveredCheckAt
 			chk.Stale = false
 		}
+		readiness := apitypes.ServiceReadiness{
+			Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction,
+			Credentials: apitypes.ServerCredentials{
+				Persistent:  true,
+				Credentials: []apitypes.CredentialStatus{{Name: "GITHUB_TOKEN", Configured: hasToken, Saved: hasToken}},
+			},
+			ToolCount: 1, EnabledTools: 1,
+		}
+		if !hasToken {
+			readiness.Status, readiness.Action = apitypes.ReadinessMissingCredentials, apitypes.ReadinessFillCredentials
+			readiness.MissingVars = []string{"GITHUB_TOKEN"}
+			readiness.InvokeFailure = &apitypes.ServiceInvokeFailure{Time: invokeFailAt, ToolID: "github.list_pull_requests"}
+		}
+
 		return apitypes.Bootstrap{
 			MCPURL:                "http://127.0.0.1:8789/mcp",
 			KeyConfigured:         true,
@@ -83,20 +92,8 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 				ToolsReady:      true,
 				ModelConfigured: true,
 				ModelReady:      true,
-				SourceChecks: map[string]apitypes.ConnectionCheck{
-					"github": chk,
-				},
-			},
-			Events: []apitypes.Event{
-				{
-					ID:         "ev-gh-502",
-					Time:       invokeFailAt,
-					Kind:       "invoke",
-					Status:     "error",
-					Title:      "github.list_pull_requests",
-					DurationMS: 12,
-					Detail:     invokeErrDetail,
-				},
+				SourceChecks:    map[string]apitypes.ConnectionCheck{"github": chk},
+				SourceReadiness: map[string]apitypes.ServiceReadiness{"github": readiness},
 			},
 		}
 	}
@@ -133,8 +130,8 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 			if !ok {
 				w.WriteHeader(http.StatusBadGateway)
 				_ = json.NewEncoder(w).Encode(apitypes.Error{
-					Error:  "missing credential",
-					Detail: "gateway process environment is missing: GITHUB_TOKEN",
+					Error: "missing credential",
+					Code:  "source_saved_unverified",
 				})
 				return
 			}
@@ -250,6 +247,22 @@ func TestNotionStdioOneClickSwitchToRemoteOAuth(t *testing.T) {
 			if auth {
 				checks["notion"] = apitypes.ConnectionCheck{Status: "success", Message: "MCP 已连接，读取到 1 个工具。", CheckedAt: now, ToolCount: 1}
 			}
+			readiness := apitypes.ServiceReadiness{
+				Status: apitypes.ReadinessOAuthRequired, Action: apitypes.ReadinessSignIn,
+				Credentials: apitypes.ServerCredentials{Persistent: true, OAuth: &apitypes.OAuthStatus{Enabled: true, Authorized: auth}},
+				ToolCount:   1, EnabledTools: 1,
+			}
+			if auth {
+				readiness.Status, readiness.Action = apitypes.ReadinessReady, apitypes.ReadinessNoAction
+			}
+			if s.Transport == "stdio" {
+				readiness.Status, readiness.Action = apitypes.ReadinessMissingCredentials, apitypes.ReadinessFillCredentials
+				readiness.MissingVars = []string{"NOTION_TOKEN"}
+				readiness.Credentials = apitypes.ServerCredentials{
+					Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "NOTION_TOKEN"}},
+					OAuthUpgrade: &apitypes.OAuthUpgradeInfo{Title: "Notion", Endpoint: "https://mcp.notion.com/mcp"},
+				}
+			}
 			_ = json.NewEncoder(w).Encode(apitypes.Bootstrap{
 				MCPURL:                "http://127.0.0.1:8789/mcp",
 				KeyConfigured:         true,
@@ -260,7 +273,7 @@ func TestNotionStdioOneClickSwitchToRemoteOAuth(t *testing.T) {
 						{ID: "notion.search", ServerID: "notion", Name: "search", Enabled: true, ReadOnly: true, InputSchema: map[string]any{"type": "object"}},
 					},
 				},
-				Setup: apitypes.SetupStatus{Sources: 1, EnabledTools: 1, ToolsReady: true, ModelConfigured: true, ModelReady: true, SourceChecks: checks},
+				Setup: apitypes.SetupStatus{Sources: 1, EnabledTools: 1, ToolsReady: true, ModelConfigured: true, ModelReady: true, SourceChecks: checks, SourceReadiness: map[string]apitypes.ServiceReadiness{"notion": readiness}},
 			})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/servers/notion/credentials":
 			mu.Lock()

@@ -3238,6 +3238,73 @@
         ],
         "type": "object"
       },
+      "ServiceInvokeFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tool_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "tool_id"
+        ],
+        "type": "object"
+      },
+      "ServiceReadiness": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "credentials": {
+            "$ref": "#/components/schemas/ServerCredentials"
+          },
+          "enabled_tools": {
+            "type": "integer"
+          },
+          "invoke_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceInvokeFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_vars": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "tool_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "credentials",
+          "enabled_tools",
+          "status",
+          "tool_count"
+        ],
+        "type": "object"
+      },
       "ServiceSummary": {
         "additionalProperties": false,
         "properties": {
@@ -3396,6 +3463,15 @@
               "null"
             ]
           },
+          "source_readiness": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ServiceReadiness"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "sources": {
             "type": "integer"
           },
@@ -3410,6 +3486,7 @@
           "model_configured",
           "model_ready",
           "source_checks",
+          "source_readiness",
           "sources",
           "tools_ready"
         ],
@@ -6495,7 +6572,7 @@
             "description": "Error"
           }
         },
-        "summary": "Re-read an MCP source's tools/list",
+        "summary": "Sync MCP tools and record a connection check",
         "tags": [
           "servers"
         ]
@@ -6785,7 +6862,7 @@
             "description": "Error"
           }
         },
-        "summary": "Onboarding progress",
+        "summary": "Onboarding progress and per-service readiness",
         "tags": [
           "setup"
         ]

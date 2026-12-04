@@ -131,9 +131,6 @@ func (m *Model) kpiCards(k overviewKPIs) [4][3]string {
 	}
 	ready := fmt.Sprintf("%d/%d", k.ReadyServices, k.Total)
 	readySub := t.Muted.Render("non-demo services")
-	if k.Checking {
-		readySub = t.Warning.Render("◐ checking credentials")
-	}
 	if n := m.attentionCount(); n > 0 {
 		readySub = t.Danger.Render(fmt.Sprintf("%d need attention", n))
 	}

@@ -11,7 +11,7 @@ import (
 
 func TestComputeKPIs(t *testing.T) {
 	g := newFakeGateway(t)
-	b := triage(g.servers, g.tools, apitypes.SetupStatus{SourceChecks: g.checks}, g.creds, invokeRecords(g.events))
+	b := triage(g.servers, g.tools, g.setupStatus())
 	k := computeKPIs(g.pulse, g.events, b)
 	wantReq, wantErr := 0, 0
 	for _, p := range g.pulse {
@@ -25,13 +25,12 @@ func TestComputeKPIs(t *testing.T) {
 		t.Fatalf("discovery %d/%d p50 %d", k.DiscoverHits, k.DiscoverTotal, k.DiscoverP50)
 	}
 	// Non-demo, non-disabled: github, linear, sentry, postgres, gh. Only gh is ready.
-	if k.Total != 5 || k.ReadyServices != 1 || k.Checking {
-		t.Fatalf("ready %d/%d checking %v", k.ReadyServices, k.Total, k.Checking)
+	if k.Total != 5 || k.ReadyServices != 1 {
+		t.Fatalf("ready %d/%d", k.ReadyServices, k.Total)
 	}
-	// Without credential status the count is provisional.
-	k = computeKPIs(nil, nil, triage(g.servers, g.tools, apitypes.SetupStatus{SourceChecks: g.checks}, nil, nil))
-	if !k.Checking || k.PulseAvailable {
-		t.Fatal("missing credential status must mark readiness as checking and an empty pulse as unavailable")
+	k = computeKPIs(nil, nil, triage(g.servers, g.tools, apitypes.SetupStatus{}))
+	if k.ReadyServices != 0 || k.PulseAvailable {
+		t.Fatal("a missing snapshot must not count any service as ready")
 	}
 }
 

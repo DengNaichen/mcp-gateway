@@ -37,14 +37,6 @@ func (u *Page) loadServerCredentials(st *ServicesPageState, id string) {
 				st.credentialError = formatAPIError(err)
 			} else {
 				st.CredentialState = state
-				if u.State != nil {
-					for _, s := range u.State.Registry.Servers {
-						if s.ID == id {
-							u.ApplyServerCredentialsSnapshot(u.State.Registry.Servers, map[string]apitypes.ServerCredentials{id: state})
-							break
-						}
-					}
-				}
 			}
 		})
 		return nil
@@ -116,7 +108,7 @@ func (u *Page) RenderServerCredentials(c *ui.Context, st *ServicesPageState, ser
 		if st.credentialError != "" {
 			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.credential-action-failed"), st.credentialError)
 		}
-		isOAuthServer := server.Kind == "mcp" && server.Transport != "stdio" && server.OAuth
+		isOAuthServer := st.CredentialState.OAuth != nil && st.CredentialState.OAuth.Enabled
 		if upg := st.CredentialState.OAuthUpgrade; upg != nil {
 			u.renderOAuthUpgradeBanner(c, st, server, *upg)
 		}

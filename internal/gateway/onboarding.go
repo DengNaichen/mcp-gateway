@@ -33,14 +33,15 @@ type ConnectionCheck struct {
 }
 
 type SetupStatus struct {
-	Sources          int                        `json:"sources"`
-	EnabledTools     int                        `json:"enabled_tools"`
-	ToolsReady       bool                       `json:"tools_ready"`
-	ModelConfigured  bool                       `json:"model_configured"`
-	ModelReady       bool                       `json:"model_ready"`
-	ModelCheck       *ConnectionCheck           `json:"model_check"`
-	SourceChecks     map[string]ConnectionCheck `json:"source_checks"`
-	AgentLastRequest *activity.Event            `json:"agent_last_request"`
+	Sources          int                         `json:"sources"`
+	EnabledTools     int                         `json:"enabled_tools"`
+	ToolsReady       bool                        `json:"tools_ready"`
+	ModelConfigured  bool                        `json:"model_configured"`
+	ModelReady       bool                        `json:"model_ready"`
+	ModelCheck       *ConnectionCheck            `json:"model_check"`
+	SourceChecks     map[string]ConnectionCheck  `json:"source_checks"`
+	SourceReadiness  map[string]ServiceReadiness `json:"source_readiness"`
+	AgentLastRequest *activity.Event             `json:"agent_last_request"`
 }
 
 func digest(v any) (string, error) {
@@ -89,7 +90,10 @@ func (g *Gateway) recordModelCheck(fingerprint string, check ConnectionCheck) er
 }
 
 func (g *Gateway) realTools() []registry.Tool {
-	r := g.registry.Snapshot()
+	return realTools(g.registry.Snapshot())
+}
+
+func realTools(r registry.Registry) []registry.Tool {
 	out := []registry.Tool{}
 	for _, tool := range r.Tools {
 		if tool.Enabled && slices.ContainsFunc(r.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID && s.Enabled && !s.Demo }) {
@@ -127,10 +131,35 @@ func (g *Gateway) loadCheck(id, fingerprint string) (*ConnectionCheck, error) {
 }
 
 func (g *Gateway) Setup() (SetupStatus, error) {
-	out := SetupStatus{SourceChecks: map[string]ConnectionCheck{}, EnabledTools: len(g.realTools())}
+	return g.setup(g.registry.Snapshot())
+}
+
+// SetupSnapshot pairs readiness with the registry used to evaluate it.
+func (g *Gateway) SetupSnapshot() (registry.Registry, SetupStatus, error) {
+	r := g.registry.Snapshot()
+	setup, err := g.setup(r)
+	return r, setup, err
+}
+
+func (g *Gateway) setup(r registry.Registry) (SetupStatus, error) {
+	out := SetupStatus{
+		SourceChecks:    make(map[string]ConnectionCheck),
+		SourceReadiness: make(map[string]ServiceReadiness, len(r.Servers)),
+		EnabledTools:    len(realTools(r)),
+	}
 	out.ToolsReady = out.EnabledTools > 0
-	for _, s := range g.registry.Snapshot().Servers {
+	invokes, err := store.Activity(g.db).Find(store.ActivityFilter{Kind: "invoke", Limit: readinessInvokeLimit})
+	if err != nil {
+		return out, err
+	}
+	failures := latestServiceInvokes(r, invokes)
+	tools := make(map[string][]registry.Tool, len(r.Servers))
+	for _, t := range r.Tools {
+		tools[t.ServerID] = append(tools[t.ServerID], t)
+	}
+	for _, s := range r.Servers {
 		if s.Demo {
+			out.SourceReadiness[s.ID] = evaluateServiceReadiness(s, tools[s.ID], nil, ServerCredentialInfo{}, nil)
 			continue
 		}
 		out.Sources++
@@ -145,6 +174,11 @@ func (g *Gateway) Setup() (SetupStatus, error) {
 		if check != nil {
 			out.SourceChecks[s.ID] = *check
 		}
+		var failure *ServiceInvokeFailure
+		if f, ok := failures[s.ID]; ok {
+			failure = &f
+		}
+		out.SourceReadiness[s.ID] = evaluateServiceReadiness(s, tools[s.ID], check, g.readinessCredentials(s), failure)
 	}
 	settings, _ := g.model.Config()
 	out.ModelConfigured = strings.TrimSpace(settings.Model) != ""
@@ -200,26 +234,24 @@ func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check Conn
 	if err != nil {
 		return check, err
 	}
-	check.CheckedAt = time.Now()
 	defer func() {
 		if retErr != nil {
 			check.Status = "error"
 			check.Message = "配置已保存，连接尚未试通"
 			check.Detail = g.ErrorDetail(retErr)
 		}
+		check.CheckedAt = time.Now()
 		if err := g.saveCheck("source:"+s.ID, fingerprint, check); err != nil {
 			retErr = errors.Join(retErr, err)
 		}
 	}()
 	switch s.Kind {
 	case "mcp":
-		count, err := g.ImportMCP(ctx, s.ID)
+		count, err := g.importMCP(ctx, s)
 		if err != nil {
 			return check, err
 		}
-		check.Status, check.ToolCount = "success", count
-		check.Message = fmt.Sprintf("MCP 已连接，读取到 %d 个工具。请选择需要开放给 Agent 的工具。", count)
-		return check, nil
+		return mcpSourceCheck(count), nil
 	case "cli":
 		if err := cliexec.VerifyBinary(s); err != nil {
 			return check, err
@@ -245,6 +277,13 @@ func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check Conn
 	check.Status = "success"
 	check.Message = fmt.Sprintf("已收到 HTTP %d 响应，服务地址可达。继续配置具体工具路径和参数后试调用。", status)
 	return check, nil
+}
+
+func mcpSourceCheck(count int) ConnectionCheck {
+	return ConnectionCheck{
+		Status: "success", ToolCount: count,
+		Message: fmt.Sprintf("MCP 已连接，读取到 %d 个工具。请选择需要开放给 Agent 的工具。", count),
+	}
 }
 
 func (g *Gateway) EnableTools(id string, ids []string) error {

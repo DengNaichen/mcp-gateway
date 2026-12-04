@@ -66,4 +66,14 @@ func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
 	if res.SyncError != "" || res.ToolCount != 1 || !res.Server.OAuth {
 		t.Fatalf("expected 1 imported tool after OAuth flow, got count=%d oauth=%v syncErr=%q", res.ToolCount, res.Server.OAuth, res.SyncError)
 	}
+	setupReq := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost/api/setup/status", nil)
+	setupOut := httptest.NewRecorder()
+	instance.Handler().ServeHTTP(setupOut, setupReq)
+	setup := decodeM1Response[apitypes.SetupStatus](t, setupOut, http.StatusOK)
+	r := setup.SourceReadiness["custom-saas"]
+	if r.Status != apitypes.ReadinessNoOpenTools || r.ToolCount != 1 || r.EnabledTools != 0 ||
+		r.Credentials.OAuth == nil || !r.Credentials.OAuth.Authorized || setup.SourceChecks["custom-saas"].Status != "success" {
+		t.Fatalf("successful OAuth sync did not verify the source: %+v", r)
+	}
+
 }

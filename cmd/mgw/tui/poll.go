@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -270,47 +269,6 @@ func (m *Model) fetchSlot(s slot) tea.Cmd {
 	return nil
 }
 
-// fetchCreds reads credential status for every service that references a
-// credential or uses OAuth, at most four at a time.
-func (m *Model) fetchCreds() tea.Cmd {
-	var ids []string
-	for _, s := range m.data.servers {
-		if needsCredentialCheck(s) {
-			ids = append(ids, s.ID)
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	return m.fetch(slotCreds, func(ctx context.Context, api GatewayAPI) (any, error) {
-		out := map[string]apitypes.ServerCredentials{}
-		var mu sync.Mutex
-		var wg sync.WaitGroup
-		sem := make(chan struct{}, 4)
-		var firstErr error
-		for _, id := range ids {
-			wg.Add(1)
-			sem <- struct{}{}
-			go func() {
-				defer wg.Done()
-				defer func() { <-sem }()
-				c, err := api.ServerCredentials(ctx, id)
-				mu.Lock()
-				defer mu.Unlock()
-				if err != nil {
-					if firstErr == nil && isTransportError(err) {
-						firstErr = err
-					}
-					return
-				}
-				out[id] = c
-			}()
-		}
-		wg.Wait()
-		return out, firstErr
-	})
-}
-
 // applyResult accepts a read only if it is the newest of its slot and from
 // the current gateway instance.
 func (m *Model) applyResult(msg resultMsg) tea.Cmd {
@@ -355,14 +313,6 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 	case slotRegistry:
 		r := msg.val.(registryVal)
 		m.data.servers, m.data.tools, m.data.setup = r.servers, r.tools, r.setup
-		m.noteMoved()
-		return m.fetchCreds()
-	case slotCreds:
-		for id, c := range msg.val.(map[string]apitypes.ServerCredentials) {
-			m.data.creds[id] = c
-			p := c.Persistent
-			m.data.persistent = &p
-		}
 		m.noteMoved()
 	case slotApprovals:
 		m.data.approvals = msg.val.([]apitypes.Approval)
@@ -465,11 +415,10 @@ func (m *Model) onRestart(restarted, newData bool) {
 	// block the same write against the new instance.
 	m.busy = map[string]bool{}
 	m.closeModal()
-	m.data.creds = map[string]apitypes.ServerCredentials{}
 	m.data.setup = apitypes.SetupStatus{}
 	m.data.cursor = ""
 	if newData {
-		m.data = snapshot{creds: map[string]apitypes.ServerCredentials{}, loaded: map[slot]bool{}, health: m.data.health, persistent: m.data.persistent, eventsGen: m.data.eventsGen + 1}
+		m.data = snapshot{loaded: map[slot]bool{}, health: m.data.health, persistent: m.data.persistent, eventsGen: m.data.eventsGen + 1}
 		m.sv, m.tl, m.sc, m.au = svcState{}, toolsState{}, scopesState{}, auditState{}
 		m.md = newModelsState()
 		m.tr = newTracesState()

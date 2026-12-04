@@ -90,7 +90,7 @@ func readOnlyToolIDs(srvTools []apitypes.Tool) []string {
 func buildServiceListData(
 	servers []apitypes.Server,
 	tools []apitypes.Tool,
-	readinessFn func(apitypes.Server, []apitypes.Tool) appstate.ServiceReadiness,
+	readinessFn func(apitypes.Server) appstate.ServiceReadiness,
 ) serviceListData {
 	data := serviceListData{
 		toolsByServer: groupToolsByServer(tools),
@@ -100,7 +100,7 @@ func buildServiceListData(
 			data.demoServers = append(data.demoServers, s)
 			continue
 		}
-		r := readinessFn(s, data.toolsByServer[s.ID])
+		r := readinessFn(s)
 		b := r.TriageBucket()
 		data.rows = append(data.rows, serviceListRow{server: s, readiness: r, bucket: b})
 		data.bucketCounts[b]++

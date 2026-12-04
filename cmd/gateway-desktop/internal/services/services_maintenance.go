@@ -210,11 +210,7 @@ func (u *Page) renderServiceMaintenanceTab(c *ui.Context, st *ServicesPageState,
 		st.hydrateMaintSource(*st.maintOverview, server)
 	}
 
-	var srvTools []apitypes.Tool
-	if u.State != nil {
-		srvTools, _ = collectServerTools(u.State.Registry.Tools, server.ID)
-	}
-	readiness := u.ReadinessForServer(server, srvTools)
+	readiness := u.ReadinessForServer(server)
 
 	u.renderServiceHealthCard(c, st, server, readiness)
 	if st.maintError != "" {

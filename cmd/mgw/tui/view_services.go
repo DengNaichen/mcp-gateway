@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -19,28 +18,6 @@ type svcState struct {
 	toolSel   string // tool ID in the detail pane
 	moved     string // server whose last fix is waiting for fresh readiness
 	movedFrom bucket
-	// synced records the outcome of this console's last tool sync per MCP
-	// service. A sync re-reads the saved definition without recording a
-	// connection check, so its result stands in for an older check.
-	synced map[string]apitypes.ConnectionCheck
-}
-
-// setupWithSyncs is the setup status with every sync newer than the
-// gateway's own check standing in for that check.
-func (m *Model) setupWithSyncs() apitypes.SetupStatus {
-	setup := m.data.setup
-	if len(m.sv.synced) == 0 {
-		return setup
-	}
-	checks := make(map[string]apitypes.ConnectionCheck, len(setup.SourceChecks)+len(m.sv.synced))
-	maps.Copy(checks, setup.SourceChecks)
-	for id, sync := range m.sv.synced {
-		if old, ok := checks[id]; !ok || old.CheckedAt.Before(sync.CheckedAt) {
-			checks[id] = sync
-		}
-	}
-	setup.SourceChecks = checks
-	return setup
 }
 
 // noteMoved reports a repaired service that reached Ready; the selection
@@ -137,7 +114,7 @@ func (m *Model) servicesMaster(w, h int) []string {
 			}
 			nameW := min(16, max(w/3, 8))
 			summary := sanitizeLine(r.Ready.Summary)
-			if r.Ready.Kind == readyOK {
+			if r.Ready.Kind == apitypes.ReadinessReady {
 				summary = r.Ready.Summary
 			}
 			content := m.statusDot(r.Ready) + " " + fit(sanitizeLine(r.Server.Name), nameW) + " " + t.Muted.Render(summary)
@@ -194,7 +171,7 @@ func (m *Model) servicesDetail(w, h int) []string {
 	if r.Ready.CredSummary != "" {
 		lines = append(lines, m.kv("Credentials", sanitizeLine(r.Ready.CredSummary), w))
 	}
-	if c, ok := m.data.creds[s.ID]; ok && !c.Persistent && len(r.Ready.Refs) > 0 {
+	if source, ok := m.data.setup.SourceReadiness[s.ID]; ok && !source.Credentials.Persistent && len(r.Ready.Refs) > 0 {
 		lines = append(lines, m.kv("Storage", t.Warning.Render("Until gateway restart (memory only)"), w))
 	}
 	open := 0
@@ -321,7 +298,7 @@ func (m *Model) servicesKey(msg tea.KeyMsg) tea.Cmd {
 	case "c":
 		return m.openCredsModal(s)
 	case "o":
-		if !usesOAuth(s) {
+		if m.data.setup.SourceReadiness[s.ID].Credentials.OAuth == nil {
 			m.flash(sanitizeLine(s.Name)+" does not use OAuth", true)
 			return nil
 		}
@@ -476,18 +453,11 @@ func (m *Model) syncServer(id, moveNote string, before bucket) tea.Cmd {
 	return m.mutate("test:"+id, func(ctx context.Context, api GatewayAPI) (any, error) {
 		return api.SyncServer(ctx, id)
 	}, func(m *Model, v any, err error) tea.Cmd {
-		if m.sv.synced == nil {
-			m.sv.synced = map[string]apitypes.ConnectionCheck{}
-		}
 		if err != nil {
-			if !isTransportError(err) {
-				m.sv.synced[id] = apitypes.ConnectionCheck{Status: "error", Message: "Tool sync failed", Detail: errText(err), CheckedAt: m.now()}
-			}
 			m.flash(moveNote+"Sync failed: "+errText(err)+" · t retries", true)
 			return m.fetchSlot(slotRegistry)
 		}
 		n := v.(int)
-		m.sv.synced[id] = apitypes.ConnectionCheck{Status: "ok", Message: "Tools synced", ToolCount: n, CheckedAt: m.now()}
 		m.flash(moveNote+fmt.Sprintf("Connection ok · %d tools synced", n), false)
 		m.sv.moved, m.sv.movedFrom = id, before
 		return m.fetchSlot(slotRegistry)
