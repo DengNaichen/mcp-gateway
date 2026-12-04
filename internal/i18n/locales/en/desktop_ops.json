@@ -30,7 +30,7 @@
   "ops.clear": "Clear",
   "ops.clear-filters": "Clear filters",
   "ops.cli-copy-zsh": "Copy zsh command",
-  "ops.cli-install": "Install to ~/.local/bin",
+  "ops.cli-link-missing": "Link to ~/.local/bin missing",
   "ops.cli-linked": "Linked to ~/.local/bin",
   "ops.cli-missing": "Not installed",
   "ops.cli-not-detected": "CLI not detected",

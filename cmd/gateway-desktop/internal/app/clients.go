@@ -16,8 +16,7 @@ type ClientsPageState struct {
 	PluginError       string
 	PluginsBusy       bool
 
-	LoginPath   string
-	CliLinkBusy bool
+	LoginPath string
 
 	ShowVerifyModal bool
 	VerifyClientID  string

@@ -525,7 +525,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		t.Fatalf("click logs payload tab: %v", err)
 	}
 
-	// 6. Clients view includes gatewayctl CLI install entry and Access & Routing nav is gone.
+	// 6. Clients view includes gatewayctl CLI status and Access & Routing nav is gone.
 	if tester.HasText("访问与路由") {
 		t.Fatal("sidebar should not show removed Access & Routing nav item")
 	}
@@ -533,28 +533,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		t.Fatalf("nav clients: %v", err)
 	}
 	if !tester.HasText(buildinfo.Current().CLI) {
-		t.Fatalf("clients page should include %s install card", buildinfo.Current().CLI)
-	}
-}
-
-func waitSettingsIdle(t *testing.T, tester *ui.Tester, uiApp *DesktopUI) {
-	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		tester.Frame()
-		done := func() bool {
-			leave := uiApp.EnterHeadlessFrame()
-			defer leave()
-			return uiApp.BusyCount == 0
-		}()
-		if done {
-			tester.Frame()
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for settings async work")
-		}
-		time.Sleep(2 * time.Millisecond)
-		tester.Advance(10 * time.Millisecond)
+		t.Fatalf("clients page should include %s status card", buildinfo.Current().CLI)
 	}
 }

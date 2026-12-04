@@ -3,8 +3,18 @@ package clilink
 import (
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strings"
+
+	"gatewaylab/internal/buildinfo"
 )
+
+const LocalBinDir = ".local/bin"
+
+func BundledRelativePath() string {
+	profile := buildinfo.Current()
+	return filepath.Join("."+profile.Slug, "bin", profile.CLI)
+}
 
 const cliLinkScript = `set -eu
 PATH=/usr/bin:/bin

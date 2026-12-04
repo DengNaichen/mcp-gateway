@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,6 +15,7 @@ import (
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/backend"
 	"gatewaylab/cmd/gateway-desktop/internal/chrome"
+	"gatewaylab/cmd/gateway-desktop/internal/clilink"
 	"gatewaylab/cmd/gateway-desktop/internal/instance"
 	"gatewaylab/cmd/gateway-desktop/internal/launch"
 	"gatewaylab/cmd/gateway-desktop/internal/shell"
@@ -267,6 +270,25 @@ func (d *desktopApp) showMainWindow() {
 	})
 }
 
+func prepareBundledTools() {
+	if err := clientplugin.SyncBundledTools(""); err != nil {
+		slog.Warn("sync bundled tools", "error", err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		slog.Warn("resolve home for CLI link", "error", err)
+		return
+	}
+	src := filepath.Join(home, clilink.BundledRelativePath())
+	dir := filepath.Join(home, clilink.LocalBinDir)
+	if err := clilink.LinkCLI(src, dir); err != nil {
+		slog.Warn("link bundled CLI", "error", err)
+	}
+}
+
 func (d *desktopApp) startBackend() {
 	rt, conflict, err := backend.StartOrAttachGateway(d.appCtx, d.addr, d.dataDir)
 	if conflict != nil {
@@ -432,11 +454,9 @@ func Run() error {
 
 		d.setupTray()
 		go func() {
-			if err := clientplugin.SyncBundledTools(""); err != nil {
-				slog.Warn("sync bundled tools", "error", err)
-			}
+			prepareBundledTools()
+			d.startBackend()
 		}()
-		go d.startBackend()
 	})
 
 	return mygo.App.Run()

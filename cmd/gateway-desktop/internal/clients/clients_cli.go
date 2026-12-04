@@ -37,8 +37,8 @@ func (u *Page) RenderClientCLI(c *ui.Context, st *appstate.ClientsPageState) {
 		return
 	}
 	cli := buildinfo.Current()
-	localBin := filepath.Join(home, ".local", "bin")
-	rel := filepath.Join("."+cli.Slug, "bin", cli.CLI)
+	localBin := filepath.Join(home, clilink.LocalBinDir)
+	rel := clilink.BundledRelativePath()
 	src := filepath.Join(home, rel)
 	info, err := os.Stat(src)
 	installed := err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
@@ -48,20 +48,13 @@ func (u *Page) RenderClientCLI(c *ui.Context, st *appstate.ClientsPageState) {
 	})
 	theme.SailFlushCard(c, func() {
 		theme.SailListCardHeader(c, cli.CLI, "~/"+rel, func() {
-			if !installed {
+			switch {
+			case linked:
+				theme.SailQuietStatus(c, i18n.T("ops.cli-linked"), theme.SailSuccessInk, theme.SailInkMuted)
+			case installed:
+				theme.SailQuietStatus(c, i18n.T("ops.cli-link-missing"), theme.SailWarningInk, theme.SailInkMuted)
+			default:
 				theme.SailQuietStatus(c, i18n.T("ops.cli-missing"), theme.SailWarningInk, theme.SailInkMuted)
-			}
-			label := i18n.T("ops.cli-install")
-			if linked {
-				label = i18n.T("ops.cli-linked")
-			}
-			if theme.SailSmallPrimaryButton(c.Key("cli-install"), label).Disabled(!installed || linked || st.CliLinkBusy).Clicked() {
-				st.CliLinkBusy = true
-				u.RunAsync(func() error {
-					err := clilink.LinkCLI(src, localBin)
-					u.UpdateUI(func() { st.CliLinkBusy = false })
-					return err
-				})
 			}
 		})
 		if linked && st.LoginPath != "" && !inPath {

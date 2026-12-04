@@ -78,10 +78,10 @@
 | MCP 市场 Market | `internal/market/market.go` | SaaS 优先精选与官方 Registry 搜索分栏；3 列简洁卡片展示图标、发布方、运行方式与 `需登录` / `需凭据` 标签，一键添加或打开凭据录入弹窗 |
 | 工具目录 Catalog | `internal/catalog/catalog.go` | 顶部 4 张可点击治理 KPI 卡 + 紧凑筛选排序栏；列表行精简为「工具名 + 弱化服务名 / `SailDescSummary` / 命中数 + 写操作告警胶囊 + 开关」（只读行默认隐藏 `RO` 文本）；`Tags` 收进右侧详情面板 3 个子 Tab（`属性与 Schema | 编辑契约 | 完整 JSON`），描述区调用 `SailDescriptionDetail` |
 | 仓库绑定 Repos | `internal/repos/repos.go` | 默认仓库 × MCP 矩阵视图，顶部可切到单仓库详情；矩阵行尾详情进入主从双栏：左栏固定 `全局默认`（开箱 0 服务）+ `已绑定仓库`（含 Finder 定位与 `⋯` 菜单）+ `最近请求 · 未绑定` 一键绑定；右栏聚焦 `仓库默认服务`（`RO`/`RW` 与工具子集含 `仅选只读工具`）+ `手动配置 Hook` 片段检视 |
-| 连接客户端 Clients | `internal/clients/clients.go` | 围绕官方插件包设计，一行一个客户端：真实品牌 SVG 图标（`internal/clients/assets/clients/*.svg`）、名称、版本/警告轻量说明与配置目录定位 `↗`；右侧按状态显示主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件` 收拢进 `⋯` 更多菜单 |
+| 连接客户端 Clients | `internal/clients/clients.go` | 围绕官方插件包设计，一行一个客户端：真实品牌 SVG 图标（`internal/clients/assets/clients/*.svg`）、名称、版本/警告轻量说明与配置目录定位 `↗`；右侧按状态显示主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件` 收拢进 `⋯` 更多菜单；CLI 卡片展示当前渠道的可执行文件路径与链接状态，桌面端启动时自动链接到 `~/.local/bin`。已链接且登录 Shell 的 PATH 缺少该目录时，显示提示与可复制的 zsh 命令 |
 | 请求日志 Logs | `internal/logs/logs.go` | 删掉导语；顶部含失败数徽标与多维筛选栏；左侧时间线改用细分割线行（状态圆点 + kind + 错误徽标 + 标题/耗时）；右侧追踪面板含 4 格 Metric Tiles、次级元信息卡片、`detail.scope` 仓库作用域追踪（支持未绑定仓库一键绑定与带仓库作用域重放）及 `完整事件 JSON | Detail 详情载荷` 切换；「调用追踪」在同一页面按 Agent 轮次查看时间线和关联请求 |
 | 路由沙盒 Playground | `internal/playground/playground.go` | 支持 `+ 上下文` 与 3 个快速示例；提供 `服务范围` 与 `模拟仓库` 作用域（`sim_scope`）；命中工具列表改用分割线行 + `#1` 排序；右侧 Inspector 结构化展示 `SailDescriptionDetail` 并提供 `Input Schema | 发起试调用` 双 Tab 工作台 |
-| 访问与路由 Settings | `ui_settings.go` | `写操作护栏` 展示已启用写工具数量和 `全局收敛为只读` 操作；CLI 卡片位于模型配置之前，将当前渠道的 CLI 链接到 `~/.local/bin`，仅在已链接且登录 PATH 缺少该目录时显示提示与可复制的 zsh 命令。支持预设切换、连通性测试（保存模型前须通过 ping 校验）、可折叠高级路由策略及已保存模型列表 |
+| 访问与路由 Settings | `ui_settings.go` | `写操作护栏` 展示已启用写工具数量和 `全局收敛为只读` 操作；支持预设切换、连通性测试（保存模型前须通过 ping 校验）、可折叠高级路由策略及已保存模型列表 |
 
 
 ### 3.1 请求日志的调用追踪
