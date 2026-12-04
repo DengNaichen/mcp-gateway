@@ -1,10 +1,6 @@
 name: Landing page
 
 on:
-  pull_request:
-    paths:
-      - landing/**
-      - .github/workflows/landing.yml
   push:
     branches:
       - main
@@ -18,10 +14,10 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   landing:
+    if: github.repository == 'DengNaichen/mcp-gateway' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,7 +41,6 @@ jobs:
           npm run build
 
       - name: Prepare the static deployment
-        if: github.repository == 'DengNaichen/mcp-gateway' && github.ref == 'refs/heads/main'
         run: |
           output="$RUNNER_TEMP/landing-vercel/.vercel/output"
           mkdir -p "$output/static"
@@ -54,7 +49,6 @@ jobs:
           npm install --global --no-audit --no-fund vercel@68.6.0
 
       - name: Deploy to Vercel production
-        if: github.repository == 'DengNaichen/mcp-gateway' && github.ref == 'refs/heads/main'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |

@@ -24,8 +24,85 @@ env:
   SAVE_GO_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
+  changes:
+    name: Detect CI scope
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.scope.outputs.app }}
+      landing: ${{ steps.scope.outputs.landing }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check Markdown links
+        run: python3 scripts/check-doc-links.py
+
+      - name: Classify changed paths
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          app=true
+          landing=false
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            landing=true
+          fi
+
+          # Keep full coverage when the event has no usable comparison base.
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            paths="$RUNNER_TEMP/ci-changed-paths"
+            git diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$paths"
+            if [[ -s "$paths" ]]; then
+              app=false
+              landing=false
+              while IFS= read -r -d '' path; do
+                case "$path" in
+                  landing/*|.github/workflows/landing.yml) landing=true ;;
+                  .github/workflows/ci.yml) app=true; landing=true ;;
+                  *) app=true ;;
+                esac
+              done < "$paths"
+            fi
+          fi
+
+          # The Vercel deployment workflow builds the site on pushes to main.
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            landing=false
+          fi
+          printf 'app=%s\nlanding=%s\n' "$app" "$landing" >> "$GITHUB_OUTPUT"
+
+  landing:
+    name: Check landing page
+    needs: changes
+    if: needs.changes.outputs.landing == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: landing/package-lock.json
+
+      - name: Check and build
+        working-directory: landing
+        run: |
+          npm ci
+          npm run check
+          npm run build
+
   test:
     name: Test (Linux)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     env:
       # PRs and main pushes reuse Go's test result cache, so only packages
@@ -63,9 +140,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-
-      - name: Check Markdown links
-        run: python3 scripts/check-doc-links.py
 
       # golangci-lint's standard set already includes govet.
       - name: Lint (golangci-lint)
@@ -107,6 +181,8 @@ jobs:
   # so darwin build artifacts are reused.
   package:
     name: Package (macOS cross-build)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -163,18 +239,29 @@ jobs:
             ~/go/pkg/mod
           key: go-${{ runner.os }}-package-${{ hashFiles('go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # Single required status check (main-ci ruleset). Keeps the check name
-  # stable while the work above runs in parallel jobs.
+  # Single required status check (main-ci ruleset), even when jobs are skipped.
   checks:
     name: Checks (Linux)
-    needs: [test, package]
+    needs: [changes, landing, test, package]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require all CI jobs to succeed
+      - name: Require the checks selected for this change
         env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          APP_CI: ${{ needs.changes.outputs.app }}
+          LANDING_CI: ${{ needs.changes.outputs.landing }}
           TEST_RESULT: ${{ needs.test.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
+          LANDING_RESULT: ${{ needs.landing.result }}
         run: |
-          echo "test=$TEST_RESULT package=$PACKAGE_RESULT"
-          [[ "$TEST_RESULT" == success && "$PACKAGE_RESULT" == success ]]
+          echo "scope=$SCOPE_RESULT test=$TEST_RESULT package=$PACKAGE_RESULT landing=$LANDING_RESULT"
+          [[ "$SCOPE_RESULT" == success ]]
+          case "$APP_CI:$TEST_RESULT:$PACKAGE_RESULT" in
+            true:success:success|false:skipped:skipped) ;;
+            *) exit 1 ;;
+          esac
+          case "$LANDING_CI:$LANDING_RESULT" in
+            true:success|false:skipped) ;;
+            *) exit 1 ;;
+          esac
