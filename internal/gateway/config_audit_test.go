@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"gatewaylab/internal/activity"
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/model"
 	"gatewaylab/internal/policy"
@@ -156,7 +156,7 @@ func TestConfigAuditWrites(t *testing.T) {
 }
 
 func TestConfigAuditOAuthAndSync(t *testing.T) {
-	peer, token := contracttest.OAuthMCP()
+	peer, token := contractmock.OAuthMCP()
 	defer peer.Close()
 	g, _, err := New(t.TempDir(), "http://localhost")
 	if err != nil {
@@ -243,7 +243,7 @@ func TestConfigAuditRollbackAndRedaction(t *testing.T) {
 }
 
 func TestConfigAuditOAuthRollback(t *testing.T) {
-	peer, _ := contracttest.OAuthMCP()
+	peer, _ := contractmock.OAuthMCP()
 	defer peer.Close()
 	g, _, err := New(t.TempDir(), "http://localhost")
 	if err != nil {

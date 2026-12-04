@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/registry"
 )
 
@@ -82,7 +82,7 @@ func TestOAuthDiscoveryReleasesConfigurationLock(t *testing.T) {
 func TestOAuthCancellationDuringLogin(t *testing.T) {
 	for _, action := range []string{"logout", "delete", "change endpoint", "patch endpoint", "close", "logout after token save"} {
 		t.Run(action, func(t *testing.T) {
-			provider, _ := contracttest.OAuthMCP()
+			provider, _ := contractmock.OAuthMCP()
 			defer provider.Close()
 			blocked := make(chan struct{})
 			entered := sync.OnceFunc(func() { close(blocked) })

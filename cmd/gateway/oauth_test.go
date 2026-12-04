@@ -14,13 +14,13 @@ import (
 	"gatewaylab/internal/api"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 )
 
 func TestHeadlessOAuthClient(t *testing.T) {
 	ctx := t.Context()
 	t.Setenv("GATEWAY_AUTH_FILE", "")
-	peer, accessToken := contracttest.OAuthMCP()
+	peer, accessToken := contractmock.OAuthMCP()
 	defer peer.Close()
 	instance, err := api.Open(t.TempDir(), "http://localhost", api.Options{})
 	if err != nil {

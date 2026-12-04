@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 )
 
 // A failed OAuth exchange must survive the SDK's discover -> initialize fallback.
@@ -151,7 +151,7 @@ func TestRenderOAuthCallbackPage(t *testing.T) {
 }
 
 func TestDesktopOAuthStepUpAndTimeout(t *testing.T) {
-	peer, _ := contracttest.OAuthMCP()
+	peer, _ := contractmock.OAuthMCP()
 	defer peer.Close()
 	var previousState string
 	var cancel context.CancelFunc

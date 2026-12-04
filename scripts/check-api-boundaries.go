@@ -45,11 +45,11 @@ func main() {
 					return fmt.Errorf("dot HTTP import defeats ownership check: %s", path)
 				}
 			}
-			if imported == "net/http/httptest" && pkg != "internal/contracttest" {
-				return fmt.Errorf("synthetic peers belong in contracttest: %s", path)
+			if imported == "net/http/httptest" && pkg != "internal/contractmock" {
+				return fmt.Errorf("synthetic peers belong in contractmock: %s", path)
 			}
 		}
-		if httpName == "" || pkg == "internal/api" || pkg == "internal/contracttest" {
+		if httpName == "" || pkg == "internal/api" || pkg == "internal/contractmock" {
 			return nil
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
