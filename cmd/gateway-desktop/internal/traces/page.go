@@ -184,6 +184,9 @@ func renderTraceTurnRow(c *ui.Context, st *TracePageState, turn traceTurn, selec
 			ui.Text(c, telemetry.FormatTime(turn.Start)).Shrink(0).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
 		})
 		ui.Row(c).FillWidth().Gap(6).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 14).Children(func() {
+			if icon, ok := theme.ClientIcon(turn.Agent); ok {
+				ui.Image(c, icon).Size(14, 14).Shrink(0).TextColor(theme.SailInkStrong)
+			}
 			parts := []string{}
 			if name := traceClientName(turn.Agent); name != "" {
 				parts = append(parts, name)

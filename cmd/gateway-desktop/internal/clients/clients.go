@@ -170,7 +170,9 @@ func (u *Page) RenderClients(c *ui.Context) {
 
 func (u *Page) renderClientRowIdentity(c *ui.Context, id, name, path string, extra func()) {
 	ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-		ui.Image(c, clientIcons[id]).Size(26, 26).TextColor(theme.SailInkStrong)
+		if icon, ok := theme.ClientIcon(id); ok {
+			ui.Image(c, icon).Size(26, 26).TextColor(theme.SailInkStrong)
+		}
 		ui.Text(c, name).FontSize(14).Bold().TextColor(theme.SailInkStrong).SingleLine()
 		reveal := ui.ButtonBase(c.Key("reveal-path")).Size(28, 28).Radius(6).Center().Cursor(ui.CursorPointer).
 			Label(i18n.T("ops.open-config-location-for", name)).Tooltip(path)

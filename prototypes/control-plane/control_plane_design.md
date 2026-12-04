@@ -78,7 +78,7 @@
 | MCP 市场 Market | `internal/market/market.go` | SaaS 优先精选与官方 Registry 搜索分栏；3 列简洁卡片展示图标、发布方、运行方式与 `需登录` / `需凭据` 标签，一键添加或打开凭据录入弹窗 |
 | 工具目录 Catalog | `internal/catalog/catalog.go` | 顶部 4 张可点击治理 KPI 卡 + 紧凑筛选排序栏；列表行精简为「工具名 + 弱化服务名 / `SailDescSummary` / 命中数 + 写操作告警胶囊 + 开关」（只读行默认隐藏 `RO` 文本）；`Tags` 收进右侧详情面板 3 个子 Tab（`属性与 Schema | 编辑契约 | 完整 JSON`），描述区调用 `SailDescriptionDetail` |
 | 仓库绑定 Repos | `internal/repos/repos.go` | 默认仓库 × MCP 矩阵视图，顶部可切到单仓库详情；矩阵行尾详情进入主从双栏：左栏固定 `全局默认`（开箱 0 服务）+ `已绑定仓库`（含 Finder 定位与 `⋯` 菜单）+ `最近请求 · 未绑定` 一键绑定；右栏聚焦 `仓库默认服务`（`RO`/`RW` 与工具子集含 `仅选只读工具`）+ `手动配置 Hook` 片段检视 |
-| 连接客户端 Clients | `internal/clients/clients.go` | 围绕官方插件包设计，一行一个客户端：真实品牌 SVG 图标（`internal/clients/assets/clients/*.svg`）、名称、版本/警告轻量说明与配置目录定位 `↗`；右侧按状态显示主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件` 收拢进 `⋯` 更多菜单；CLI 卡片展示当前渠道的可执行文件路径与链接状态，桌面端启动时自动链接到 `~/.local/bin`。已链接且登录 Shell 的 PATH 缺少该目录时，显示提示与可复制的 zsh 命令 |
+| 连接客户端 Clients | `internal/clients/clients.go` | 围绕官方插件包设计，一行一个客户端：真实品牌 SVG 图标（`internal/theme/assets/clients/*.svg`）、名称、版本/警告轻量说明与配置目录定位 `↗`；右侧按状态显示主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件` 收拢进 `⋯` 更多菜单；CLI 卡片展示当前渠道的可执行文件路径与链接状态，桌面端启动时自动链接到 `~/.local/bin`。已链接且登录 Shell 的 PATH 缺少该目录时，显示提示与可复制的 zsh 命令 |
 | 请求日志 Logs | `internal/logs/logs.go` | 删掉导语；顶部含失败数徽标与多维筛选栏；左侧时间线改用细分割线行（状态圆点 + kind + 错误徽标 + 标题/耗时）；右侧追踪面板含 4 格 Metric Tiles、次级元信息卡片、`detail.scope` 仓库作用域追踪（支持未绑定仓库一键绑定与带仓库作用域重放）及 `完整事件 JSON | Detail 详情载荷` 切换；「调用追踪」在同一页面按 Agent 轮次查看时间线和关联请求 |
 | 路由沙盒 Playground | `internal/playground/playground.go` | 支持 `+ 上下文` 与 3 个快速示例；提供 `服务范围` 与 `模拟仓库` 作用域（`sim_scope`）；命中工具列表改用分割线行 + `#1` 排序；右侧 Inspector 结构化展示 `SailDescriptionDetail` 并提供 `Input Schema | 发起试调用` 双 Tab 工作台 |
 | 访问与路由 Settings | `ui_settings.go` | `写操作护栏` 展示已启用写工具数量和 `全局收敛为只读` 操作；支持预设切换、连通性测试（保存模型前须通过 ping 校验）、可折叠高级路由策略及已保存模型列表 |
@@ -93,7 +93,7 @@
 
 ## 4. 0.0.2–0.0.4 整合补充
 
-- 原型与原生端统一采用 `internal/theme/theme.go` 浅/深色双主题 Token、矢量品牌图标（`internal/theme/assets/mcp.svg`、`internal/clients/assets/clients/*.svg` 与 Lucide SVG）、`Radius(10)` 卡片/抽屉圆角与 `SailCardShadow` 阴影；应用跟随系统浅色/暗色外观，原型顶栏提供实时 `浅色 / 深色` 切换预览。侧栏仅承载品牌和导航，底部保持留白。
+- 原型与原生端统一采用 `internal/theme/theme.go` 浅/深色双主题 Token、矢量品牌图标（`internal/theme/assets/mcp.svg`、`internal/theme/assets/clients/*.svg` 与 Lucide SVG）、`Radius(10)` 卡片/抽屉圆角与 `SailCardShadow` 阴影；应用跟随系统浅色/暗色外观，原型顶栏提供实时 `浅色 / 深色` 切换预览。侧栏仅承载品牌和导航，底部保持留白。
 - 「连接客户端」围绕官方插件包（MCP 端点 + `PreToolUse` / `preToolUse` / `tool.execute.before` / `tool_call` Hook + 内置 `mcp-gateway` Skill）设计，保持一行一个客户端：左侧为品牌图标、名称、版本/警告轻量说明与配置目录定位 `↗`，右侧仅保留按状态显示的主按钮（`安装插件` / `升级为插件` / `更新插件` / `✓ 已安装` / `检查配置`），其余动作（`复制验证 Prompt`、`查看 Hook 配置`、`仅写入 MCP`、`卸载插件`）统一收拢进 `⋯` 更多菜单。
 - 插件发布独立于 App。后台每 6 小时检查一次，发现新版时在相应客户端行显示「v版本 可更新」和原有「更新插件」按钮。顶部「检查插件更新」立即检查。点击「更新插件」后才下载安装，后台检查失败安静重试。
 - Codex 首次信任说明仅在当前安装尚无有效 Hook 成功记录时显示。安装与生成配置不隐藏提示；Gateway 验证来自该安装的签名请求后持久保存成功记录，页面自动刷新并隐藏说明，不新增成功徽标。安装更新后使用新标识重新确认；其他客户端、旧安装与无效事件不影响当前提示。原型可通过 `gateway-hook-verified` 事件模拟，携带当前 `installationID` 和 `agent: codex`。
