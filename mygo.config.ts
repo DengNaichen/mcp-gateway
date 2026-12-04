@@ -32,6 +32,12 @@ export default {
     publicKey: "p72p1f7TV6sw5nqnf1Sx3eZAXWUGdbWWz12TXqNpGp0=",
     github: "DengNaichen/mcp-gateway",
   } : undefined,
+  windows: {
+    installerInclude: "scripts/install-windows.nsh",
+    ...(channel === "stable" && process.env.WINDOWS_CERTIFICATE_FILE
+      ? { certificate: process.env.WINDOWS_CERTIFICATE_FILE }
+      : {}),
+  },
   macos: {
     minimumSystemVersion: "12.0",
     dmgTitle: profile.name,

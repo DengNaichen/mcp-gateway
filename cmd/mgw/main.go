@@ -453,7 +453,11 @@ func writePrettyRawJSON(stdout io.Writer, raw []byte) error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	handled, err := runInstallerCommand(os.Args[1:])
+	if !handled {
+		err = run()
+	}
+	if err != nil {
 		if errors.Is(err, errApprovalRequired) {
 			os.Exit(approvalExitCode)
 		}
