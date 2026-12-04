@@ -54,6 +54,10 @@ func TestMCPMetaToolSchemasAnnotationsAndHookAlignment(t *testing.T) {
 		if isReadOnly != wantReadOnly[tool.Name] {
 			t.Errorf("%s ReadOnlyHint = %v, want %v", tool.Name, isReadOnly, wantReadOnly[tool.Name])
 		}
+		// Both meta tools ask deferring clients to load them upfront.
+		if tool.Meta["anthropic/alwaysLoad"] != true {
+			t.Errorf("%s _meta anthropic/alwaysLoad = %v, want true", tool.Name, tool.Meta["anthropic/alwaysLoad"])
+		}
 
 		var schema struct {
 			Properties map[string]map[string]any `json:"properties"`
