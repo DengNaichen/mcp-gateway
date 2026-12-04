@@ -50,7 +50,8 @@ func WindowsHookCommand(bin, host string, args ...string) string {
 		onFailure = "[Console]::WriteLine(" + psLiteral(noop) + ");exit 0"
 	}
 	script := `$ErrorActionPreference='Stop'
-$si=New-Object Diagnostics.ProcessStartInfo
+$ProgressPreference='SilentlyContinue'
+$si=[Diagnostics.ProcessStartInfo]::new()
 $si.FileName=` + psLiteral(bin) + "\n" + `if([IO.File]::Exists($env:GATEWAY_HOOK_BIN)){$si.FileName=$env:GATEWAY_HOOK_BIN}
 $si.Arguments=` + psLiteral(strings.Join(quoted, " ")) + "\n" + `$si.UseShellExecute=$false
 $si.CreateNoWindow=$true
@@ -64,5 +65,5 @@ exit $p.ExitCode`
 	for _, unit := range utf16.Encode([]rune(script)) {
 		code = binary.LittleEndian.AppendUint16(code, unit)
 	}
-	return "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand " + base64.StdEncoding.EncodeToString(code)
+	return "powershell.exe -NoLogo -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand " + base64.StdEncoding.EncodeToString(code)
 }

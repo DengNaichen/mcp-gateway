@@ -169,6 +169,8 @@ func readBoundedJSONObject(r io.Reader) (map[string]any, []byte, error) {
 	if len(raw) > hookStdinLimit {
 		return nil, nil, errors.New("hook input exceeds 1 MiB limit")
 	}
+	// Windows PowerShell can add a UTF-8 BOM when redirecting stdin.
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	if !utf8.Valid(raw) {
 		return nil, nil, errors.New("hook input is not valid UTF-8")
 	}

@@ -1,6 +1,7 @@
 package clientplugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -70,9 +71,11 @@ func TestWindowsInstalledHookSignsInput(t *testing.T) {
 	cmd := exec.CommandContext(ctx, name, strings.Fields(argString)...)
 	cmd.Env = append(os.Environ(), "GATEWAY_HOOK_BIN=")
 	cmd.Stdin = strings.NewReader(event)
-	out, err := cmd.CombinedOutput()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("Hook: %v\n%s", err, out)
+		t.Fatalf("Hook: %v\nstdout: %s\nstderr: %s", err, out, stderr.String())
 	}
 	var result struct {
 		Input map[string]any `json:"updated_input"`
@@ -90,6 +93,10 @@ func TestWindowsInstalledHookSignsInput(t *testing.T) {
 		Channel: buildinfo.Current().Channel, URLAgent: "cursor", AllowedOps: []string{"discover_tools"}, ArgsHash: hash,
 	}, time.Now())
 	if err != nil || !workspace.SameFilePath(repo, claims.Cwd) || result.Input["intent"] != "检查日志" {
-		t.Fatalf("Hook did not sign the input: %v %s", err, out)
+		direct := exec.CommandContext(ctx, hook, "cursor", "--data", dataDir)
+		direct.Stdin = strings.NewReader(event)
+		baseline, baselineErr := direct.CombinedOutput()
+		t.Fatalf("Hook did not sign the input: %v; stderr %q; direct Hook signed=%t, err=%v",
+			err, stderr.String(), bytes.Contains(baseline, []byte(field)), baselineErr)
 	}
 }
