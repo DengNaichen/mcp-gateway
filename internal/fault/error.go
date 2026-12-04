@@ -26,6 +26,9 @@ type Error struct {
 	Code, Message string
 	Cause         error
 	RetryAfter    time.Duration
+	// Sentinel is an optional comparable error matched by errors.Is.
+	// Cause remains the error returned by Unwrap.
+	Sentinel error
 }
 
 func (e *Error) Error() string {
@@ -35,6 +38,10 @@ func (e *Error) Error() string {
 	return e.Message
 }
 func (e *Error) Unwrap() error { return e.Cause }
+func (e *Error) Is(target error) bool {
+	return e.Sentinel != nil && target == e.Sentinel
+}
+
 func New(kind Kind, message string, cause error) error {
 	return &Error{Kind: kind, Message: message, Cause: cause}
 }
