@@ -72,28 +72,27 @@ For client config details, CLI subcommands, `mgw tui`, and Decisions model profi
 
 ## Console Overview
 
-The native MyGo desktop app (`cmd/gateway-desktop`) communicates with the backend exclusively over `/api/*` and provides 9 top-level pages in the sidebar:
+The native MyGo desktop app (`cmd/gateway-desktop`) provides 8 top-level pages in the sidebar:
 
 **Workspace**
 
-1. **Overview (`overview`)**: Onboarding wizard, 12-hour runtime pulse, and recent MCP request status.
-2. **Services (`services`)**: Manage MCP stdio / Streamable HTTP (including browser OAuth), HTTP / OpenAPI, and controlled CLI upstreams, with a built-in MCP Marketplace tab, Keychain credential setup, Skill allowlists, and auto-maintenance entrypoints.
-3. **Catalog (`catalog`)**: Browse summaries and schemas of enabled tools filtered by service and read/write capability.
-4. **Repos (`repos`)**: Manage repository anchors, repository authorization matrices, static policy rules (`deny` / `approve`), and the `enforce` isolation toggle.
-5. **Clients (`clients`)**: Install, update, and uninstall official plugins and user-level MCP configurations for the 6 supported clients.
-6. **Access & Routing (`settings`)**: Configure access modes, routing engines (local BM25F / Decisions model profiles), and CLI links.
+1. **Overview**: Onboarding wizard, 12-hour runtime pulse, and recent MCP request status.
+2. **Services**: Manage MCP stdio / Streamable HTTP (including browser OAuth), HTTP / OpenAPI, and controlled CLI upstreams, with a built-in MCP Marketplace tab, Keychain credential setup, Skill allowlists, and auto-maintenance entrypoints.
+3. **Catalog**: Browse summaries and schemas of enabled tools filtered by service and read/write capability.
+4. **Repos**: Manage repository anchors, repository authorization matrices, static policy rules (`deny` / `approve`), and the `enforce` isolation toggle.
+5. **Clients**: Install, update, and uninstall official plugins and user-level MCP configurations for the 6 supported clients, and check `mgw` CLI status.
 
 **Observability & Debugging**
 
-7. **Traces (`traces`)**: Per-agent-turn waterfall view of tool discovery, schema lookup, and upstream calls, with OTLP export support.
-8. **Logs (`logs`)**: Pinned pending approval requests and request audit logs filterable by protocol, decision, repository, and service.
-9. **Playground (`playground`)**: Test routing results with natural-language intents (optionally simulating a repository scope) and run trial tool calls.
+6. **Traces**: Per-agent-turn waterfall view of tool discovery, schema lookup, and upstream calls, with OTLP export support.
+7. **Logs**: Pinned pending approval requests and request audit logs filterable by protocol, decision, repository, and service.
+8. **Playground**: Test routing results with natural-language intents (optionally simulating a repository scope) and run trial tool calls.
 
-In headless or SSH environments, run `mgw tui` to manage Overview, Upstreams, Tools, Repo Scopes, Traces, Audit Logs, and Models across 7 terminal views.
+In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`, `Tools`, `Scopes`, `Traces`, `Audit`, and `Models` across 7 terminal views.
 
 ## Documentation
 
-For the full index and documentation layering rules, see [docs/README.md](docs/README.md).
+For the full index (including UI prototypes and routing evals) and documentation layering rules, see [docs/README.md](docs/README.md).
 
 ### Guides (`docs/guides/`)
 
@@ -109,8 +108,3 @@ For the full index and documentation layering rules, see [docs/README.md](docs/R
 - [Routing Strategy](docs/design/routing.md): Default local BM25F discovery and three-step Decisions routing strategy.
 - [Security Model](docs/design/security-model.md): Local loopback, `scope.key`, trust boundaries for policies / Skills / controlled CLI, and redaction invariants.
 - [Control Plane HTTP API](docs/api/README.md): REST endpoint documentation and contract-tested [OpenAPI 3.1 spec](docs/api/openapi.json).
-
-### Prototypes & Evals
-
-- [UI & Interaction Prototypes Index](prototypes/README.md): Desktop, TUI, and page interaction design specs.
-- [Routing Eval Notes](evals/routing/NOTES.md) and [Tool Context Token Measurement](evals/context/tool-context-measurement.md): Baseline experiments and estimation notes.
