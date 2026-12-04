@@ -5,6 +5,7 @@
 	import Lenis from 'lenis';
 	import ClientIcon from '#lib/ClientIcon.svelte';
 	import ServiceIcon from '#lib/ServiceIcon.svelte';
+	import { i18n, messages, setLang, type Lang } from '#lib/i18n.svelte.js';
 	import {
 		services,
 		wallClients,
@@ -65,16 +66,26 @@
 		kind: 'gateway' | 'ok' | 'gate';
 	};
 
-	const traceSpans: TraceSpan[] = [
+	const t = $derived(messages[i18n.lang]);
+
+	async function switchLang(next: Lang) {
+		if (next === i18n.lang) return;
+		setLang(next);
+		await tick();
+		computeTopologyGeometry();
+		ScrollTrigger.refresh();
+	}
+
+	const traceSpans = $derived<TraceSpan[]>([
 		{
 			id: 'discover',
 			service: 'gateway',
 			tool: 'discover_tools',
-			args: 'intent: "把这个 PR 合了"',
+			args: t.act3.discoverArgs,
 			start: 0,
 			width: 11,
 			ms: '38 ms',
-			status: '命中 3 个',
+			status: t.act3.discoverStatus,
 			kind: 'gateway'
 		},
 		{
@@ -107,27 +118,20 @@
 			start: 74,
 			width: 24,
 			ms: '104 ms',
-			status: '等待审批',
+			status: t.act3.mergeStatus,
 			kind: 'gate'
 		}
-	];
+	]);
 
-	const serviceBrief: Record<string, string> = {
-		github: 'PR · Issue · 工作流',
-		linear: '需求 · 迭代 · 项目',
-		notion: '文档 · 知识库',
-		supabase: 'SQL · 日志 · 分支',
-		vercel: '部署 · 构建日志',
-		playwright: '页面 · 截图 · 调试'
-	};
+	const serviceBrief = $derived(t.serviceBrief);
 
 	let toastTimer: ReturnType<typeof setTimeout>;
 	async function copyInstall(cmd = currentInstall) {
 		try {
 			await navigator.clipboard.writeText(cmd);
-			toast = '已复制安装命令，粘贴到终端运行';
+			toast = t.toast.copied;
 		} catch {
-			toast = '复制失败，请手动选中命令';
+			toast = t.toast.copyFailed;
 		}
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = ''), 2600);
@@ -733,8 +737,13 @@
 		MCP Gateway
 	</a>
 	<nav>
+		<div class="lang-switch" role="group" aria-label={t.nav.langAria}>
+			<button aria-pressed={i18n.lang === 'en'} onclick={() => switchLang('en')}>EN</button>
+			<span class="lang-sep" aria-hidden="true">/</span>
+			<button aria-pressed={i18n.lang === 'zh-CN'} onclick={() => switchLang('zh-CN')}>中文</button>
+		</div>
 		<a class="nav-link" href={REPO_URL}>GitHub</a>
-		<a class="btn btn-primary nav-install" href="#install">安装</a>
+		<a class="btn btn-primary nav-install" href="#install">{t.nav.install}</a>
 	</nav>
 </header>
 
@@ -756,10 +765,12 @@
 		</div>
 
 		<div class="hero" bind:this={hero}>
-			<h1>一个本地入口，<br />管好所有 MCP。</h1>
+			<h1>{t.hero.h1Line1}<br />{t.hero.h1Line2}</h1>
 			<div class="cta">
-				<button class="btn btn-primary" onclick={() => copyInstall(INSTALL)}>复制安装命令</button>
-				<a class="link" href={RELEASE_URL}>在 GitHub 下载 →</a>
+				<button class="btn btn-primary" onclick={() => copyInstall(INSTALL)}
+					>{t.hero.copyInstall}</button
+				>
+				<a class="link" href={RELEASE_URL}>{t.hero.downloadGithub}</a>
 			</div>
 		</div>
 
@@ -767,7 +778,7 @@
 			class="topology"
 			class:is-routed={routed}
 			bind:this={topoEl}
-			aria-label="所有客户端通过 MCP Gateway 连接上游服务并按需路由工具"
+			aria-label={t.topology.ariaLabel}
 		>
 			<div class="topo-inner">
 				<svg
@@ -856,19 +867,19 @@
 					<span class="topo-hub-name">MCP Gateway</span>
 					<span class="topo-hub-pill" class:is-active={routed}>
 						{#if !routed}
-							本地入口
+							{t.topology.hubLocalEntry}
 						{:else if tracing}
 							{#if approval === 'approved'}
-								已放行
+								{t.topology.hubApproved}
 							{:else if approval === 'denied'}
-								已拦截
+								{t.topology.hubDenied}
 							{:else}
-								实时追踪
+								{t.topology.hubLiveTrace}
 							{/if}
 						{:else if blockedN}
-							按仓库放行
+							{t.topology.hubRepoScoped}
 						{:else}
-							按需路由
+							{t.topology.hubOnDemand}
 						{/if}
 					</span>
 				</div>
@@ -901,11 +912,11 @@
 									<code class="topo-tool-name">{p.tool}</code>
 								</span>
 								<span class="topo-tool-side">
-									<span class="topo-tool-does">{p.does}</span>
+									<span class="topo-tool-does">{p.does[i18n.lang]}</span>
 									{#if blocked}
-										<span class="tag tag-blocked">这个仓库没授权</span>
+										<span class="tag tag-blocked">{t.topology.tagBlocked}</span>
 									{:else if p.asks}
-										<span class="tag tag-asks">执行前先问你</span>
+										<span class="tag tag-asks">{t.topology.tagAsks}</span>
 									{/if}
 								</span>
 							</div>
@@ -918,12 +929,11 @@
 		<div class="lower">
 			<div class="act act1" bind:this={act1}>
 				<div>
-					<p class="tally">各配各的 <span>→</span> 共用一份</p>
-					<h2>配一次，<br />所有客户端共用。</h2>
+					<p class="tally">{t.act1.tallyLeft} <span>→</span> {t.act1.tallyRight}</p>
+					<h2>{t.act1.h2Line1}<br />{t.act1.h2Line2}</h2>
 				</div>
 				<p class="lede">
-					GitHub、Linear、Supabase……每个服务只在 MCP Gateway 里连一次。Claude
-					Code、Cursor、Codex、OpenCode 连的是同一个入口，再装一个新客户端，也不用从头配。
+					{t.act1.lede}
 				</p>
 			</div>
 		</div>
@@ -932,27 +942,28 @@
 			<div class="act act2" bind:this={act2}>
 				<div>
 					<p class="tally">
-						全量清单 <span>→</span> 按需取用{blockedN ? ' · 按仓库放行' : ''}
+						{t.act2.tallyLeft} <span>→</span> {t.act2.tallyRight}{blockedN
+							? t.act2.tallyScopedSuffix
+							: ''}
 					</p>
-					<h2>用到哪个，<br />才取哪个。</h2>
+					<h2>{t.act2.h2Line1}<br />{t.act2.h2Line2}</h2>
 				</div>
 				<div class="try">
 					<p class="lede">
-						Agent 不再把整份工具说明全背在身上。它说出要做的事，MCP Gateway
-						只把对得上的交给它，对话留给代码。
+						{t.act2.lede}
 					</p>
 					<div class="control">
-						<span class="control-label">换一件事</span>
+						<span class="control-label">{t.act2.switchTask}</span>
 						<div class="chips">
-							{#each tasks as t, i (t.say)}
+							{#each tasks as item, i (item.say.en)}
 								<button class="chip" aria-pressed={task === i} onclick={() => pickTask(i)}
-									>{t.say}</button
+									>{item.say[i18n.lang]}</button
 								>
 							{/each}
 						</div>
 					</div>
 					<div class="control">
-						<span class="control-label">换个仓库</span>
+						<span class="control-label">{t.act2.switchRepo}</span>
 						<div class="seg" style="--at:{repo}">
 							{#each repos as r, i (r.id)}
 								<button aria-pressed={repo === i} onclick={() => (repo = i)}>{r.path}</button>
@@ -966,8 +977,8 @@
 		<div class="lower lower-3">
 			<div class="act act3" bind:this={act3}>
 				<div>
-					<p class="tally">调用追踪 <span>·</span> 审计留痕</p>
-					<h2>每次调用，<br />都看得清。</h2>
+					<p class="tally">{t.act3.tallyLeft} <span>·</span> {t.act3.tallyRight}</p>
+					<h2>{t.act3.h2Line1}<br />{t.act3.h2Line2}</h2>
 				</div>
 				<div class="trace-panel">
 					<div class="trace-list" role="list">
@@ -1030,11 +1041,11 @@
 											<span class="trace-actions">
 												<button
 													class="trace-btn trace-btn-allow"
-													onclick={() => setApproval('approved')}>允许</button
+													onclick={() => setApproval('approved')}>{t.act3.allow}</button
 												>
 												<button
 													class="trace-btn trace-btn-deny"
-													onclick={() => setApproval('denied')}>拒绝</button
+													onclick={() => setApproval('denied')}>{t.act3.deny}</button
 												>
 											</span>
 										{:else}
@@ -1043,9 +1054,11 @@
 												class:is-ok={approval === 'approved'}
 												class:is-no={approval === 'denied'}
 												onclick={() => setApproval('pending')}
-												title="点击重置状态"
+												title={t.act3.resetTitle}
 											>
-												{approval === 'approved' ? `已放行 · ${span.ms}` : '已拒绝 · 重置'}
+												{approval === 'approved'
+													? `${t.act3.approvedPrefix} · ${span.ms}`
+													: t.act3.deniedLabel}
 											</button>
 										{/if}
 									{:else}
@@ -1063,18 +1076,18 @@
 
 	<section class="install" id="install">
 		<div class="install-inner">
-			<div class="seg install-os" style="--at:{os}" role="group" aria-label="选择操作系统">
+			<div class="seg install-os" style="--at:{os}" role="group" aria-label={t.install.osAriaLabel}>
 				<button aria-pressed={os === 0} onclick={() => (os = 0)}>macOS</button>
 				<button aria-pressed={os === 1} onclick={() => (os = 1)}>Linux</button>
 			</div>
-			<button class="command" onclick={() => copyInstall()} aria-label="复制安装命令">
+			<button class="command" onclick={() => copyInstall()} aria-label={t.install.copyAriaLabel}>
 				<code
 					>{#each currentInstall.split('/') as part, i (i)}{i ? '/' : ''}<wbr />{part}{/each}</code
 				>
-				<span class="copy">复制</span>
+				<span class="copy">{t.install.copyBtn}</span>
 			</button>
 			<p class="install-note">
-				<a class="link" href={RELEASE_URL}>在 GitHub 下载 →</a>
+				<a class="link" href={RELEASE_URL}>{t.install.downloadGithub}</a>
 			</p>
 		</div>
 	</section>
@@ -1121,6 +1134,34 @@
 	.nav-install {
 		height: 32px;
 		padding: 0 14px;
+	}
+	.lang-switch {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 13px;
+		color: var(--color-muted);
+	}
+	.lang-switch button {
+		background: none;
+		border: 0;
+		padding: 2px 4px;
+		font: inherit;
+		font-weight: 500;
+		color: var(--color-muted);
+		cursor: pointer;
+		transition: color 0.15s ease;
+	}
+	.lang-switch button:hover {
+		color: var(--color-ink);
+	}
+	.lang-switch button[aria-pressed='true'] {
+		color: var(--color-ink);
+		font-weight: 600;
+	}
+	.lang-sep {
+		opacity: 0.4;
+		user-select: none;
 	}
 
 	/* ---------- stage ---------- */
