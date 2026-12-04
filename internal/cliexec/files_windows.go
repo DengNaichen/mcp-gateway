@@ -49,22 +49,26 @@ func isPrivateDataDir(file *os.File, _ os.FileInfo) bool {
 }
 
 func createRunDir(parent string) (string, error) {
+	path := filepath.Join(parent, "cliexec-run-"+rand.Text())
+	return path, makePrivateDirectory(path)
+}
+
+func makePrivateDirectory(path string) error {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
-		return "", err
+		return err
 	}
 	sid := user.User.Sid.String()
 	sd, err := windows.SecurityDescriptorFromString("O:" + sid + "D:P(A;OICI;FA;;;" + sid + ")")
 	if err != nil {
-		return "", err
+		return err
 	}
-	path := filepath.Join(parent, "cliexec-run-"+rand.Text())
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return "", err
+		return err
 	}
 	attrs := windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	return path, windows.CreateDirectory(name, &attrs)
+	return windows.CreateDirectory(name, &attrs)
 }
 
 func executableName(name string) string { return name + ".exe" }

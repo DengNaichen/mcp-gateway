@@ -72,7 +72,7 @@ func Identify(ctx context.Context, cwd string) (Info, error) {
 	if err != nil {
 		return Info{}, fmt.Errorf("resolve absolute cwd: %w", err)
 	}
-	resolved, err := filepath.EvalSymlinks(abs)
+	resolved, err := ResolvePath(abs)
 	if err != nil {
 		return Info{}, fmt.Errorf("evaluate cwd symlinks: %w", err)
 	}
@@ -149,7 +149,7 @@ func probeWorkspace(ctx context.Context, resolvedCwd string) Info {
 		if !filepath.IsAbs(topRaw) {
 			topRaw = filepath.Join(resolvedCwd, topRaw)
 		}
-		if evalTop, err := filepath.EvalSymlinks(topRaw); err == nil {
+		if evalTop, err := ResolvePath(topRaw); err == nil {
 			root = CleanAnchorPath(evalTop)
 		} else {
 			root = CleanAnchorPath(topRaw)
@@ -193,7 +193,7 @@ func probeGitCommonDir(ctx context.Context, cwd string) (string, bool) {
 	if !filepath.IsAbs(raw) {
 		raw = filepath.Join(cwd, raw)
 	}
-	resolved, err := filepath.EvalSymlinks(raw)
+	resolved, err := ResolvePath(raw)
 	if err != nil {
 		return "", false
 	}
@@ -414,7 +414,7 @@ func broadWindowsAnchor(path string) bool {
 		if strings.EqualFold(filepath.Clean(dir), path) {
 			return true
 		}
-		if canonical, err := filepath.EvalSymlinks(dir); err == nil && strings.EqualFold(canonical, path) {
+		if canonical, err := ResolvePath(dir); err == nil && strings.EqualFold(canonical, path) {
 			return true
 		}
 	}
@@ -456,7 +456,7 @@ func ValidateDirAnchor(dir string) error {
 		return fmt.Errorf("拒绝绑定过于宽泛的顶层目录: %s", cleaned)
 	}
 	candidates := []string{cleaned}
-	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
+	if resolved, err := ResolvePath(cleaned); err == nil {
 		resolved = CleanAnchorPath(resolved)
 		if resolved != cleaned {
 			candidates = append(candidates, resolved)
@@ -501,7 +501,7 @@ func homeCandidates() []string {
 		}
 		clean := filepath.Clean(p)
 		out = append(out, clean)
-		if eval, err := filepath.EvalSymlinks(clean); err == nil {
+		if eval, err := ResolvePath(clean); err == nil {
 			out = append(out, filepath.Clean(eval))
 		}
 	}

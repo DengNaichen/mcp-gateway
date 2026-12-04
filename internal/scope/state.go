@@ -513,7 +513,7 @@ func cleanAndValidateAnchors(paths []string, opts anchorCleanOptions) ([]string,
 		}
 		cleaned := workspace.CleanAnchorPath(p)
 		if opts.ResolveLocalSymlinks {
-			if eval, err := filepath.EvalSymlinks(cleaned); err == nil {
+			if eval, err := workspace.ResolvePath(cleaned); err == nil {
 				cleaned = workspace.CleanAnchorPath(eval)
 			}
 		}

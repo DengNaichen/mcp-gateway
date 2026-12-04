@@ -165,8 +165,8 @@ func isExecutableFile(p string) bool {
 // SameFilePath reports whether a and b refer to the same file path, resolving
 // symlinks when both resolve cleanly and falling back to a lexical comparison.
 func SameFilePath(a, b string) bool {
-	ra, ea := filepath.EvalSymlinks(a)
-	rb, eb := filepath.EvalSymlinks(b)
+	ra, ea := ResolvePath(a)
+	rb, eb := ResolvePath(b)
 	if ea == nil && eb == nil {
 		return CleanAnchorPath(ra) == CleanAnchorPath(rb)
 	}

@@ -101,7 +101,7 @@ type templateReplacement struct {
 }
 
 func renderTemplateAsset(rel string, replacements ...templateReplacement) ([]byte, error) {
-	src := string(mustReadAsset(rel))
+	src := strings.ReplaceAll(string(mustReadAsset(rel)), "\r\n", "\n")
 	for _, rep := range replacements {
 		if !strings.Contains(src, rep.old) {
 			return nil, fmt.Errorf("plugin template %s missing placeholder %q", rel, rep.old)

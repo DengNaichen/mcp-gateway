@@ -647,7 +647,7 @@ func extractWorkspaceRoots(event map[string]any, keys ...string) ([]string, bool
 }
 
 func evalOrClean(p string) string {
-	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+	if resolved, err := workspace.ResolvePath(p); err == nil {
 		return workspace.CleanAnchorPath(resolved)
 	}
 	return workspace.CleanAnchorPath(p)

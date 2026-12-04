@@ -35,7 +35,7 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 	binDir, temp := filepath.Join(dir, "bin"), filepath.Join(dir, "tmp")
 	config, ghConfig := filepath.Join(dir, "config"), filepath.Join(dir, "gh")
 	for _, child := range []string{binDir, temp, config, ghConfig} {
-		if err := os.Mkdir(child, 0700); err != nil {
+		if err := makePrivateDirectory(child); err != nil {
 			return nil, fault.New(fault.Internal, "Could not prepare the GitHub CLI working directory", nil)
 		}
 	}
