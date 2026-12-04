@@ -1,7 +1,4 @@
 {
-  "app.lang.label": "语言",
-  "app.lang.zh": "中文",
-  "app.lang.en": "EN",
   "nav.group.workspace": "工作台",
   "nav.group.observability": "观测与调试",
   "nav.overview": "概览",

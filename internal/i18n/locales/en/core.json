@@ -1,7 +1,4 @@
 {
-  "app.lang.label": "Language",
-  "app.lang.zh": "中文",
-  "app.lang.en": "EN",
   "nav.group.workspace": "Workspace",
   "nav.group.observability": "Observe & Debug",
   "nav.overview": "Overview",

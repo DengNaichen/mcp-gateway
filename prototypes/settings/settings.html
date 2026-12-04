@@ -486,8 +486,8 @@ function openSheet(profile) {
       <div class="input-wrap"><input class="input" id="f-key" type="password" placeholder="${e.key === 'saved' || e.key === 'env' ? '••••••••' : 'sk-…'}" autocomplete="off">
       ${e.key === 'saved' ? '<button class="btn sm ghost danger" data-act="clear-key">清除</button>' : ''}</div>
       <div class="sub" id="key-hint">${keyHint}</div></div>
-    <div class="field"><label for="f-timeout">请求超时</label><div class="input-wrap"><input class="input narrow mono" id="f-timeout" type="number" min="1" value="${e.timeout_seconds}"><span class="status">秒</span></div></div>
-    <div class="field"><label for="f-max">最多返回工具数</label><div class="input-wrap"><input class="input narrow mono" id="f-max" type="number" min="1" max="50" value="${e.max_tools}"></div></div>
+    <div class="field"><label for="f-timeout">请求超时</label><div class="input-wrap"><input class="input narrow mono" id="f-timeout" type="number" min="5" max="180" value="${e.timeout_seconds}"><span class="status">秒</span></div></div>
+    <div class="field"><label for="f-max">最多返回工具数</label><div class="input-wrap"><input class="input narrow mono" id="f-max" type="number" min="1" max="12" value="${e.max_tools}"></div></div>
     <div class="field" id="f-error-row" style="display:none"><span></span><div class="status err" id="f-error"></div></div>`;
   $('#backdrop').classList.add('open');
   $('#f-base').focus();
@@ -517,8 +517,7 @@ function validate(f) {
   if (!f.base_url) return '请填写 Base URL';
   try { new URL(f.base_url); } catch { return 'Base URL 不是有效地址'; }
   if (!f.model) return '请填写模型';
-  if (!(f.timeout_seconds >= 1)) return '超时至少 1 秒';
-  if (!(f.max_tools >= 1 && f.max_tools <= 50)) return '最多返回工具数需在 1–50 之间';
+  if (!(f.max_tools >= 1 && f.max_tools <= 12) || !(f.timeout_seconds >= 5 && f.timeout_seconds <= 180)) return '最多返回工具数需为 1–12，超时需为 5–180 秒';
   return '';
 }
 

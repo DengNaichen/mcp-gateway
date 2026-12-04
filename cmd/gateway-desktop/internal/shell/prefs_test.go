@@ -31,12 +31,18 @@ func TestDesktopUISetLanguagePersistsAndNotifies(t *testing.T) {
 			t.Fatalf("persisted lang = %q, want %q", got, i18n.LangEN)
 		}
 
+		u.Navigate(appstate.ViewSettings)
 		tester := ui.NewTester(func(c *ui.Context) {
 			theme.ApplySailTheme(c)
-			u.renderSidebarLanguageSwitcher(c)
-		}, 240, 80)
-		if !tester.HasText("Language") {
-			t.Fatalf("expected English language switcher label")
+			u.settings.RenderSettings(c)
+		}, 900, 500)
+		if err := tester.Click("General"); err != nil {
+			t.Fatalf("open general tab: %v", err)
+		}
+		for _, want := range []string{"Settings", "Theme", "Language", "English"} {
+			if !tester.HasText(want) {
+				t.Fatalf("expected %q on the English general tab, texts=%v", want, tester.Texts())
+			}
 		}
 	})
 }

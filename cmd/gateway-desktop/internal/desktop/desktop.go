@@ -61,6 +61,10 @@ func (d *desktopApp) setupMenus() {
 			{Role: mygo.RoleAbout},
 			channelUpdateMenuItem(),
 			mygo.Separator(),
+			{Label: i18n.T("menu.settings"), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
+				d.openSettings()
+			}},
+			mygo.Separator(),
 			{Role: mygo.RoleServices},
 			mygo.Separator(),
 			{Role: mygo.RoleHide},
@@ -201,6 +205,19 @@ func (d *desktopApp) copyMCPURL() {
 	}
 }
 
+// openSettings brings the window forward on the settings page.
+func (d *desktopApp) openSettings() {
+	d.showMainWindow()
+	mygo.RunOnMain(func() {
+		d.mu.Lock()
+		uiApp := d.ui
+		d.mu.Unlock()
+		if uiApp != nil {
+			uiApp.UpdateUI(func() { uiApp.Navigate(appstate.ViewSettings) })
+		}
+	})
+}
+
 func (d *desktopApp) showMainWindow() {
 	mygo.RunOnMain(func() {
 		d.mu.Lock()
@@ -210,6 +227,7 @@ func (d *desktopApp) showMainWindow() {
 		if rt != nil && uiApp == nil {
 			uiApp = shell.NewDesktopUI(appstate.NewCore(&rt.Connection))
 			uiApp.ClientsState().LoginPath = d.loginPath
+			uiApp.Platform = mygoPlatform{}
 			uiApp.OnLanguageChanged = func(i18n.Lang) {
 				mygo.RunOnMain(func() {
 					d.refreshLocalizedMenus()
@@ -381,7 +399,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	appstate.ApplyDesktopPrefs(dataDir)
+	_, savedTheme := appstate.ApplyDesktopPrefs(dataDir)
 
 	if mygo.App.IsPackaged() && mygo.App.Name() != buildinfo.Current().Name {
 		return fmt.Errorf("package identity %q does not match compiled channel %q; rebuild using scripts/build-channel.mjs", mygo.App.Name(), buildinfo.Current().Channel)
@@ -412,7 +430,7 @@ func Run() error {
 	removeWindowChrome := chrome.ConfigureWindowChrome()
 	defer removeWindowChrome()
 
-	mygo.Theme.SetSource(mygo.ThemeSystem)
+	mygo.Theme.SetSource(themeSource(savedTheme))
 	if buildinfo.Current().Channel == "stable" {
 		mygo.Use(native.Plugin)
 	}

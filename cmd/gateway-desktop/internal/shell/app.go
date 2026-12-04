@@ -12,6 +12,7 @@ import (
 	"gatewaylab/cmd/gateway-desktop/internal/playground"
 	"gatewaylab/cmd/gateway-desktop/internal/repos"
 	"gatewaylab/cmd/gateway-desktop/internal/services"
+	"gatewaylab/cmd/gateway-desktop/internal/settings"
 	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/cmd/gateway-desktop/internal/traces"
 	"gatewaylab/internal/apitypes"
@@ -39,6 +40,8 @@ func viewTitle(v appstate.ViewID) string {
 		return i18n.T("nav.logs")
 	case appstate.ViewClients:
 		return i18n.T("nav.clients")
+	case appstate.ViewSettings:
+		return i18n.T("nav.settings")
 	default:
 		return i18n.T("nav.overview")
 	}
@@ -55,6 +58,7 @@ type DesktopUI struct {
 	logs       logs.Page
 	traces     traces.Page
 	Clients    clients.Page
+	settings   settings.Page
 }
 
 func NewDesktopUI(core *appstate.Core) *DesktopUI {
@@ -69,6 +73,7 @@ func NewDesktopUI(core *appstate.Core) *DesktopUI {
 		logs:       logs.Page{Core: core},
 		traces:     traces.Page{Core: core},
 		Clients:    clients.Page{Core: core},
+		settings:   settings.Page{Core: core},
 	}
 	u.services.Market = &u.market
 	u.repos.Market = &u.market
@@ -211,8 +216,9 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 				})
 			})
 
-			ui.Box(c).FillWidth().Height(1).Background(theme.SailDivider)
-			u.renderSidebarLanguageSwitcher(c)
+			ui.Column(c).FillWidth().Padding(8, 10, 12, 10).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+				u.renderNavItem(c, settingsNavItem(settings.ModelNeedsAttention(u.Core)))
+			})
 
 		})
 }
@@ -224,6 +230,8 @@ type navItem struct {
 	badge string
 	// badgeDanger renders the badge in danger ink, e.g. services needing action.
 	badgeDanger bool
+	// badgeWarning renders the badge in warning ink, e.g. settings to revisit.
+	badgeWarning bool
 }
 
 // servicesNavItem shows how many services need action when any do, otherwise
@@ -244,6 +252,17 @@ func logsNavItem(pendingApprovals int) navItem {
 	if pendingApprovals > 0 {
 		item.badge = appstate.CountBadge(pendingApprovals)
 		item.badgeDanger = true
+	}
+	return item
+}
+
+// settingsNavItem shows the ⌘, shortcut, or a warning dot when the routing
+// model is missing or its key will not survive a restart.
+func settingsNavItem(attention bool) navItem {
+	item := navItem{id: appstate.ViewSettings, label: i18n.T("nav.settings"), icon: theme.IconSettings, badge: "⌘,"}
+	if attention {
+		item.badge = "●"
+		item.badgeWarning = true
 	}
 	return item
 }
@@ -307,6 +326,9 @@ func (u *DesktopUI) renderNavItem(c *ui.Context, item navItem) {
 			}
 			if item.badgeDanger {
 				badgeInk, badgeWeight = theme.SailDangerInk, 600
+			}
+			if item.badgeWarning {
+				badgeInk, badgeWeight = theme.SailWarningInk, 600
 			}
 			ui.Text(c, item.badge).
 				FontSize(11.5).
@@ -441,6 +463,8 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 		u.logs.RenderLogs(c)
 	case appstate.ViewClients:
 		u.Clients.RenderClients(c)
+	case appstate.ViewSettings:
+		u.settings.RenderSettings(c)
 	default:
 		u.overview.RenderOverview(c)
 	}

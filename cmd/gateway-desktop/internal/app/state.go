@@ -32,6 +32,7 @@ const (
 	ViewTraces     ViewID = "traces"
 	ViewLogs       ViewID = "logs"
 	ViewClients    ViewID = "clients"
+	ViewSettings   ViewID = "settings"
 )
 
 // Core owns the native mygo/ui application state, API client, routing,
@@ -42,6 +43,9 @@ type Core struct {
 	Runtime           *instance.Connection
 	Client            *apiclient.Client
 	OnLanguageChanged func(i18n.Lang)
+	// Platform reaches OS integrations (appearance, login item, updates).
+	// Nil in headless tests, where the settings page hides those rows.
+	Platform Platform
 
 	Window windowHost
 
