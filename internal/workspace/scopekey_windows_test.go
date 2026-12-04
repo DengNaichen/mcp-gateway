@@ -40,7 +40,17 @@ func TestWindowsScopeKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(got.String(), strings.SplitN(descriptor.String(), "D:", 2)[1]) {
+	control, _, err := got.Control()
+	if err != nil || control&windows.SE_DACL_PROTECTED == 0 {
+		t.Fatalf("scope key DACL permits inheritance: %v", err)
+	}
+	owner, _, err := got.Owner()
+	if err != nil || !sid.Equals(owner) {
+		t.Fatalf("unexpected scope key owner: %v", err)
+	}
+	_, wantACE, _ := strings.Cut(descriptor.String(), "(")
+	_, actualACE, _ := strings.Cut(got.String(), "(")
+	if actualACE != wantACE {
 		t.Fatalf("unexpected scope key ACL for %s: %s", sid, got)
 	}
 	link := filepath.Join(dir, "linked.key")

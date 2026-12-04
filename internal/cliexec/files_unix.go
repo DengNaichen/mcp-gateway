@@ -20,6 +20,8 @@ func isPrivateDataDir(_ *os.File, info os.FileInfo) bool {
 
 func createRunDir(path string) (string, error) { return os.MkdirTemp(path, "cliexec-run-") }
 
+func makePrivateDirectory(path string) error { return os.Mkdir(path, 0o700) }
+
 func executableName(name string) string { return name }
 
 func isExecutable(_ string, info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
