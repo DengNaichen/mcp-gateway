@@ -55,10 +55,10 @@ You can preview the production build with `npm run preview`.
 
 ## Deploying
 
-The [Landing page workflow](../.github/workflows/landing.yml) checks and builds
-the site on pull requests. Pushes to `main` that change the site or workflow
-deploy the static build to Vercel production. The workflow can also be run
-manually from `main`.
+The [CI workflow](../.github/workflows/ci.yml) checks and builds the site on
+pull requests that change it. The [deployment workflow](../.github/workflows/landing.yml)
+builds and deploys to Vercel production when the site or deployment workflow
+changes on `main`. It can also be run manually from `main`.
 
 In the repository's GitHub Actions settings, set the `VERCEL_TOKEN` secret
 with deployment access to the `mcp-gateway` project in Daniel's projects.
