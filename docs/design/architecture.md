@@ -129,7 +129,7 @@ flowchart TD
 ### 3.3 凭据隔离与脱敏边界
 
 - 上游 `servers.headers` 与 `servers.env` 仅存 `${ENV_VAR}` 占位符，SQLite 不落明文密钥或 OAuth 令牌。
-- macOS 桌面端通过 [`internal/secrets`](../../internal/secrets) 将模型 Key、服务凭据与远程 MCP OAuth 令牌保存到系统 Keychain（按渠道与规范化数据目录隔离）；写配置前先落凭据，提交失败则回滚凭据。无界面/非 macOS 默认使用内存加环境变量，macOS 可通过 `GATEWAY_CREDENTIAL_STORE=keychain` 显式启用。
+- macOS 桌面端通过 [`internal/secrets`](../../internal/secrets) 将模型 Key、服务凭据与远程 MCP OAuth 令牌保存到系统 Keychain，Windows 桌面端使用用户级 DPAPI。两个后端均按渠道与规范化数据目录隔离；写配置前先落凭据，提交失败则回滚凭据。无界面部署默认使用内存加环境变量，可在 macOS 或 Windows 分别通过 `GATEWAY_CREDENTIAL_STORE=keychain` 或 `GATEWAY_CREDENTIAL_STORE=dpapi` 显式启用。
 - 出站解析禁止展开 `GATEWAY_*` 环境变量，受控 CLI 服务仅从网关凭据库读取 `GH_TOKEN` 而不回退进程环境。入站响应先执行 `upstream.RedactResponse` 脱敏，再执行 `fields` 裁剪投影；审计详情与错误信息均在落盘和返回前脱敏。详细安全机制见 [安全模型与信任边界](security-model.md)。
 
 ## 4. 存储模型与双渠道隔离

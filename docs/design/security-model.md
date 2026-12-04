@@ -16,7 +16,7 @@ MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Codin
 
 仓库隔离由本机 [`cmd/gateway-hook`](../../cmd/gateway-hook)、[`internal/workspace`](../../internal/workspace) 与 [`internal/scope`](../../internal/scope) 协同实现：
 
-- **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，`0600` 权限），仅由网关进程与本机 Hook / `mgw` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
+- **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，Unix 上为 `0600`，Windows 使用当前用户专属 ACL），仅由网关进程与本机 Hook / `mgw` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
 - **请求完整性绑定**。签发方采集会话 `cwd`、渠道身份（`channel`）、操作名（`op`）、可选宿主追踪 ID（`sid`、`turn`、`call_id`，每项上限 256 字节）以及剥离保留字段 `_gw_ctx*` 后的规范化参数哈希（`args_hash`）。MCP 入口经 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）传递并由服务端剥离；REST 入口经 `X-Gateway-Scope` 请求头传递。
 - **JTI 防重放与满载 fail-closed**。[`jtiCache`](../../internal/scope/verify.go) 跟踪有效窗口内的已消费 `jti`，上限为 `65536` 条。达到阈值或每 256 次消费时先清理已过期条目；若未过期条目仍达上限，缓存采取 fail-closed 拒绝新凭证，绝不提前淘汰未过期的 `jti`。
 - **服务端独立锚点解析**。网关不信任客户端上报的仓库 ID 或远端 URL，而是根据验签后的 `cwd` 调用 `workspace.Identify` 独立重算锚点：Git 仓库严格按本地 `common_dir` 匹配已绑定仓库，非 Git 目录按最长路径前缀匹配 `root_paths`。**未绑定的 Git 仓库绝不回退继承父级非 Git 目录的 `root_paths`**；`remote_hint` 仅作观测记录，永不作为授权依据。
@@ -60,7 +60,8 @@ REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调�
 ## 5. 凭据托管与投影前脱敏
 
 - **钥匙串 ACL 信任对象**。[`secrets.Keychain`](../../internal/secrets/keychain.go) 在网关进程内经 `purego` 加载 Security.framework，以 `SecItemAdd`/`SecItemUpdate`/`SecItemCopyMatching` 读写服务名 `mcp-gateway.credentials.v2` 的登录钥匙串条目。条目默认 ACL 只信任创建它的程序：桌面端中是 `MCP Gateway.app` 的代码签名，其他进程（包括 `/usr/bin/security`）读取需经系统授权弹窗。旧版经 `/usr/bin/security` 写入的 `mcp-gateway.credentials.v1` 条目信任的是该系统工具、可被同用户进程静默读取，启动时按“旧条目为准 → 写入并回读校验 `v2` → 删除旧主条目（切换点）→ 删除分片”迁移，任何失败都阻止启动，详见 [凭据存储](../guides/scopes-and-guardrails.md#从旧版条目迁移)。Dev 渠道与本地编译产物没有稳定签名，每次重编译后首次读取会弹窗。
-- **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端（macOS Keychain）持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照；若恢复写入本身也失败，下一次写入（即使没有变更）会重新持久化当前快照。凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
+- **Windows 凭据保护**。Windows 桌面端通过用户级 DPAPI 加密凭据集合，以渠道和规范化数据目录隔离密文。同一 Windows 用户下的进程可使用相同的 DPAPI 身份。
+- **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照；若恢复写入本身也失败，下一次写入（即使没有变更）会重新持久化当前快照。凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
 - **目标变更作废凭据**。服务的上游目标指纹（与审批单共用，见 3.1）变化时，[`commitServer`](../../internal/gateway/credentials.go) 在同一次 `UpdateKeys` 中清除该服务未随请求重新提供的全部 `server/<id>/` 凭据与 `oauth/<id>/` 会话，并撤销进行中的 OAuth 授权与内存令牌源。`PUT`/`PATCH /api/servers` 与重新导入 OpenAPI 都经过这一路径；管理接口不区分人与 Agent 调用方，因此这一规则阻止“改指目标后借 allow 工具外发密钥”。
 - **环境变量展开限制**。[`internal/gateway/credentials.go`](../../internal/gateway/credentials.go) 中的 `serverProcessEnv` 拒绝展开任何以 `GATEWAY_` 开头的进程环境变量，防止通过配置占位符探测网关自身运行配置。受控 CLI 服务走 `lookupServerSecretOnly`，只读取网关凭据库中的 `GH_TOKEN`，不回退宿主进程环境变量。
 - **脱敏严格早于字段投影**。[`Gateway.Invoke`](../../internal/gateway/execute.go) 在收到上游响应后，必须先执行 `upstream.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `upstream.Project` 字段裁剪。

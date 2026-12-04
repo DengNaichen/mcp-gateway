@@ -486,7 +486,7 @@ func ScopeKeyPath(dataDir string) string {
 	return filepath.Join(dataDir, ScopeKeyFile)
 }
 
-// EnsureScopeKey loads or atomically initializes the 32-byte 0600 HMAC scope.key in dataDir.
+// EnsureScopeKey loads or initializes the private 32-byte HMAC scope.key in dataDir.
 func EnsureScopeKey(dataDir string) ([]byte, error) {
 	if strings.TrimSpace(dataDir) == "" {
 		return nil, errors.New("empty dataDir for scope.key")
@@ -506,29 +506,11 @@ func EnsureScopeKey(dataDir string) ([]byte, error) {
 		return nil, fmt.Errorf("generate scope.key: %w", err)
 	}
 
-	// Exclusive create avoids clobbering a concurrent process's newly created key.
-	f, err := os.OpenFile(keyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600) //nolint:gosec // G304: path is built from the user's own local config/data directories, not from remote input
-	if err != nil {
+	if err := createScopeKeyFile(keyPath, secret); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return readExistingScopeKey(keyPath)
 		}
 		return nil, fmt.Errorf("create scope.key: %w", err)
-	}
-	if _, writeErr := f.Write(secret); writeErr != nil {
-		_ = f.Close()
-		_ = os.Remove(keyPath)
-		return nil, fmt.Errorf("write scope.key: %w", writeErr)
-	}
-	if syncErr := f.Sync(); syncErr != nil {
-		_ = f.Close()
-		_ = os.Remove(keyPath)
-		return nil, fmt.Errorf("sync scope.key: %w", syncErr)
-	}
-	if closeErr := f.Close(); closeErr != nil {
-		return nil, fmt.Errorf("close scope.key: %w", closeErr)
-	}
-	if chmodErr := os.Chmod(keyPath, 0600); chmodErr != nil {
-		return nil, fmt.Errorf("chmod scope.key: %w", chmodErr)
 	}
 	return secret, nil
 }
@@ -561,25 +543,15 @@ func LoadScopeKey(explicitDataDir string) ([]byte, error) {
 }
 
 func readExistingScopeKey(keyPath string) ([]byte, error) {
-	info, err := os.Lstat(keyPath)
+	raw, err := readScopeKeyFile(keyPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ErrScopeKeyMissing
 		}
-		return nil, fmt.Errorf("stat scope.key: %w", err)
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("scope.key is not a regular file")
-	}
-	raw, err := os.ReadFile(keyPath) //nolint:gosec // G304: path is built from the user's own local config/data directories, not from remote input
-	if err != nil {
 		return nil, fmt.Errorf("read scope.key: %w", err)
 	}
 	if len(raw) != ScopeKeyLength {
 		return nil, fmt.Errorf("invalid scope.key size %d (expected %d)", len(raw), ScopeKeyLength)
-	}
-	if info.Mode().Perm() != 0600 {
-		_ = os.Chmod(keyPath, 0600)
 	}
 	return raw, nil
 }

@@ -214,11 +214,14 @@ mgw skill rm release
 | 运行模式 | 默认后端 | 说明 |
 | --- | --- | --- |
 | macOS 桌面端（`cmd/gateway-desktop`） | `keychain` | 写入 macOS 登录钥匙串（服务名 `mcp-gateway.credentials.v2`），重启自动恢复 |
-| 无界面服务端（`cmd/gateway`）及非 macOS 平台 | `memory` | 仅保存在进程内存，结合启动环境变量使用，重启后需重新设置 |
+| Windows 桌面端（`cmd/gateway-desktop`） | `dpapi` | 写入按用户加密的 `credentials-<channel>.dpapi`，重启自动恢复 |
+| 无界面服务端（`cmd/gateway`）及其他桌面平台 | `memory` | 仅保存在进程内存，结合启动环境变量使用，重启后需重新设置 |
 
-在 macOS 无界面部署中，设置 `GATEWAY_CREDENTIAL_STORE=keychain` 可显式启用系统钥匙串持久化；在任何环境下设置 `GATEWAY_CREDENTIAL_STORE=memory` 都会强制退回内存模式（适合自动化测试）。传入其他值会在启动时报错。系统钥匙串被锁定或无权访问时，网关会直接报错，不会回退到明文文件。
+在 macOS 无界面部署中，设置 `GATEWAY_CREDENTIAL_STORE=keychain` 可显式启用系统钥匙串持久化；在 Windows 无界面部署中使用 `GATEWAY_CREDENTIAL_STORE=dpapi`。在任何环境下设置 `GATEWAY_CREDENTIAL_STORE=memory` 都会强制退回内存模式（适合自动化测试）。传入其他值会在启动时报错。系统钥匙串被锁定或无权访问时，网关会直接报错，不会回退到明文文件。
 
 钥匙串账户按构建渠道与规范化数据目录共同派生（`SHA-256(channel + "\0" + canonical_data_dir)`）。Dev、Stable、独立 worktree 和临时测试目录使用各自独立的命名空间，互不干扰；升级应用但沿用同一渠道和数据目录时，已保存凭据会自动恢复。
+
+Windows 后端使用当前用户的 DPAPI 和由渠道、规范化数据目录派生的附加熵。凭据文件只包含密文。同一 Windows 用户的其他进程在拥有文件和命名空间信息时可以解密。
 
 #### 钥匙串访问控制（ACL）的信任对象
 
