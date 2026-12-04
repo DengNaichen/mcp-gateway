@@ -36,17 +36,51 @@ jobs:
       - name: Check and build the landing page
         working-directory: landing
         run: |
+          node --test functions/*.test.cjs
           npm ci
           npm run check
           npm run build
 
-      - name: Prepare the static deployment
+      - name: Prepare the landing page and OAuth function
         run: |
           output="$RUNNER_TEMP/landing-vercel/.vercel/output"
           mkdir -p "$output/static"
           cp -R landing/build/. "$output/static/"
+          mkdir -p "$output/functions/api/github/oauth"
+          cp -R landing/functions/github-oauth-token.func "$output/functions/api/github/oauth/token.func"
           printf '{"version":3}\n' > "$output/config.json"
           npm install --global --no-audit --no-fund vercel@68.6.0
+
+      - name: Configure the production OAuth function
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GATEWAY_GITHUB_OAUTH_CLIENT_ID: ${{ vars.GATEWAY_GITHUB_OAUTH_CLIENT_ID }}
+          GATEWAY_GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GATEWAY_GITHUB_OAUTH_CLIENT_SECRET }}
+        run: |
+          : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN Actions secret}"
+          : "${GATEWAY_GITHUB_OAUTH_CLIENT_ID:?Set the GATEWAY_GITHUB_OAUTH_CLIENT_ID repository variable}"
+          : "${GATEWAY_GITHUB_OAUTH_CLIENT_SECRET:?Set the GATEWAY_GITHUB_OAUTH_CLIENT_SECRET Actions secret}"
+          node --input-type=module <<'NODE'
+          const url = 'https://api.vercel.com/v10/projects/mcp-gateway/env?upsert=true&slug=daniels-projects-27ebf064';
+          for (const [key, type] of [
+            ['GATEWAY_GITHUB_OAUTH_CLIENT_ID', 'plain'],
+            ['GATEWAY_GITHUB_OAUTH_CLIENT_SECRET', 'sensitive'],
+          ]) {
+            const response = await fetch(url, {
+              method: 'POST',
+              redirect: 'error',
+              signal: AbortSignal.timeout(10000),
+              headers: {
+                authorization: `Bearer ${process.env.VERCEL_TOKEN}`,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({ key, type, target: ['production'], value: process.env[key] }),
+            });
+            if (!response.ok || (await response.json()).failed?.length) {
+              throw new Error(`Could not configure ${key} on Vercel (HTTP ${response.status})`);
+            }
+          }
+          NODE
 
       - name: Deploy to Vercel production
         env:

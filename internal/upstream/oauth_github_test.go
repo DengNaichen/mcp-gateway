@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gatewaylab/internal/registry"
 
@@ -23,10 +24,26 @@ func (f githubTestTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 }
 
 func TestGitHubOAuthUsesRegisteredAppAndAddsChallengedScopes(t *testing.T) {
-	t.Setenv(githubOAuthClientIDEnv, "gateway-client")
-	t.Setenv(githubOAuthClientKeyEnv, "gateway-secret")
+	t.Run("configured app", func(t *testing.T) {
+		t.Setenv(githubOAuthClientIDEnv, "gateway-client")
+		t.Setenv(githubOAuthClientKeyEnv, "gateway-secret")
+		testGitHubOAuthScopes(t, githubOAuthTokenURL, "gateway-secret")
+	})
+	t.Run("hosted release app", func(t *testing.T) {
+		t.Setenv(githubOAuthClientIDEnv, "")
+		t.Setenv(githubOAuthClientKeyEnv, "")
+		testGitHubOAuthScopes(t, githubOAuthExchangeURL, "")
+	})
+}
+
+func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
+	t.Helper()
+	originalID := hostedGitHubOAuthClientID
+	hostedGitHubOAuthClientID = "gateway-client"
+	t.Cleanup(func() { hostedGitHubOAuthClientID = originalID })
 	server := Server{ID: "github", Kind: "mcp", Transport: "http", Endpoint: registry.GitHubMCPEndpoint, OAuth: true}
 	var tokenScope string
+	var refreshes int
 	defaultTransport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = defaultTransport })
 	http.DefaultTransport = githubTestTransport(func(req *http.Request) (*http.Response, error) {
@@ -48,10 +65,22 @@ func TestGitHubOAuthUsesRegisteredAppAndAddsChallengedScopes(t *testing.T) {
 				"authorization_response_iss_parameter_supported": true,
 				"scopes_supported":                               []string{"offline_access"},
 			}
-		case githubOAuthIssuer + "/access_token":
-			if req.FormValue("client_id") != "gateway-client" || req.FormValue("client_secret") != "gateway-secret" ||
-				req.FormValue("code") != "sample-auth-code" || req.FormValue("code_verifier") == "" {
-				t.Error("token exchange did not use the registered client and PKCE")
+		case tokenURL:
+			if req.FormValue("client_id") != "gateway-client" || req.FormValue("client_secret") != secret {
+				t.Error("token exchange did not use the expected client credentials")
+			}
+			switch req.FormValue("grant_type") {
+			case "authorization_code":
+				if req.FormValue("code") != "sample-auth-code" || req.FormValue("code_verifier") == "" {
+					t.Error("token exchange did not use the authorization code and PKCE")
+				}
+			case "refresh_token":
+				refreshes++
+				if req.FormValue("refresh_token") != "oauth-refresh-token" {
+					t.Error("token refresh did not use the stored refresh token")
+				}
+			default:
+				t.Error("unexpected token grant")
 			}
 			body = map[string]any{"access_token": "oauth-access-token", "refresh_token": "oauth-refresh-token", "scope": tokenScope}
 		default:
@@ -119,6 +148,32 @@ func TestGitHubOAuthUsesRegisteredAppAndAddsChallengedScopes(t *testing.T) {
 		if !opened || saved == "" {
 			t.Fatal("consent was skipped or the OAuth session was not saved")
 		}
+		var persisted oauthSession
+		if err := json.Unmarshal([]byte(saved), &persisted); err != nil {
+			t.Fatal("saved session was not valid JSON")
+		}
+		if persisted.Config.ClientSecret != secret {
+			t.Fatal("saved session contained unexpected client credentials")
+		}
+	}
+
+	var persisted oauthSession
+	if err := json.Unmarshal([]byte(saved), &persisted); err != nil {
+		t.Fatal(err)
+	}
+	persisted.Token.Expiry = time.Now().Add(-time.Minute)
+	expired, err := json.Marshal(persisted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved = string(expired)
+	service := New(config)
+	source, err := service.cachedOAuth(oauthSessionKey(server), oauthHTTPClient(server))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Token(); err != nil || refreshes != 1 {
+		t.Fatalf("restored session refreshes = %d, error = %v", refreshes, err)
 	}
 }
 
