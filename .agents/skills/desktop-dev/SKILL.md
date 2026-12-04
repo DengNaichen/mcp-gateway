@@ -50,9 +50,9 @@ description: "管理 mcp-gateway 本地 Dev 桌面端的源码运行、macOS 本
   - `--install`：用 `ditto` 将 `MCP Gateway Dev.app` 安装到 `/Applications/MCP Gateway Dev.app`（不影响正式版 `/Applications/MCP Gateway.app`）。
   - `--open`：启动打包（或安装）后的 `MCP Gateway Dev.app`。直接双击/打开 `.app` 始终使用默认 Dev 端口 `8789` 与用户目录；如需多 worktree 并行调试请用 `worktree-runtime.mjs run desktop`。
 
-## 日常 CI 的 Linux 交叉打包
+## 夜间与手动 CI 的 Linux 交叉打包
 
-日常 CI 仅使用 Linux runner：`Test (Linux)` 与 `Package (macOS cross-build)` 两个 job 并行运行，再由必需检查 `Checks (Linux)` 汇总结果。其中打包 job 执行 macOS arm64/amd64 交叉打包：
+普通 PR 和 `main` 推送按改动范围运行验证。夜间和手动 CI 执行全量 Go 测试、macOS 交叉打包和 Windows 安装包验收，再由必需检查 `Checks (Linux)` 汇总结果。macOS 交叉打包在 Linux runner 上执行，覆盖 arm64 和 amd64。
 
 ```sh
 node scripts/build-channel.mjs package dev -platform darwin/arm64,darwin/amd64 -skip-dmg

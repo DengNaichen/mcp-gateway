@@ -17,9 +17,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Go caches are saved only by pushes to main (one fresh entry per run) and
-# restored everywhere else by prefix, so PRs always start from the latest
-# main build cache instead of one frozen at the last go.sum change.
+# Regular Go checks restore the latest build and test cache saved on main.
 env:
   SAVE_GO_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
@@ -28,8 +26,9 @@ jobs:
     name: Detect CI scope
     runs-on: ubuntu-latest
     outputs:
-      app: ${{ steps.scope.outputs.app }}
+      go: ${{ steps.scope.outputs.go }}
       landing: ${{ steps.scope.outputs.landing }}
+      extended: ${{ steps.scope.outputs.extended }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,38 +43,51 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci-scope.py classify >> "$GITHUB_OUTPUT"
+
+      - name: Test CI scope selection
+        if: steps.scope.outputs.workflows == 'true'
+        run: python3 scripts/test-ci-scope.py
+
+      - name: Set up Go for workflow and tools checks
+        if: steps.scope.outputs.workflows == 'true' || steps.scope.outputs.tools == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Check workflow syntax
+        if: steps.scope.outputs.workflows == 'true'
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck=''
+
+      - name: Check the isolated developer tools module
+        if: steps.scope.outputs.tools == 'true'
+        run: go tool -modfile=tools/go.mod lefthook validate
+
+      - name: Set up Node.js for repository checks
+        if: steps.scope.outputs.prototypes == 'true' || steps.scope.outputs.installer == 'true' || steps.scope.outputs.tooling == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Check UI prototypes
+        if: steps.scope.outputs.prototypes == 'true'
+        run: python3 .agents/skills/prototype/scripts/verify-prototype.py
+
+      - name: Test Linux installer
+        if: steps.scope.outputs.installer == 'true'
         run: |
-          app=true
-          landing=false
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            landing=true
-          fi
+          shellcheck scripts/install.sh
+          node --test scripts/install.test.mjs
 
-          # Keep full coverage when the event has no usable comparison base.
-          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            paths="$RUNNER_TEMP/ci-changed-paths"
-            git diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$paths"
-            if [[ -s "$paths" ]]; then
-              app=false
-              landing=false
-              while IFS= read -r -d '' path; do
-                case "$path" in
-                  landing/*|.github/workflows/landing.yml) landing=true ;;
-                  .github/workflows/ci.yml) app=true; landing=true ;;
-                  # Only repository prose can skip app checks. Plugins embed Markdown,
-                  # and non-Markdown files such as the OpenAPI contract still need tests.
-                  AGENTS.md|README.md|README.zh-CN.md|docs/*.md|evals/*.md|prototypes/*.md|.agents/skills/*.md) ;;
-                  *) app=true ;;
-                esac
-              done < "$paths"
-            fi
-          fi
-
-          # The Vercel deployment workflow builds the site on pushes to main.
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            landing=false
-          fi
-          printf 'app=%s\nlanding=%s\n' "$app" "$landing" >> "$GITHUB_OUTPUT"
+      - name: Test repository tooling
+        if: steps.scope.outputs.tooling == 'true'
+        run: |
+          node --test scripts/release-policy.test.mjs .agents/skills/git-workflow/scripts/worktree-runtime.test.mjs
+          python3 -B .agents/skills/git-workflow/scripts/test-clean-build-artifacts.py
+          for manifest in package.json .agents/plugins/marketplace.json .claude-plugin/marketplace.json .cursor-plugin/marketplace.json; do
+            python3 -m json.tool "$manifest" > /dev/null
+          done
 
   landing:
     name: Check landing page
@@ -105,7 +117,7 @@ jobs:
   test:
     name: Test (Linux)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.go == 'changed' || needs.changes.outputs.go == 'full'
     runs-on: ubuntu-latest
     env:
       # PRs and main pushes reuse Go's test result cache, so only packages
@@ -115,6 +127,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ needs.changes.outputs.go == 'changed' && '0' || '1' }}
+          persist-credentials: false
 
       # go test caches results by input file size + mtime; derive mtimes from
       # content so unchanged files look unchanged across fresh checkouts.
@@ -139,7 +154,7 @@ jobs:
             go-${{ runner.os }}-test-${{ hashFiles('go.sum') }}-
             go-${{ runner.os }}-test-
 
-      - name: Set up Node.js
+      - name: Set up Node.js for Go integration tests
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
@@ -154,21 +169,18 @@ jobs:
         run: python3 scripts/check-foundation.py
 
       - name: Run Go tests
-        run: CGO_ENABLED=0 go test ./...
+        env:
+          GO_SCOPE: ${{ needs.changes.outputs.go }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci-scope.py go-test
 
       - name: Run Go tests with race detector
+        if: needs.changes.outputs.extended == 'true'
         run: CGO_ENABLED=1 go test -race ./internal/... ./cmd/...
 
       - name: Test stable channel
+        if: needs.changes.outputs.extended == 'true'
         run: CGO_ENABLED=0 go test -ldflags="-X gatewaylab/internal/buildinfo.channel=stable" ./...
-
-      - name: Test Linux installer
-        run: |
-          shellcheck scripts/install.sh
-          node --test scripts/install.test.mjs
-
-      - name: Test release policy and worktree runtime
-        run: node --test scripts/release-policy.test.mjs .agents/skills/git-workflow/scripts/worktree-runtime.test.mjs
 
       - name: Save Go cache
         if: env.SAVE_GO_CACHE == 'true'
@@ -179,13 +191,12 @@ jobs:
             ~/go/pkg/mod
           key: go-${{ runner.os }}-test-${{ hashFiles('go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # Daily CI cross-compiles on Linux. Signing, notarization and DMGs remain in
-  # release.yml on macOS. Runs in parallel with tests and keeps its own cache
-  # so darwin build artifacts are reused.
+  # Scheduled and manual CI cross-compile on Linux. Signing, notarization and
+  # DMGs remain in release.yml on macOS.
   package:
     name: Package (macOS cross-build)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.extended == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -234,7 +245,7 @@ jobs:
           if-no-files-found: error
 
       - name: Save Go cache
-        if: env.SAVE_GO_CACHE == 'true'
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -245,7 +256,7 @@ jobs:
   windows:
     name: Test and package (Windows)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.extended == 'true'
     runs-on: windows-latest
     env:
       CGO_ENABLED: "0"
@@ -296,20 +307,29 @@ jobs:
       - name: Require the checks selected for this change
         env:
           SCOPE_RESULT: ${{ needs.changes.result }}
-          APP_CI: ${{ needs.changes.outputs.app }}
+          GO_SCOPE: ${{ needs.changes.outputs.go }}
+          EXTENDED_CI: ${{ needs.changes.outputs.extended }}
           LANDING_CI: ${{ needs.changes.outputs.landing }}
           TEST_RESULT: ${{ needs.test.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           LANDING_RESULT: ${{ needs.landing.result }}
         run: |
-          echo "scope=$SCOPE_RESULT test=$TEST_RESULT package=$PACKAGE_RESULT windows=$WINDOWS_RESULT landing=$LANDING_RESULT"
           [[ "$SCOPE_RESULT" == success ]]
-          case "$APP_CI:$TEST_RESULT:$PACKAGE_RESULT:$WINDOWS_RESULT" in
-            true:success:success:success|false:skipped:skipped:skipped) ;;
-            *) exit 1 ;;
+          case "$GO_SCOPE" in
+            changed|full) go_ci=true ;;
+            none) go_ci=false ;;
+            *) echo "::error::Unexpected Go test scope: $GO_SCOPE"; exit 1 ;;
           esac
-          case "$LANDING_CI:$LANDING_RESULT" in
-            true:success|false:skipped) ;;
-            *) exit 1 ;;
-          esac
+          require_job() {
+            local job="$1" enabled="$2" result="$3"
+            echo "$job=$result (enabled=$enabled)"
+            case "$enabled:$result" in
+              true:success|false:skipped) ;;
+              *) echo "::error::$job returned $result (enabled=$enabled)"; exit 1 ;;
+            esac
+          }
+          require_job "Test (Linux)" "$go_ci" "$TEST_RESULT"
+          require_job "Package (macOS cross-build)" "$EXTENDED_CI" "$PACKAGE_RESULT"
+          require_job "Test and package (Windows)" "$EXTENDED_CI" "$WINDOWS_RESULT"
+          require_job "Check landing page" "$LANDING_CI" "$LANDING_RESULT"

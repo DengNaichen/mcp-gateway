@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - landing/**
+      - '!landing/README.md'
       - .github/workflows/landing.yml
   workflow_dispatch:
 
