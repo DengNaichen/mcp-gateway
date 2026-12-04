@@ -12,8 +12,21 @@ import (
 
 const desktopPrefsFilename = "desktop-prefs.json"
 
+// desktopPrefs are desktop-only preferences kept in the channel's data
+// directory, so Dev and Stable never share them.
 type desktopPrefs struct {
-	Lang string `json:"lang"`
+	Lang  string `json:"lang"`
+	Theme string `json:"theme,omitempty"`
+}
+
+func (p desktopPrefs) normalized() desktopPrefs {
+	if norm, ok := i18n.NormalizeLang(p.Lang); ok {
+		p.Lang = string(norm)
+	} else {
+		p.Lang = string(i18n.LangZH)
+	}
+	p.Theme = string(ParseThemeSource(p.Theme))
+	return p
 }
 
 func desktopPrefsPath(dataDir string) string {
@@ -25,24 +38,15 @@ func desktopPrefsPath(dataDir string) string {
 }
 
 func LoadDesktopPrefs(dataDir string) desktopPrefs {
-	path := desktopPrefsPath(dataDir)
-	if path == "" {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
-	}
-	raw, err := os.ReadFile(path) //nolint:gosec // G304: path is resolved inside the user's local desktop data directory
-	if err != nil {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
-	}
 	var prefs desktopPrefs
-	if err := json.Unmarshal(raw, &prefs); err != nil {
-		return desktopPrefs{Lang: string(i18n.LangZH)}
+	if path := desktopPrefsPath(dataDir); path != "" {
+		if raw, err := os.ReadFile(path); err == nil { //nolint:gosec // G304: path is resolved inside the user's local desktop data directory
+			if err := json.Unmarshal(raw, &prefs); err != nil {
+				prefs = desktopPrefs{}
+			}
+		}
 	}
-	if norm, ok := i18n.NormalizeLang(prefs.Lang); ok {
-		prefs.Lang = string(norm)
-	} else {
-		prefs.Lang = string(i18n.LangZH)
-	}
-	return prefs
+	return prefs.normalized()
 }
 
 func saveDesktopPrefs(dataDir string, prefs desktopPrefs) error {
@@ -53,26 +57,39 @@ func saveDesktopPrefs(dataDir string, prefs desktopPrefs) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	if norm, ok := i18n.NormalizeLang(prefs.Lang); ok {
-		prefs.Lang = string(norm)
-	} else {
-		prefs.Lang = string(i18n.LangZH)
-	}
-	raw, err := json.MarshalIndent(prefs, "", "  ")
+	raw, err := json.MarshalIndent(prefs.normalized(), "", "  ")
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(path, append(raw, '\n'), 0o600)
 }
 
-func ApplyDesktopPrefs(dataDir string) i18n.Lang {
+// ApplyDesktopPrefs activates the saved language and returns the saved
+// appearance for the caller to hand to the platform before the first window.
+func ApplyDesktopPrefs(dataDir string) (i18n.Lang, ThemeSource) {
 	prefs := LoadDesktopPrefs(dataDir)
-	lang, ok := i18n.NormalizeLang(prefs.Lang)
-	if !ok {
-		lang = i18n.LangZH
-	}
+	lang, _ := i18n.NormalizeLang(prefs.Lang)
 	i18n.Set(lang)
-	return lang
+	return lang, ThemeSource(prefs.Theme)
+}
+
+func (u *Core) dataDir() string {
+	if u.Runtime == nil {
+		return ""
+	}
+	return strings.TrimSpace(u.Runtime.DataDir)
+}
+
+func (u *Core) updateDesktopPrefs(edit func(*desktopPrefs)) {
+	dir := u.dataDir()
+	if dir == "" {
+		return
+	}
+	prefs := LoadDesktopPrefs(dir)
+	edit(&prefs)
+	if err := saveDesktopPrefs(dir, prefs); err != nil {
+		slog.Warn("save desktop preferences", "error", err)
+	}
 }
 
 // SetLanguage updates the active UI language, persists it to desktop-prefs.json
@@ -84,13 +101,24 @@ func (u *Core) SetLanguage(lang i18n.Lang) {
 		return
 	}
 	i18n.Set(norm)
-	if u.Runtime != nil && strings.TrimSpace(u.Runtime.DataDir) != "" {
-		if err := saveDesktopPrefs(u.Runtime.DataDir, desktopPrefs{Lang: string(norm)}); err != nil {
-			slog.Warn("save desktop language preference", "error", err)
-		}
-	}
+	u.updateDesktopPrefs(func(p *desktopPrefs) { p.Lang = string(norm) })
 	if u.OnLanguageChanged != nil {
 		u.OnLanguageChanged(norm)
+	}
+	u.UpdateUI(func() {})
+}
+
+// ThemeSource returns the saved appearance choice.
+func (u *Core) ThemeSource() ThemeSource {
+	return ThemeSource(LoadDesktopPrefs(u.dataDir()).Theme)
+}
+
+// SetThemeSource persists the appearance choice and applies it.
+func (u *Core) SetThemeSource(src ThemeSource) {
+	src = ParseThemeSource(string(src))
+	u.updateDesktopPrefs(func(p *desktopPrefs) { p.Theme = string(src) })
+	if u.Platform != nil {
+		u.Platform.SetThemeSource(src)
 	}
 	u.UpdateUI(func() {})
 }

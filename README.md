@@ -72,7 +72,7 @@ For client config details, CLI subcommands, `mgw tui`, and Decisions model profi
 
 ## Console Overview
 
-The native MyGo desktop app (`cmd/gateway-desktop`) provides 8 top-level pages in the sidebar:
+The native MyGo desktop app (`cmd/gateway-desktop`) provides 9 top-level pages in the sidebar:
 
 **Workspace**
 
@@ -87,6 +87,10 @@ The native MyGo desktop app (`cmd/gateway-desktop`) provides 8 top-level pages i
 6. **Traces**: Per-agent-turn waterfall view of tool discovery, schema lookup, and upstream calls, with OTLP export support.
 7. **Logs**: Pinned pending approval requests and request audit logs filterable by protocol, decision, repository, and service.
 8. **Playground**: Test routing results with natural-language intents (optionally simulating a repository scope) and run trial tool calls.
+
+**Settings** (sidebar footer, `⌘,`)
+
+9. **Settings**: Routing model profiles (switch, edit, test, Keychain key status), theme, language, open at login, local gateway addresses, version, and update checks.
 
 In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`, `Tools`, `Scopes`, `Traces`, `Audit`, and `Models` across 7 terminal views.
 
