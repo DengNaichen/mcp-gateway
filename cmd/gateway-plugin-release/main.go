@@ -12,11 +12,11 @@ import (
 
 func run() error {
 	version := flag.String("version", "", "Plugin release version")
-	platform := flag.String("platform", "", "Target platform (darwin-arm64 or darwin-amd64)")
+	platform := flag.String("platform", "", "Target platform (darwin or windows, arm64 or amd64)")
 	hookPath := flag.String("hook", "", "Compiled Hook path")
 	flag.Parse()
 
-	if *platform != "darwin-arm64" && *platform != "darwin-amd64" {
+	if !clientplugin.SupportsReleasePlatform(*platform) {
 		return fmt.Errorf("unsupported plugin platform %q", *platform)
 	}
 	hook, err := os.ReadFile(*hookPath) //nolint:gosec // G304: explicit build input path

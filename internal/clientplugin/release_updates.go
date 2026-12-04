@@ -39,7 +39,7 @@ type pluginUpdates struct {
 }
 
 func newPluginUpdates(stateDir, channel string) *pluginUpdates {
-	if stateDir == "" || runtime.GOOS != "darwin" || (runtime.GOARCH != "arm64" && runtime.GOARCH != "amd64") {
+	if stateDir == "" || !SupportsReleasePlatform(runtime.GOOS+"-"+runtime.GOARCH) {
 		return nil
 	}
 	key, _ := base64.StdEncoding.DecodeString(releasePublicKey)
@@ -153,6 +153,17 @@ func (u *pluginUpdates) assetBase() string {
 	return "plugin-" + u.channel + "-" + u.platform
 }
 
+func (u *pluginUpdates) hookAssetName() string {
+	return u.assetBase() + "-hook" + u.hookSuffix()
+}
+
+func (u *pluginUpdates) hookSuffix() string {
+	if strings.HasPrefix(u.platform, "windows-") {
+		return ".exe"
+	}
+	return ""
+}
+
 // fetchLatest returns the newest release this app supports, and the newest
 // release skipped because it needs a newer app.
 func (u *pluginUpdates) fetchLatest(ctx context.Context) (json.RawMessage, string, time.Time, error) {
@@ -222,7 +233,7 @@ func (u *pluginUpdates) cachedManifest(version string) string {
 }
 
 func (u *pluginUpdates) hookPath(version string) string {
-	return filepath.Join(u.stateDir, version, "gateway-hook")
+	return filepath.Join(u.stateDir, version, "gateway-hook"+u.hookSuffix())
 }
 
 func (u *pluginUpdates) cachedRelease(version string) (*releaseManifest, error) {
@@ -259,7 +270,7 @@ func (u *pluginUpdates) stage(ctx context.Context, release *releaseManifest, man
 		return err
 	}
 	if len(hook) != release.HookSize || sha256Hex(hook) != release.HookHash {
-		hook, _, err = u.feed.Download(ctx, releaseTagPrefix+release.Version, u.assetBase()+"-hook", release.HookSize)
+		hook, _, err = u.feed.Download(ctx, releaseTagPrefix+release.Version, u.hookAssetName(), release.HookSize)
 		if err != nil {
 			return err
 		}

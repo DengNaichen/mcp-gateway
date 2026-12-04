@@ -511,10 +511,10 @@ func cleanAndValidateAnchors(paths []string, opts anchorCleanOptions) ([]string,
 		if !filepath.IsAbs(p) || strings.ContainsRune(p, '\x00') {
 			return nil, errors.New("仓库锚点必须是绝对路径")
 		}
-		cleaned := filepath.Clean(p)
+		cleaned := workspace.CleanAnchorPath(p)
 		if opts.ResolveLocalSymlinks {
 			if eval, err := filepath.EvalSymlinks(cleaned); err == nil {
-				cleaned = filepath.Clean(eval)
+				cleaned = workspace.CleanAnchorPath(eval)
 			}
 		}
 		if err := workspace.ValidateDirAnchor(cleaned); err != nil {

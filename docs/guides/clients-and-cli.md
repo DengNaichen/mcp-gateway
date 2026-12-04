@@ -41,7 +41,9 @@ mgw plugin verify-prompt -client claude
 
 ### 插件独立更新检查
 
-在 macOS（arm64 / amd64）上，桌面端每 6 小时在后台检查一次独立的插件 Release（tag 前缀 `plugin-v`），只更新本地检查状态并在界面提示可用版本，不会静默下载或覆盖宿主配置。用户点击更新按钮，或在命令行依次执行 `mgw plugin check` 和 `mgw plugin update`，才会真正写入新版插件。
+Windows 的 Claude Code、Codex、Cursor 和 Antigravity 插件通过系统 PowerShell 调用随包 Hook。OpenCode 和 Pi 直接启动 Hook EXE。手动 Hook 片段也按生成它的操作系统选择命令。
+
+在 macOS 与 Windows（均为 arm64 / amd64）上，桌面端每 6 小时在后台检查一次独立的插件 Release（tag 前缀 `plugin-v`），只更新本地检查状态并在界面提示可用版本，不会静默下载或覆盖宿主配置。用户点击更新按钮，或在命令行依次执行 `mgw plugin check` 和 `mgw plugin update`，才会真正写入新版插件。
 
 插件与 App 通过整数 **插件 API 级别**判定兼容：App 在 [profiles.json](../../internal/buildinfo/profiles.json) 的 `pluginApi` 中声明支持区间 `[minLevel, level]`，每个插件 Release 的签名清单记录其构建时的 `api_level`（缺省视为 1）。检查更新时只提供 App 支持区间内的最新插件；更新的插件若需要更高级别，会在客户端行显示「需要更新版本的 MCP Gateway 应用」提示。已安装插件的级别低于 `minLevel` 时显示为需要更新，更新会改装兼容的 Release 或 App 随附的插件。对于 App 随附的插件，已装版本相同、API 级别兼容且只有随附 Markdown 内容变化时，客户端行保持「已安装」。各级别的契约快照与兼容矩阵见 [plugins/contract](../../plugins/contract/README.md)。
 

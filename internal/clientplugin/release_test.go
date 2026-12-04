@@ -50,7 +50,10 @@ func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := renderReleasedBundle(release, releaseRender{id, endpoint, hook, data, installation})
+			got, err := renderReleasedBundle(release, releaseRender{id, endpoint, hook, data, installation})
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, f := range got.RootFiles {
 				if id == ClientCodex && filepath.Base(f.RelPath) == ".mcp.json" {
 					var doc struct {

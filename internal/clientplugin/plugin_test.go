@@ -796,7 +796,7 @@ func TestLifecycleHookManifests(t *testing.T) {
 		{ClientAntigravity, m.slug, ".", "PreToolUse", []string{"SessionStart", "PreInvocation"}, false},
 	} {
 		t.Run(tc.host, func(t *testing.T) {
-			raw, err := m.renderHookConfig(tc.host)
+			raw, err := m.loadHookConfig(tc.host)
 			if err != nil {
 				t.Fatal(err)
 			}

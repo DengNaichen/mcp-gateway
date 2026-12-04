@@ -31,10 +31,14 @@ func TestPluginContractRelease(t *testing.T) {
 	}
 	release := &releaseManifest{Version: "1.0.0", Templates: map[string][]renderedFile{ClientClaude: files}}
 	rendered := map[string][]string{}
-	for _, f := range renderReleasedBundle(release, releaseRender{
+	bundle, err := renderReleasedBundle(release, releaseRender{
 		client: ClientClaude, endpoint: "http://127.0.0.1:8788/mcp", hook: "/opt/hook dir/gateway-hook",
 		data: "/data dir", installation: "installation-1",
-	}).RootFiles {
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range bundle.RootFiles {
 		rendered[f.RelPath] = strings.Split(string(f.Data), "\n")
 	}
 

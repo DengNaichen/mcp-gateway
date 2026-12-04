@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -82,6 +83,7 @@ type Manager struct {
 	appName       string
 	updates       *pluginUpdates
 	activeRelease *releaseManifest
+	windowsHooks  bool
 	mu            sync.Mutex
 }
 
@@ -123,6 +125,7 @@ func New(opts Options) *Manager {
 		version:       buildinfo.PluginVersion(),
 		updates:       newPluginUpdates(stateDir, info.Channel),
 		appName:       info.Name,
+		windowsHooks:  runtime.GOOS == "windows",
 	}
 }
 
@@ -134,6 +137,9 @@ type execRunner struct {
 func (r execRunner) LookPath(binary string) (string, error) {
 	if p, err := exec.LookPath(binary); err == nil {
 		return p, nil
+	}
+	if runtime.GOOS == "windows" {
+		return lookPathWindows(binary, r.homeDir, r.getenv)
 	}
 	searchDirs := []string{
 		"/opt/homebrew/bin",
@@ -166,11 +172,14 @@ func (r execRunner) Run(ctx context.Context, env []string, dir, binary string, a
 	runCtx, cancel := context.WithTimeout(ctx, cliCommandTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(runCtx, resolved, args...) //nolint:gosec // G204: resolved CLI path and internal arguments for official client plugins
+	cmd, err := hostCLICommand(runCtx, resolved, args)
+	if err != nil {
+		return nil, nil, err
+	}
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	cmd.Env = mergeEnv(os.Environ(), env)
+	cmd.Env = append(mergeEnv(os.Environ(), env), cmd.Env...)
 	cmd.Stdin = nil
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

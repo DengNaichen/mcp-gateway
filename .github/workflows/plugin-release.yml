@@ -46,11 +46,16 @@ jobs:
           mkdir -p dist
           for channel in stable dev; do
             flags="-X gatewaylab/internal/buildinfo.channel=$channel -X gatewaylab/internal/buildinfo.revision=${GITHUB_SHA:0:8}"
-            for arch in arm64 amd64; do
-              base="dist/plugin-$channel-darwin-$arch"
-              GOOS=darwin GOARCH="$arch" go build -ldflags "$flags" -o "$base-hook" ./cmd/gateway-hook
-              go run -ldflags "$flags" ./cmd/gateway-plugin-release \
-                -version "$version" -platform "darwin-$arch" -hook "$base-hook" > "$base.json"
+            for os in darwin windows; do
+              ext=""
+              if [[ "$os" == windows ]]; then ext=".exe"; fi
+              for arch in arm64 amd64; do
+                base="dist/plugin-$channel-$os-$arch"
+                hook="$base-hook$ext"
+                GOOS="$os" GOARCH="$arch" go build -ldflags "$flags" -o "$hook" ./cmd/gateway-hook
+                go run -ldflags "$flags" ./cmd/gateway-plugin-release \
+                  -version "$version" -platform "$os-$arch" -hook "$hook" > "$base.json"
+              done
             done
           done
       - name: Publish without changing the latest desktop App release

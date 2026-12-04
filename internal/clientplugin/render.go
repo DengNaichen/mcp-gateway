@@ -123,7 +123,15 @@ func (m *Manager) renderSkillMarkdown() ([]byte, error) {
 
 // The checked-in hooks are also the install templates. Only the server name
 // and its tool matcher differ between Stable and Dev.
-func (m *Manager) renderHookConfig(host string) ([]byte, error) {
+func (m *Manager) renderHookConfig(host, hook, data, url, installation string) ([]byte, error) {
+	config, err := m.loadHookConfig(host)
+	if err != nil || !m.windowsHooks {
+		return config, err
+	}
+	return renderWindowsHookJSON(config, host, hook, data, url, installation)
+}
+
+func (m *Manager) loadHookConfig(host string) ([]byte, error) {
 	file := "mcp-gateway/hooks/hooks-" + host + ".json"
 	matcher := workspace.NativePreToolMatcher
 	if host == ClientCursor {
@@ -151,7 +159,7 @@ func (m *Manager) renderHookWrapper(hookBin, dataDir, baseURL string) ([]byte, e
 
 func (m *Manager) renderClaudeMarketplace(endpoint, hookBin, dataDir string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientClaude, endpoint, hookBin, dataDir, ""}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientClaude, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientClaude)
 	prefix := "plugins/" + m.slug + "/"
@@ -209,7 +217,7 @@ func (m *Manager) renderClaudeMarketplace(endpoint, hookBin, dataDir string) (re
 		},
 	}
 
-	hooksDoc, err := m.renderHookConfig(ClientClaude)
+	hooksDoc, err := m.renderHookConfig(ClientClaude, hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL), "")
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -233,7 +241,7 @@ func (m *Manager) renderClaudeMarketplace(endpoint, hookBin, dataDir string) (re
 
 func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installationID string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientCodex, endpoint, hookBin, dataDir, installationID}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientCodex, endpoint, hookBin, dataDir, installationID})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientCodex)
 	prefix := "plugins/" + m.slug + "/"
@@ -309,7 +317,7 @@ func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installatio
 		},
 	}
 
-	hooksDoc, err := m.renderHookConfig(ClientCodex)
+	hooksDoc, err := m.renderHookConfig(ClientCodex, hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL), installationID)
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -334,7 +342,7 @@ func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installatio
 
 func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientCursor, endpoint, hookBin, dataDir, ""}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientCursor, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientCursor)
 	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
@@ -371,7 +379,7 @@ func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (rendere
 		},
 	}
 
-	hooksDoc, err := m.renderHookConfig(ClientCursor)
+	hooksDoc, err := m.renderHookConfig(ClientCursor, hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL), "")
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -396,7 +404,7 @@ func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (rendere
 
 func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientOpenCode, endpoint, hookBin, dataDir, ""}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientOpenCode, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientOpenCode)
 	var extraArgs []string
@@ -439,7 +447,7 @@ func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (rende
 
 func (m *Manager) renderPiPackage(endpoint, hookBin, dataDir string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientPi, endpoint, hookBin, dataDir, ""}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientPi, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientPi)
 	var extraArgs []string
@@ -500,7 +508,7 @@ func (m *Manager) renderPiPackage(endpoint, hookBin, dataDir string) (renderedBu
 
 func (m *Manager) renderAntigravityPlugin(endpoint, hookBin, dataDir string) (renderedBundle, error) {
 	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientAntigravity, endpoint, hookBin, dataDir, ""}), nil
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientAntigravity, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientAntigravity)
 	hookScript, err := m.renderHookWrapper(hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL))
@@ -533,7 +541,7 @@ func (m *Manager) renderAntigravityPlugin(endpoint, hookBin, dataDir string) (re
 		},
 	}
 
-	hooksDoc, err := m.renderHookConfig(ClientAntigravity)
+	hooksDoc, err := m.renderHookConfig(ClientAntigravity, hookBin, dataDir, clientconfig.GatewayBaseURL(agentURL), "")
 	if err != nil {
 		return renderedBundle{}, err
 	}
