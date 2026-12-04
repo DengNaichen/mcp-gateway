@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"gatewaylab/internal/buildinfo"
@@ -35,6 +36,16 @@ func TestLifecycle(t *testing.T) {
 			firstEntry, err := entry(c, first)
 			if err != nil || firstEntry["url"] != "http://127.0.0.1:8788/mcp?agent="+id {
 				t.Fatalf("expected ?agent=%s query param, got %v (err=%v)", id, firstEntry, err)
+			}
+			switch id {
+			case "codex":
+				if !reflect.DeepEqual(firstEntry["omit_tools_from"], []any{"deferred", "code_mode"}) {
+					t.Fatalf("Codex tool exposure: %v", firstEntry)
+				}
+			case "opencode":
+				if firstEntry["codemode"] != false {
+					t.Fatalf("OpenCode tool exposure: %v", firstEntry)
+				}
 			}
 			if e := m.Write(id, endpoint); e != nil {
 				t.Fatal(e)
@@ -293,6 +304,8 @@ func TestUpgradeLegacyURLWithoutAgentQuery(t *testing.T) {
 			c, _ := m.client(id)
 			legacyURL := "http://127.0.0.1:8788/mcp"
 			legacyEntry := desired(c, legacyURL)
+			delete(legacyEntry, "omit_tools_from")
+			delete(legacyEntry, "codemode")
 			legacyEntry["url"] = legacyURL
 			var rec receipt
 			rec.Path = c.Path
@@ -319,8 +332,8 @@ func TestUpgradeLegacyURLWithoutAgentQuery(t *testing.T) {
 			}
 			after, _ := read(c.Path)
 			got, err := entry(c, after)
-			if err != nil || got["url"] != "http://127.0.0.1:8788/mcp?agent="+id {
-				t.Fatalf("expected upgraded url with ?agent=%s, got %v (%v)", id, got, err)
+			if want := desired(c, legacyURL); err != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("upgraded configuration = %v (%v), want %v", got, err, want)
 			}
 		})
 	}
