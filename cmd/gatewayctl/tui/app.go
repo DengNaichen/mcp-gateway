@@ -583,7 +583,7 @@ func (m *Model) reset() string {
 }
 
 func (m *Model) sizeHint(w, h int) string {
-	msg := []string{"gatewayctl tui needs at least 60×16", fmt.Sprintf("current %d×%d — enlarge the window", w, h), "q quits"}
+	msg := []string{"Terminal size must be at least 60×16", fmt.Sprintf("current %d×%d — enlarge the window", w, h), "q quits"}
 	var out []string
 	for i := 0; i < h; i++ {
 		line := ""

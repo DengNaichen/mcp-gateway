@@ -17,7 +17,7 @@ const approvalExitCode = 75
 var errApprovalRequired = errors.New("approval required")
 
 func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
-	fs := flag.NewFlagSet("gatewayctl exec", flag.ContinueOnError)
+	fs := flag.NewFlagSet(commandName()+" exec", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	service := fs.String("service", "gh", "Controlled GitHub CLI source ID")
 	skill := fs.String("skill", "", "Declare a skill ID")
@@ -36,7 +36,7 @@ func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
 		return err
 	}
 	if fs.NArg() == 0 {
-		return errors.New("usage: gatewayctl exec [-service gh] [-skill id] [-approval id] [-scope auto|off] [-agent gatewayctl] [--] <gh arguments>")
+		return fmt.Errorf("usage: %s [-service gh] [-skill id] [-approval id] [-scope auto|off] [-agent gatewayctl] [--] <gh arguments>", fs.Name())
 	}
 	if !workspace.IsKnownAgent(*agent) {
 		return fmt.Errorf("unknown scope agent %q", *agent)

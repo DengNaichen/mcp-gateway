@@ -27,7 +27,7 @@ func (a *action) parse(operands string) error {
 			break
 		}
 		if arg == "-h" || arg == "--help" {
-			if _, err := fmt.Fprintf(a.out, "Usage: gatewayctl %s %s [flags]\n", a.Name(), operands); err != nil {
+			if _, err := fmt.Fprintf(a.out, "Usage: %s %s %s [flags]\n", commandName(), a.Name(), operands); err != nil {
 				return err
 			}
 			a.SetOutput(a.out)
@@ -62,7 +62,7 @@ func (a *action) parse(operands string) error {
 		return fmt.Errorf("invalid flag value for %s (see --help)", a.Name())
 	}
 	if a.NArg() != len(strings.Fields(operands)) {
-		return fmt.Errorf("usage: gatewayctl %s %s [flags]", a.Name(), operands)
+		return fmt.Errorf("usage: %s %s %s [flags]", commandName(), a.Name(), operands)
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func (c *command) manage(args []string) error {
 		}
 	}
 	if len(args) < n {
-		return fmt.Errorf("missing action (see gatewayctl %s --help)", group)
+		return fmt.Errorf("missing action (see %s %s --help)", commandName(), group)
 	}
 	name := strings.Join(args[:n], " ")
 	a := &action{FlagSet: flag.NewFlagSet(name, flag.ContinueOnError), args: args[n:], out: c.out}

@@ -134,9 +134,9 @@ func (c *command) editGrants(a *action) (any, error) {
 	if err == nil && key != "*" {
 		switch {
 		case len(items) == 0:
-			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit empty rule granting no access. Use gatewayctl scope rule rm %q to restore inheritance.\n", key, key)
+			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit empty rule granting no access. Use %s scope rule rm %q to restore inheritance.\n", key, commandName(), key)
 		case !explicit:
-			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit rule and no longer inherits changes to *. Use gatewayctl scope rule rm %q to restore inheritance.\n", key, key)
+			_, err = fmt.Fprintf(c.errOut, "Repository %q now has an explicit rule and no longer inherits changes to *. Use %s scope rule rm %q to restore inheritance.\n", key, commandName(), key)
 		}
 	}
 	return saved, err

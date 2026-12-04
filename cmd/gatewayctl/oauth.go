@@ -113,7 +113,7 @@ func (c *command) completeOAuth(id string, req apitypes.OAuthCompleteRequest) (a
 			return auth, privateError(err, secrets...)
 		}
 		if time.Now().After(deadline) {
-			return auth, fmt.Errorf("still waiting for the forwarded callback. Paste the browser callback into gatewayctl server oauth complete %q --session %q", id, req.SessionID)
+			return auth, fmt.Errorf("still waiting for the forwarded callback. Paste the browser callback into %s server oauth complete %q --session %q", commandName(), id, req.SessionID)
 		}
 		select {
 		case <-c.ctx.Done():

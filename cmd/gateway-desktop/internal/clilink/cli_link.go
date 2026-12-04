@@ -2,6 +2,7 @@ package clilink
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -20,7 +21,7 @@ const cliLinkScript = `set -eu
 PATH=/usr/bin:/bin
 src=$1
 dir=$2
-name=${src##*/}
+name=$3
 [ -f "$src" ] && [ -x "$src" ] || { echo "Missing executable: $src" >&2; exit 1; }
 mkdir -p "$dir"
 cd "$dir"
@@ -38,11 +39,22 @@ elif [ -e "$name" ]; then
     echo "Refusing to replace existing file: $dir/$name" >&2
     exit 1
 fi
-ln -s "$src" .
+ln -s "$src" "./$name"
 `
 
-func LinkCLI(src, dir string) error {
-	cmd := exec.Command("/bin/sh", "-c", cliLinkScript, "link-cli", src, dir) //nolint:gosec // paths are positional arguments to a fixed script
+func PointsTo(link, src string) bool {
+	target, err := os.Readlink(link)
+	if err != nil {
+		return false
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(link), target)
+	}
+	return filepath.Clean(target) == src
+}
+
+func LinkCLI(src, link string) error {
+	cmd := exec.Command("/bin/sh", "-c", cliLinkScript, "link-cli", src, filepath.Dir(link), filepath.Base(link)) //nolint:gosec // paths are positional arguments to a fixed script
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}

@@ -525,14 +525,14 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		t.Fatalf("click logs payload tab: %v", err)
 	}
 
-	// 6. Clients view includes gatewayctl CLI status and Access & Routing nav is gone.
+	// 6. Clients view includes mgw CLI status and Access & Routing nav is gone.
 	if tester.HasText("访问与路由") {
 		t.Fatal("sidebar should not show removed Access & Routing nav item")
 	}
 	if err := tester.Click("连接客户端"); err != nil {
 		t.Fatalf("nav clients: %v", err)
 	}
-	if !tester.HasText(buildinfo.Current().CLI) {
-		t.Fatalf("clients page should include %s status card", buildinfo.Current().CLI)
+	if !tester.HasText(buildinfo.Current().CLIAlias) {
+		t.Fatalf("clients page should include %s status card", buildinfo.Current().CLIAlias)
 	}
 }

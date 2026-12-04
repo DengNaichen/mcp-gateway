@@ -65,6 +65,9 @@ uninstall() {
         done
     fi
     if managed_link; then rm "$link"; fi
+    if [ "$(readlink "$short_link" 2>/dev/null)" = "$tools/gatewayctl" ]; then
+        rm "$short_link"
+    fi
     rm -f "$tools/gatewayctl" "$tools/mcp-gateway-hook"
     if [ "$os" = Linux ]; then rm -f "$tools/mcp-gateway-server"; fi
     printf 'Removed user tools. User data preserved in %s\n' "$data"
@@ -144,7 +147,7 @@ path_hint() {
     case ${shell##*/} in
         fish) echo 'Run: fish_add_path ~/.local/bin' ;;
         zsh|bash) echo "Add to ~/.${shell##*/}rc: export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
-        *) echo 'Add ~/.local/bin to PATH to run gatewayctl.' ;;
+        *) echo "Add ~/.local/bin to PATH to run $1." ;;
     esac
 }
 
@@ -166,6 +169,7 @@ main() {
     tools=$HOME/.mcp-gateway/bin
     bin_dir=$HOME/.local/bin
     link=$bin_dir/gatewayctl
+    short_link=$bin_dir/mgw
     unit=mcp-gateway.service
     unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
     bundle='MCP Gateway.app'
@@ -222,8 +226,17 @@ main() {
         rm -f "$link"
         ln -s "$tools/gatewayctl" "$link"
     fi
-    printf 'Installed MCP Gateway %s. CLI: %s\n' "$version" "$link"
-    path_hint
+    if [ ! -e "$short_link" ] && [ ! -L "$short_link" ]; then
+        ln -s "$tools/gatewayctl" "$short_link" || :
+    fi
+    if [ "$(readlink "$short_link" 2>/dev/null)" = "$tools/gatewayctl" ]; then
+        cli=$short_link
+    else
+        printf 'Could not link %s. Use gatewayctl.\n' "$short_link" >&2
+        cli=$link
+    fi
+    printf 'Installed MCP Gateway %s. CLI: %s\n' "$version" "$cli"
+    path_hint "${cli##*/}"
     if [ "$os" = Darwin ]; then
         open "$app"
     else

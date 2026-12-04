@@ -1,6 +1,6 @@
 # MCP Gateway
 
-一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo 原生界面，远程或无界面环境提供 `gatewayctl tui`。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
+一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo 原生界面，远程或无界面环境提供 `mgw tui`。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
 
 ## 安装正式版
 
@@ -10,8 +10,8 @@
 curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh
 ```
 
-- **macOS**：安装并启动 `MCP Gateway.app`，同时将 `gatewayctl` 链接到 `~/.local/bin`。
-- **Linux**：安装无界面服务端、Hook 与 `gatewayctl`（含 `gatewayctl tui`）。追加 `--service` 可注册 systemd 用户服务，默认监听 `127.0.0.1:8788`，采用本机回环护栏模式：
+- **macOS**：安装并启动 `MCP Gateway.app`，同时在 `~/.local/bin` 添加 `mgw` 和兼容命令 `gatewayctl`。
+- **Linux**：安装无界面服务端、Hook 与 CLI（`mgw` 和兼容命令 `gatewayctl`）。追加 `--service` 可注册 systemd 用户服务，默认监听 `127.0.0.1:8788`，采用本机回环护栏模式：
 
 ```sh
 curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/install.sh | sh -s -- --service
@@ -57,14 +57,14 @@ go test ./...       # 运行单元测试
 - `discover_tools({intent, context?, services?})`：在当前身份与仓库授权范围内检索最相关的工具定义（含完整 `input_schema`）。
 - `invoke_tool({tool_id, arguments, approval_id?})`：二次校验开关、权限、策略与 JSON Schema 后执行上游调用。
 
-推荐使用桌面端「连接客户端」或 `gatewayctl plugin` 为 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 与 Antigravity 一键安装官方插件（同时配置 MCP 入口与 `gateway-hook` 仓库签名）：
+推荐使用桌面端「连接客户端」或 `mgw plugin` 为 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 与 Antigravity 一键安装官方插件（同时配置 MCP 入口与 `gateway-hook` 仓库签名）：
 
 ```sh
-./bin/dev/gatewayctl plugin install -client claude
-./bin/dev/gatewayctl plugin status
+mgw plugin install -client claude
+mgw plugin status
 ```
 
-客户端配置细节、CLI 子命令、`gatewayctl tui` 与 Decisions 模型档案见 [客户端与 CLI 使用指南](docs/guides/clients-and-cli.md)。
+客户端配置细节、CLI 子命令、`mgw tui` 与 Decisions 模型档案见 [客户端与 CLI 使用指南](docs/guides/clients-and-cli.md)。
 
 ## 控制台概览
 
@@ -85,7 +85,7 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 8. **审计日志（`logs`）**：置顶待审批请求，按协议、决策、仓库与服务筛选请求记录。
 9. **路由沙盒（`playground`）**：输入自然语言意图（可选模拟仓库作用域）测试路由结果并试调用工具。
 
-无界面或 SSH 场景可运行 `gatewayctl tui`，在终端内操作概览、上游服务、工具、仓库授权、调用追踪、审计与模型 7 个视图。
+无界面或 SSH 场景可运行 `mgw tui`，在终端内操作概览、上游服务、工具、仓库授权、调用追踪、审计与模型 7 个视图。
 
 ## 文档导航
 
@@ -93,7 +93,7 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）完全通过 `/api/*` 与后端�
 
 ### 使用指南（`docs/guides/`）
 
-- [客户端、CLI 与 TUI](docs/guides/clients-and-cli.md)：6 大客户端插件、MCP 接入、`gatewayctl`、TUI 与 Decisions 模型档案。
+- [客户端、CLI 与 TUI](docs/guides/clients-and-cli.md)：6 大客户端插件、MCP 接入、`mgw`、TUI 与 Decisions 模型档案。
 - [上游服务接入](docs/guides/upstreams.md)：MCP stdio / OAuth、OpenAPI 原生映射、受控 `gh` CLI、`gateway-sshlogs` 与 MCP 市场。
 - [仓库作用域与护栏](docs/guides/scopes-and-guardrails.md)：仓库绑定、`gateway-hook`、静态策略、审批队列、Skill 准入与 Keychain 凭据脱敏。
 - [持续维护与 Pi 沙箱](docs/guides/maintenance.md)：OpenAPI / MCP 确定性同步、Webhook、Pi + Docker 编码沙箱、独立验收与回退。

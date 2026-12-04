@@ -17,11 +17,9 @@ import (
 	"gatewaylab/internal/apiclient"
 )
 
-const tuiUsage = "usage: gatewayctl [global flags] tui [-theme auto|dark|light] [-no-color]"
-
 // errNotTerminal stops `gatewayctl tui` before it touches the terminal when
 // stdin or stdout is a pipe or file.
-var errNotTerminal = errors.New("gatewayctl tui needs an interactive terminal on stdin and stdout; " +
+var errNotTerminal = errors.New("tui needs an interactive terminal on stdin and stdout; " +
 	"run it directly in a terminal or over `ssh -t`, and use the JSON commands (list, search, schema, call) in scripts and pipes")
 
 // tuiStreams are the terminal streams; tests replace them.
@@ -29,15 +27,17 @@ var tuiStreams = func() (in, out *os.File) { return os.Stdin, os.Stdout }
 
 // tui runs the terminal control plane against c.endpoint.
 func (c *command) tui(args []string) error {
-	fs := flag.NewFlagSet("gatewayctl tui", flag.ContinueOnError)
+	name := commandName()
+	usage := "usage: " + name + " [global flags] tui [-theme auto|dark|light] [-no-color]"
+	fs := flag.NewFlagSet(name+" tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	theme := fs.String("theme", "auto", "Palette: auto, dark or light (or $GATEWAY_TUI_THEME)")
 	noColor := fs.Bool("no-color", false, "Disable colors (also NO_COLOR)")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("%s: %w", tuiUsage, err)
+		return fmt.Errorf("%s: %w", usage, err)
 	}
 	if fs.NArg() > 0 {
-		return fmt.Errorf("%s: unexpected %q", tuiUsage, fs.Arg(0))
+		return fmt.Errorf("%s: unexpected %q", usage, fs.Arg(0))
 	}
 	switch strings.ToLower(*theme) {
 	case "auto", "dark", "light":
@@ -46,7 +46,7 @@ func (c *command) tui(args []string) error {
 	}
 	in, out := tuiStreams()
 	if !terminal(in) || !terminal(out) {
-		return errNotTerminal
+		return fmt.Errorf("%s %w", name, errNotTerminal)
 	}
 
 	// One owner for SIGINT and SIGTERM from here on: the auto-theme probe
