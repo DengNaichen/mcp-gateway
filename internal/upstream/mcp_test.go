@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/internal/fault"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -283,8 +285,8 @@ func TestMCPImportErrorsHaveDomainKinds(t *testing.T) {
 	service := New(Config{})
 	defer service.Close()
 	_, err := service.ImportTools(context.Background(), Server{ID: "absent", Transport: "stdio", Command: "/nonexistent/gateway-b2-test"})
-	var failure *Error
-	if !errors.Is(err, ErrUpstream) || !errors.As(err, &failure) || failure.Message != "连接 MCP 服务失败" {
+	failure, ok := errors.AsType[*fault.Error](err)
+	if !errors.Is(err, ErrUpstream) || !ok || failure.Kind != fault.Upstream || failure.Message != "连接 MCP 服务失败" {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got := fmt.Sprint(failure); got == failure.Message {

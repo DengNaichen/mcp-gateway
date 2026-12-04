@@ -39,7 +39,7 @@ func (u *Service) ImportTools(ctx context.Context, server Server) ([]Tool, error
 			tool.ReadOnly = t.Annotations.ReadOnlyHint
 		}
 		if !registry.ValidID(tool.ID) {
-			return nil, invalid("下游工具名称组合后不是有效工具 ID")
+			return nil, invalidImport("下游工具名称组合后不是有效工具 ID")
 		}
 		imported = append(imported, tool)
 	}
