@@ -8,7 +8,6 @@
 	import {
 		services,
 		wallClients,
-		allClients,
 		tasks,
 		repos,
 		INSTALL,
@@ -17,14 +16,24 @@
 	} from '#lib/catalog.ts';
 
 	const NAV = 56;
-	// Scroll progress of the pinned stage past which the topology switches into live routing.
-	const ROUTE_AT = 0.73;
+	// Scroll progress thresholds inside the pinned 3-act stage.
+	const ROUTE_AT = 0.54;
+	const TRACE_AT = 0.76;
 
 	let task = $state(0);
 	let repo = $state(0);
-	let routed = $state(false);
+	let actMode = $state<'act1' | 'act2' | 'act3'>('act1');
 	let animated = $state(false);
 	let toast = $state('');
+	let approval = $state<'pending' | 'approved' | 'denied'>('pending');
+	let activeTraceStep = $state(-1);
+	let os = $state<0 | 1>(0);
+
+	const installCmds = [INSTALL, `${INSTALL} -s -- --service`];
+	const currentInstall = $derived(installCmds[os]);
+
+	const routed = $derived(actMode !== 'act1');
+	const tracing = $derived(actMode === 'act3');
 
 	let stage: HTMLElement;
 	let wall: HTMLElement;
@@ -32,6 +41,7 @@
 	let topoEl: HTMLElement;
 	let act1: HTMLElement;
 	let act2: HTMLElement;
+	let act3: HTMLElement;
 
 	let topoSvgSize = $state({ w: 1, h: 1 });
 	let leftPaths = $state<string[]>([]);
@@ -43,12 +53,63 @@
 	const allowed = $derived(repos[repo].services);
 	const blockedN = $derived(picks.filter((p) => !allowed.includes(p.service)).length);
 
-	const specs = [
-		['运行在哪', '网关就跑在你的电脑上。macOS 有桌面应用，Linux 用终端界面。'],
-		['接哪些客户端', `${allClients.join('、')}，在应用里点一下就连上。`],
-		['收哪些服务', '现成的 MCP 服务、普通的 HTTP 接口、命令行工具，都进同一份清单。'],
-		['按仓库区分', '每个代码仓库可以有自己的一套可用服务。Agent 走进哪个仓库，就只看得见那一套。'],
-		['先问再做', '合并、删除、改线上配置这类操作，会停下来等你点头。']
+	type TraceSpan = {
+		id: string;
+		service: string;
+		tool: string;
+		args: string;
+		start: number;
+		width: number;
+		ms: string;
+		status: string;
+		kind: 'gateway' | 'ok' | 'gate';
+	};
+
+	const traceSpans: TraceSpan[] = [
+		{
+			id: 'discover',
+			service: 'gateway',
+			tool: 'discover_tools',
+			args: 'intent: "把这个 PR 合了"',
+			start: 0,
+			width: 11,
+			ms: '38 ms',
+			status: '命中 3 个',
+			kind: 'gateway'
+		},
+		{
+			id: 'get-pr',
+			service: 'github',
+			tool: 'get_pull_request',
+			args: 'repo: "mcp-gateway", pull: 173',
+			start: 13,
+			width: 31,
+			ms: '136 ms',
+			status: '200 OK',
+			kind: 'ok'
+		},
+		{
+			id: 'status',
+			service: 'github',
+			tool: 'get_pull_request_status',
+			args: 'ref: "prototype/landing-page"',
+			start: 46,
+			width: 26,
+			ms: '118 ms',
+			status: 'checks passed',
+			kind: 'ok'
+		},
+		{
+			id: 'merge',
+			service: 'github',
+			tool: 'merge_pull_request',
+			args: 'pull: 173, method: "squash"',
+			start: 74,
+			width: 24,
+			ms: '104 ms',
+			status: '等待审批',
+			kind: 'gate'
+		}
 	];
 
 	const serviceBrief: Record<string, string> = {
@@ -61,9 +122,9 @@
 	};
 
 	let toastTimer: ReturnType<typeof setTimeout>;
-	async function copyInstall() {
+	async function copyInstall(cmd = currentInstall) {
 		try {
-			await navigator.clipboard.writeText(INSTALL);
+			await navigator.clipboard.writeText(cmd);
 			toast = '已复制安装命令，粘贴到终端运行';
 		} catch {
 			toast = '复制失败，请手动选中命令';
@@ -72,9 +133,98 @@
 		toastTimer = setTimeout(() => (toast = ''), 2600);
 	}
 
-	// Act 2 reuses the same central Gateway hub while left collapses to the active
-	// prompt card and right swaps to the three routed tools.
-	async function route(switchTask = false) {
+	let packetTl: gsap.core.Timeline | null = null;
+
+	function stopPacketLoop() {
+		packetTl?.kill();
+		packetTl = null;
+		activeTraceStep = -1;
+		const pkt = topoEl?.querySelector<SVGCircleElement>('.topo-packet');
+		if (pkt) gsap.set(pkt, { autoAlpha: 0 });
+	}
+
+	// Animate a single request packet back and forth along the real SVG Bezier paths
+	// while lighting up the matching trace rows below.
+	function startPacketLoop() {
+		stopPacketLoop();
+		if (!topoEl) return;
+		const pkt = topoEl.querySelector<SVGCircleElement>('.topo-packet');
+		const inPath = topoEl.querySelector<SVGPathElement>('.topo-route-in');
+		const outPaths = [...topoEl.querySelectorAll<SVGPathElement>('.topo-route-out')];
+		if (!pkt || !inPath || outPaths.length < 3) return;
+
+		const moveAlong = (
+			path: SVGPathElement,
+			from: number,
+			to: number,
+			duration: number,
+			color: string
+		) => {
+			const len = path.getTotalLength();
+			const proxy = { t: from };
+			return gsap.to(proxy, {
+				t: to,
+				duration,
+				ease: 'power1.inOut',
+				onStart: () => {
+					const pt = path.getPointAtLength(from * len);
+					gsap.set(pkt, { attr: { cx: pt.x, cy: pt.y }, fill: color, autoAlpha: 1 });
+				},
+				onUpdate: () => {
+					const pt = path.getPointAtLength(proxy.t * len);
+					pkt.setAttribute('cx', String(pt.x));
+					pkt.setAttribute('cy', String(pt.y));
+				}
+			});
+		};
+
+		const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.9 });
+
+		// Step 0: discover_tools (Client -> Gateway -> Client)
+		tl.call(() => (activeTraceStep = 0));
+		tl.add(moveAlong(inPath, 0, 1, 0.42, '#635bff'));
+		tl.add(moveAlong(inPath, 1, 0, 0.36, '#635bff'), '+=0.14');
+
+		// Step 1: get_pull_request (Client -> Gateway -> Tool 0 -> Gateway -> Client)
+		tl.call(() => (activeTraceStep = 1), undefined, '+=0.15');
+		tl.add(moveAlong(inPath, 0, 1, 0.32, '#0a2540'));
+		tl.add(moveAlong(outPaths[0], 0, 1, 0.38, '#0a2540'));
+		tl.add(moveAlong(outPaths[0], 1, 0, 0.34, '#0a2540'), '+=0.12');
+		tl.add(moveAlong(inPath, 1, 0, 0.28, '#0a2540'));
+
+		// Step 2: get_pull_request_status (Client -> Gateway -> Tool 1 -> Gateway -> Client)
+		tl.call(() => (activeTraceStep = 2), undefined, '+=0.15');
+		tl.add(moveAlong(inPath, 0, 1, 0.32, '#0a2540'));
+		tl.add(moveAlong(outPaths[1], 0, 1, 0.38, '#0a2540'));
+		tl.add(moveAlong(outPaths[1], 1, 0, 0.34, '#0a2540'), '+=0.12');
+		tl.add(moveAlong(inPath, 1, 0, 0.28, '#0a2540'));
+
+		// Step 3: merge_pull_request (halts at Gateway if pending/denied, completes if approved)
+		tl.call(() => (activeTraceStep = 3), undefined, '+=0.15');
+		if (approval === 'approved') {
+			tl.add(moveAlong(inPath, 0, 1, 0.32, '#15803d'));
+			tl.add(moveAlong(outPaths[2], 0, 1, 0.38, '#15803d'));
+			tl.add(moveAlong(outPaths[2], 1, 0, 0.34, '#15803d'), '+=0.12');
+			tl.add(moveAlong(inPath, 1, 0, 0.28, '#15803d'));
+		} else {
+			const gateColor = approval === 'denied' ? '#64748b' : '#d97706';
+			tl.add(moveAlong(inPath, 0, 1, 0.38, gateColor));
+			tl.to(pkt, { autoAlpha: 0.35, duration: 0.45, yoyo: true, repeat: 1 });
+		}
+		tl.to(pkt, { autoAlpha: 0, duration: 0.2 });
+
+		packetTl = tl;
+	}
+
+	function setApproval(next: 'pending' | 'approved' | 'denied') {
+		approval = next;
+		if (animated && actMode === 'act3') {
+			startPacketLoop();
+		}
+	}
+
+	// Switch between act1 (shared topology), act2 (interactive routing), and act3 (live trace).
+	async function showRouteTopology(switchTask = false) {
 		await tick();
 		computeTopologyGeometry();
 		await tick();
@@ -84,7 +234,7 @@
 		const linesOut = topoEl.querySelectorAll<SVGPathElement>('.topo-route-out');
 		const routeGroup = topoEl.querySelector<SVGGElement>('.topo-lines-act2');
 
-		gsap.killTweensOf([promptCard, toolRows, lineIn, linesOut, routeGroup, act2]);
+		gsap.killTweensOf([promptCard, toolRows, lineIn, linesOut, routeGroup]);
 		gsap.set(routeGroup, { autoAlpha: 1 });
 		if (!switchTask) {
 			gsap.fromTo(
@@ -110,24 +260,62 @@
 			{ autoAlpha: 0, x: 14 },
 			{ autoAlpha: 1, x: 0, duration: 0.4, stagger: 0.055, delay: 0.06, ease: 'power3.out' }
 		);
-		if (!switchTask) {
-			gsap.to(act2, { autoAlpha: 1, y: 0, duration: 0.42, delay: 0.1, ease: 'power2.out' });
-		}
 	}
 
-	function unroute() {
-		const promptCard = topoEl.querySelector<HTMLElement>('.topo-prompt-card');
-		const toolRows = topoEl.querySelectorAll<HTMLElement>('.topo-tool');
-		const routeGroup = topoEl.querySelector<SVGGElement>('.topo-lines-act2');
-		gsap.killTweensOf([promptCard, toolRows, routeGroup, act2]);
-		gsap.to([promptCard, toolRows, routeGroup], { autoAlpha: 0, duration: 0.18 });
-		gsap.to(act2, { autoAlpha: 0, y: 16, duration: 0.18 });
+	async function enterMode(prev: 'act1' | 'act2' | 'act3', next: 'act1' | 'act2' | 'act3') {
+		if (next === 'act1') {
+			stopPacketLoop();
+			const promptCard = topoEl.querySelector<HTMLElement>('.topo-prompt-card');
+			const toolRows = topoEl.querySelectorAll<HTMLElement>('.topo-tool');
+			const routeGroup = topoEl.querySelector<SVGGElement>('.topo-lines-act2');
+			gsap.killTweensOf([promptCard, toolRows, routeGroup, act2, act3]);
+			gsap.to([promptCard, toolRows, routeGroup], { autoAlpha: 0, duration: 0.18 });
+			gsap.to([act2, act3], { autoAlpha: 0, y: 16, duration: 0.18 });
+			return;
+		}
+
+		if (next === 'act2') {
+			stopPacketLoop();
+			gsap.killTweensOf([act2, act3]);
+			gsap.to(act3, { autoAlpha: 0, y: 16, duration: 0.2 });
+			if (prev === 'act1') {
+				await showRouteTopology(false);
+			}
+			gsap.fromTo(
+				act2,
+				{ autoAlpha: 0, y: prev === 'act3' ? -16 : 16 },
+				{ autoAlpha: 1, y: 0, duration: 0.38, delay: 0.08, ease: 'power2.out' }
+			);
+			return;
+		}
+
+		// next === 'act3': keep the upper left-to-right route topology in place, align to the
+		// PR merge scenario for the trace, swap lower panel to Act 3, and start the packet loop.
+		if (task !== 0 || repo !== 0) {
+			task = 0;
+			repo = 0;
+		}
+		gsap.killTweensOf([act2, act3]);
+		gsap.to(act2, { autoAlpha: 0, y: -16, duration: 0.2 });
+		if (prev === 'act1') {
+			await showRouteTopology(false);
+		} else {
+			await tick();
+			computeTopologyGeometry();
+			await tick();
+		}
+		gsap.fromTo(
+			act3,
+			{ autoAlpha: 0, y: 18 },
+			{ autoAlpha: 1, y: 0, duration: 0.42, delay: 0.08, ease: 'power2.out' }
+		);
+		startPacketLoop();
 	}
 
 	function pickTask(i: number) {
 		if (i === task) return;
 		task = i;
-		if (animated && routed) route(true);
+		if (animated && actMode === 'act2') showRouteTopology(true);
 	}
 
 	function computeTopologyGeometry() {
@@ -377,113 +565,118 @@
 						scrollTrigger: {
 							trigger: stage,
 							start: 'top top',
-							end: '+=260%',
+							end: '+=360%',
 							pin: true,
 							scrub: 0.4,
 							invalidateOnRefresh: true,
 							onRefreshInit: measure,
 							onUpdate: (self) => {
-								const next = self.progress > ROUTE_AT;
-								if (next === routed) return;
-								routed = next;
-								if (next) route();
-								else unroute();
+								const next: 'act1' | 'act2' | 'act3' =
+									self.progress >= TRACE_AT
+										? 'act3'
+										: self.progress >= ROUTE_AT
+											? 'act2'
+											: 'act1';
+								if (next === actMode) return;
+								const prev = actMode;
+								actMode = next;
+								enterMode(prev, next);
 							}
 						}
 					});
 
-					// 0.00–0.12: Hero leaves upward.
-					tl.to(hero, { autoAlpha: 0, y: -48, duration: 0.12, ease: 'power2.in' }, 0);
+					// 0.00–0.09: Hero leaves upward.
+					tl.to(hero, { autoAlpha: 0, y: -48, duration: 0.09, ease: 'power2.in' }, 0);
 
-					// 0.04–0.22: Repeated tool walls drain away; bands become transparent.
+					// 0.03–0.16: Repeated tool walls drain away; bands become transparent.
 					tl.to(
 						stage.querySelectorAll('.band .flow'),
-						{ autoAlpha: 0, x: -16, duration: 0.14, stagger: 0.015, ease: 'power1.in' },
-						0.04
+						{ autoAlpha: 0, x: -16, duration: 0.1, stagger: 0.012, ease: 'power1.in' },
+						0.03
 					);
 					tl.fromTo(
 						bands,
 						{ '--veil': 1 },
-						{ '--veil': 0, duration: 0.12, immediateRender: false },
-						0.06
+						{ '--veil': 0, duration: 0.09, immediateRender: false },
+						0.04
 					);
 
-					// 0.08–0.32: Both client cards and service rows fly from the hero wall into
+					// 0.06–0.24: Both client cards and service rows fly from the hero wall into
 					// their exact CSS (0, 0) slots so they can never drift out of alignment.
-					tl.to(labels, { autoAlpha: 0, duration: 0.03 }, 0.07);
+					tl.to(labels, { autoAlpha: 0, duration: 0.025 }, 0.055);
 					clientCards.forEach((card, i) => {
-						const at = 0.08 + i * 0.018;
+						const at = 0.06 + i * 0.013;
 						tl.fromTo(
 							card,
 							{ autoAlpha: 0, x: () => clientFromX[i], y: () => clientFromY[i] },
-							{ autoAlpha: 1, x: 0, y: 0, duration: 0.24, ease: 'power2.inOut' },
+							{ autoAlpha: 1, x: 0, y: 0, duration: 0.18, ease: 'power2.inOut' },
 							at
 						);
 					});
 					serviceNodes.forEach((node, i) => {
-						const at = 0.09 + i * 0.014;
+						const at = 0.07 + i * 0.01;
 						tl.fromTo(
 							node,
 							{ autoAlpha: 0, x: () => serviceFromX[i], y: () => serviceFromY[i] },
-							{ autoAlpha: 1, x: 0, y: 0, duration: 0.24, ease: 'power2.inOut' },
+							{ autoAlpha: 1, x: 0, y: 0, duration: 0.18, ease: 'power2.inOut' },
 							at
 						);
 					});
 
-					// 0.26–0.44: Pill frames settle around both columns + curves draw through Gateway.
+					// 0.20–0.34: Pill frames settle around both columns + curves draw through Gateway.
 					tl.to(
 						clientCards,
 						{
 							borderColor: '#e2e8f0',
 							backgroundColor: '#ffffff',
-							duration: 0.08,
-							stagger: 0.012,
+							duration: 0.06,
+							stagger: 0.009,
 							ease: 'power2.out'
 						},
-						0.28
+						0.21
 					);
 					tl.to(
 						serviceNodes,
 						{
 							borderColor: '#e2e8f0',
 							backgroundColor: '#ffffff',
-							duration: 0.08,
-							stagger: 0.01,
+							duration: 0.06,
+							stagger: 0.008,
 							ease: 'power2.out'
 						},
-						0.32
+						0.24
 					);
 					tl.to(
 						serviceExtras,
-						{ autoAlpha: 1, duration: 0.08, stagger: 0.008, ease: 'power2.out' },
-						0.34
+						{ autoAlpha: 1, duration: 0.06, stagger: 0.006, ease: 'power2.out' },
+						0.26
 					);
 					tl.to(
 						pathsIn,
-						{ strokeDashoffset: 0, duration: 0.14, stagger: 0.012, ease: 'power2.out' },
-						0.28
+						{ strokeDashoffset: 0, duration: 0.1, stagger: 0.009, ease: 'power2.out' },
+						0.21
 					);
-					tl.to(hub, { autoAlpha: 1, scale: 1, duration: 0.1, ease: 'power3.out' }, 0.33);
+					tl.to(hub, { autoAlpha: 1, scale: 1, duration: 0.075, ease: 'power3.out' }, 0.25);
 					tl.to(
 						pathsOut,
-						{ strokeDashoffset: 0, duration: 0.12, stagger: 0.01, ease: 'power2.out' },
-						0.37
+						{ strokeDashoffset: 0, duration: 0.09, stagger: 0.008, ease: 'power2.out' },
+						0.28
 					);
 
-					// 0.44–0.52: Act 1 copy arrives as the topology settles, then holds still.
+					// 0.34–0.40: Act 1 copy arrives as the topology settles, then holds still.
 					tl.fromTo(
 						act1,
-						{ autoAlpha: 0, y: 28 },
-						{ autoAlpha: 1, y: 0, duration: 0.09, ease: 'power2.out' },
-						0.45
+						{ autoAlpha: 0, y: 24 },
+						{ autoAlpha: 1, y: 0, duration: 0.065, ease: 'power2.out' },
+						0.34
 					);
 
-					// 0.66–0.73: Act 1 sides and lines fade out while the central Gateway hub stays anchored.
-					tl.to(act1, { autoAlpha: 0, y: -24, duration: 0.06, ease: 'power1.in' }, 0.66);
+					// 0.48–0.53: Act 1 sides and lines fade out while the central Gateway hub stays anchored.
+					tl.to(act1, { autoAlpha: 0, y: -22, duration: 0.05, ease: 'power1.in' }, 0.48);
 					tl.to(
 						[leftCol, rightCol, linesAct1],
-						{ autoAlpha: 0, duration: 0.06, ease: 'power1.in' },
-						0.66
+						{ autoAlpha: 0, duration: 0.05, ease: 'power1.in' },
+						0.48
 					);
 					tl.set({}, {}, 1);
 
@@ -495,34 +688,6 @@
 						stagger: 0.07,
 						delay: 0.15,
 						ease: 'power3.out'
-					});
-
-					// Spec rows: the rule draws first, the text follows along the reading direction.
-					gsap.utils.toArray<HTMLElement>('.spec-row').forEach((row) => {
-						const t = gsap.timeline({
-							scrollTrigger: { trigger: row, start: 'top 86%', once: true }
-						});
-						t.from(row.querySelector('.rule'), { scaleX: 0, duration: 0.7, ease: 'power3.out' });
-						t.from(
-							row.querySelectorAll('dt, dd'),
-							{ opacity: 0, y: 14, duration: 0.5, stagger: 0.06, ease: 'power2.out' },
-							0.12
-						);
-					});
-					gsap.from('.reveal', {
-						opacity: 0,
-						y: 20,
-						duration: 0.6,
-						ease: 'power2.out',
-						scrollTrigger: { trigger: '.specs', start: 'top 80%', once: true }
-					});
-					gsap.from('.install > *', {
-						yPercent: 40,
-						opacity: 0,
-						duration: 0.7,
-						stagger: 0.08,
-						ease: 'power3.out',
-						scrollTrigger: { trigger: '.install', start: 'top 60%', once: true }
 					});
 				});
 
@@ -537,6 +702,7 @@
 
 			return () => {
 				alive = false;
+				stopPacketLoop();
 				ro.disconnect();
 				gsap.ticker.remove(raf);
 				lenis.destroy();
@@ -592,7 +758,7 @@
 		<div class="hero" bind:this={hero}>
 			<h1>一个本地入口，<br />管好所有 MCP。</h1>
 			<div class="cta">
-				<button class="btn btn-primary" onclick={copyInstall}>复制安装命令</button>
+				<button class="btn btn-primary" onclick={() => copyInstall(INSTALL)}>复制安装命令</button>
 				<a class="link" href={RELEASE_URL}>在 GitHub 下载 →</a>
 			</div>
 		</div>
@@ -637,8 +803,14 @@
 						{#each routeOutPaths as d, i (i)}
 							{@const p = picks[i]}
 							{@const blocked = p ? !allowed.includes(p.service) : false}
-							<path class="topo-path topo-route-out" class:is-blocked={blocked} {d} />
+							<path
+								class="topo-path topo-route-out"
+								class:is-blocked={blocked}
+								class:is-active-line={tracing && activeTraceStep === i + 1}
+								{d}
+							/>
 						{/each}
+						<circle class="topo-packet" r="5" cx="0" cy="0" />
 					</g>
 				</svg>
 
@@ -661,7 +833,10 @@
 					</div>
 				</div>
 
-				<div class="topo-hub">
+				<div
+					class="topo-hub"
+					class:is-pulsing={tracing && (activeTraceStep === 0 || activeTraceStep === 3)}
+				>
 					<div class="topo-hub-mark">
 						<svg viewBox="0 0 180 180" width="34" height="34" fill="none" aria-hidden="true">
 							<rect width="180" height="180" rx="40" fill="currentColor" />
@@ -682,6 +857,14 @@
 					<span class="topo-hub-pill" class:is-active={routed}>
 						{#if !routed}
 							本地入口
+						{:else if tracing}
+							{#if approval === 'approved'}
+								已放行
+							{:else if approval === 'denied'}
+								已拦截
+							{:else}
+								实时追踪
+							{/if}
 						{:else if blockedN}
 							按仓库放行
 						{:else}
@@ -705,9 +888,13 @@
 					</div>
 
 					<div class="topo-col topo-tools">
-						{#each picks as p (task + p.tool)}
+						{#each picks as p, i (task + p.tool)}
 							{@const blocked = !allowed.includes(p.service)}
-							<div class="topo-tool" class:blocked>
+							<div
+								class="topo-tool"
+								class:blocked
+								class:is-tracing={tracing && activeTraceStep === i + 1}
+							>
 								<span class="topo-tool-main">
 									<i class="topo-tool-dot"></i>
 									<ServiceIcon id={p.service} />
@@ -775,32 +962,121 @@
 				</div>
 			</div>
 		</div>
-	</section>
 
-	<section class="specs">
-		<h2 class="reveal">一个入口，<br />跑在你自己的电脑上。</h2>
-		<dl>
-			{#each specs as [k, v] (k)}
-				<div class="spec-row">
-					<i class="rule"></i>
-					<dt>{k}</dt>
-					<dd>{v}</dd>
+		<div class="lower lower-3">
+			<div class="act act3" bind:this={act3}>
+				<div>
+					<p class="tally">调用追踪 <span>·</span> 审计留痕</p>
+					<h2>每次调用，<br />都看得清。</h2>
 				</div>
-			{/each}
-		</dl>
+				<div class="trace-panel">
+					<div class="trace-list" role="list">
+						{#each traceSpans as span, i (span.id)}
+							{@const isGate = span.kind === 'gate'}
+							{@const isActive = tracing && activeTraceStep === i}
+							<div
+								class="trace-row"
+								class:is-active={isActive}
+								class:is-gate={isGate && approval === 'pending'}
+								class:is-approved={isGate && approval === 'approved'}
+								class:is-denied={isGate && approval === 'denied'}
+								role="listitem"
+							>
+								<div class="trace-who">
+									{#if span.service === 'gateway'}
+										<svg
+											class="trace-gw-icon"
+											viewBox="0 0 180 180"
+											width="14"
+											height="14"
+											fill="none"
+											aria-hidden="true"
+										>
+											<rect width="180" height="180" rx="40" fill="currentColor" />
+											<g stroke="#fff" stroke-width="12" stroke-linecap="round">
+												<path
+													d="M23.6 85.25 86.2 22.65c8.64-8.64 22.66-8.64 31.3 0 8.64 8.64 8.64 22.66 0 31.3L70.23 101.23"
+												/>
+												<path
+													d="M70.88 100.58 117.5 53.95c8.65-8.64 22.66-8.64 31.3 0l.33.33c8.64 8.64 8.64 22.66 0 31.3L92.51 142.2a7.38 7.38 0 0 0 0 10.43l11.63 11.63"
+												/>
+												<path
+													d="M101.85 38.3 55.55 84.6c-8.64 8.64-8.64 22.66 0 31.3 8.65 8.65 22.66 8.65 31.3 0l46.3-46.3"
+												/>
+											</g>
+										</svg>
+									{:else}
+										<ServiceIcon id={span.service} />
+									{/if}
+									<code class="trace-tool">{span.tool}</code>
+								</div>
+
+								<div class="trace-track" aria-hidden="true">
+									<span
+										class="trace-bar-fill"
+										class:bar-gateway={span.kind === 'gateway'}
+										class:bar-gate={isGate && approval === 'pending'}
+										class:bar-approved={isGate && approval === 'approved'}
+										class:bar-denied={isGate && approval === 'denied'}
+										style="left:{span.start}%;width:{isGate && approval === 'denied'
+											? 6
+											: span.width}%"
+									></span>
+								</div>
+
+								<div class="trace-end">
+									{#if isGate}
+										{#if approval === 'pending'}
+											<span class="trace-actions">
+												<button
+													class="trace-btn trace-btn-allow"
+													onclick={() => setApproval('approved')}>允许</button
+												>
+												<button
+													class="trace-btn trace-btn-deny"
+													onclick={() => setApproval('denied')}>拒绝</button
+												>
+											</span>
+										{:else}
+											<button
+												class="trace-pill"
+												class:is-ok={approval === 'approved'}
+												class:is-no={approval === 'denied'}
+												onclick={() => setApproval('pending')}
+												title="点击重置状态"
+											>
+												{approval === 'approved' ? `已放行 · ${span.ms}` : '已拒绝 · 重置'}
+											</button>
+										{/if}
+									{:else}
+										<span class="trace-ms">{span.ms}</span>
+										<span class="trace-state">{span.status}</span>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</div>
 	</section>
 
 	<section class="install" id="install">
-		<p class="install-label">剩下的只有这一行</p>
-		<button class="command" onclick={copyInstall} aria-label="复制安装命令">
-			<code
-				>{#each INSTALL.split('/') as part, i (i)}{i ? '/' : ''}<wbr />{part}{/each}</code
-			>
-			<span class="copy">复制</span>
-		</button>
-		<p class="install-note">
-			macOS 与 Linux 通用，重复运行就是升级。<a class="link" href={RELEASE_URL}>在 GitHub 下载</a>
-		</p>
+		<div class="install-inner">
+			<div class="seg install-os" style="--at:{os}" role="group" aria-label="选择操作系统">
+				<button aria-pressed={os === 0} onclick={() => (os = 0)}>macOS</button>
+				<button aria-pressed={os === 1} onclick={() => (os = 1)}>Linux</button>
+			</div>
+			<button class="command" onclick={() => copyInstall()} aria-label="复制安装命令">
+				<code
+					>{#each currentInstall.split('/') as part, i (i)}{i ? '/' : ''}<wbr />{part}{/each}</code
+				>
+				<span class="copy">复制</span>
+			</button>
+			<p class="install-note">
+				<a class="link" href={RELEASE_URL}>在 GitHub 下载 →</a>
+			</p>
+		</div>
 	</section>
 </main>
 
@@ -944,8 +1220,7 @@
 		gap: clamp(24px, 5vw, 88px);
 		align-items: end;
 	}
-	.act h2,
-	.specs h2 {
+	.act h2 {
 		margin: 0;
 		font-size: clamp(30px, 4.4vw, 64px);
 		font-weight: 600;
@@ -1118,6 +1393,16 @@
 		stroke-opacity: 0.9;
 		stroke-dasharray: 4 4;
 	}
+	.topo-route-out.is-active-line {
+		stroke: var(--color-accent);
+		stroke-opacity: 1;
+		stroke-width: 2;
+	}
+	.topo-packet {
+		opacity: 0;
+		visibility: hidden;
+		filter: drop-shadow(0 0 6px rgb(99 91 255 / 0.55));
+	}
 	.topo-left-wrap,
 	.topo-right-wrap {
 		position: relative;
@@ -1203,6 +1488,13 @@
 		align-items: center;
 		text-align: center;
 		gap: 6px;
+		transition:
+			border-color 200ms ease,
+			box-shadow 200ms ease;
+	}
+	.topo-hub.is-pulsing {
+		border-color: var(--color-accent);
+		box-shadow: 0 0 0 4px rgb(99 91 255 / 0.12);
 	}
 	.topo-hub-mark {
 		display: grid;
@@ -1282,6 +1574,11 @@
 	.topo-tool.blocked {
 		border: 1px dashed #cbd5e1;
 		background: #f8fafc;
+	}
+	.topo-tool.is-tracing {
+		border-color: var(--color-accent);
+		background: #f8f7ff;
+		box-shadow: 0 0 0 3px rgb(99 91 255 / 0.1);
 	}
 	.topo-tool-main {
 		display: inline-flex;
@@ -1371,73 +1668,210 @@
 		display: grid;
 		align-content: start;
 		padding-block: clamp(28px, 7vh, 80px) 0;
+		pointer-events: none;
 	}
 	.is-animated .act {
 		visibility: hidden;
+		pointer-events: auto;
 	}
 
-	/* ---------- specs ---------- */
-	.specs {
-		padding: clamp(96px, 16vh, 180px) var(--gutter) clamp(72px, 12vh, 140px);
-		display: grid;
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		gap: clamp(24px, 5vw, 88px);
-		align-items: start;
+	/* ---------- act 3 live trace panel ---------- */
+	.act3 {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		align-items: center;
 	}
-	.specs h2 {
-		font-size: clamp(28px, 3.4vw, 48px);
+	.trace-panel {
+		border-radius: 14px;
+		border: 1px solid var(--color-line);
+		background: #fff;
+		overflow: hidden;
 	}
-	.specs dl {
-		margin: 0;
-	}
-	.spec-row {
-		position: relative;
-		display: grid;
-		gap: 4px;
-		padding: 20px 0;
-	}
-	.rule {
-		position: absolute;
-		inset: 0 0 auto 0;
-		height: 1px;
-		background: var(--color-line);
-		transform-origin: left;
-	}
-	.spec-row dt {
-		font-size: 15px;
-		font-weight: 600;
-		color: var(--color-ink);
-	}
-	.spec-row dd {
-		margin: 0;
-		font-size: 16px;
-		line-height: 1.75;
-		color: var(--color-body);
-		text-wrap: pretty;
-	}
-
-	/* ---------- install ---------- */
-	.install {
-		min-height: 100svh;
-		padding: 0 var(--gutter);
+	.trace-list {
 		display: flex;
 		flex-direction: column;
+	}
+	.trace-row {
+		padding: 11px 16px;
+		display: grid;
+		grid-template-columns: 210px minmax(0, 1fr) 136px;
 		align-items: center;
-		justify-content: center;
-		text-align: center;
+		gap: 14px;
+		border-bottom: 1px solid #eef2f6;
+		transition: background-color 180ms ease;
 	}
-	.install-label {
-		margin: 0 0 22px;
-		font-size: 15px;
-		color: var(--color-muted);
+	.trace-row:last-child {
+		border-bottom: none;
 	}
-	.command {
+	.trace-row.is-active {
+		background: #f5f4ff;
+	}
+	.trace-row.is-gate {
+		background: #fffdf7;
+	}
+	.trace-row.is-gate.is-active {
+		background: #fef7e6;
+	}
+	.trace-row.is-denied {
+		background: #f8fafc;
+	}
+	.trace-who {
 		display: inline-flex;
 		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+	.trace-gw-icon {
+		flex: none;
+		color: var(--color-ink);
+	}
+	.trace-tool {
+		font-family: var(--font-mono);
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--color-ink);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.trace-row.is-denied .trace-tool {
+		color: #5c6b7f;
+		text-decoration: line-through;
+	}
+	.trace-track {
+		position: relative;
+		height: 7px;
+		border-radius: 999px;
+		background: #f1f5f9;
+		overflow: hidden;
+	}
+	.trace-bar-fill {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		border-radius: 999px;
+		background: var(--color-ink);
+		transform-origin: left;
+		transition:
+			width 260ms cubic-bezier(0.3, 1.2, 0.5, 1),
+			background-color 220ms ease,
+			opacity 180ms ease;
+	}
+	.trace-row.is-active .trace-bar-fill {
+		background: var(--color-accent);
+	}
+	.trace-bar-fill.bar-gateway {
+		background: var(--color-accent);
+	}
+	.trace-bar-fill.bar-gate {
+		background: #d97706;
+		opacity: 0.8;
+	}
+	.trace-bar-fill.bar-approved {
+		background: #15803d;
+	}
+	.trace-bar-fill.bar-denied {
+		background: #94a3b8;
+	}
+	.trace-end {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.trace-ms {
+		font-family: var(--font-mono);
+		color: var(--color-ink);
+		font-variant-numeric: tabular-nums;
+	}
+	.trace-state {
+		color: var(--color-body);
+	}
+	.trace-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.trace-btn {
+		height: 26px;
+		padding: 0 10px;
+		border-radius: 6px;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background-color 140ms ease,
+			border-color 140ms ease,
+			scale 140ms cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+	.trace-btn:active {
+		scale: 0.96;
+	}
+	.trace-btn-allow {
+		background: var(--color-accent);
+		color: #fff;
+	}
+	.trace-btn-allow:hover {
+		background: var(--color-accent-hover);
+	}
+	.trace-btn-deny {
+		border: 1px solid var(--color-line);
+		background: #fff;
+		color: var(--color-body);
+	}
+	.trace-btn-deny:hover {
+		border-color: #94a3b8;
+		color: var(--color-ink);
+	}
+	.trace-pill {
+		height: 26px;
+		padding: 0 9px;
+		border-radius: 6px;
+		font-size: 11.5px;
+		font-weight: 600;
+		cursor: pointer;
+		font-variant-numeric: tabular-nums;
+	}
+	.trace-pill.is-ok {
+		background: #ecfdf3;
+		color: #166534;
+	}
+	.trace-pill.is-no {
+		background: var(--color-subtle);
+		color: #475569;
+	}
+	/* ---------- install ---------- */
+	.install {
+		min-height: 72svh;
+		padding: 64px var(--gutter) 96px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.install-inner {
+		width: min(100%, 960px);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		text-align: left;
+	}
+	.install-os {
+		margin-bottom: 16px;
+	}
+	.install-os button {
+		font-family: var(--font-sans);
+		font-weight: 500;
+		min-width: 84px;
+	}
+	.command {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		gap: 18px;
-		max-width: 100%;
-		padding: 16px 16px 16px 22px;
-		border-radius: 8px;
+		padding: 14px 14px 14px 20px;
+		border-radius: 10px;
 		border: 1px solid var(--color-line);
 		background: #fff;
 		box-shadow: var(--shadow-floating);
@@ -1451,14 +1885,16 @@
 		border-color: var(--color-accent-border);
 	}
 	.command:active {
-		scale: 0.985;
+		scale: 0.99;
 		transition-duration: 80ms;
 	}
 	.command code {
 		font-family: var(--font-mono);
-		font-size: clamp(13px, 1.4vw, 22px);
-		line-height: 1.6;
+		font-size: clamp(12px, 1.02vw, 14.5px);
+		line-height: 1.5;
 		color: var(--color-ink);
+		white-space: nowrap;
+		overflow-x: auto;
 	}
 	.copy {
 		flex: none;
@@ -1603,12 +2039,25 @@
 		.hero h1 {
 			font-size: 29px;
 		}
-		.specs {
+		.act3 {
 			grid-template-columns: 1fr;
+			gap: 16px;
+		}
+		.trace-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 8px 12px;
+			padding: 10px 12px;
+		}
+		.trace-track {
+			display: none;
 		}
 		.command {
 			flex-direction: column;
 			align-items: stretch;
+		}
+		.command code {
+			white-space: normal;
+			word-break: break-all;
 		}
 		.copy {
 			justify-content: center;
