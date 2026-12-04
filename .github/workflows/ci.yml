@@ -255,13 +255,30 @@ jobs:
         with:
           node-version: "22"
       - name: Test Windows runtime paths
+        id: runtime-tests
         run: |
-          go test -count=1 -run '^(TestWindows|TestSyncBundledTools)' ./cmd/mgw ./internal/secrets ./internal/workspace ./internal/clientplugin ./internal/cliexec ./internal/procutil ./internal/maintenance/sandbox
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tests = go test -count=1 -run '^(TestWindows|TestSyncBundledTools)' ./cmd/mgw ./internal/secrets ./internal/workspace ./internal/clientplugin ./internal/cliexec ./internal/procutil ./internal/maintenance/sandbox 2>&1
+          $status = $LASTEXITCODE
+          $tests | Out-Host
+          if ($status -ne 0) {
+            $failure = ($tests | Select-Object -Last 60 | Out-String).Trim()
+            $message = $failure.Replace('%', '%25').Replace([string][char]13, '%0D').Replace([string][char]10, '%0A')
+            Write-Output "::error title=Windows tests::$message"
+            exit $status
+          }
       - name: Build Windows installers and exercise the installer on x64
+        if: success() || steps.runtime-tests.outcome == 'failure'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           node scripts/build-channel.mjs package dev -platform windows/amd64,windows/arm64
-          scripts/verify-windows-package.ps1 -Channel dev
+          try {
+            ./scripts/verify-windows-package.ps1 -Channel dev
+          } catch {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace([string][char]13, '%0D').Replace([string][char]10, '%0A')
+            Write-Output "::error title=Windows installer::$message"
+            throw
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mcp-gateway-dev-windows-${{ github.sha }}
