@@ -940,27 +940,27 @@ func checkRenderedSkillCLI(t *testing.T, m *Manager) {
 	}
 }
 
-func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
+func TestCompatibleCodexPluginAfterAppUpdate(t *testing.T) {
 	home := t.TempDir()
 	mgr := New(Options{HomeDir: home, BinPath: "/test/hook", Runner: &fakeRunner{home: home}, Getenv: func(string) string { return "" }})
 	const endpoint = "http://127.0.0.1:8788/mcp"
-	if err := mgr.Install(ClientCursor, endpoint); err != nil {
+	if err := mgr.Install(ClientCodex, endpoint); err != nil {
 		t.Fatal(err)
 	}
-	r, err := mgr.loadReceipt(ClientCursor)
+	r, err := mgr.loadReceipt(ClientCodex)
 	if err != nil {
 		t.Fatal(err)
 	}
 	hook, data := mgr.resolveHookBinaryAndData()
-	bundle, err := mgr.renderCursorPlugin(endpoint, hook, data)
+	bundle, err := mgr.renderCodexMarketplace(endpoint, hook, data, r.InstallationID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Recreate older skill text from a build within the current plugin API level.
+	// Recreate the older Codex config from a build within the current plugin API level.
 	for i, f := range bundle.RootFiles {
-		if filepath.Base(f.RelPath) == "SKILL.md" {
-			bundle.RootFiles[i].Data = []byte("previous bundled instructions")
+		if filepath.Base(f.RelPath) == ".mcp.json" {
+			bundle.RootFiles[i].Data = encodePrettyJSON(map[string]any{"mcpServers": map[string]any{mgr.slug: map[string]string{"type": "http", "url": bundle.Endpoint}}})
 		}
 	}
 	r.Files, err = writeRenderedTree(r.InstallRoot, bundle.RootFiles)
@@ -979,31 +979,31 @@ func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
 		}
 	}
 	save()
-	if row := mgr.observeCursor(endpoint, false); row.CanUpdate || !row.CanRemove {
-		t.Fatalf("old bundled skill: %+v", row)
+	if row := mgr.observeCodex(endpoint, false); row.CanUpdate || !row.CanRemove {
+		t.Fatalf("compatible bundled config: %+v", row)
 	}
-	if row := mgr.observeCursor("http://localhost:9999/mcp", false); !row.CanUpdate {
+	if row := mgr.observeCodex("http://localhost:9999/mcp", false); !row.CanUpdate {
 		t.Fatalf("changed endpoint: %+v", row)
 	}
 	mgr.binPath = "/new/hook"
-	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+	if row := mgr.observeCodex(endpoint, false); !row.CanUpdate {
 		t.Fatalf("changed Hook: %+v", row)
 	}
 	mgr.binPath = hook
 	r.APILevel = 0
 	save()
-	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+	if row := mgr.observeCodex(endpoint, false); !row.CanUpdate {
 		t.Fatalf("plugin from before API levels: %+v", row)
 	}
 	r.APILevel = buildinfo.PluginAPIRange().Level + 1
 	save()
-	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+	if row := mgr.observeCodex(endpoint, false); !row.CanUpdate {
 		t.Fatalf("incompatible plugin: %+v", row)
 	}
-	if err := mgr.Update(ClientCursor, endpoint); err != nil {
+	if err := mgr.Update(ClientCodex, endpoint); err != nil {
 		t.Fatal(err)
 	}
-	if row := mgr.observeCursor(endpoint, false); row.CanUpdate {
+	if row := mgr.observeCodex(endpoint, false); row.CanUpdate {
 		t.Fatalf("after update: %+v", row)
 	}
 }
