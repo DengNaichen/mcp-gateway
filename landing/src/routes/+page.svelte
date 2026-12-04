@@ -3,9 +3,9 @@
 	import gsap from 'gsap';
 	import { ScrollTrigger } from 'gsap/ScrollTrigger';
 	import Lenis from 'lenis';
+	import ClientIcon from '#lib/ClientIcon.svelte';
 	import {
 		services,
-		totalTools,
 		wallClients,
 		allClients,
 		tasks,
@@ -59,7 +59,6 @@
 	}
 
 	const band0Words = () => stage.querySelectorAll<HTMLElement>('.band:first-child .flow > *');
-	const band0Count = () => stage.querySelector<HTMLElement>('.band:first-child .count');
 
 	// The three picked names leave their place in the list and grow into the rows
 	// while everything else in the list drains away.
@@ -95,7 +94,6 @@
 			{ opacity: 1, y: 0, duration: 0.4, delay: 0.4, stagger: 0.04, ease: 'power2.out' }
 		);
 		gsap.to(act2, { autoAlpha: 1, y: 0, duration: 0.5, delay: 0.25, ease: 'power2.out' });
-		gsap.to(band0Count(), { autoAlpha: 0, duration: 0.2 });
 	}
 
 	function unroute() {
@@ -104,7 +102,6 @@
 		gsap.to(rowsEl, { autoAlpha: 0, duration: 0.18 });
 		gsap.to(act2, { autoAlpha: 0, y: 16, duration: 0.18 });
 		gsap.to(words, { opacity: 1, duration: 0.3 });
-		gsap.to(band0Count(), { autoAlpha: 1, duration: 0.2 });
 	}
 
 	function pickTask(i: number) {
@@ -198,7 +195,7 @@
 						{ x: () => labelX[i], duration: 0.3, ease: 'power2.inOut' },
 						at
 					);
-					tl.to(band.querySelectorAll('.flow, .count'), { autoAlpha: 0, duration: 0.08 }, at + 0.24);
+					tl.to(band.querySelectorAll('.flow'), { autoAlpha: 0, duration: 0.08 }, at + 0.24);
 					tl.fromTo(
 						band,
 						{ '--veil': 1 },
@@ -307,8 +304,7 @@
 			{#each wallClients as client, i (client)}
 				<div class="band" style="--i:{i}" aria-hidden={i > 0}>
 					<div class="band-head">
-						<span class="label"><i></i>{client}</span>
-						<span class="count">{totalTools} 个工具</span>
+						<span class="label"><ClientIcon name={client} />{client}</span>
 					</div>
 					<p class="flow">
 						{#each services as s (s.id)}<b>{s.name}</b>{' '}{#each s.tools as t (t)}<span
@@ -320,27 +316,18 @@
 		</div>
 
 		<div class="hero" bind:this={hero}>
-			<h1>同一份工具清单，<br />每个 Agent 都背了一遍。</h1>
-			<p>
-				{services.length} 个服务、{totalTools} 个工具，四个客户端各配一次，加起来就是 {totalTools *
-					wallClients.length} 个。MCP Gateway 在你的电脑上把它们收成一个入口：服务只配一次，Agent
-				用到哪个才取哪个。
-			</p>
+			<h1>一个本地入口，<br />管好所有 MCP。</h1>
 			<div class="cta">
 				<button class="btn btn-primary" onclick={copyInstall}>复制安装命令</button>
 				<a class="link" href={RELEASE_URL}>在 GitHub 下载 →</a>
 			</div>
-			<span class="hint">往下滚，看这面墙收起来</span>
 		</div>
 
 		<div class="lower">
 			<div class="act act1" bind:this={act1}>
 				<div>
-					<p class="tally">
-						{totalTools * wallClients.length} 个 <span>→</span>
-						{totalTools} 个
-					</p>
-					<h2>配一次，<br />四个客户端共用。</h2>
+					<p class="tally">各配各的 <span>→</span> 共用一份</p>
+					<h2>配一次，<br />所有客户端共用。</h2>
 				</div>
 				<p class="lede">
 					GitHub、Linear、Supabase……每个服务只在 MCP Gateway 里连一次。Claude
@@ -352,11 +339,7 @@
 		<div class="rows" bind:this={rowsEl}>
 			<p class="said">
 				<span>你对 Agent 说</span>“{tasks[task].say}”
-				<em
-					>{blockedN
-						? `取到 3 个，其中 ${blockedN} 个在这个仓库没授权`
-						: `${totalTools} 个里，只取这 3 个`}</em
-				>
+				<em>{blockedN ? '部分工具在这个仓库没授权' : '只取这次用得上的'}</em>
 			</p>
 			<ol>
 				{#each picks as p (task + p.tool)}
@@ -378,14 +361,14 @@
 			<div class="act act2" bind:this={act2}>
 				<div>
 					<p class="tally">
-						{totalTools} 个 <span>→</span> 3 个{blockedN ? `，这个仓库放行 ${3 - blockedN} 个` : ''}
+						全量清单 <span>→</span> 按需取用{blockedN ? ' · 按仓库放行' : ''}
 					</p>
 					<h2>用到哪个，<br />才取哪个。</h2>
 				</div>
 				<div class="try">
 					<p class="lede">
-						Agent 不再把 {totalTools} 个工具的说明全背在身上。它说出要做的事，MCP Gateway
-						只把对得上的几个交给它，对话留给代码。
+						Agent 不再把整份工具说明全背在身上。它说出要做的事，MCP Gateway
+						只把对得上的交给它，对话留给代码。
 					</p>
 					<div class="control">
 						<span class="control-label">换一件事</span>
@@ -525,17 +508,6 @@
 		color: var(--color-ink);
 		white-space: nowrap;
 	}
-	.label i {
-		width: 7px;
-		height: 7px;
-		border-radius: 2px;
-		background: var(--color-accent);
-	}
-	.count {
-		font-size: 13px;
-		color: var(--color-muted);
-		font-variant-numeric: tabular-nums;
-	}
 	.flow {
 		margin: 0;
 		font-family: var(--font-mono);
@@ -574,13 +546,6 @@
 		letter-spacing: -0.025em;
 		color: var(--color-ink);
 	}
-	.hero p {
-		margin: 22px auto 0;
-		max-width: 34em;
-		font-size: clamp(15px, 1.2vw, 17.5px);
-		line-height: 1.75;
-		color: var(--color-body);
-	}
 	.cta {
 		margin-top: 28px;
 		display: flex;
@@ -588,12 +553,6 @@
 		justify-content: center;
 		gap: 22px;
 		font-size: 14px;
-	}
-	.hint {
-		display: block;
-		margin-top: 30px;
-		font-size: 13px;
-		color: var(--color-muted);
 	}
 
 	.lower,
@@ -824,9 +783,6 @@
 		justify-content: center;
 		visibility: hidden;
 	}
-	.stage:not(.is-animated) .hint {
-		display: none;
-	}
 
 	/* ---------- specs ---------- */
 	.specs {
@@ -955,7 +911,6 @@
 	}
 
 	@media (max-width: 760px) {
-		.count,
 		.said em {
 			display: none;
 		}
@@ -984,14 +939,8 @@
 			justify-content: center;
 			background: #fff;
 		}
-		.hero p {
-			margin-top: 14px;
-		}
 		.cta {
 			margin-top: 20px;
-		}
-		.hint {
-			margin-top: 18px;
 		}
 		.name {
 			flex-basis: 100%;
