@@ -41,11 +41,11 @@ const traceGapThreshold = 300 * time.Millisecond
 // calling out on a run row.
 const traceSlowGateway = 300 * time.Millisecond
 
-func TraceRows(turn traceTurn) []traceRow {
-	rows := make([]traceRow, 0, len(turn.Requests))
+func TraceRows(task TraceTask) []traceRow {
+	rows := make([]traceRow, 0, len(task.Requests))
 	var lastEnd time.Time
-	for i := range turn.Requests {
-		req := &turn.Requests[i]
+	for i := range task.Requests {
+		req := &task.Requests[i]
 		root := req.Trace.Root
 		row := traceRow{req: req, Start: root.Start, End: root.End}
 		if i > 0 {
@@ -82,8 +82,8 @@ type traceScale struct {
 	cuts  []traceRow
 }
 
-func NewTraceScale(turn traceTurn, rows []traceRow) traceScale {
-	sc := traceScale{start: turn.Start, shown: turn.End.Sub(turn.Start)}
+func NewTraceScale(task TraceTask, rows []traceRow) traceScale {
+	sc := traceScale{start: task.Start, shown: task.End.Sub(task.Start)}
 	for _, row := range rows {
 		if row.After > 0 {
 			sc.cuts = append(sc.cuts, row)
@@ -123,9 +123,9 @@ func (r traceRequest) gatewayOwn() (TraceSpan, time.Duration, bool) {
 
 const traceLabelPercent = 46
 
-func renderTraceWaterfall(c *ui.Context, st *TracePageState, turn traceTurn) {
-	rows := TraceRows(turn)
-	sc := NewTraceScale(turn, rows)
+func renderTraceWaterfall(c *ui.Context, st *TracePageState, task TraceTask) {
+	rows := TraceRows(task)
+	sc := NewTraceScale(task, rows)
 	ui.Column(c.Key("trace-waterfall")).FillWidth().Radius(8).BorderWidth(1).BorderColor(theme.SailDivider).Clip().Children(func() {
 		ui.Row(c).FillWidth().Height(26).AlignItems(ui.Center).Background(theme.SailBgSubtle).Children(func() {
 			ui.Text(c, i18n.T("ops.trace-steps-column")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
@@ -246,18 +246,18 @@ func renderTraceRowLabel(c *ui.Context, row traceRow) {
 	}
 }
 
-func (u *Page) renderTraceStepDrawer(c *ui.Context, st *TracePageState, turn traceTurn) {
-	i := slices.IndexFunc(turn.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.SpanID })
+func (u *Page) renderTraceStepDrawer(c *ui.Context, st *TracePageState, task TraceTask) {
+	i := slices.IndexFunc(task.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.SpanID })
 	if i < 0 {
 		ui.Text(c, i18n.T("ops.trace-select-step")).FontSize(12).TextColor(theme.SailInkFaint)
 		return
 	}
-	req := turn.Requests[i]
+	req := task.Requests[i]
 	root, ev := req.Trace.Root, req.Event
 	theme.SailSubtleCard(c.Key("trace-step-drawer"), func() {
 		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, TraceVerb(ev.Kind)+" · "+ev.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).Selectable()
-			ui.Text(c, i18n.T("ops.trace-started-at", traceDuration(root.End.Sub(root.Start)), traceDuration(root.Start.Sub(turn.Start)))).
+			ui.Text(c, i18n.T("ops.trace-started-at", traceDuration(root.End.Sub(root.Start)), traceDuration(root.Start.Sub(task.Start)))).
 				Shrink(0).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
 		})
 		result, tone := req.result()
@@ -305,18 +305,12 @@ func (u *Page) renderTraceStepDrawer(c *ui.Context, st *TracePageState, turn tra
 	})
 }
 
-// renderTraceEnding states only what the gateway saw at the end of the turn.
-func renderTraceEnding(c *ui.Context, turn traceTurn) {
-	switch turn.State {
-	case turnPending:
-		approval := ""
-		for _, req := range turn.Requests {
-			if req.Event.Status == "pending" {
-				approval = req.Event.ApprovalID
-			}
-		}
-		theme.SailAlertBox(c, theme.ToneWarning, "", i18n.T("ops.trace-ending-pending", approval))
-	case turnFailed:
+// renderTraceEnding states only what the gateway saw at the end of the task.
+func renderTraceEnding(c *ui.Context, task TraceTask) {
+	switch task.State {
+	case taskPending:
+		theme.SailAlertBox(c, theme.ToneWarning, "", i18n.T("ops.trace-ending-pending", task.pendingApprovalID))
+	case taskFailed:
 		theme.SailAlertBox(c, theme.ToneDanger, "", i18n.T("ops.trace-ending-failed"))
 	}
 }

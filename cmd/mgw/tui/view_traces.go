@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 )
 
 type tracesState struct {
-	sel       string // turn ID
+	sel       string // task ID
 	row       string // selected waterfall row key
 	collapsed map[string]bool
 	compress  bool
@@ -39,6 +40,7 @@ func (m *Model) restoreJump() {
 		m.filters[viewAudit], m.au.decision, m.au.handshakes, m.au.sel, m.au.zone = j.auFilter, j.auDecision, j.auHandshakes, j.auSel, j.auZone
 	case viewTraces:
 		m.filters[viewTraces], m.tr.sel, m.tr.row, m.tr.collapsed = j.trFilter, j.trSel, j.trRow, j.trCollapsed
+		m.restoreTraceSelection()
 	}
 	m.focus[j.target] = 0
 	m.view = j.from
@@ -57,44 +59,84 @@ func rowKey(r traceRow) string {
 	return r.span.ID
 }
 
-func (m *Model) turns() ([]traceTurn, int) {
-	turns, ungrouped := m.allTurns()
+func (m *Model) tasks() ([]traceTask, int) {
+	tasks, ungrouped := m.allTasks()
 	f := m.filters[viewTraces]
 	if f == "" {
-		return turns, ungrouped
+		return tasks, ungrouped
 	}
-	var out []traceTurn
-	for _, t := range turns {
-		if matchesFilter(f, t.Title, t.Agent, t.Repo, t.ID) {
+	var out []traceTask
+	for _, t := range tasks {
+		if matchesFilter(f, t.Title, t.Agent, t.Repo, t.ID) || slices.ContainsFunc(t.Requests, func(req traceRequest) bool {
+			return matchesFilter(f, req.Event.Title)
+		}) {
 			out = append(out, t)
 		}
 	}
 	return out, ungrouped
 }
 
-func turnIDs(turns []traceTurn) []string {
-	ids := make([]string, len(turns))
-	for i, t := range turns {
+func taskIDs(tasks []traceTask) []string {
+	ids := make([]string, len(tasks))
+	for i, t := range tasks {
 		ids[i] = t.ID
 	}
 	return ids
 }
 
-func (m *Model) selectedTurn() (traceTurn, bool) {
-	turns, _ := m.turns()
-	if len(turns) == 0 {
-		return traceTurn{}, false
+// Pin the implicit first task and row while the old activity is still loaded.
+func (m *Model) pinTraceSelection() {
+	if task, ok := m.selectedTurn(); ok {
+		m.tr.sel = task.ID
+		if m.tr.row == "" {
+			m.tr.row = task.Requests[0].Trace.Root.ID
+		}
 	}
-	return turns[selIndex(turnIDs(turns), m.tr.sel)], true
+}
+
+// Follow the selected span when a refresh changes the boundaries of its task.
+func (m *Model) restoreTraceSelection() {
+	tasks, _ := m.tasks()
+	if len(tasks) == 0 {
+		return
+	}
+	group, firstRoot, _ := strings.Cut(m.tr.sel, "/")
+	spanID := cmp(m.tr.row, firstRoot)
+	for _, task := range tasks {
+		if task.Turn != group {
+			continue
+		}
+		for _, req := range task.Requests {
+			if req.Trace.Root.ID == spanID || slices.ContainsFunc(req.Trace.Steps, func(span traceSpan) bool { return span.ID == spanID }) {
+				m.tr.sel, m.tr.row = task.ID, spanID
+				return
+			}
+		}
+	}
+	// Gap rows have no span. Keep them when their task still exists.
+	if slices.ContainsFunc(tasks, func(task traceTask) bool { return task.ID == m.tr.sel }) {
+		return
+	}
+	m.tr.sel, m.tr.row = tasks[0].ID, tasks[0].Requests[0].Trace.Root.ID
+}
+
+func (m *Model) selectedTurn() (traceTask, bool) {
+	tasks, _ := m.tasks()
+	if len(tasks) == 0 {
+		return traceTask{}, false
+	}
+	return tasks[selIndex(taskIDs(tasks), m.tr.sel)], true
 }
 
 func (m *Model) viewTraces(w, h int) []string {
 	t := m.theme
-	turns, ungrouped := m.turns()
-	if len(turns) == 0 {
-		msg := "No agent turns in the loaded activity"
+	tasks, ungrouped := m.tasks()
+	if len(tasks) == 0 {
+		msg := "No agent tasks in the loaded activity"
 		if !m.data.loaded[slotEvents] {
 			msg = "Loading activity…"
+		} else if m.filters[viewTraces] != "" {
+			msg = "No tasks match the filter"
 		}
 		lines := []string{t.Faint.Render("  " + msg)}
 		if ungrouped > 0 {
@@ -104,43 +146,43 @@ func (m *Model) viewTraces(w, h int) []string {
 	}
 	switch {
 	case m.zoom && m.focus[viewTraces] == 0:
-		return m.turnList(w, h, turns, ungrouped)
+		return m.turnList(w, h, tasks, ungrouped)
 	case m.zoom, m.pushed():
 		return m.turnDetail(w, h)
 	case layoutFor(w) == layoutNarrow:
-		return m.turnList(w, h, turns, ungrouped)
+		return m.turnList(w, h, tasks, ungrouped)
 	case layoutFor(w) == layoutMedium:
-		return append(m.turnPicker(w, turns), m.turnDetail(w, h-2)...)
+		return append(m.turnPicker(w, tasks), m.turnDetail(w, h-2)...)
 	}
 	lw := min(36, max(28, w/4))
 	rw := w - lw - 3
-	return m.hsplit(m.turnList(lw, h, turns, ungrouped), m.turnDetail(rw, h), lw, rw, h)
+	return m.hsplit(m.turnList(lw, h, tasks, ungrouped), m.turnDetail(rw, h), lw, rw, h)
 }
 
 func (m *Model) turnDot(state string) string {
 	switch state {
-	case turnFailed:
+	case taskFailed:
 		return m.theme.dotError()
-	case turnPending, turnNoTool:
+	case taskPending, taskNoTool:
 		return m.theme.dotPending()
-	case turnNotRun:
+	case taskNotRun:
 		return m.theme.dotOff()
 	}
 	return m.theme.dotReady()
 }
 
-func (m *Model) turnList(w, h int, turns []traceTurn, ungrouped int) []string {
+func (m *Model) turnList(w, h int, tasks []traceTask, ungrouped int) []string {
 	t := m.theme
-	lines := []string{m.sectionTitle("Agent turns", len(turns))}
-	ids := turnIDs(turns)
+	lines := []string{m.sectionTitle("Agent tasks", len(tasks))}
+	ids := taskIDs(tasks)
 	cur := selIndex(ids, m.tr.sel)
 	room := h - 1
 	if ungrouped > 0 {
 		room -= 2
 	}
-	start, end := scrollWindow(len(turns), room, cur, 0)
+	start, end := scrollWindow(len(tasks), room, cur, 0)
 	for i := start; i < end; i++ {
-		tr := turns[i]
+		tr := tasks[i]
 		content := spread(m.turnDot(tr.State)+" "+sanitizeLine(tr.Title), t.Faint.Render(tr.Start.Local().Format("15:04")), w-2)
 		lines = append(lines, m.row(content, w, i == cur, m.focus[viewTraces] == 0))
 	}
@@ -152,37 +194,41 @@ func (m *Model) turnList(w, h int, turns []traceTurn, ungrouped int) []string {
 }
 
 // turnPicker is the medium-width replacement for the turn list.
-func (m *Model) turnPicker(w int, turns []traceTurn) []string {
+func (m *Model) turnPicker(w int, tasks []traceTask) []string {
 	t := m.theme
-	cur := selIndex(turnIDs(turns), m.tr.sel)
-	tr := turns[cur]
+	cur := selIndex(taskIDs(tasks), m.tr.sel)
+	tr := tasks[cur]
 	return []string{
-		spread(m.turnDot(tr.State)+" "+t.Strong.Render(sanitizeLine(tr.Title)), t.Faint.Render(fmt.Sprintf("[ ] turn %d of %d", cur+1, len(turns))), w),
+		spread(m.turnDot(tr.State)+" "+t.Strong.Render(sanitizeLine(tr.Title)), t.Faint.Render(fmt.Sprintf("[ ] task %d of %d", cur+1, len(tasks))), w),
 		m.hairline(w),
 	}
 }
 
 func (m *Model) turnDetail(w, h int) []string {
 	t := m.theme
-	turn, ok := m.selectedTurn()
+	task, ok := m.selectedTurn()
 	if !ok {
 		return nil
 	}
-	who := strings.Join(nonEmpty(sanitizeLine(turn.Agent), sanitizeLine(turn.Repo), turn.Start.Local().Format("15:04:05")), " · ")
+	position := ""
+	if task.Of > 1 {
+		position = fmt.Sprintf("task %d of %d in turn", task.Index, task.Of)
+	}
+	who := strings.Join(nonEmpty(sanitizeLine(task.Agent), sanitizeLine(task.Repo), position, task.Start.Local().Format("15:04:05")), " · ")
 	first := "no successful execute"
-	if !turn.FirstSuccess.IsZero() {
-		first = "first success " + fmtDur(turn.FirstSuccess.Sub(turn.Start))
+	if !task.FirstSuccess.IsZero() {
+		first = "first success " + fmtDur(task.FirstSuccess.Sub(task.Start))
 	}
 	lines := []string{
-		spread(t.Strong.Render(sanitizeLine(turn.Title)), t.Faint.Render(who), w),
-		spread(t.Muted.Render(fmt.Sprintf("%s · Find %d · Schema %d · Execute %d", first, turn.Discover, turn.Schema, turn.Invoke)), m.turnDot(turn.State)+" "+turnStateLabels[turn.State], w),
+		spread(t.Strong.Render(sanitizeLine(task.Title)), t.Faint.Render(who), w),
+		spread(t.Muted.Render(fmt.Sprintf("%s · Find %d · Schema %d · Execute %d", first, task.Discover, task.Schema, task.Invoke)), m.turnDot(task.State)+" "+turnStateLabels[task.State], w),
 	}
-	rows := traceRows(turn, m.tr.collapsed)
-	sc := newTraceScale(turn, m.tr.compress)
+	rows := traceRows(task, m.tr.collapsed)
+	sc := newTraceScale(task, m.tr.compress)
 	labelW := min(max(w*2/5, 18), 44)
 	durW := 7
 	barW := max(w-labelW-durW-3, 4)
-	total := fmtDur(turn.End.Sub(turn.Start))
+	total := fmtDur(task.End.Sub(task.Start))
 	mid := "linear"
 	if sc.compressed {
 		mid = "// compressed"
@@ -196,7 +242,7 @@ func (m *Model) turnDetail(w, h int) []string {
 		keys[i] = rowKey(r)
 	}
 	cur := selIndex(keys, m.tr.row)
-	inspector := m.stepInspector(turn, rows, cur, w)
+	inspector := m.stepInspector(task, rows, cur, w)
 	room := max(h-len(lines)-len(inspector)-1, 3)
 	start, end := scrollWindow(len(rows), room, cur, 0)
 	focused := m.focus[viewTraces] == 1 || layoutFor(m.width) != layoutWide
@@ -264,7 +310,7 @@ func (m *Model) waterfallRow(r traceRow, sc traceScale, labelW, barW, durW int, 
 }
 
 // stepInspector describes the selected waterfall row.
-func (m *Model) stepInspector(turn traceTurn, rows []traceRow, cur int, w int) []string {
+func (m *Model) stepInspector(task traceTask, rows []traceRow, cur int, w int) []string {
 	t := m.theme
 	if len(rows) == 0 {
 		return nil
@@ -281,7 +327,7 @@ func (m *Model) stepInspector(turn traceTurn, rows []traceRow, cur int, w int) [
 	if r.depth > 0 {
 		name = spanLabel(r.span.Name)
 	}
-	offset := "+" + fmtDur(r.start.Sub(turn.Start))
+	offset := "+" + fmtDur(r.start.Sub(task.Start))
 	lines := []string{spread(t.Strong.Render(clip(name, w/2)), t.Faint.Render(offset+" · dur "+fmtDur(r.end.Sub(r.start))), w)}
 	attrs := r.span.Attributes
 	var facts []string
@@ -343,13 +389,13 @@ func (m *Model) pendingApprovalFor(ev apitypes.Event) (apitypes.Approval, bool) 
 }
 
 func (m *Model) tracesKey(msg tea.KeyMsg) tea.Cmd {
-	turns, ungrouped := m.turns()
-	tids := turnIDs(turns)
-	turn, ok := m.selectedTurn()
+	tasks, ungrouped := m.tasks()
+	tids := taskIDs(tasks)
+	task, ok := m.selectedTurn()
 	var rows []traceRow
 	var keys []string
 	if ok {
-		rows = traceRows(turn, m.tr.collapsed)
+		rows = traceRows(task, m.tr.collapsed)
 		keys = make([]string, len(rows))
 		for i, r := range rows {
 			keys[i] = rowKey(r)
@@ -431,7 +477,7 @@ func (m *Model) tracesKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// openTurn jumps from Audit to the turn holding event ev and selects its
+// openTurn jumps from Audit to the task holding event ev and selects its
 // request (or the given child span).
 func (m *Model) openTurn(ev apitypes.Event, spanID string) tea.Cmd {
 	req, ok := readTraceRequest(ev)
@@ -439,9 +485,18 @@ func (m *Model) openTurn(ev apitypes.Event, spanID string) tea.Cmd {
 		m.flash("This request has no turn ID, so it is not part of a trace", true)
 		return nil
 	}
+	tasks, _ := m.allTasks()
+	i := slices.IndexFunc(tasks, func(task traceTask) bool {
+		return task.Turn == req.Trace.Group && slices.ContainsFunc(task.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == req.Trace.Root.ID })
+	})
+	if i < 0 {
+		m.flash("This request is outside the loaded traces", true)
+		return nil
+	}
+	m.pinTraceSelection()
 	m.jump = &jumpFrame{from: m.view, target: viewTraces, trSel: m.tr.sel, trRow: m.tr.row, trFilter: m.filters[viewTraces], trCollapsed: cloneMap(m.tr.collapsed)}
 	m.filters[viewTraces] = ""
-	m.tr.sel = req.Trace.Group
+	m.tr.sel = tasks[i].ID
 	m.tr.row = cmp(spanID, req.Trace.Root.ID)
 	delete(m.tr.collapsed, req.Trace.Root.ID)
 	m.view, m.focus[viewTraces] = viewTraces, 1

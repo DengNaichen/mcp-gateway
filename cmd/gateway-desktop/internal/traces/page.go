@@ -16,11 +16,11 @@ import (
 
 type TracePageState struct {
 	source    *apitypes.Bootstrap
-	turns     []traceTurn
+	tasks     []TraceTask
 	ungrouped int
 	query     string
 	clientIdx int
-	TurnID    string
+	TaskID    string
 	SpanID    string
 	scroll    ui.ScrollState
 }
@@ -29,21 +29,45 @@ func (u *Page) TracesState() *TracePageState {
 	if u.local == nil {
 		u.local = &TracePageState{}
 	}
-	return u.local
+	st := u.local
+	if st.source != u.State {
+		st.source = u.State
+		st.tasks, st.ungrouped = nil, 0
+		if u.State != nil {
+			st.tasks, st.ungrouped = BuildTraceTasks(u.State.Events)
+		}
+	}
+	return st
 }
 
-// OpenTrace shows the turn containing a request and selects its step.
+func taskForRequest(tasks []TraceTask, group, spanID string) int {
+	return slices.IndexFunc(tasks, func(task TraceTask) bool {
+		return task.Turn == group && slices.ContainsFunc(task.Requests, func(req traceRequest) bool {
+			return req.Trace.Root.ID == spanID
+		})
+	})
+}
+
+func (u *Page) HasTrace(group, spanID string) bool {
+	return taskForRequest(u.TracesState().tasks, group, spanID) >= 0
+}
+
+// OpenTrace shows the task containing a request and selects its step.
 func (u *Page) OpenTrace(group, spanID string) {
 	st := u.TracesState()
+	i := taskForRequest(st.tasks, group, spanID)
+	if i < 0 {
+		return
+	}
 	st.query, st.clientIdx = "", 0
-	st.TurnID, st.SpanID = group, spanID
+	st.TaskID, st.SpanID = st.tasks[i].ID, spanID
 	u.Navigate(appstate.ViewTraces)
 }
 
-func (st *TracePageState) selectTurn(turn traceTurn) {
-	st.TurnID = turn.ID
-	st.SpanID = turn.Requests[0].Trace.Root.ID
-	for _, req := range turn.Requests {
+func (st *TracePageState) selectTask(task TraceTask) {
+	st.TaskID = task.ID
+	st.SpanID = task.Requests[0].Trace.Root.ID
+	for _, req := range task.Requests {
 		if appstate.LogsIsErrorStatus(req.Event.Status) || appstate.LogsIsUnmatchedStatus(req.Event.Status) {
 			st.SpanID = req.Trace.Root.ID
 			return
@@ -51,24 +75,24 @@ func (st *TracePageState) selectTurn(turn traceTurn) {
 	}
 }
 
-func (st *TracePageState) matches(turn traceTurn, client string) bool {
-	if client != "" && turn.Agent != client {
+func (st *TracePageState) matches(task TraceTask, client string) bool {
+	if client != "" && task.Agent != client {
 		return false
 	}
 	query := strings.ToLower(strings.TrimSpace(st.query))
-	if query == "" || strings.Contains(strings.ToLower(turn.Title+" "+traceClientName(turn.Agent)+" "+turn.Repo), query) {
+	if query == "" || strings.Contains(strings.ToLower(task.Title+" "+traceClientName(task.Agent)+" "+task.Repo), query) {
 		return true
 	}
-	return slices.ContainsFunc(turn.Requests, func(req traceRequest) bool {
+	return slices.ContainsFunc(task.Requests, func(req traceRequest) bool {
 		return strings.Contains(strings.ToLower(req.Event.Title), query)
 	})
 }
 
-func traceClients(turns []traceTurn) []string {
+func traceClients(tasks []TraceTask) []string {
 	var clients []string
-	for _, turn := range turns {
-		if turn.Agent != "" && !slices.Contains(clients, turn.Agent) {
-			clients = append(clients, turn.Agent)
+	for _, task := range tasks {
+		if task.Agent != "" && !slices.Contains(clients, task.Agent) {
+			clients = append(clients, task.Agent)
 		}
 	}
 	slices.Sort(clients)
@@ -80,11 +104,7 @@ func (u *Page) RenderTraces(c *ui.Context) {
 		return
 	}
 	st := u.TracesState()
-	if st.source != u.State {
-		st.source = u.State
-		st.turns, st.ungrouped = BuildTraceTurns(u.State.Events)
-	}
-	clients := traceClients(st.turns)
+	clients := traceClients(st.tasks)
 	labels := []string{i18n.T("ops.filter-all")}
 	for _, id := range clients {
 		labels = append(labels, traceClientName(id))
@@ -96,10 +116,10 @@ func (u *Page) RenderTraces(c *ui.Context) {
 	if st.clientIdx > 0 {
 		client = clients[st.clientIdx-1]
 	}
-	filtered := make([]traceTurn, 0, len(st.turns))
-	for _, turn := range st.turns {
-		if st.matches(turn, client) {
-			filtered = append(filtered, turn)
+	filtered := make([]TraceTask, 0, len(st.tasks))
+	for _, task := range st.tasks {
+		if st.matches(task, client) {
+			filtered = append(filtered, task)
 		}
 	}
 
@@ -113,7 +133,7 @@ func (u *Page) RenderTraces(c *ui.Context) {
 		})
 	})
 
-	if len(st.turns) == 0 {
+	if len(st.tasks) == 0 {
 		action, open := "", func() {}
 		if st.ungrouped > 0 {
 			action, open = i18n.T("ops.trace-ungrouped-open"), func() { u.Navigate(appstate.ViewLogs) }
@@ -127,28 +147,27 @@ func (u *Page) RenderTraces(c *ui.Context) {
 		})
 		return
 	}
-	active := filtered[0]
-	for _, turn := range filtered {
-		if turn.ID == st.TurnID {
-			active = turn
-			break
-		}
+	group, _, _ := strings.Cut(st.TaskID, "/")
+	i := taskForRequest(filtered, group, st.SpanID)
+	if i >= 0 {
+		st.TaskID = filtered[i].ID
+	} else {
+		i = max(0, slices.IndexFunc(filtered, func(task TraceTask) bool { return task.ID == st.TaskID }))
+		st.selectTask(filtered[i])
 	}
-	if st.TurnID != active.ID || !slices.ContainsFunc(active.Requests, func(r traceRequest) bool { return r.Trace.Root.ID == st.SpanID }) {
-		st.selectTurn(active)
-	}
+	active := filtered[i]
 	ui.Row(c).FillWidth().Gap(22).AlignItems(ui.Start).Children(func() {
 		u.renderTraceList(c, st, filtered, active.ID)
 		u.renderTraceDetail(c, st, active)
 	})
 }
 
-func (u *Page) renderTraceList(c *ui.Context, st *TracePageState, turns []traceTurn, activeID string) {
+func (u *Page) renderTraceList(c *ui.Context, st *TracePageState, tasks []TraceTask, activeID string) {
 	theme.ApplyCardElevation(ui.Column(c.Key("trace-list")).Width(376).Shrink(0).Radius(10).Background(theme.SailBgSurface)).Clip().Children(func() {
-		theme.SailListCardHeader(c, i18n.T("ops.trace-turns"), fmt.Sprint(len(turns)), nil)
+		theme.SailListCardHeader(c, i18n.T("ops.trace-tasks"), fmt.Sprint(len(tasks)), nil)
 		ui.Scroll(c.Key("trace-list-scroll")).TrackScroll(&st.scroll).FillWidth().MaxHeight(660).Children(func() {
-			for _, turn := range turns {
-				renderTraceTurnRow(c, st, turn, turn.ID == activeID)
+			for _, task := range tasks {
+				renderTraceTaskRow(c, st, task, task.ID == activeID)
 			}
 			if st.ungrouped > 0 {
 				ui.Column(c).FillWidth().Padding(12, 18).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
@@ -166,53 +185,60 @@ func (u *Page) renderTraceList(c *ui.Context, st *TracePageState, turns []traceT
 	})
 }
 
-func renderTraceTurnRow(c *ui.Context, st *TracePageState, turn traceTurn, selected bool) {
+func renderTraceTaskRow(c *ui.Context, st *TracePageState, task TraceTask, selected bool) {
 	bg := theme.SailBgSurface
 	if selected {
 		bg = theme.SailAccentSoft
 	}
-	button := ui.ButtonBase(c.Key("trace-turn-"+turn.ID)).Column().FillWidth().Padding(11, 16).Gap(4).
+	button := ui.ButtonBase(c.Key("trace-task-"+task.ID)).Column().FillWidth().Padding(11, 16).Gap(4).
 		AlignItems(ui.Stretch).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Cursor(ui.CursorPointer)
 	if button.Hovered() && !selected {
 		button.Background(theme.SailBgHover)
 	}
-	dot, tone := traceStateTone(turn.State)
+	dot, tone := traceStateTone(task.State)
 	button.Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			theme.SailStatusDot(c, dot)
-			ui.Text(c, turn.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(550).TextColor(theme.SailInkStrong).SingleLine().Tooltip(turn.Title)
-			ui.Text(c, telemetry.FormatTime(turn.Start)).Shrink(0).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
+			ui.Text(c, task.Title).Grow(1).MinWidth(0).FontSize(13).FontWeight(550).TextColor(theme.SailInkStrong).SingleLine().Tooltip(task.Title)
+			ui.Text(c, telemetry.FormatTime(task.Start)).Shrink(0).FontSize(11.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
 		})
 		ui.Row(c).FillWidth().Gap(6).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 14).Children(func() {
-			if icon, ok := theme.ClientIcon(turn.Agent); ok {
+			if icon, ok := theme.ClientIcon(task.Agent); ok {
 				ui.Image(c, icon).Size(14, 14).Shrink(0).TextColor(theme.SailInkStrong)
 			}
 			parts := []string{}
-			if name := traceClientName(turn.Agent); name != "" {
+			if name := traceClientName(task.Agent); name != "" {
 				parts = append(parts, name)
 			}
-			parts = append(parts, i18n.T("ops.trace-steps-count", len(turn.Requests)), traceDuration(turn.End.Sub(turn.Start)))
-			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
-			if turn.Errors > 0 && turn.State == turnDone {
-				ui.Text(c, i18n.T("ops.trace-errors-count", turn.Errors)).FontSize(12).TextColor(theme.SailDangerInk).SingleLine()
+			if task.Of > 1 {
+				parts = append(parts, i18n.T("ops.trace-task-position", task.Index, task.Of))
 			}
-			if turn.State != turnDone && turn.State != turnNotRun {
-				theme.SailBadge(c, traceStateLabel(turn.State), tone)
+			parts = append(parts, i18n.T("ops.trace-steps-count", len(task.Requests)), traceDuration(task.End.Sub(task.Start)))
+			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+			if task.Errors > 0 && task.State == taskDone {
+				ui.Text(c, i18n.T("ops.trace-errors-count", task.Errors)).FontSize(12).TextColor(theme.SailDangerInk).SingleLine()
+			}
+			if task.State != taskDone && task.State != taskNotRun {
+				theme.SailBadge(c, traceStateLabel(task.State), tone)
 			}
 		})
 	})
 	if button.Clicked() {
-		st.selectTurn(turn)
+		st.selectTask(task)
 	}
 }
 
-func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTurn) {
+func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, task TraceTask) {
 	theme.ApplyCardElevation(ui.Column(c.Key("trace-detail")).Grow(1).MinWidth(0).Padding(20, 22).Gap(16).
 		Radius(10).Background(theme.SailBgSurface)).Children(func() {
 		ui.Column(c).FillWidth().Gap(5).Children(func() {
-			ui.Text(c, turn.Title).FontSize(16).FontWeight(650).TextColor(theme.SailInkStrong).Selectable()
+			ui.Text(c, task.Title).FontSize(16).FontWeight(650).TextColor(theme.SailInkStrong).Selectable()
 			meta := []string{}
-			for _, part := range []string{traceClientName(turn.Agent), turn.Repo, telemetry.FormatTime(turn.Start)} {
+			position := ""
+			if task.Of > 1 {
+				position = i18n.T("ops.trace-task-position", task.Index, task.Of)
+			}
+			for _, part := range []string{traceClientName(task.Agent), task.Repo, position, telemetry.FormatTime(task.Start)} {
 				if part != "" {
 					meta = append(meta, part)
 				}
@@ -221,16 +247,16 @@ func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTu
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(10).Children(func() {
 			first := "—"
-			if !turn.FirstSuccess.IsZero() {
-				first = traceDuration(turn.FirstSuccess.Sub(turn.Start))
+			if !task.FirstSuccess.IsZero() {
+				first = traceDuration(task.FirstSuccess.Sub(task.Start))
 			}
 			errors := i18n.T("ops.trace-no-errors")
-			if turn.Errors > 0 {
-				errors = i18n.T("ops.trace-errors-count", turn.Errors)
+			if task.Errors > 0 {
+				errors = i18n.T("ops.trace-errors-count", task.Errors)
 			}
-			theme.LogsMetricTile(c, i18n.T("ops.trace-result-label"), traceStateLabel(turn.State), i18n.T("ops.trace-steps-count", len(turn.Requests)), false)
-			theme.LogsMetricTile(c, i18n.T("ops.trace-first-success"), first, i18n.T("ops.trace-total", traceDuration(turn.End.Sub(turn.Start))), true)
-			theme.LogsMetricTile(c, i18n.T("ops.trace-attempt-counts"), fmt.Sprintf("%d / %d / %d", turn.Discover, turn.Schema, turn.Invoke), errors, true)
+			theme.LogsMetricTile(c, i18n.T("ops.trace-result-label"), traceStateLabel(task.State), i18n.T("ops.trace-steps-count", len(task.Requests)), false)
+			theme.LogsMetricTile(c, i18n.T("ops.trace-first-success"), first, i18n.T("ops.trace-total", traceDuration(task.End.Sub(task.Start))), true)
+			theme.LogsMetricTile(c, i18n.T("ops.trace-attempt-counts"), fmt.Sprintf("%d / %d / %d", task.Discover, task.Schema, task.Invoke), errors, true)
 		})
 		ui.Column(c).FillWidth().Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -257,10 +283,10 @@ func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTu
 					}
 				})
 			})
-			renderTraceWaterfall(c, st, turn)
+			renderTraceWaterfall(c, st, task)
 		})
-		u.renderTraceStepDrawer(c, st, turn)
-		renderTraceEnding(c, turn)
+		u.renderTraceStepDrawer(c, st, task)
+		renderTraceEnding(c, task)
 	})
 }
 

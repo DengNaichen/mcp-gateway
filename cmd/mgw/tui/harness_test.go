@@ -155,7 +155,7 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 		span("s2", "routing.select_services", d0.Add(4*time.Millisecond), 118*time.Millisecond, nil),
 		span("s3", "routing.score_tools", d0.Add(123*time.Millisecond), 196*time.Millisecond, map[string]any{"gen_ai.request.model": "claude-haiku", "gen_ai.usage.input_tokens": 607.0}),
 		span("s4", "routing.refine", d0.Add(320*time.Millisecond), 91*time.Millisecond, nil),
-	}, map[string]any{"tools": []map[string]string{{"id": "gh.pr.view"}}}))
+	}, map[string]any{"tools": []map[string]string{{"id": "gh.pr.view", "server_id": "gh"}}}))
 	schema := ev("ev-2", "schema", "gh.pr.view", "success", d0.Add(5*time.Second), 6*time.Millisecond, traceDetail("turn-1", "r2", d0.Add(5*time.Second), 6*time.Millisecond, nil, nil))
 	view := ev("ev-3", "invoke", "gh.pr.view", "success", d0.Add(8*time.Second), 648*time.Millisecond, traceDetail("turn-1", "r3", d0.Add(8*time.Second), 648*time.Millisecond, []traceSpan{
 		span("s5", "upstream.call", d0.Add(8*time.Second+5*time.Millisecond), 639*time.Millisecond, nil),

@@ -104,7 +104,7 @@ func (u *Page) renderLogsInspectorHeader(
 		})
 
 		ui.Row(c).Shrink(0).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
-			if req, ok := traces.ReadTraceRequest(ev); ok && req.Trace.Group != "" {
+			if req, ok := traces.ReadTraceRequest(ev); ok && u.Traces.HasTrace(req.Trace.Group, req.Trace.Root.ID) {
 				if theme.SailSmallButton(c.Key("logs-open-trace-"+ev.ID), i18n.T("ops.trace-open")).Clicked() {
 					u.Traces.OpenTrace(req.Trace.Group, req.Trace.Root.ID)
 				}

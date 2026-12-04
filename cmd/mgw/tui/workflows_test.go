@@ -427,7 +427,7 @@ func TestTracesAuditJumpRestoresFilters(t *testing.T) {
 		t.Fatal("decision filter")
 	}
 	hs.keys("5")
-	hs.m.tr.sel = "turn-1"
+	hs.m.tr.sel = "turn-1/r1"
 	hs.keys("tab")
 	for hs.m.tr.row != "r4" {
 		before := hs.m.tr.row
@@ -458,7 +458,7 @@ func TestTracesAuditJumpRestoresFilters(t *testing.T) {
 	hs.keys("6", "]")
 	hs.m.au.zone, hs.m.au.sel = 1, "ev-3"
 	hs.keys("t")
-	if hs.m.view != viewTraces || hs.m.tr.sel != "turn-1" || hs.m.tr.row != "r3" {
+	if hs.m.view != viewTraces || hs.m.tr.sel != "turn-1/r1" || hs.m.tr.row != "r3" {
 		t.Fatalf("t: view %d turn %s row %s", hs.m.view, hs.m.tr.sel, hs.m.tr.row)
 	}
 	hs.keys("esc")
@@ -553,5 +553,47 @@ func TestEscNeverQuitsAndCtrlCDoes(t *testing.T) {
 	hs.keys("esc")
 	if hs.m.filtering || hs.m.filters[viewServices] != "" {
 		t.Fatal("esc restores the previous filter")
+	}
+}
+
+func TestTraceRefreshPinsAuditJumpAndRestoredSelection(t *testing.T) {
+	g := newFakeGateway(t)
+	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
+	hs.keys("6")
+	m := hs.m
+	m.filters[viewTraces] = "GH.PR.MERGE"
+	if tasks, _ := m.tasks(); len(tasks) != 1 || tasks[0].ID != "turn-1/r1" {
+		t.Fatalf("filter by request title returned %v", taskIDs(tasks))
+	}
+	// The saved cursor is on a child of the invoke. Audit opens the schema row.
+	m.tr.sel, m.tr.row = "turn-1/r1", "s5"
+	m.au.zone, m.au.sel = 1, "ev-2"
+	hs.keys("t")
+	if m.view != viewTraces || m.tr.row != "r2" {
+		t.Fatalf("audit jump selected view %d row %q", m.view, m.tr.row)
+	}
+
+	earlier := tracedEvent("earlier", "discover", "first search", "no_match", "turn-1", "rd", fixedNow.Add(-24*time.Hour), time.Second)
+	m.setEvents(append([]apitypes.Event{earlier}, m.data.events...))
+	if m.tr.sel != "turn-1/rd" || m.tr.row != "r2" {
+		t.Fatalf("refresh selected task %q row %q", m.tr.sel, m.tr.row)
+	}
+	hs.keys("esc")
+	if m.view != viewAudit || m.filters[viewTraces] != "GH.PR.MERGE" || m.tr.sel != "turn-1/rd" || m.tr.row != "s5" {
+		t.Fatalf("restored view %d filter %q task %q row %q", m.view, m.filters[viewTraces], m.tr.sel, m.tr.row)
+	}
+}
+
+func TestAuditJumpOutsideTraceWindowStaysInAudit(t *testing.T) {
+	hs := newHarness(t, newFakeGateway(t), harnessOpts{w: 140, h: 40})
+	hs.keys("6")
+	m := hs.m
+	old := tracedEvent("old", "invoke", "gh.pr.view", "success", "turn-1", "old-root", fixedNow.Add(-24*time.Hour), time.Second)
+	m.au.extra = map[string]apitypes.Event{old.ID: old}
+	m.au.zone, m.au.sel = 1, old.ID
+	m.filters[viewTraces], m.tr.sel, m.tr.row = "merge", "turn-1/r1", "r4"
+	hs.keys("t")
+	if m.view != viewAudit || m.jump != nil || m.au.sel != old.ID || m.filters[viewTraces] != "merge" || m.tr.sel != "turn-1/r1" || m.tr.row != "r4" || !strings.Contains(m.status, "outside the loaded traces") {
+		t.Fatalf("missing trace selected view %d task %q row %q, message %q", m.view, m.tr.sel, m.tr.row, m.status)
 	}
 }
