@@ -547,6 +547,14 @@
     }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
     .btn-primary:active:not(:disabled) { background: var(--accent-pressed); }
+    .btn-plugin-update {
+      background: #b45309;
+      border-color: transparent;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-plugin-update:hover:not(:disabled) { background: #92400e; color: #ffffff; }
+    .btn-plugin-update:active:not(:disabled) { background: #78350f; }
     .btn-danger {
       background: var(--danger-bg);
       border-color: var(--danger-border);
@@ -3494,7 +3502,7 @@
             } else if (c.state === "待升级") {
               primaryBtn = `<button class="btn btn-primary btn-sm" type="button" onclick="setClientPluginAction('${c.id}','upgrade')">升级为插件</button>`;
             } else if (c.state === "需要更新") {
-              primaryBtn = `<button class="btn btn-primary btn-sm" type="button" onclick="setClientPluginAction('${c.id}','update')">更新插件</button>`;
+              primaryBtn = `<button class="btn btn-plugin-update btn-sm" type="button" onclick="setClientPluginAction('${c.id}','update')">更新插件</button>`;
             } else if (c.state === "配置异常" || c.state === "已有插件") {
               primaryBtn = `<button class="btn btn-sm btn-danger" type="button" onclick="setClientPluginAction('${c.id}','check')">检查配置</button>`;
             } else {

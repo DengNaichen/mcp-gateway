@@ -264,8 +264,14 @@ func (u *Page) renderPluginPrimaryAction(c *ui.Context, st *appstate.ClientsPage
 	switch {
 	case row.CanUpdate:
 		btn := theme.SailSmallPrimaryButton(c.Key("update-plugin"), i18n.T("ops.update-plugin")).
+			Background(ui.Hex("#b45309")).TextColor(ui.Hex("#ffffff")).
 			Label(i18n.T("ops.update-plugin-for", row.Name)).
 			Disabled(busy)
+		if btn.Pressed() {
+			btn.Background(ui.Hex("#78350f"))
+		} else if btn.Hovered() {
+			btn.Background(ui.Hex("#92400e"))
+		}
 		if fullDetail != "" {
 			btn.Tooltip(fullDetail)
 		}
