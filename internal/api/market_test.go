@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 )
 
 func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_FILE", "")
-	authSrv, _ := contracttest.OAuthMCP()
+	authSrv, _ := contractmock.OAuthMCP()
 	defer authSrv.Close()
 
 	// Simulate user completing browser login on the redirect callback.

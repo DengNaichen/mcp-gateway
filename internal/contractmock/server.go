@@ -1,6 +1,6 @@
-// Package contracttest provides loopback fixtures for outbound protocol acceptance.
+// Package contractmock provides loopback fixtures for outbound protocol acceptance.
 // These synthetic peers do not serve Gateway API routes or receive live credentials.
-package contracttest
+package contractmock
 
 import (
 	"context"

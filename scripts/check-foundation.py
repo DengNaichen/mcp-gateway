@@ -7,7 +7,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contracttest", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
@@ -18,6 +18,7 @@ allowed = {
     "gatewaylab/internal/routing": {"gatewaylab/internal/registry"},
     "gatewaylab/internal/tooltrace": set(),
     "gatewaylab/internal/tracetask": set(),
+    "gatewaylab/internal/antigravitytrace": {"gatewaylab/internal/tooltrace", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
     "gatewaylab/internal/upstream": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/sailpalette"},
 }
 allowed.update({
@@ -32,7 +33,7 @@ allowed.update({
 allowed.update({
     "gatewaylab/internal/maintenance": {
         "gatewaylab/internal/maintenance/sandbox", "gatewaylab/internal/registry",
-        "gatewaylab/internal/store", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/mcputil", "gatewaylab/internal/contracttest", "gatewaylab/internal/secrets",
+        "gatewaylab/internal/store", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/mcputil", "gatewaylab/internal/contractmock", "gatewaylab/internal/secrets",
     },
     "gatewaylab/internal/maintenance/sandbox": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/secrets"},
 })
@@ -44,7 +45,7 @@ allowed.update({
     "gatewaylab/internal/input": set(),
     "gatewaylab/internal/jsonutil": set(),
     "gatewaylab/internal/mcputil": set(),
-    "gatewaylab/internal/contracttest": {"gatewaylab/internal/input", "gatewaylab/internal/mcputil"},
+    "gatewaylab/internal/contractmock": {"gatewaylab/internal/input", "gatewaylab/internal/mcputil"},
     "gatewaylab/internal/fault": set(),
     "gatewaylab/internal/retry": set(),
     "gatewaylab/internal/apitypes": set(),
@@ -79,7 +80,7 @@ while output.strip():
     print(f'{package["ImportPath"]} -> {", ".join(sorted(internal)) or "no internal dependencies"}')
 
 # SQLite ownership stays in store as the remaining domains are extracted.
-for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contracttest", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
+for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
                    for p in (root / "internal" / name).glob("*.go")):
     if path.name.endswith("_test.go"):
         continue
@@ -87,7 +88,7 @@ for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "
 print("PASS: foundation/policy/routing/upstream/maintenance dependency direction; SQL stays in store")
 
 # Domain errors carry classifications; only transport adapters choose HTTP status.
-for name in ("gateway", "openapi", "model", "scope", "policy", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contracttest", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
+for name in ("gateway", "openapi", "model", "scope", "policy", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
     for path in (root / "internal" / name).glob("*.go"):
         if path.name.endswith("_test.go"):
             continue

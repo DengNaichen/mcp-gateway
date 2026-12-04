@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/registry"
 )
 
 func TestHeadlessOAuthHTTP(t *testing.T) {
 	t.Setenv("GATEWAY_AUTH_FILE", "")
-	peer, _ := contracttest.OAuthMCP()
+	peer, _ := contractmock.OAuthMCP()
 	defer peer.Close()
 	g, services, err := gateway.NewWithOptions(t.TempDir(), "http://localhost", gateway.Options{
 		OpenBrowser: func(string) error {

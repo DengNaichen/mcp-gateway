@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/jsonutil"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/store"
@@ -317,7 +317,7 @@ type contractInvocation struct {
 }
 
 func (m *Maintainer) runMCPContract(ctx context.Context, target contractInvocation) (any, error, error) {
-	mock, calls, err := contracttest.MCP(target.Tool.Name, target.Tool.InputSchema, target.Case.MCPResult, target.Case.MCPError)
+	mock, calls, err := contractmock.MCP(target.Tool.Name, target.Tool.InputSchema, target.Case.MCPResult, target.Case.MCPError)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -335,15 +335,15 @@ func (m *Maintainer) runHTTPContract(ctx context.Context, target contractInvocat
 	var mu sync.Mutex
 	index := 0
 	failures := []string{}
-	mock := contracttest.HTTP(&mu, func(req contracttest.Request) contracttest.Response {
+	mock := contractmock.HTTP(&mu, func(req contractmock.Request) contractmock.Response {
 		if index >= len(target.Case.Exchanges) {
 			failures = append(failures, "unexpected extra upstream request")
-			return contracttest.Response{Status: 500}
+			return contractmock.Response{Status: 500}
 		}
 		expected := target.Case.Exchanges[index]
 		index++
 		failures = append(failures, matchHTTPExchange(index, expected, req)...)
-		return contracttest.Response{Status: expected.Status, Headers: expected.ResponseHeaders, Body: expected.Response, Text: expected.Text}
+		return contractmock.Response{Status: expected.Status, Headers: expected.ResponseHeaders, Body: expected.Response, Text: expected.Text}
 	}, func() { failures = append(failures, "write fixture response failed") })
 	defer mock.Close()
 
@@ -369,7 +369,7 @@ func (m *Maintainer) runHTTPContract(ctx context.Context, target contractInvocat
 	return result, callErr, nil
 }
 
-func matchHTTPExchange(index int, expected HTTPExchange, req contracttest.Request) []string {
+func matchHTTPExchange(index int, expected HTTPExchange, req contractmock.Request) []string {
 	var failures []string
 	if req.Method != expected.Method || req.Path != expected.Path {
 		failures = append(failures, fmt.Sprintf("request %d: expected %s %s, got %s %s", index, expected.Method, expected.Path, req.Method, req.Path))

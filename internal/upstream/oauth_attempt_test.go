@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contracttest"
+	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/fault"
 )
 
@@ -34,7 +34,7 @@ func assertListenerClosed(t *testing.T, redirect string) {
 }
 
 func TestHeadlessOAuthPersistence(t *testing.T) {
-	peer, _ := contracttest.OAuthMCP()
+	peer, _ := contractmock.OAuthMCP()
 	defer peer.Close()
 	var saved sync.Map
 	cfg := Config{
@@ -85,7 +85,7 @@ func TestHeadlessOAuthPersistence(t *testing.T) {
 }
 
 func TestHeadlessOAuthExpiry(t *testing.T) {
-	peer, _ := contracttest.OAuthMCP()
+	peer, _ := contractmock.OAuthMCP()
 	defer peer.Close()
 	svc := New(Config{OAuthSessionTTL: time.Second})
 	defer svc.Close()
@@ -158,7 +158,7 @@ func TestHeadlessOAuthStartCancelledBeforeURL(t *testing.T) {
 }
 
 func TestHeadlessOAuthConcurrentCompletion(t *testing.T) {
-	provider, _ := contracttest.OAuthMCP()
+	provider, _ := contractmock.OAuthMCP()
 	defer provider.Close()
 	exchanging := make(chan struct{})
 	release := make(chan struct{})
@@ -241,7 +241,7 @@ func TestHeadlessOAuthRequiresChallenge(t *testing.T) {
 }
 
 func TestHeadlessOAuthFailureDiagnostics(t *testing.T) {
-	provider, token := contracttest.OAuthMCP()
+	provider, token := contractmock.OAuthMCP()
 	defer provider.Close()
 	for _, tc := range []struct {
 		name, failPath, diagnostic string

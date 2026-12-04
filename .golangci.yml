@@ -131,6 +131,15 @@ linters:
           deny:
             - pkg: gatewaylab/internal
               desc: "workspace may only import buildinfo"
+        antigravitytrace-layer:
+          files: ["**/internal/antigravitytrace/**"]
+          list-mode: lax
+          allow:
+            - gatewaylab/internal/tooltrace$
+            - gatewaylab/internal/workspace$
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "antigravitytrace may only import tooltrace and workspace"
         clientconfig-layer:
           files: ["**/internal/clientconfig/**"]
           list-mode: lax
