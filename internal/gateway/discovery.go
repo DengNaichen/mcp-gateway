@@ -6,6 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"gatewaylab/internal/fault"
 	"gatewaylab/internal/policy"
 	"gatewaylab/internal/registry"
@@ -35,6 +38,11 @@ func (g *Gateway) discoverRegistry(ctx context.Context, req DiscoverRequest, cat
 				"error": g.ErrorDetail(retErr), "scope": scopeEv, "trace": request.Finish("error", time.Now()),
 			})
 		} else {
+			selected := make([]string, len(result.Tools))
+			for i, tool := range result.Tools {
+				selected[i] = tool.ID
+			}
+			trace.SpanFromContext(ctx).SetAttributes(attribute.StringSlice("gateway.selected_tools", selected))
 			result.Scope = &scopeEv
 			g.activity.Record("discover", result.Status, req.Intent, started, struct {
 				DiscoverResult

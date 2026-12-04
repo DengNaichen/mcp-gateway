@@ -209,12 +209,23 @@ func TestMCPToolTraces(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := false
+	var selected, invoked, grouped bool
 	for len(exported) > 0 {
 		for _, resource := range (<-exported).ResourceSpans {
 			for _, scope := range resource.ScopeSpans {
 				for _, span := range scope.Spans {
 					found = found || span.Name == "routing.score_tools"
 					for _, attribute := range span.Attributes {
+						switch attribute.Key {
+						case "gateway.selected_tools":
+							for _, tool := range attribute.Value.GetArrayValue().GetValues() {
+								selected = selected || span.Name == "discover_tools" && tool.GetStringValue() == "github.list"
+							}
+						case "gateway.tool_id":
+							invoked = invoked || span.Name == "invoke_tool" && attribute.Value.GetStringValue() == "github.list"
+						case "gateway.group":
+							grouped = grouped || attribute.Value.GetStringValue() == discovery.Group
+						}
 						if attribute.Value.GetStringValue() == "find github tool" {
 							t.Fatal("OTLP spans must not contain the discovery intent")
 						}
@@ -222,6 +233,9 @@ func TestMCPToolTraces(t *testing.T) {
 				}
 			}
 		}
+	}
+	if !selected || !invoked || !grouped {
+		t.Fatalf("OTLP call correlation missing: selected=%t invoked=%t grouped=%t", selected, invoked, grouped)
 	}
 	if !found {
 		t.Fatal("OTLP export is missing routing spans")
