@@ -38,7 +38,7 @@ func (g *Gateway) routingFingerprintForRegistryLocked(serverID string, reg regis
 	if !g.routing.Local {
 		config = []any{settings, key}
 	}
-	return jsonutil.MustDigest([]any{routingProtocol, g.routing, config, other, g.execution, g.policyRules()})
+	return jsonutil.MustDigest([]any{routingProtocol, g.routing, config, other, g.execution, g.governance.Rules()})
 }
 
 // Focused port adapters keep maintenance independent of Gateway and its locks

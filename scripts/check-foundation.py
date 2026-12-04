@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify foundation, policy, routing, upstream and maintenance package boundaries using Go's actual dependency graph."""
+"""Verify foundation, policy, governance, routing, upstream and maintenance package boundaries using Go's actual dependency graph."""
 import json
 from pathlib import Path
 import re
@@ -7,13 +7,17 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/governance", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
     "gatewaylab/internal/registry": set(),
     "gatewaylab/internal/store": {"gatewaylab/internal/registry"},
     "gatewaylab/internal/policy": set(),
+    "gatewaylab/internal/governance": {
+        "gatewaylab/internal/activity", "gatewaylab/internal/buildinfo", "gatewaylab/internal/fault",
+        "gatewaylab/internal/policy", "gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace",
+    },
     "gatewaylab/internal/cliexec": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input"},
     "gatewaylab/internal/routing": {"gatewaylab/internal/registry"},
     "gatewaylab/internal/tooltrace": set(),
@@ -74,21 +78,23 @@ while output.strip():
     if package["ImportPath"] in {"gatewaylab/internal/uitext", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask"}:
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f'{package["ImportPath"]} imports non-standard packages {sorted(external)}'
+    if package["ImportPath"] == "gatewaylab/internal/governance":
+        assert "net/http" not in package.get("Imports", []), "governance must stay independent of HTTP transport"
     if package["ImportPath"] == "gatewaylab/internal/policy":
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f"policy imports non-standard packages {sorted(external)}"
     print(f'{package["ImportPath"]} -> {", ".join(sorted(internal)) or "no internal dependencies"}')
 
 # SQLite ownership stays in store as the remaining domains are extracted.
-for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
+for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
                    for p in (root / "internal" / name).glob("*.go")):
     if path.name.endswith("_test.go"):
         continue
     assert not re.search(r'\b(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE TABLE|ALTER TABLE|PRAGMA)\b', path.read_text()), f"SQL outside store: {path.relative_to(root)}"
-print("PASS: foundation/policy/routing/upstream/maintenance dependency direction; SQL stays in store")
+print("PASS: foundation/policy/governance/routing/upstream/maintenance dependency direction; SQL stays in store")
 
 # Domain errors carry classifications; only transport adapters choose HTTP status.
-for name in ("gateway", "openapi", "model", "scope", "policy", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
+for name in ("gateway", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
     for path in (root / "internal" / name).glob("*.go"):
         if path.name.endswith("_test.go"):
             continue

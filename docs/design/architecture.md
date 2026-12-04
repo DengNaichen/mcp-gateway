@@ -44,12 +44,15 @@ flowchart LR
 
     API["internal/api (HTTP / MCP / Webhook)"]
     GW["internal/gateway (Facade & publicationConfigMu)"]
+    Governance["internal/governance (规则、Skill 准入、审批)"]
     Reg["registry.Service (atomic.Pointer Snapshot)"]
     DB[("SQLite WAL (17 tables)")]
 
     APIClient -->|"/api/*"| API
     API --> GW
     GW --> AuthChain
+    AuthChain --> Governance
+    Governance <-->|"internal/store"| DB
     GW --> Reg
     Publish -->|"UpdateWithCommit"| Reg
     Publish --> DB
@@ -64,8 +67,8 @@ flowchart LR
 | --- | --- | --- |
 | **Layer 0**（基础叶节点与线缆契约） | [`buildinfo`](../../internal/buildinfo), [`registry`](../../internal/registry), [`apitypes`](../../internal/apitypes), [`fault`](../../internal/fault), [`secrets`](../../internal/secrets), [`retry`](../../internal/retry), [`procutil`](../../internal/procutil), [`input`](../../internal/input), [`jsonutil`](../../internal/jsonutil), [`mcputil`](../../internal/mcputil), [`policy`](../../internal/policy), [`tooltrace`](../../internal/tooltrace), [`tracetask`](../../internal/tracetask), [`i18n`](../../internal/i18n), [`uitext`](../../internal/uitext), [`sailpalette`](../../internal/sailpalette), [`clientplugin/github`](../../internal/clientplugin/github) | 零内部依赖，不导入任何其他 `internal/*`。其中 `policy`、`uitext`、`sailpalette` 与 `tracetask` 仅允许依赖 Go 标准库，`policy` 禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`。`registry` 定义服务与工具目录，`registry.Service` 维护不可变快照并串行化写入，持久化成功后才发布新快照。常规目录更新中，受控 CLI 工具仅可调整启用状态。保存 CLI 服务时，`registry.Service` 校验并替换整组受控工具，保留同 ID 工具的启用状态。`tooltrace` 收集 OTel/本地 Span；`tracetask` 按发现意图与执行服务将单个回合内的网关请求切分为任务，供桌面端与 TUI 共用；`clientplugin/github` 负责插件发布的 GitHub 传输；`uitext` 为桌面端与 TUI 共享的工具描述清洗函数；`sailpalette` 为桌面端、TUI 与 OAuth 回调页共享的 Sail 颜色与阴影取值。 |
 | **Layer 1**（持久化、密码学与纯引擎） | [`store`](../../internal/store), [`routing`](../../internal/routing), [`openapi`](../../internal/openapi), [`workspace`](../../internal/workspace), [`apiclient`](../../internal/apiclient), [`demo`](../../internal/demo), [`contractmock`](../../internal/contractmock), [`pluginapitest`](../../internal/pluginapitest) | `store`（依赖 `registry`）是 SQLite DDL、迁移与 SQL 语句的唯一拥有者；`routing`（依赖 `registry`）为零 I/O 纯路由引擎，禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`；`openapi`（依赖 `registry`）负责 OpenAPI 3.0/3.1 解析与 HTTP 绑定；`workspace`（依赖 `buildinfo`）负责工作区锚点与 HMAC scope token；`apiclient`（仅依赖 `apitypes`）封装 `/api` 类型化客户端，仅限 `cmd/*` 导入。`demo`（依赖 `registry`）提供演示目录和响应数据。`contractmock`（依赖 `input`、`mcputil`）为维护验收启动回环 MCP 和 HTTP mock，也为 OAuth 测试提供模拟端点。`pluginapitest`（依赖 `buildinfo`）是仅供测试导入的插件契约快照工具，见 [plugins/contract](../../plugins/contract/README.md)。 |
-| **Layer 2**（后端领域服务与追踪归组） | [`access`](../../internal/access), [`activity`](../../internal/activity), [`model`](../../internal/model), [`upstream`](../../internal/upstream), [`cliexec`](../../internal/cliexec), [`scope`](../../internal/scope), [`market`](../../internal/market), [`maintenance`](../../internal/maintenance), [`maintenance/sandbox`](../../internal/maintenance/sandbox), [`antigravitytrace`](../../internal/antigravitytrace) | 本层包不导入 `gateway` 或 `api`。`access` 提供回环主机判定；`activity` 维护事件记录、近 12 小时运行脉冲与审计查询；`model` 统一实现 OpenAI/Gemini `/decisions`、SystemOne 分片与 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与脱敏；`cliexec` 负责受控 `gh` CLI 固定能力白名单、SHA-256 钉扎、临时目录隔离与输出脱敏；`scope` 实现仓库作用域评估与 JTI 防重放；`market`（依赖 `fault`、`i18n`、`input`、`registry`）负责内置目录与远程市场；`maintenance` 负责维护与验收，并调用同层的 `maintenance/sandbox`；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC，禁止依赖 `upstream`、`store` 或其父包 `maintenance`；`antigravitytrace`（直接依赖 `tooltrace`、`workspace`）读取本地 Antigravity 会话记录，定位 Hook 调用所属的用户回合并匹配历史追踪的回合归组。 |
-| **Layer 3**（组合根与传输层） | [`gateway`](../../internal/gateway), [`api`](../../internal/api) | `gateway` 作为应用外观与跨域协调根，注入领域接口适配器，持有 `publicationConfigMu` 与策略缓存锁，禁止导入 `net/http`。`api` 是唯一的 HTTP/MCP/Webhook 传输适配层：`api.server` 持有 `gw *gateway.Gateway`，承载 `apiRoutes` 路由表、OpenAPI 3.1 生成器、wire 转换、错误到 HTTP 状态码映射以及 `/mcp` 元工具边界。 |
+| **Layer 2**（后端领域服务与追踪归组） | [`access`](../../internal/access), [`activity`](../../internal/activity), [`model`](../../internal/model), [`upstream`](../../internal/upstream), [`cliexec`](../../internal/cliexec), [`scope`](../../internal/scope), [`governance`](../../internal/governance), [`market`](../../internal/market), [`maintenance`](../../internal/maintenance), [`maintenance/sandbox`](../../internal/maintenance/sandbox), [`antigravitytrace`](../../internal/antigravitytrace) | 本层包不导入 `gateway` 或 `api`。`access` 提供回环主机判定；`activity` 维护事件记录、近 12 小时运行脉冲与审计查询；`model` 统一实现 OpenAI/Gemini `/decisions`、SystemOne 分片与 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与脱敏；`cliexec` 负责受控 `gh` CLI 固定能力白名单、SHA-256 钉扎、临时目录隔离与输出脱敏；`scope` 实现仓库作用域评估与 JTI 防重放；`governance` 持有策略规则缓存，经 `store` 管理规则、Skill 准入及其配置审计，并管理审批生命周期与执行租约；`market`（依赖 `fault`、`i18n`、`input`、`registry`）负责内置目录与远程市场；`maintenance` 负责维护与验收，并调用同层的 `maintenance/sandbox`；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC，禁止依赖 `upstream`、`store` 或其父包 `maintenance`；`antigravitytrace`（直接依赖 `tooltrace`、`workspace`）读取本地 Antigravity 会话记录，定位 Hook 调用所属的用户回合并匹配历史追踪的回合归组。 |
+| **Layer 3**（组合根与传输层） | [`gateway`](../../internal/gateway), [`api`](../../internal/api) | `gateway` 作为应用外观与跨域协调根，注入领域接口适配器，持有跨域锁 `publicationConfigMu`，禁止导入 `net/http`。`api` 是唯一的 HTTP/MCP/Webhook 传输适配层：`api.server` 持有 `gw *gateway.Gateway`，承载 `apiRoutes` 路由表、OpenAPI 3.1 生成器、wire 转换、错误到 HTTP 状态码映射以及 `/mcp` 元工具边界。 |
 | **Layer 4**（宿主入口与本机客户端工具） | [`cmd/gateway`](../../cmd/gateway), [`cmd/gateway-desktop`](../../cmd/gateway-desktop), [`cmd/mgw`](../../cmd/mgw), [`cmd/gateway-hook`](../../cmd/gateway-hook), [`cmd/gateway-plugin-release`](../../cmd/gateway-plugin-release), [`cmd/routingeval`](../../cmd/routingeval), [`cmd/sshlogs`](../../cmd/sshlogs), [`clientconfig`](../../internal/clientconfig), [`clientplugin`](../../internal/clientplugin), [`plugins/`](../../plugins) | `cmd/gateway-desktop`（除 `server.go` 通过 `api.Open` / `api.Instance` 托管后端外）、`cmd/mgw`（含 `tui`）和 `cmd/routingeval` 均通过 `apiclient` 与 `apitypes` 经 HTTP 访问后端。`cmd/gateway-plugin-release` 在发布流水线中生成签名插件清单。`clientconfig`、`clientplugin` 与内嵌 `plugins/` 仅操作本机客户端配置与 6 个官方插件，禁止后端包或 `/api` 导入。 |
 
 ```mermaid
@@ -74,7 +77,7 @@ flowchart TD
     L4_Local["Layer 4 (Local/Release): cmd/gateway-hook, cmd/gateway-plugin-release, clientconfig, clientplugin, plugins/"]
     L3_API["Layer 3: internal/api (server{gw}, routes, openapi_doc, /mcp)"]
     L3_GW["Layer 3: internal/gateway (Facade, publicationConfigMu, Adapters)"]
-    L2["Layer 2: access, activity, model, upstream, cliexec, scope, market, maintenance (+ sandbox), antigravitytrace"]
+    L2["Layer 2: access, activity, model, upstream, cliexec, scope, governance, market, maintenance (+ sandbox), antigravitytrace"]
     L1["Layer 1: store, routing (pure), openapi, workspace, apiclient, demo, contractmock, pluginapitest"]
     L0["Layer 0: buildinfo, registry, apitypes, fault, secrets, retry, procutil, input, jsonutil, mcputil, policy (pure), tooltrace, tracetask, i18n, uitext, sailpalette, clientplugin/github"]
 
@@ -100,7 +103,7 @@ flowchart TD
 | [`scripts/check-foundation.py`](../../scripts/check-foundation.py) | 基于 `go list -json` 校验所有受控包的传递依赖白名单；强制 `routing` 与 `policy` 零 I/O 纯度及 `policy`/`uitext`/`sailpalette`/`tracetask` 仅依赖标准库；确保 SQL 仅存在于 `internal/store`；禁止领域层映射 HTTP 状态码；确保 Decisions/Choice 协议只在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边、`gateway-desktop` HTTP 边界与 `mgw` 传递隔离（`mgw-http-contract`），并调用下方两个 Go AST 边界检查脚本。 |
 | [`scripts/check-api-boundaries.go`](../../scripts/check-api-boundaries.go) | 通过 Go AST 检查 `internal/` 下的非测试 Go 源文件，禁止 `internal/gateway` 导入 `net/http`，禁止 `internal/api` 与 `internal/contractmock` 之外出现 HTTP handler 原语（`upstream/oauth.go` 本机临时回调例外），确保 `httptest` 仅用于 `contractmock`。 |
 | [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) | 使用 `go/types` 检查 `internal/api/mcp*.go`：禁止 `/mcp` 直接传递或嵌入 `apitypes`/`gateway`/`registry` 类型、禁止调用控制面展示函数、强制使用严格解码包装器 `decodeMCPArgs` 而非原始 `json.Unmarshal`/`NewDecoder`、禁止泛型 `mcp.AddTool`、保护保留 Hook 字段 `_gw_ctx*`、要求 Schema 属性带有非空描述，并确保所有 MCP 工具仅在 `mcp.go` / `mcp_*.go` 中注册。 |
-| [`.golangci.yml`](../../.golangci.yml) (`depguard` / `gosec`) | 在 lint 阶段静态拦截直接导入违规（各叶节点零内部依赖、`policy`/`routing` 纯度、`cliexec` 与 `sandbox` 隔离、`clientconfig`/`clientplugin` 本机隔离、`mgw` 严格 HTTP 契约白名单、`gateway-desktop` 除 `server.go` 外仅允许指定本地与契约包）。 |
+| [`.golangci.yml`](../../.golangci.yml) (`depguard` / `gosec`) | 在 lint 阶段静态拦截直接导入违规（各叶节点零内部依赖、`policy`/`routing` 纯度、`governance`、`cliexec` 与 `sandbox` 的领域依赖边界、`clientconfig`/`clientplugin` 本机隔离、`mgw` 严格 HTTP 契约白名单、`gateway-desktop` 除 `server.go` 外仅允许指定本地与契约包）。 |
 | [`internal/api/contract_test.go`](../../internal/api/contract_test.go) | 守护单一真相源 `apiRoutes`：校验 `TestOpenAPIDocumentIsCurrent`（[`docs/api/openapi.json`](../api/openapi.json) 同步）、`TestRouteTableMatchesMux`（路由表与 mux 一致）、`TestHandlersUseDocumentedTypes`（AST 检查解码与响应类型）和 `TestResponsesMatchSchema`（实测响应符合 OpenAPI Schema）。 |
 | [`internal/api/wire_test.go`](../../internal/api/wire_test.go) | 反射对比各领域结构体与 [`internal/apitypes`](../../internal/apitypes) 线缆孪生类型的 JSON 编码形态，防止契约静默漂移。 |
 | [`internal/apiclient/client_test.go`](../../internal/apiclient/client_test.go) | `TestClientCoversEveryDocumentedRoute` 读取 `openapi.json`，校验每条已登记路由在 `apiclient` 中都有对应方法（显式豁免表除外）且客户端不请求未登记路径。 |
@@ -109,13 +112,13 @@ flowchart TD
 
 ### 3.1 执行授权链与工作区作用域
 
-网关在 `discover_tools`、`invoke_tool`、`/api/cli/exec`、`/api/tools/{id}/schema` 与 `/api/catalog` 等路径上，通过 `Gateway.authorizeWithSkill` 委托纯引擎 [`internal/policy`](../../internal/policy) 执行有序策略链。引擎在第一个终结阶段立即停止，顺序如下：
+网关在 `discover_tools`、`invoke_tool`、`/api/cli/exec`、`/api/tools/{id}/schema` 与 `/api/catalog` 等入口调用 `Gateway.authorizeWithSkill` 组装策略输入。随后由 [`internal/governance`](../../internal/governance) 读取 Skill 准入与当前规则，交给纯引擎 [`internal/policy`](../../internal/policy) 执行有序策略链。引擎在第一个终结阶段立即停止，顺序如下：
 
 1. **可用性（`availability`）**。校验服务与工具均处于 `enabled=true`。
 2. **声明式 Skill 准入（`skill`）**。若请求携带 `skill_id`，从 `skills` 表读取准入记录，校验 `enabled=true` 且当前 `repo_id` 和 `service_id` 分别命中 `allowed_repos` 与 `allowed_services`（列表可为单个 `"*"`）。未准入直接拒绝。
 3. **静态拒绝规则（`deny`）**。按稳定顺序匹配 `policy_rules` 中已启用的 `deny` 规则（按 `repo_key`、`service_id`、可选 `tool_ids` 与 `access` `*|ro|rw` 匹配），首条命中即拒绝。
 4. **仓库作用域基线（`baseline`）**。当 `scope_state.enforce=true`（或模拟作用域模式）时，应用 [`internal/scope`](../../internal/scope) 解析出的单条覆盖规则：已绑定仓库按 `R > *` 解析，未绑定工作区匹配全局默认 `*`；核对工具是否在授权的 `server_id`、`ro`/`rw`（`ro` 仅放行 `read_only: true`）及可选 `tool_ids` 白名单内。
-5. **静态审批规则（`approve`）**。匹配 `policy_rules` 中已启用的 `approve` 规则。发现阶段在返回项中标记 `needs_approval: true`；执行阶段首次调用返回审批挑战（`approval_required`），待人工批准后携带 `approval_id` 与完全一致的参数重试，由网关领取一次性执行租约后放行。
+5. **静态审批规则（`approve`）**。匹配 `policy_rules` 中已启用的 `approve` 规则。发现阶段在返回项中标记 `needs_approval: true`；执行阶段首次调用返回审批挑战（`approval_required`），待人工批准后携带 `approval_id` 与完全一致的参数重试，由 `governance` 领取一次性执行租约后放行。
 6. **允许执行（`allow`）**。前述阶段全部通过后放行。
 
 关于回环校验、`scope.key` HMAC 验签、JTI 防重放、审批哈希绑定与声明式 Skill 信任边界，见 [安全模型与信任边界](security-model.md)。
@@ -124,8 +127,8 @@ flowchart TD
 
 1. **读路径无锁快照（[`internal/registry`](../../internal/registry)）**。`registry.Service` 通过 `atomic.Pointer[Registry]` 持有深度克隆的不可变注册表快照。`Snapshot()` 在 `Discover`、`Invoke`、`Catalog`、`ToolSchema` 等高频读路径上无锁执行，调用方无法修改已发布快照。
 2. **写路径先持久化后发布**。`registry.Service` 内部互斥锁 `mu` 串行化目录修改；`Update` 和 `UpdateWithCommit` 先在 SQLite 事务提交成功后，再原子替换 `atomic.Pointer[Registry]`。
-3. **配置与发布协同锁（`Gateway.publicationConfigMu`）**。`Gateway` 持有 `sync.RWMutex` 类型的 `publicationConfigMu`，串行化服务保存与删除、OpenAPI 导入、模型配置与档案修改、静态策略规则增删、Skill 准入增删、OAuth 清理以及维护面的最终路由指纹校验与目录发布（`maintenanceAdapter.UpdateCatalog`）。审批重试（`retryApproval`）与 OAuth 发起/完成检查持有读锁，确保规则或配置变更与审批领取、OAuth 状态严格有序。
-4. **细粒度领域锁**。`Gateway.policies.mu` 保护内存策略规则切片；`model.mu`、`scope.mu`、`jtiCache.mu`、`maintenance.mu`、`upstream.oauthMu` 与 `secrets.Store.mu` 各自保护所属领域状态。`maintenance` 不引用也不反向加锁 `Gateway`。
+3. **配置与发布协同锁（`Gateway.publicationConfigMu`）**。`Gateway` 持有 `sync.RWMutex` 类型的 `publicationConfigMu`，串行化服务保存与删除、OpenAPI 导入、模型配置与档案修改、静态策略规则增删、Skill 准入增删、OAuth 清理以及维护面的最终路由指纹校验与目录发布（`maintenanceAdapter.UpdateCatalog`）。静态规则与 Skill 的校验在写锁前完成，持久化、配置审计与规则缓存发布在写锁内完成。审批重试（`retryApproval`）从读取审批单到复检和领取租约持有读锁。OAuth 发起/完成检查与维护路由指纹读取也持有读锁。
+4. **细粒度领域锁**。`governance.Service.mu` 保护内存策略规则切片。规则写入先提交审计事务，再获取缓存写锁。策略求值在需要时先读取 Skill 准入，再获取缓存读锁。涉及两把锁的路径均先获取 `publicationConfigMu`。`model.mu`、`scope.mu`、`jtiCache.mu`、`maintenance.mu`、`upstream.oauthMu` 与 `secrets.Store.mu` 各自保护所属领域状态。`maintenance` 不引用也不反向加锁 `Gateway`。
 
 ### 3.3 凭据隔离与脱敏边界
 
