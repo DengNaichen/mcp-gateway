@@ -13,9 +13,10 @@ function resolveHookBinary() {
   const fromEnv = (process.env.GATEWAY_HOOK_BIN ?? "").trim();
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
   if (DEFAULT_HOOK_BIN && fs.existsSync(DEFAULT_HOOK_BIN)) return DEFAULT_HOOK_BIN;
-  const homeInstalled = path.join(os.homedir(), `.${DEFAULT_SLUG}`, "bin", `${DEFAULT_SLUG}-hook`);
+  const hook = DEFAULT_SLUG + "-hook" + (process.platform === "win32" ? ".exe" : "");
+  const homeInstalled = path.join(os.homedir(), `.${DEFAULT_SLUG}`, "bin", hook);
   if (fs.existsSync(homeInstalled)) return homeInstalled;
-  return `${DEFAULT_SLUG}-hook`;
+  return hook;
 }
 
 function signToolInput(cwd, op, sessionID, input) {

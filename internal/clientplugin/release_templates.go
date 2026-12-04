@@ -49,7 +49,7 @@ type releaseRender struct {
 	installation string
 }
 
-func renderReleasedBundle(release *releaseManifest, opts releaseRender) renderedBundle {
+func renderReleasedBundle(release *releaseManifest, opts releaseRender) (renderedBundle, error) {
 	agentURL := clientconfig.ClientEndpoint(opts.endpoint, opts.client)
 	jsonQuote := func(value any) string {
 		raw, _ := json.Marshal(value)
@@ -76,6 +76,12 @@ func renderReleasedBundle(release *releaseManifest, opts releaseRender) rendered
 	files := make([]renderedFile, 0, len(release.Templates[opts.client]))
 	for _, file := range release.Templates[opts.client] {
 		switch {
+		case strings.HasPrefix(release.Platform, "windows-") && path.Base(file.RelPath) == "hooks.json":
+			data, err := renderWindowsHookJSON(file.Data, opts.client, opts.hook, opts.data, clientconfig.GatewayBaseURL(agentURL), opts.installation)
+			if err != nil {
+				return renderedBundle{}, err
+			}
+			file.Data = data
 		case path.Base(file.RelPath) == "run-gateway-hook":
 			file.Data = []byte(shell.Replace(string(file.Data)))
 		case path.Ext(file.RelPath) == ".js" || path.Ext(file.RelPath) == ".ts":
@@ -88,7 +94,7 @@ func renderReleasedBundle(release *releaseManifest, opts releaseRender) rendered
 	return renderedBundle{
 		RootFiles: files, Digest: hashRenderedFiles(files, agentURL, opts.hook, opts.data, release.Version),
 		HookBin: opts.hook, Endpoint: agentURL,
-	}
+	}, nil
 }
 
 func installationArg(id string) string {

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -75,7 +76,7 @@ func Identify(ctx context.Context, cwd string) (Info, error) {
 	if err != nil {
 		return Info{}, fmt.Errorf("evaluate cwd symlinks: %w", err)
 	}
-	resolved = filepath.Clean(resolved)
+	resolved = CleanAnchorPath(resolved)
 	stat, err := os.Stat(resolved)
 	if err != nil {
 		return Info{}, fmt.Errorf("stat cwd: %w", err)
@@ -149,9 +150,9 @@ func probeWorkspace(ctx context.Context, resolvedCwd string) Info {
 			topRaw = filepath.Join(resolvedCwd, topRaw)
 		}
 		if evalTop, err := filepath.EvalSymlinks(topRaw); err == nil {
-			root = filepath.Clean(evalTop)
+			root = CleanAnchorPath(evalTop)
 		} else {
-			root = filepath.Clean(topRaw)
+			root = CleanAnchorPath(topRaw)
 		}
 	}
 	if root == "" {
@@ -196,7 +197,7 @@ func probeGitCommonDir(ctx context.Context, cwd string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	cleaned := filepath.Clean(resolved)
+	cleaned := CleanAnchorPath(resolved)
 	if !filepath.IsAbs(cleaned) {
 		return "", false
 	}
@@ -383,14 +384,51 @@ func cleanRemotePath(p string) string {
 	return p
 }
 
+// CleanAnchorPath normalizes separator and volume spelling. Keep directory
+// casing from EvalSymlinks, since Windows also supports case-sensitive directories.
+func CleanAnchorPath(path string) string {
+	clean := filepath.Clean(path)
+	if runtime.GOOS != "windows" {
+		return clean
+	}
+	volume := filepath.VolumeName(clean)
+	return strings.ToUpper(volume) + clean[len(volume):]
+}
+
+func broadWindowsAnchor(path string) bool {
+	volume := filepath.VolumeName(path)
+	slash := string(filepath.Separator)
+	if strings.Trim(path[len(volume):], slash) == "" || strings.HasPrefix(volume, "\\\\.\\") || strings.HasPrefix(volume, "\\\\?\\") {
+		return true
+	}
+	for _, user := range homeCandidates() {
+		if strings.EqualFold(user, path) || strings.EqualFold(filepath.Dir(user), path) {
+			return true
+		}
+	}
+	for _, key := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "PUBLIC", "TEMP", "TMP"} {
+		dir := os.Getenv(key)
+		if dir == "" {
+			continue
+		}
+		if strings.EqualFold(filepath.Clean(dir), path) {
+			return true
+		}
+		if canonical, err := filepath.EvalSymlinks(dir); err == nil && strings.EqualFold(canonical, path) {
+			return true
+		}
+	}
+	return false
+}
+
 // HasPathPrefix reports whether path is equal to prefix or a descendant under
 // prefix on a strict path-segment boundary (so "/repo-old" does NOT match "/repo").
 func HasPathPrefix(path, prefix string) bool {
 	if path == "" || prefix == "" {
 		return false
 	}
-	cleanPath := filepath.Clean(path)
-	cleanPrefix := filepath.Clean(prefix)
+	cleanPath := CleanAnchorPath(path)
+	cleanPrefix := CleanAnchorPath(prefix)
 	if !filepath.IsAbs(cleanPath) || !filepath.IsAbs(cleanPrefix) {
 		return false
 	}
@@ -400,7 +438,7 @@ func HasPathPrefix(path, prefix string) bool {
 	if cleanPath == cleanPrefix {
 		return true
 	}
-	return strings.HasPrefix(cleanPath, cleanPrefix+string(filepath.Separator))
+	return strings.HasPrefix(cleanPath, strings.TrimRight(cleanPrefix, string(filepath.Separator))+string(filepath.Separator))
 }
 
 // ValidateDirAnchor rejects overly broad directory anchors such as "/", "$HOME",
@@ -413,10 +451,13 @@ func ValidateDirAnchor(dir string) error {
 	if !filepath.IsAbs(trimmed) {
 		return errors.New("目录锚点必须是绝对路径")
 	}
-	cleaned := filepath.Clean(trimmed)
+	cleaned := CleanAnchorPath(trimmed)
+	if runtime.GOOS == "windows" && broadWindowsAnchor(cleaned) {
+		return fmt.Errorf("拒绝绑定过于宽泛的顶层目录: %s", cleaned)
+	}
 	candidates := []string{cleaned}
 	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
-		resolved = filepath.Clean(resolved)
+		resolved = CleanAnchorPath(resolved)
 		if resolved != cleaned {
 			candidates = append(candidates, resolved)
 		}
@@ -444,7 +485,7 @@ func ValidateDirAnchor(dir string) error {
 	}
 
 	for _, c := range candidates {
-		if forbidden[c] {
+		if forbidden[c] || (runtime.GOOS == "windows" && broadWindowsAnchor(c)) {
 			return fmt.Errorf("拒绝绑定过于宽泛的顶层目录: %s", cleaned)
 		}
 	}

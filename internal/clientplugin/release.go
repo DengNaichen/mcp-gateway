@@ -103,6 +103,15 @@ func releaseIsNewer(candidate, installed string) bool {
 	return prerelease
 }
 
+func SupportsReleasePlatform(platform string) bool {
+	switch platform {
+	case "darwin-arm64", "darwin-amd64", "windows-arm64", "windows-amd64":
+		return true
+	default:
+		return false
+	}
+}
+
 // BuildRelease signs the templates and digest of the corresponding platform
 // Hook. This entry point is used only by the plugin release workflow.
 func BuildRelease(version, platform string, hook []byte, privateKey string) ([]byte, error) {

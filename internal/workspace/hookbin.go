@@ -168,9 +168,9 @@ func SameFilePath(a, b string) bool {
 	ra, ea := filepath.EvalSymlinks(a)
 	rb, eb := filepath.EvalSymlinks(b)
 	if ea == nil && eb == nil {
-		return filepath.Clean(ra) == filepath.Clean(rb)
+		return CleanAnchorPath(ra) == CleanAnchorPath(rb)
 	}
-	return filepath.Clean(a) == filepath.Clean(b)
+	return CleanAnchorPath(a) == CleanAnchorPath(b)
 }
 
 // ShellQuote quotes s as a POSIX single-quoted literal safe for shell command lines.
@@ -264,6 +264,9 @@ func BuildSnippet(opts SnippetOptions) (SnippetSpec, error) {
 	mcpURL := AgentMCPURL(opts.Endpoint, agent)
 
 	buildCommand := func(sub string) string {
+		if runtime.GOOS == "windows" {
+			return WindowsHookCommand(binPath, sub, extraArgs...)
+		}
 		parts := []string{ShellQuote(binPath), sub}
 		for _, a := range extraArgs {
 			parts = append(parts, ShellQuote(a))
@@ -278,17 +281,16 @@ func BuildSnippet(opts SnippetOptions) (SnippetSpec, error) {
 			cfgDir = v
 		}
 		cfgPath := filepath.Join(cfgDir, "settings.json")
+		command := map[string]any{"type": "command", "command": buildCommand("claude")}
+		if runtime.GOOS == "windows" {
+			command["shell"] = "powershell"
+		}
 		doc := map[string]any{
 			"hooks": map[string]any{
 				"PreToolUse": []any{
 					map[string]any{
 						"matcher": NativePreToolMatcher(slug),
-						"hooks": []any{
-							map[string]any{
-								"type":    "command",
-								"command": buildCommand("claude"),
-							},
-						},
+						"hooks":   []any{command},
 					},
 				},
 			},
