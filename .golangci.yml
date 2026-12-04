@@ -31,6 +31,12 @@ linters:
           deny:
             - pkg: gatewaylab/internal
               desc: "tooltrace collects spans without dependencies on the application domains"
+        leaf-tracetask:
+          files: ["**/internal/tracetask/**"]
+          list-mode: lax
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "tracetask is a pure turn splitter shared by the desktop and terminal trace views; it imports no other internal package"
         leaf-registry:
           files: ["**/internal/registry/**"]
           list-mode: lax
@@ -287,6 +293,7 @@ linters:
             - gatewaylab/internal/clientconfig$
             - gatewaylab/internal/clientplugin$
             - gatewaylab/internal/sailpalette$
+            - gatewaylab/internal/tracetask$
             - gatewaylab/internal/uitext$
             - gatewaylab/internal/workspace$
             - gatewaylab/internal/pluginapitest$
@@ -315,6 +322,7 @@ linters:
             - gatewaylab/internal/clientplugin
             - gatewaylab/internal/i18n
             - gatewaylab/internal/sailpalette
+            - gatewaylab/internal/tracetask
             - gatewaylab/internal/uitext
           deny:
             - pkg: gatewaylab/internal
