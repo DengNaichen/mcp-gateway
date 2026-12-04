@@ -124,3 +124,5 @@ sequenceDiagram
 | 传输边界被拒（Scope 失败或参数解码失败） | 是（Root，无 Child） | 原元工具名 | 通过 `RecordRejectedTool` 写入 `error` 状态；`invoke_tool` 仅持久化稳定错误码 |
 
 桌面端 `internal/traces/traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合为回合，再由 `internal/tracetask` 按「找工具」意图与执行服务切成任务逐条展示（规则见 [observability_split_design.md](../../prototypes/design/observability_split_design.md)）。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。
+
+自托管采集配置与并发查询见[工具调用遥测](../../examples/call-telemetry/README.md)。

@@ -107,6 +107,13 @@ func groupDigest(key string) string {
 func (r *Recorder) Start(ctx context.Context, name string, started time.Time, c Correlation) (context.Context, *Request) {
 	request := &Request{group: c.group(trace.SpanContextFromContext(ctx))}
 	attributes := []attribute.KeyValue{attribute.String("gen_ai.tool.name", name)}
+	if request.group != "" {
+		source := "traceparent"
+		if c.Turn != "" {
+			source = "host_turn"
+		}
+		attributes = append(attributes, attribute.String("gateway.group", request.group), attribute.String("gateway.group_source", source))
+	}
 	if c.Agent != "" {
 		attributes = append(attributes, attribute.String("gateway.agent", c.Agent))
 	}

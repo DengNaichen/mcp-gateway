@@ -165,6 +165,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		return result, fault.New(fault.NotFound, "工具不存在", nil)
 	}
 	t := r.Tools[i]
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("gateway.tool_id", t.ID))
 	j := slices.IndexFunc(r.Servers, func(s registry.Server) bool { return s.ID == t.ServerID })
 	if req.CLIServiceID != "" && (j < 0 || t.ServerID != req.CLIServiceID || r.Servers[j].Kind != "cli") {
 		return result, fault.WithCode(fault.New(fault.NotFound, "No matching controlled CLI service", nil), "cli_service_not_found")
