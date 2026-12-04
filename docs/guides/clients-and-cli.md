@@ -71,6 +71,8 @@ mgw plugin verify-prompt -client claude
 }
 ```
 
+Gateway 请求 Claude Code 和 Antigravity 直接加载 `discover_tools` 与 `invoke_tool`。Codex 和 OpenCode v2 通过 Gateway 自己的服务器条目直接提供这两个工具，Pi 为 Gateway 设置 `direct` 暴露模式。Cursor 根据任务发现工具定义。
+
 官方插件在写入 URL 时会自动附加 `?agent=<client_id>` 便于追踪归组。不使用官方插件时，客户端无法自动携带 `gateway-hook` 签名的仓库作用域凭证；若网关开启了 `enforce` 模式，请求会被拒绝。
 
 ## 2. 本地 Agent 使用 `discover_tools` 与 `invoke_tool`

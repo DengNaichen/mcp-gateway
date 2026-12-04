@@ -78,11 +78,14 @@ func (m *Manager) client(id string) (Client, error) {
 func desired(c Client, endpoint string) map[string]any {
 	e := map[string]any{"url": ClientEndpoint(endpoint, c.ID)}
 	switch c.ID {
+	case "codex":
+		e["omit_tools_from"] = []any{"deferred", "code_mode"}
 	case "claude":
 		e["type"] = "http"
 	case "opencode":
 		e["type"] = "remote"
 		e["oauth"] = false
+		e["codemode"] = false
 	case "pi":
 		e["exposure"] = "direct"
 	}
@@ -284,8 +287,11 @@ func (m *Manager) write(id, endpoint string, update bool) error {
 
 	var next []byte
 	if c.TOML {
-		encoded, _ := json.Marshal(want["url"])
-		rec.Block = "\n[mcp_servers." + serverName + "]\nurl = " + string(encoded) + "\n"
+		fields, err := toml.Marshal(want)
+		if err != nil {
+			return err
+		}
+		rec.Block = "\n[mcp_servers." + serverName + "]\n" + string(fields)
 		if got != nil {
 			if r.Block == "" || bytes.Count(b, []byte(r.Block)) != 1 {
 				return errors.New(i18n.T("client.err-text-changed-not-updated"))

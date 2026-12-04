@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -51,6 +52,16 @@ func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T
 			}
 			got := renderReleasedBundle(release, releaseRender{id, endpoint, hook, data, installation})
 			for _, f := range got.RootFiles {
+				if id == ClientCodex && filepath.Base(f.RelPath) == ".mcp.json" {
+					var doc struct {
+						Servers map[string]struct {
+							OmitToolsFrom []string `json:"omit_tools_from"`
+						} `json:"mcpServers"`
+					}
+					if err := json.Unmarshal(f.Data, &doc); err != nil || !slices.Equal(doc.Servers[m.slug].OmitToolsFrom, []string{"deferred", "code_mode"}) {
+						t.Errorf("Codex release must omit gateway tools from deferred loading: %v, %v", doc, err)
+					}
+				}
 				if filepath.Base(f.RelPath) == "run-gateway-hook" && !strings.Contains(string(f.Data), "\ndefault_url="+baseURL+"\n") {
 					t.Errorf("%s released wrapper lacks channel base URL %q", id, baseURL)
 				}

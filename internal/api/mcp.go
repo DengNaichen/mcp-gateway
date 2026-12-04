@@ -93,10 +93,14 @@ func (g *server) rejectMCPTool(ctx context.Context, name string, started time.Ti
 	return g.toolError(err)
 }
 
-// alwaysLoadMeta asks clients that defer MCP tool schemas (Claude Code's tool
-// search) to load a tool upfront. The gateway exposes only its two meta tools,
-// so loading them costs little and saves the agent a schema lookup per session.
-func alwaysLoadMeta() mcp.Meta { return mcp.Meta{"anthropic/alwaysLoad": true} }
+// alwaysLoadMeta lets Claude Code and Antigravity preload the two gateway
+// entry points when they support the client's always-load marker.
+func alwaysLoadMeta() mcp.Meta {
+	return mcp.Meta{
+		"anthropic/alwaysLoad":   true,
+		"antigravity/alwaysLoad": true,
+	}
+}
 
 func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)

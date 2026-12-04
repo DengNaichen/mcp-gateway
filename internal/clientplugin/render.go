@@ -302,8 +302,9 @@ func (m *Manager) renderCodexMarketplace(endpoint, hookBin, dataDir, installatio
 	mcpDoc := map[string]any{
 		"mcpServers": map[string]any{
 			m.slug: map[string]any{
-				"type": "http",
-				"url":  agentURL,
+				"type":            "http",
+				"url":             agentURL,
+				"omit_tools_from": []string{"deferred", "code_mode"},
 			},
 		},
 	}

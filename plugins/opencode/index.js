@@ -91,6 +91,7 @@ export default {
           type: "remote",
           url: mcpURL,
           oauth: false,
+          codemode: false,
         });
       });
     }
