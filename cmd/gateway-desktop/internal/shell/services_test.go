@@ -302,7 +302,7 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 			if !tester.HasText("GH_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatalf("missing %q: %v", tc.status, tester.Texts())
 			}
-			if !tester.HasText("受控 CLI 仅读取网关凭据库（系统钥匙串）中的凭据，不读取宿主机环境变量") {
+			if !tester.HasText("受控 CLI 仅读取网关凭据库中的凭据，不读取宿主机环境变量") {
 				t.Fatal("CLI credential card must explain the keychain-only source")
 			}
 			if tester.HasText("浏览器 OAuth 登录") {

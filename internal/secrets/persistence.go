@@ -31,11 +31,11 @@ func Open(backend Backend) (*Store, error) {
 		if errors.As(err, &se) {
 			return nil, se
 		}
-		return nil, &Error{Message: "无法读取系统钥匙串凭据，请解锁登录钥匙串并允许 MCP Gateway 访问"}
+		return nil, &Error{Message: "无法读取凭据，请检查系统凭据存储权限"}
 	}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &s.values); err != nil {
-			return nil, errors.New("无法读取已保存的凭据，请检查系统钥匙串")
+			return nil, errors.New("无法读取已保存的凭据，请检查系统凭据存储")
 		}
 	}
 	s.audit.Store(&auditSnapshot{current: s.values})
@@ -135,7 +135,7 @@ func (s *Store) persist(values map[string]string) error {
 		if errors.As(err, &se) {
 			return se
 		}
-		return &Error{Message: "无法保存凭据，请解锁系统钥匙串并允许 MCP Gateway 访问后重试"}
+		return &Error{Message: "无法保存凭据，请检查系统凭据存储权限后重试"}
 	}
 	return nil
 }

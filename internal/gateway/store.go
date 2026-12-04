@@ -162,12 +162,28 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 func openCredentialStore(dir string, opts Options) (*secrets.Store, error) {
 	backend := opts.CredentialBackend
 	mode := os.Getenv("GATEWAY_CREDENTIAL_STORE")
-	if mode != "" && mode != "memory" && mode != "keychain" {
-		return nil, invalid("GATEWAY_CREDENTIAL_STORE 必须为 memory 或 keychain")
+	switch mode {
+	case "":
+		if opts.PersistCredentials {
+			switch runtime.GOOS {
+			case "darwin":
+				mode = "keychain"
+			case "windows":
+				mode = "dpapi"
+			}
+		}
+	case "memory", "keychain", "dpapi":
+	default:
+		return nil, invalid("GATEWAY_CREDENTIAL_STORE 必须为 memory、keychain 或 dpapi")
 	}
-	if backend == nil && mode != "memory" && (mode == "keychain" || (opts.PersistCredentials && runtime.GOOS == "darwin")) {
+	if backend == nil {
 		var err error
-		backend, err = secrets.Keychain(buildinfo.Current().Channel, dir)
+		switch mode {
+		case "keychain":
+			backend, err = secrets.Keychain(buildinfo.Current().Channel, dir)
+		case "dpapi":
+			backend, err = secrets.DPAPI(buildinfo.Current().Channel, dir)
+		}
 		if err != nil {
 			return nil, err
 		}

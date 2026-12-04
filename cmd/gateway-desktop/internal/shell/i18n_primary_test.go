@@ -294,7 +294,7 @@ func TestReadinessCopyEnglish(t *testing.T) {
 		if r.BadgeLabel != "Missing credentials" {
 			t.Fatalf("BadgeLabel = %q, want English label", r.BadgeLabel)
 		}
-		if !strings.Contains(r.AlertDetail, "Neither the current gateway process nor the system keychain provides") {
+		if !strings.Contains(r.AlertDetail, "Neither the current gateway process nor the gateway credential store provides") {
 			t.Fatalf("AlertDetail = %q, want English guidance", r.AlertDetail)
 		}
 		if strings.Contains(r.AlertDetail, "钥匙串") || strings.Contains(r.RowSummary, "缺少凭据") {
@@ -404,7 +404,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 			app.services.RenderServiceDetail(c, st, server)
 		}, 1400, 1400)
 		assertEnglish(tester, "CLI", "SHA-256", "0123456789ab", "Not stored (host environment ignored)",
-			"Controlled CLIs read credentials only from the gateway store (system keychain), never from host environment variables")
+			"Controlled CLIs read credentials only from the gateway store, never from host environment variables")
 	})
 }
 
