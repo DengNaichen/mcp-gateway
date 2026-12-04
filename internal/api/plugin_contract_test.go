@@ -54,7 +54,7 @@ func TestPluginContractMCPTools(t *testing.T) {
 }
 
 // pluginHTTPOperations are the /api operations that plugin code reaches: the
-// Hook reads the service catalog, and the skills drive gatewayctl's agent
+// Hook reads the service catalog, and the skills drive mgw's agent
 // commands (list, search, schema, call), which print these responses.
 var pluginHTTPOperations = []string{
 	"GET /api/catalog/services",

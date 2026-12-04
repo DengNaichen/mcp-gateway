@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gatewaylab/cmd/gatewayctl/internal/redact"
+	"gatewaylab/cmd/mgw/internal/redact"
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"

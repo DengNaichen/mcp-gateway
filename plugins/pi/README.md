@@ -8,4 +8,4 @@ Official Pi package providing the `mcp-gateway` extension (`pi.registerMcpServer
 pi install git:github.com/DengNaichen/mcp-gateway
 ```
 
-Or use the **MCP Gateway** desktop app (`连接客户端` → `安装插件`) / `gatewayctl plugin install -client pi` to install a runtime-configured package pointing to your active Stable/Dev endpoint.
+Or use the **MCP Gateway** desktop app (`连接客户端` → `安装插件`) / `mgw plugin install -client pi` to install a runtime-configured package pointing to your active Stable/Dev endpoint.

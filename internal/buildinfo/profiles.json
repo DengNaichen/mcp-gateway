@@ -2,23 +2,21 @@
   "version": "0.3.10",
   "pluginVersion": "0.3.2",
   "pluginApi": {
-    "level": 1,
-    "minLevel": 1
+    "level": 2,
+    "minLevel": 2
   },
   "stable": {
     "name": "MCP Gateway",
     "identifier": "NaichengDeng.mcp-gateway",
     "slug": "mcp-gateway",
-    "cli": "gatewayctl",
-    "cliAlias": "mgw",
+    "cli": "mgw",
     "port": 8788
   },
   "dev": {
     "name": "MCP Gateway Dev",
     "identifier": "NaichengDeng.mcp-gateway.dev",
     "slug": "mcp-gateway-dev",
-    "cli": "gatewayctl-dev",
-    "cliAlias": "mgw-dev",
+    "cli": "mgw-dev",
     "port": 8789
   }
 }

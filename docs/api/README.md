@@ -1,6 +1,6 @@
 # 控制面 HTTP API 契约
 
-[`openapi.json`](openapi.json) 是网关 `/api` 控制面的 OpenAPI 3.1 描述，桌面端、`gatewayctl` CLI/TUI 与评测工具均按此契约与后端通信。
+[`openapi.json`](openapi.json) 是网关 `/api` 控制面的 OpenAPI 3.1 描述，桌面端、`mgw` CLI/TUI 与评测工具均按此契约与后端通信。
 
 相关文档：[系统架构总览](../design/architecture.md)、[安全模型与信任边界](../design/security-model.md)、[上游接入指南](../guides/upstreams.md)、[仓库作用域、策略与凭据护栏](../guides/scopes-and-guardrails.md)。
 

@@ -8,22 +8,22 @@ MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向
 
 系统按职责划分为三个正交运行面：
 
-1. **控制面（Control Plane）**。围绕 `/api/*` REST 接口、[`internal/apitypes`](../../internal/apitypes) 线缆契约与 OpenAPI 3.1 文档 [`docs/api/openapi.json`](../api/openapi.json) 构建。MyGo 原生桌面端（[`cmd/gateway-desktop`](../../cmd/gateway-desktop)，9 个顶层页面：`Overview`、`Services`［含市场、受控 CLI 与 Skill 准入］、`Catalog`、`Repos`［含仓库作用域与策略规则］、`Clients`、`Settings`、`Traces`、`Logs`［含审批队列］、`Playground`）、命令行工具与 7 视图终端控制台（[`cmd/gatewayctl`](../../cmd/gatewayctl) 及 [`cmd/gatewayctl/tui`](../../cmd/gatewayctl/tui)）以及路由评测（[`cmd/routingeval`](../../cmd/routingeval)）全部通过类型化 HTTP 客户端 [`internal/apiclient`](../../internal/apiclient) 访问后端。桌面端内嵌宿主仅在 `server.go` 中经 `api.Open` 和 `api.Instance` 托管 listener，禁止绕过 HTTP 契约直接调用领域层。`gatewayctl` 与其 TUI 为独立进程客户端，不链接任何后端包。
-2. **数据面（Data Plane）**。本地 Coding Agent（Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity）或 `gatewayctl` 发起调用时，本机 [`cmd/gateway-hook`](../../cmd/gateway-hook) 采集工作区与 Git 锚点并对规范化参数求哈希，签发 `v1` HMAC-SHA256 上下文凭证注入 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）或 `X-Gateway-Scope`。网关在 `/mcp`（Streamable HTTP）或 `/api/discover`、`/api/invoke`、`/api/cli/exec` 入口完成验签与防重放后，依次评估身份可见性、Skill 准入、静态 `deny`、仓库作用域基线与静态 `approve` 审批规则；发现阶段用 BM25F 选择最多 `max_tools` 个工具（设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 模型路由）；执行阶段校验入参 Schema 或固定命令白名单，分发至上游（stdio / Streamable HTTP MCP、OpenAPI 映射 HTTP、沙箱 `.mjs` 适配器或受控 `gh` CLI），并在字段投影之前完成响应脱敏。
+1. **控制面（Control Plane）**。围绕 `/api/*` REST 接口、[`internal/apitypes`](../../internal/apitypes) 线缆契约与 OpenAPI 3.1 文档 [`docs/api/openapi.json`](../api/openapi.json) 构建。MyGo 原生桌面端（[`cmd/gateway-desktop`](../../cmd/gateway-desktop)，9 个顶层页面：`Overview`、`Services`［含市场、受控 CLI 与 Skill 准入］、`Catalog`、`Repos`［含仓库作用域与策略规则］、`Clients`、`Settings`、`Traces`、`Logs`［含审批队列］、`Playground`）、命令行工具与 7 视图终端控制台（[`cmd/mgw`](../../cmd/mgw) 及 [`cmd/mgw/tui`](../../cmd/mgw/tui)）以及路由评测（[`cmd/routingeval`](../../cmd/routingeval)）全部通过类型化 HTTP 客户端 [`internal/apiclient`](../../internal/apiclient) 访问后端。桌面端内嵌宿主仅在 `server.go` 中经 `api.Open` 和 `api.Instance` 托管 listener，禁止绕过 HTTP 契约直接调用领域层。`mgw` 与其 TUI 为独立进程客户端，不链接任何后端包。
+2. **数据面（Data Plane）**。本地 Coding Agent（Codex CLI、Claude Code、Cursor、OpenCode v2、Pi、Antigravity）或 `mgw` 发起调用时，本机 [`cmd/gateway-hook`](../../cmd/gateway-hook) 采集工作区与 Git 锚点并对规范化参数求哈希，签发 `v1` HMAC-SHA256 上下文凭证注入 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）或 `X-Gateway-Scope`。网关在 `/mcp`（Streamable HTTP）或 `/api/discover`、`/api/invoke`、`/api/cli/exec` 入口完成验签与防重放后，依次评估身份可见性、Skill 准入、静态 `deny`、仓库作用域基线与静态 `approve` 审批规则；发现阶段用 BM25F 选择最多 `max_tools` 个工具（设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 模型路由）；执行阶段校验入参 Schema 或固定命令白名单，分发至上游（stdio / Streamable HTTP MCP、OpenAPI 映射 HTTP、沙箱 `.mjs` 适配器或受控 `gh` CLI），并在字段投影之前完成响应脱敏。
 3. **维护面（Maintenance Plane）**。由仓库 Webhook（GitHub / GitLab / Generic 验签持久化队列）或 15 秒周期调度驱动，从本地文件、直连 URL（禁用重定向）或网关自有 bare Git 缓存拉取规格。网关按来源格式选择 OpenAPI 3.0/3.1 确定性导入、原生 MCP `tools/list` 同步，或由宿主 Pi RPC 驱动无网 Docker 编码沙箱（128 MiB tmpfs）生成适配器与 `verify.mjs`。随后运行独立负责人契约与路由验收（用例存储在独立表中，对 Pi 不可见），指纹校验通过后经单一事务原子发布至工具注册表或执行版本回退。
 
 ```mermaid
 flowchart LR
     subgraph CP["Control Plane (/api/* + OpenAPI 3.1)"]
         Desktop["cmd/gateway-desktop (9 顶层页面)"]
-        CLI["cmd/gatewayctl (CLI + 7 视图 TUI) / routingeval"]
+        CLI["cmd/mgw (CLI + 7 视图 TUI) / routingeval"]
         APIClient["internal/apiclient (apitypes)"]
         Desktop --> APIClient
         CLI --> APIClient
     end
 
     subgraph DP["Data Plane (/mcp + /api/discover,/invoke,/cli/exec)"]
-        Agent["Coding Agent (6 Hosts) / gatewayctl"]
+        Agent["Coding Agent (6 Hosts) / mgw"]
         Hook["gateway-hook (HMAC-SHA256 _gw_ctx)"]
         AuthChain["Scope 验签/防重放 + Access + Skill + Policy/Approvals"]
         Router["routing (BM25F / optional Decisions)"]
@@ -66,11 +66,11 @@ flowchart LR
 | **Layer 1**（持久化、密码学与纯引擎） | [`store`](../../internal/store), [`routing`](../../internal/routing), [`openapi`](../../internal/openapi), [`workspace`](../../internal/workspace), [`apiclient`](../../internal/apiclient), [`demo`](../../internal/demo), [`contracttest`](../../internal/contracttest), [`pluginapitest`](../../internal/pluginapitest) | `store`（依赖 `registry`）是 SQLite DDL、迁移与 SQL 语句的唯一拥有者；`routing`（依赖 `registry`）为零 I/O 纯路由引擎，禁止 `database/sql`、`net/http`、`os`、`log/slog`、`sync`、`sync/atomic`；`openapi` 负责 OpenAPI 3.0/3.1 解析与 HTTP 绑定；`workspace`（依赖 `buildinfo`）负责工作区锚点与 HMAC scope token；`apiclient`（仅依赖 `apitypes`）封装 `/api` 类型化客户端，仅限 `cmd/*` 导入。`pluginapitest`（依赖 `buildinfo`）是仅供测试导入的插件契约快照工具，见 [plugins/contract](../../plugins/contract/README.md)。 |
 | **Layer 2**（后端领域服务） | [`access`](../../internal/access), [`activity`](../../internal/activity), [`model`](../../internal/model), [`upstream`](../../internal/upstream), [`cliexec`](../../internal/cliexec), [`scope`](../../internal/scope), [`market`](../../internal/market), [`maintenance`](../../internal/maintenance), [`maintenance/sandbox`](../../internal/maintenance/sandbox) | 彼此解耦的领域服务，不导入 `gateway` 或 `api`。`access` 提供回环主机判定；`activity` 维护事件记录、近 12 小时运行脉冲与审计查询；`model` 统一实现 OpenAI/Gemini `/decisions`、SystemOne 分片与 `ModelProfile`；`upstream` 负责 stdio/Streamable HTTP MCP、浏览器 OAuth PKCE/DCR、OpenAPI 映射 HTTP 与脱敏；`cliexec` 负责受控 `gh` CLI 固定能力白名单、SHA-256 钉扎、临时目录隔离与输出脱敏；`scope` 实现仓库作用域评估与 JTI 防重放；`market`（依赖 `i18n`）负责内置目录与远程市场；`maintenance/sandbox` 封装 Docker/本机 Node 沙箱与 Pi RPC，禁止依赖 `upstream`、`store` 或其父包 `maintenance`。 |
 | **Layer 3**（组合根与传输层） | [`gateway`](../../internal/gateway), [`api`](../../internal/api) | `gateway` 作为应用外观与跨域协调根，注入领域接口适配器，持有 `publicationConfigMu` 与策略缓存锁，禁止导入 `net/http`。`api` 是唯一的 HTTP/MCP/Webhook 传输适配层：`api.server` 持有 `gw *gateway.Gateway`，承载 `apiRoutes` 路由表、OpenAPI 3.1 生成器、wire 转换、错误到 HTTP 状态码映射以及 `/mcp` 元工具边界。 |
-| **Layer 4**（宿主入口与本机客户端工具） | [`cmd/gateway`](../../cmd/gateway), [`cmd/gateway-desktop`](../../cmd/gateway-desktop), [`cmd/gatewayctl`](../../cmd/gatewayctl), [`cmd/gateway-hook`](../../cmd/gateway-hook), [`cmd/gateway-plugin-release`](../../cmd/gateway-plugin-release), [`cmd/routingeval`](../../cmd/routingeval), [`cmd/sshlogs`](../../cmd/sshlogs), [`clientconfig`](../../internal/clientconfig), [`clientplugin`](../../internal/clientplugin), [`plugins/`](../../plugins) | `cmd/gateway-desktop`（除 `server.go` 通过 `api.Open` / `api.Instance` 托管后端外）、`cmd/gatewayctl`（含 `tui`）和 `cmd/routingeval` 均通过 `apiclient` 与 `apitypes` 经 HTTP 访问后端。`cmd/gateway-plugin-release` 在发布流水线中生成签名插件清单。`clientconfig`、`clientplugin` 与内嵌 `plugins/` 仅操作本机客户端配置与 6 个官方插件，禁止后端包或 `/api` 导入。 |
+| **Layer 4**（宿主入口与本机客户端工具） | [`cmd/gateway`](../../cmd/gateway), [`cmd/gateway-desktop`](../../cmd/gateway-desktop), [`cmd/mgw`](../../cmd/mgw), [`cmd/gateway-hook`](../../cmd/gateway-hook), [`cmd/gateway-plugin-release`](../../cmd/gateway-plugin-release), [`cmd/routingeval`](../../cmd/routingeval), [`cmd/sshlogs`](../../cmd/sshlogs), [`clientconfig`](../../internal/clientconfig), [`clientplugin`](../../internal/clientplugin), [`plugins/`](../../plugins) | `cmd/gateway-desktop`（除 `server.go` 通过 `api.Open` / `api.Instance` 托管后端外）、`cmd/mgw`（含 `tui`）和 `cmd/routingeval` 均通过 `apiclient` 与 `apitypes` 经 HTTP 访问后端。`cmd/gateway-plugin-release` 在发布流水线中生成签名插件清单。`clientconfig`、`clientplugin` 与内嵌 `plugins/` 仅操作本机客户端配置与 6 个官方插件，禁止后端包或 `/api` 导入。 |
 
 ```mermaid
 flowchart TD
-    L4_Host["Layer 4: cmd/gateway, cmd/gateway-desktop, cmd/gatewayctl (+tui), cmd/routingeval, cmd/sshlogs"]
+    L4_Host["Layer 4: cmd/gateway, cmd/gateway-desktop, cmd/mgw (+tui), cmd/routingeval, cmd/sshlogs"]
     L4_Local["Layer 4 (Local/Release): cmd/gateway-hook, cmd/gateway-plugin-release, clientconfig, clientplugin, plugins/"]
     L3_API["Layer 3: internal/api (server{gw}, routes, openapi_doc, /mcp)"]
     L3_GW["Layer 3: internal/gateway (Facade, publicationConfigMu, Adapters)"]
@@ -96,10 +96,10 @@ flowchart TD
 
 | 护栏工具 / 测试 | 强制检查内容 |
 | --- | --- |
-| [`scripts/check-foundation.py`](../../scripts/check-foundation.py) | 基于 `go list -json` 校验所有受控包的传递依赖白名单；强制 `routing` 与 `policy` 零 I/O 纯度及 `policy`/`uitext`/`sailpalette` 仅依赖标准库；确保 SQL 仅存在于 `internal/store`；禁止领域层映射 HTTP 状态码；确保 Decisions/Choice 协议只在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边、`gateway-desktop` HTTP 边界与 `gatewayctl` 传递隔离（`gatewayctl-http-contract`），并调用下方两个 Go AST 边界检查脚本。 |
+| [`scripts/check-foundation.py`](../../scripts/check-foundation.py) | 基于 `go list -json` 校验所有受控包的传递依赖白名单；强制 `routing` 与 `policy` 零 I/O 纯度及 `policy`/`uitext`/`sailpalette` 仅依赖标准库；确保 SQL 仅存在于 `internal/store`；禁止领域层映射 HTTP 状态码；确保 Decisions/Choice 协议只在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边、`gateway-desktop` HTTP 边界与 `mgw` 传递隔离（`mgw-http-contract`），并调用下方两个 Go AST 边界检查脚本。 |
 | [`scripts/check-api-boundaries.go`](../../scripts/check-api-boundaries.go) | 通过 Go AST 解析全量 `internal/**/*.go`，禁止 `internal/gateway` 导入 `net/http`，禁止 `internal/api` 与 `internal/contracttest` 之外出现 HTTP handler 原语（`upstream/oauth.go` 本机临时回调例外），确保 `httptest` 仅用于 `contracttest`。 |
 | [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) | 使用 `go/types` 检查 `internal/api/mcp*.go`：禁止 `/mcp` 直接传递或嵌入 `apitypes`/`gateway`/`registry` 类型、禁止调用控制面展示函数、强制使用严格解码包装器 `decodeMCPArgs` 而非原始 `json.Unmarshal`/`NewDecoder`、禁止泛型 `mcp.AddTool`、保护保留 Hook 字段 `_gw_ctx*`、要求 Schema 属性带有非空描述，并确保所有 MCP 工具仅在 `mcp.go` / `mcp_*.go` 中注册。 |
-| [`.golangci.yml`](../../.golangci.yml) (`depguard` / `gosec`) | 在 lint 阶段静态拦截直接导入违规（各叶节点零内部依赖、`policy`/`routing` 纯度、`cliexec` 与 `sandbox` 隔离、`clientconfig`/`clientplugin` 本机隔离、`gatewayctl` 严格 HTTP 契约白名单、`gateway-desktop` 除 `server.go` 外仅允许指定本地与契约包）。 |
+| [`.golangci.yml`](../../.golangci.yml) (`depguard` / `gosec`) | 在 lint 阶段静态拦截直接导入违规（各叶节点零内部依赖、`policy`/`routing` 纯度、`cliexec` 与 `sandbox` 隔离、`clientconfig`/`clientplugin` 本机隔离、`mgw` 严格 HTTP 契约白名单、`gateway-desktop` 除 `server.go` 外仅允许指定本地与契约包）。 |
 | [`internal/api/contract_test.go`](../../internal/api/contract_test.go) | 守护单一真相源 `apiRoutes`：校验 `TestOpenAPIDocumentIsCurrent`（[`docs/api/openapi.json`](../api/openapi.json) 同步）、`TestRouteTableMatchesMux`（路由表与 mux 一致）、`TestHandlersUseDocumentedTypes`（AST 检查解码与响应类型）和 `TestResponsesMatchSchema`（实测响应符合 OpenAPI Schema）。 |
 | [`internal/api/wire_test.go`](../../internal/api/wire_test.go) | 反射对比各领域结构体与 [`internal/apitypes`](../../internal/apitypes) 线缆孪生类型的 JSON 编码形态，防止契约静默漂移。 |
 | [`internal/apiclient/client_test.go`](../../internal/apiclient/client_test.go) | `TestClientCoversEveryDocumentedRoute` 读取 `openapi.json`，校验每条已登记路由在 `apiclient` 中都有对应方法（显式豁免表除外）且客户端不请求未登记路径。 |
@@ -165,8 +165,7 @@ flowchart TD
 | 隔离维度 | Dev 渠道（源码默认编译） | Stable 渠道（正式打包发布） |
 | --- | --- | --- |
 | 应用名 / Bundle ID | `MCP Gateway Dev` / `NaichengDeng.mcp-gateway.dev` | `MCP Gateway` / `NaichengDeng.mcp-gateway` |
-| 命令行二进制名 | `gatewayctl-dev` | `gatewayctl` |
-| 安装后的短命令 | `mgw-dev` | `mgw` |
+| 命令行二进制名 | `mgw-dev` | `mgw` |
 | 默认监听地址 | `127.0.0.1:8789` | `127.0.0.1:8788` |
 | 渠道 Slug 与配置目录 | `mcp-gateway-dev` | `mcp-gateway` |
 | MCP 保留上下文字段 | `_gw_ctx_mcp_gateway_dev` | `_gw_ctx` |

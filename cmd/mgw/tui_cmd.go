@@ -13,11 +13,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"gatewaylab/cmd/gatewayctl/tui"
+	"gatewaylab/cmd/mgw/tui"
 	"gatewaylab/internal/apiclient"
 )
 
-// errNotTerminal stops `gatewayctl tui` before it touches the terminal when
+// errNotTerminal stops `mgw tui` before it touches the terminal when
 // stdin or stdout is a pipe or file.
 var errNotTerminal = errors.New("tui needs an interactive terminal on stdin and stdout; " +
 	"run it directly in a terminal or over `ssh -t`, and use the JSON commands (list, search, schema, call) in scripts and pipes")

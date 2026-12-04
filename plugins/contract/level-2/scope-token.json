@@ -1,0 +1,58 @@
+{
+  "args_hash": "366acb82ac050c1d5e21a5944dc6ca373a2bdc1fd774bb013b5012fd1b62ac89",
+  "claims": {
+    "agent": "string",
+    "ambiguous?": "bool",
+    "args_hash": "string",
+    "call_id?": "string",
+    "channel": "string",
+    "cwd?": "string",
+    "exp": "int64",
+    "iat": "int64",
+    "installation_id?": "string",
+    "jti": "string",
+    "op": "string",
+    "sid?": "string",
+    "turn?": "string",
+    "v": "int"
+  },
+  "context_fields": {
+    "dev": "_gw_ctx_mcp_gateway_dev",
+    "stable": "_gw_ctx"
+  },
+  "hook_agents": [
+    "codex",
+    "claude",
+    "cursor",
+    "opencode",
+    "pi",
+    "antigravity"
+  ],
+  "known_agents": [
+    "codex",
+    "claude",
+    "cursor",
+    "opencode",
+    "pi",
+    "antigravity",
+    "gatewayctl"
+  ],
+  "meta_tool_inputs_signed": {
+    "discover_tools": true,
+    "discover_tools with extra": false,
+    "discover_tools without intent": false,
+    "invoke_tool": true,
+    "invoke_tool with context field": true,
+    "invoke_tool with extra": false,
+    "invoke_tool without arguments": false
+  },
+  "meta_tools": [
+    "discover_tools",
+    "invoke_tool"
+  ],
+  "scope_header": "X-Gateway-Scope",
+  "scope_key_file": "scope.key",
+  "signed_token": "v1.eyJpbnN0YWxsYXRpb25faWQiOiJpbnN0YWxsYXRpb24iLCJ2IjoxLCJjaGFubmVsIjoic3RhYmxlIiwiYWdlbnQiOiJjbGF1ZGUiLCJjd2QiOiIvcmVwbyIsIm9wIjoiZGlzY292ZXJfdG9vbHMiLCJhcmdzX2hhc2giOiIzNjZhY2I4MmFjMDUwYzFkNWUyMWE1OTQ0ZGM2Y2EzNzNhMmJkYzFmZDc3NGJiMDEzYjUwMTJmZDFiNjJhYzg5Iiwic2lkIjoic2Vzc2lvbiIsInR1cm4iOiJ0dXJuIiwiY2FsbF9pZCI6ImNhbGwiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMDA2MCwianRpIjoianRpIn0.JTVECQV84J9BNSbqKmnrH6iO0r0kxT2N619uutfueOs",
+  "token_ttl": "1m0s",
+  "token_version": 1
+}

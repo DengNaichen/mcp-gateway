@@ -23,7 +23,6 @@ type Profile struct {
 	Identifier string `json:"identifier"`
 	Slug       string `json:"slug"`
 	CLI        string `json:"cli"`
-	CLIAlias   string `json:"cliAlias"`
 	Port       int    `json:"port"`
 }
 type Identity struct {
@@ -33,7 +32,7 @@ type Identity struct {
 }
 
 // PluginAPI is the app-to-plugin contract this build speaks: the MCP tool
-// schemas, the Gateway HTTP endpoints the Hook calls, the gatewayctl commands
+// schemas, the Gateway HTTP endpoints the Hook calls, the mgw commands
 // the skills use, and the installer's template variables. Level is raised on
 // any change to that contract; MinLevel is raised when the app stops serving
 // plugins built against an older level.

@@ -10,7 +10,7 @@ Official coding-agent integration for **MCP Gateway** supporting **Codex CLI**, 
 
 ## Recommended Setup
 
-Use the **MCP Gateway** desktop app (`连接客户端` → `安装插件`) or `gatewayctl plugin install` so your active channel (`mcp-gateway` vs `mcp-gateway-dev`), runtime port, custom `--data` directory, and `*-hook` binary are wired automatically.
+Use the **MCP Gateway** desktop app (`连接客户端` → `安装插件`) or `mgw plugin install` so your active channel (`mcp-gateway` vs `mcp-gateway-dev`), runtime port, custom `--data` directory, and `*-hook` binary are wired automatically.
 
 ## Manual Marketplace / CLI Installation
 

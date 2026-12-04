@@ -1,0 +1,961 @@
+{
+  "operations": {
+    "GET /api/catalog": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "sim_scope",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "include_demo",
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "in": "query",
+          "name": "agent",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "X-Gateway-Scope",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Catalog"
+              }
+            }
+          }
+        },
+        "default": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    },
+    "GET /api/catalog/services": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "sim_scope",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "include_demo",
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "in": "query",
+          "name": "agent",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "X-Gateway-Scope",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceCatalog"
+              }
+            }
+          }
+        },
+        "default": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    },
+    "GET /api/tools/{id}/schema": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sim_scope",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "agent",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "X-Gateway-Scope",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolSchema"
+              }
+            }
+          }
+        },
+        "default": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    },
+    "POST /api/discover": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "agent",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "X-Gateway-Scope",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/DiscoverRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverResult"
+              }
+            }
+          }
+        },
+        "default": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    },
+    "POST /api/invoke": {
+      "parameters": [
+        {
+          "in": "query",
+          "name": "agent",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "X-Gateway-Scope",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/InvokeRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvokeResult"
+              }
+            }
+          }
+        },
+        "202": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvokeResult"
+              }
+            }
+          }
+        },
+        "default": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemas": {
+    "ApprovalChallenge": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "expires_in": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "expires_in",
+        "message",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "Capability": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_approval": {
+          "type": "boolean"
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "id",
+        "name",
+        "read_only",
+        "server_id",
+        "tags"
+      ],
+      "type": "object"
+    },
+    "Catalog": {
+      "additionalProperties": false,
+      "properties": {
+        "servers": {
+          "items": {
+            "$ref": "#/components/schemas/CatalogServer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "servers",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "CatalogServer": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tool_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "description",
+        "id",
+        "name",
+        "tool_count"
+      ],
+      "type": "object"
+    },
+    "DiscoverRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "type": "string"
+        },
+        "include_demo": {
+          "type": "boolean"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sim_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/SimScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "intent"
+      ],
+      "type": "object"
+    },
+    "DiscoverResult": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "type": "integer"
+        },
+        "eligible": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "prompt_tokens": {
+          "type": "integer"
+        },
+        "question": {
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/EventScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "servers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "duration_ms",
+        "eligible",
+        "id",
+        "output_tokens",
+        "prompt_tokens",
+        "status",
+        "summary",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "Error": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "retry_after_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "EventScope": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "git_common_dir": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "matched_rule": {
+          "type": "string"
+        },
+        "remote_hint": {
+          "type": "string"
+        },
+        "repo_id": {
+          "type": "string"
+        },
+        "repo_name": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "matched_rule",
+        "repo_id",
+        "repo_name",
+        "root",
+        "status"
+      ],
+      "type": "object"
+    },
+    "HTTPMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "boolean"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/components/schemas/HTTPParameter"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "responses": {
+          "additionalProperties": {
+            "$ref": "#/components/schemas/HTTPResponse"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "HTTPParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "explode": {
+          "type": "boolean"
+        },
+        "in": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "explode",
+        "in",
+        "name",
+        "style"
+      ],
+      "type": "object"
+    },
+    "HTTPResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "media_type": {
+          "type": "string"
+        },
+        "schema": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "media_type"
+      ],
+      "type": "object"
+    },
+    "InvokeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "sim_scope": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/SimScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skill_id": {
+          "type": "string"
+        },
+        "tool_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "tool_id"
+      ],
+      "type": "object"
+    },
+    "InvokeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/ApprovalChallenge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {},
+        "duration_ms": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tool_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "data",
+        "duration_ms",
+        "id",
+        "protocol",
+        "tool_id"
+      ],
+      "type": "object"
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "example": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "http": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/HTTPMapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "input_schema": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_approval": {
+          "type": "boolean"
+        },
+        "output_schema": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "enabled",
+        "id",
+        "input_schema",
+        "name",
+        "read_only",
+        "reason",
+        "server_id",
+        "tags"
+      ],
+      "type": "object"
+    },
+    "ServiceCatalog": {
+      "additionalProperties": false,
+      "properties": {
+        "etag": {
+          "type": "string"
+        },
+        "repo_id": {
+          "type": "string"
+        },
+        "repo_key": {
+          "type": "string"
+        },
+        "repo_name": {
+          "type": "string"
+        },
+        "scope_status": {
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/components/schemas/ServiceSummary"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "etag",
+        "scope_status",
+        "services"
+      ],
+      "type": "object"
+    },
+    "ServiceSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "access_mode": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tool_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "access_mode",
+        "description",
+        "id",
+        "name",
+        "tool_count"
+      ],
+      "type": "object"
+    },
+    "SimScope": {
+      "additionalProperties": false,
+      "properties": {
+        "repo_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repo_key"
+      ],
+      "type": "object"
+    },
+    "ToolSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "example": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "http": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/HTTPMapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "input_schema": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "needs_approval": {
+          "type": "boolean"
+        },
+        "output_schema": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "description",
+        "enabled",
+        "id",
+        "input_schema",
+        "name",
+        "read_only",
+        "server_id",
+        "tags"
+      ],
+      "type": "object"
+    }
+  }
+}

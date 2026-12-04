@@ -150,7 +150,7 @@ func TestEventsFollowInterruptExitsZero(t *testing.T) {
 	defer host.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	cmd := gatewayctlSubprocess(t, ctx, []string{"-url", host.URL, "events", "follow"})
+	cmd := mgwSubprocess(t, ctx, []string{"-url", host.URL, "events", "follow"})
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

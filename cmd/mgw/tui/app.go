@@ -1,4 +1,4 @@
-// Package tui is the gatewayctl terminal control plane: seven views over the
+// Package tui is the mgw terminal control plane: seven views over the
 // gateway's /api HTTP contract, built for operators on SSH. It talks to the
 // gateway only through GatewayAPI (internal/apiclient).
 package tui
@@ -21,7 +21,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	// Imported first for its init; see the package comment.
-	_ "gatewaylab/cmd/gatewayctl/tui/termquiet"
+	_ "gatewaylab/cmd/mgw/tui/termquiet"
 	"gatewaylab/internal/apitypes"
 )
 

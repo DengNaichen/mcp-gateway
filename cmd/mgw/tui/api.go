@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"gatewaylab/cmd/gatewayctl/internal/redact"
+	"gatewaylab/cmd/mgw/internal/redact"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
 )

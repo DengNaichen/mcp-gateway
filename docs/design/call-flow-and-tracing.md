@@ -82,8 +82,8 @@ sequenceDiagram
 
 关键约束：
 
-- 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。MCP 的 `discover_tools` 与控制面的 `POST /api/discover` 都在命中项中直接附带完整的 `input_schema`，省去单独查询 Schema 的一轮交互。`gatewayctl schema` 可通过 `GET /api/tools/{id}/schema` 直接读取已知工具的定义。
-- `skill_id` 通过 `X-Gateway-Skill` Header 声明；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `gatewayctl -fields` 保留）。
+- 历史基准（[工具上下文测量](../../evals/context/tool-context-measurement.md)）显示路由后绝大多数调用只返回 1 到 2 个工具。MCP 的 `discover_tools` 与控制面的 `POST /api/discover` 都在命中项中直接附带完整的 `input_schema`，省去单独查询 Schema 的一轮交互。`mgw schema` 可通过 `GET /api/tools/{id}/schema` 直接读取已知工具的定义。
+- `skill_id` 通过 `X-Gateway-Skill` Header 声明；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `mgw -fields` 保留）。
 - 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`。[`internal/api/mcp.go`](../../internal/api/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，拒绝未知字段或错位参数。
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。
 - 内部遥测（`id`、`model`、`servers`、`eligible`、`duration_ms`、`prompt_tokens`、`output_tokens`、`scope`）与注册表元数据（`adapter`、`revision`、`http`、`output_schema`、`reason`）只留在 `/api/*` 响应和 SQLite 活动日志中，不进入 Agent 上下文。
@@ -91,7 +91,7 @@ sequenceDiagram
 
 ## 3. 当前 Trace 模型与可观测性映射
 
-追踪采集在 [`internal/tooltrace/trace.go`](../../internal/tooltrace/trace.go)，网关入口装配在 [`internal/gateway/tool_trace.go`](../../internal/gateway/tool_trace.go) 和 [`internal/api/mcp_tracking.go`](../../internal/api/mcp_tracking.go)，路由子 Span 在 [`internal/routing/trace.go`](../../internal/routing/trace.go)，前端瀑布图聚合分别位于桌面端 [`cmd/gateway-desktop/internal/traces/traces.go`](../../cmd/gateway-desktop/internal/traces/traces.go) 与终端控制台 [`cmd/gatewayctl/tui/vm_traces.go`](../../cmd/gatewayctl/tui/vm_traces.go)。
+追踪采集在 [`internal/tooltrace/trace.go`](../../internal/tooltrace/trace.go)，网关入口装配在 [`internal/gateway/tool_trace.go`](../../internal/gateway/tool_trace.go) 和 [`internal/api/mcp_tracking.go`](../../internal/api/mcp_tracking.go)，路由子 Span 在 [`internal/routing/trace.go`](../../internal/routing/trace.go)，前端瀑布图聚合分别位于桌面端 [`cmd/gateway-desktop/internal/traces/traces.go`](../../cmd/gateway-desktop/internal/traces/traces.go) 与终端控制台 [`cmd/mgw/tui/vm_traces.go`](../../cmd/mgw/tui/vm_traces.go)。
 
 ### 回合归组与 Span 结构
 
@@ -112,4 +112,4 @@ sequenceDiagram
 | 上游执行 | 是（Child） | `upstream.call` | `gateway.service`、`gateway.protocol`、`gen_ai.tool.name` |
 | 传输边界被拒（Scope 失败或参数解码失败） | 是（Root，无 Child） | 原元工具名 | 通过 `RecordRejectedTool` 写入 `error` 状态；`invoke_tool` 仅持久化稳定错误码 |
 
-桌面端 `internal/traces/traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合展示。通过控制面 `GET /api/tools/{id}/schema`（如 `gatewayctl schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。
+桌面端 `internal/traces/traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合展示。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。

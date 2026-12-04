@@ -1,4 +1,4 @@
-// Package redact holds the rules gatewayctl and its terminal UI share for
+// Package redact holds the rules mgw and its terminal UI share for
 // keeping private input off the screen: which URL parts and command options
 // carry credentials, and whether an error message echoes a submitted secret.
 package redact

@@ -227,7 +227,7 @@ func TestProfileEditNeverShowsURLCredentialsAndKeepsThem(t *testing.T) {
 	assertNoSecret(t, hs, "pass@")
 	assertNoSecret(t, hs, "leak")
 
-	// A new URL with embedded credentials is refused, as in gatewayctl.
+	// A new URL with embedded credentials is refused, as in mgw.
 	hs.keys("e")
 	pm = hs.m.modal.(*profileModal)
 	pm.fields[0].SetValue("https://x:y@api.example.com/v1")

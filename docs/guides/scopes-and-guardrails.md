@@ -13,9 +13,9 @@ MCP Gateway 运行在个人本机开发模式，服务端只监听回环地址�
 通过桌面端「仓库绑定」、CLI 或 `PUT /api/scopes/repositories` 绑定本地目录：
 
 ```sh
-gatewayctl scope repo add /path/to/my-repo
-gatewayctl scope repo add /path/to/my-repo --name my-repo
-gatewayctl scope show
+mgw scope repo add /path/to/my-repo
+mgw scope repo add /path/to/my-repo --name my-repo
+mgw scope show
 ```
 
 网关调用 `workspace.Identify` 识别目录类型并保存稳定锚点：
@@ -38,14 +38,14 @@ gatewayctl scope show
 
 ```sh
 # 授予某个仓库对 github 的只读权限，或限定到具体工具子集
-gatewayctl scope grant my-repo github --access ro
-gatewayctl scope grant my-repo github --access rw --tools github.get_issue,github.list_pull_requests
+mgw scope grant my-repo github --access ro
+mgw scope grant my-repo github --access rw --tools github.get_issue,github.list_pull_requests
 
 # 撤销该仓库下对单个服务的授权（若列表变空，会保留显式空规则）
-gatewayctl scope revoke my-repo github
+mgw scope revoke my-repo github
 
 # 删除仓库的显式规则，恢复继承 * 默认规则
-gatewayctl scope rule rm my-repo
+mgw scope rule rm my-repo
 ```
 
 删除 `*` 规则（`DELETE /api/scopes/rules?repo_key=*`）不会移除该条目，而是把它的 `grants` 清空。每条 `ServiceGrant` 包含 `server_id`、`access`（`ro` 仅允许 `read_only: true` 工具，`rw` 允许该服务读写两类工具）和可选的 `tool_ids`（为空表示该服务下符合读写级别的所有已启用工具）。
@@ -61,11 +61,11 @@ gatewayctl scope rule rm my-repo
 | Antigravity | `gateway-hook antigravity` | 拦截 `PreToolUse` / `pre_tool_execution`（兼容 lazy MCP 包装参数），读取 `cwd` 与 `workspacePaths` |
 | OpenCode v2、Pi | `gateway-hook sign --agent <opencode\|pi> --cwd <dir> --op <tool>` | 由插件在调用前传参签名并将结果写回工具参数 |
 
-可通过 `gateway-hook snippet <agent>` 或 `gatewayctl scope snippet <agent>` 查看对应客户端的配置片段；推荐使用 `gatewayctl plugin install` 或桌面端「连接客户端」统一管理，详见 [客户端接入与 CLI](clients-and-cli.md)。
+可通过 `gateway-hook snippet <agent>` 或 `mgw scope snippet <agent>` 查看对应客户端的配置片段；推荐使用 `mgw plugin install` 或桌面端「连接客户端」统一管理，详见 [客户端接入与 CLI](clients-and-cli.md)。
 
 MCP 工具调用把签名凭证写入按渠道隔离的顶层保留字段：Stable 渠道使用 `_gw_ctx`，Dev 渠道使用 `_gw_ctx_mcp_gateway_dev`。Stable 与 Dev 的 Hook 可以并存于同一宿主，验签计算参数哈希时会自动剥离所有 `_gw_ctx*` 字段。
 
-REST 调用通过 HTTP 请求头 `X-Gateway-Scope` 传递凭证。`gatewayctl` 的 `list`、`search`、`schema`、`call`、`exec` 默认使用 `-scope auto`，自动读取本地 `<data>/scope.key` 并以当前工作目录签名；显式传入 `-scope off` 可发送未签名请求。
+REST 调用通过 HTTP 请求头 `X-Gateway-Scope` 传递凭证。`mgw` 的 `list`、`search`、`schema`、`call`、`exec` 默认使用 `-scope auto`，自动读取本地 `<data>/scope.key` 并以当前工作目录签名；显式传入 `-scope off` 可发送未签名请求。
 
 在 Cursor 和 Antigravity 的多根工作区下，若事件包含多个根目录，只要显式 `cwd` 落入其中一个根目录内，或所有根目录都属于同一个 Git `common_dir`（例如主仓库和 linked worktree 同时打开），Hook 就能唯一确定仓库；否则会在凭证中标记 `ambiguous: true`。
 
@@ -74,7 +74,7 @@ REST 调用通过 HTTP 请求头 `X-Gateway-Scope` 传递凭证。`gatewayctl` �
 `gateway-hook` 在本地遇到 `scope.key` 尚未初始化、输入超限或解析错误时，默认 fail-open（输出无害放行并以退出码 0 结束），避免阻断宿主 Agent 运行。真正的隔离强制力由服务端 `enforce` 开关控制：
 
 - 默认 `enforce: false`（观测模式）：携带合法凭证的请求会记录工作区观测和事件元数据，未携带凭证或未授权的请求仍按兼容模式放行。
-- 开启 `enforce: true`（桌面端「仓库绑定」、`gatewayctl scope enforce on` 或 `PUT /api/scopes/mode`）：所有 MCP 工具调用和 REST 执行接口必须通过作用域校验，否则返回 `403` 与明确的错误码：
+- 开启 `enforce: true`（桌面端「仓库绑定」、`mgw scope enforce on` 或 `PUT /api/scopes/mode`）：所有 MCP 工具调用和 REST 执行接口必须通过作用域校验，否则返回 `403` 与明确的错误码：
   - `scope_required`：缺少当前渠道的 `_gw_ctx*` 字段或 `X-Gateway-Scope` 请求头。
   - `ambiguous_workspace`：多根工作区包含多个不同仓库，无法唯一定位单一作用域。
   - `scope_invalid`：凭证签名错误、渠道不匹配、操作名或参数哈希不匹配、凭证过期、重放消费、`cwd` 不存在或未知 `agent`。
@@ -86,10 +86,10 @@ REST 调用通过 HTTP 请求头 `X-Gateway-Scope` 传递凭证。`gatewayctl` �
 - 桌面端「路由沙盒」可直接选择任意已绑定仓库、未绑定新仓库（`*`）或完整视角进行路由发现与 Schema 预览。
 - `POST /api/discover` 在 JSON 请求体中传 `"sim_scope": {"repo_key": "<仓库ID或*>"}`；`repo_key` 为空字符串时表示完整视角。工具执行路由（`/api/invoke`、`/api/cli/exec`）禁止传入 `sim_scope`，开启仓库隔离拦截时必须携带已签名的 `X-Gateway-Scope` 凭证。
 - GET 读取路由（`/api/catalog`、`/api/catalog/services`、`/api/tools/{id}/schema`）通过查询参数 `sim_scope=<仓库ID或*>` 指定（`sim_scope=` 空值同样表示完整视角）。
-- 命令行可用 `gatewayctl policy eval` 预演单次判定，不执行上游工具，也不写审计日志：
+- 命令行可用 `mgw policy eval` 预演单次判定，不执行上游工具，也不写审计日志：
 
 ```sh
-gatewayctl policy eval --tool github.create_issue --repo my-repo
+mgw policy eval --tool github.create_issue --repo my-repo
 ```
 
 ## 2. 静态策略与人工审批
@@ -107,17 +107,17 @@ gatewayctl policy eval --tool github.create_issue --repo my-repo
 5. 静态 `approve` 规则（按规则顺序命中第一条生效）。
 6. 默认 `allow`。
 
-通过桌面端「仓库绑定」下方策略区、`PUT /api/policies/rules` 或 `gatewayctl policy add` 创建规则：
+通过桌面端「仓库绑定」下方策略区、`PUT /api/policies/rules` 或 `mgw policy add` 创建规则：
 
 ```sh
 # 要求所有仓库下全部写工具都经过人工审批
-gatewayctl policy add --effect approve --repo '*' --service '*' --access rw --reason '写操作需要人工确认'
+mgw policy add --effect approve --repo '*' --service '*' --access rw --reason '写操作需要人工确认'
 
 # 禁止在 prod-repo 中调用指定工具
-gatewayctl policy add --effect deny --repo prod-repo --service github --tools github.merge_pull_request --reason '生产库禁止自动合并'
+mgw policy add --effect deny --repo prod-repo --service github --tools github.merge_pull_request --reason '生产库禁止自动合并'
 
-gatewayctl policy list
-gatewayctl policy rm <rule_id>
+mgw policy list
+mgw policy rm <rule_id>
 ```
 
 规则字段说明：
@@ -135,7 +135,7 @@ gatewayctl policy rm <rule_id>
 
 - REST 接口（`/api/invoke`、`/api/cli/exec`）返回 HTTP `202` 与 `approval` 对象（含 `approval_id`、`summary`、`expires_in`）。
 - MCP `invoke_tool` 返回 `status: "approval_required"` 及相同的 `approval` 字段。
-- `gatewayctl call` 和 `gatewayctl exec` 在 stdout 打印带 `approval_id` 的 JSON，并以退出码 `75` 退出。
+- `mgw call` 和 `mgw exec` 在 stdout 打印带 `approval_id` 的 JSON，并以退出码 `75` 退出。
 
 审批单生命周期限制如下：
 
@@ -146,24 +146,24 @@ gatewayctl policy rm <rule_id>
 可通过三种界面裁决待审批请求：
 
 - 桌面端：打开「审计日志」，待审批请求固定置顶显示（侧栏徽标数字即待审批数量），点击批准或拒绝并可填写备注。
-- CLI：使用 `gatewayctl approval` 子命令：
+- CLI：使用 `mgw approval` 子命令：
 
 ```sh
-gatewayctl approval list --status pending
-gatewayctl approval show <approval_id>
-gatewayctl approval approve <approval_id> --note '已核对目标分支'
-gatewayctl approval deny <approval_id> --note '参数有误'
+mgw approval list --status pending
+mgw approval show <approval_id>
+mgw approval approve <approval_id> --note '已核对目标分支'
+mgw approval deny <approval_id> --note '参数有误'
 ```
 
-- 终端控制面：运行 `gatewayctl tui`，切换到审计视图，选中待审批条目后按 `a` 批准或按 `d` 拒绝。
+- 终端控制面：运行 `mgw tui`，切换到审计视图，选中待审批条目后按 `a` 批准或按 `d` 拒绝。
 
 ### 单次重试与严格绑定
 
 审批通过后，调用方必须携带 `approval_id` 以完全相同的参数重新发起请求：
 
 ```sh
-gatewayctl -args '{"owner":"acme","repo":"app","title":"fix"}' call -approval <approval_id> github.create_issue
-gatewayctl exec -skill release -approval <approval_id> -- pr merge 42 -R acme/app --squash
+mgw -args '{"owner":"acme","repo":"app","title":"fix"}' call -approval <approval_id> github.create_issue
+mgw exec -skill release -approval <approval_id> -- pr merge 42 -R acme/app --squash
 ```
 
 MCP 调用在 `invoke_tool` 参数中传入 `approval_id`；REST 调用在请求体传入 `approval_id`。重试受以下约束保护：
@@ -182,13 +182,13 @@ MCP 调用在 `invoke_tool` 参数中传入 `approval_id`；REST 调用在请求
 
 ```sh
 # 仅允许 release skill 在 my-repo 中访问 gh 和 sentry 服务
-gatewayctl skill save --id release --name '发布流程' --repos my-repo --services gh,sentry
+mgw skill save --id release --name '发布流程' --repos my-repo --services gh,sentry
 
 # 允许在所有仓库访问所有服务（通配符 * 只能单独使用，不能与其他 ID 混写）
-gatewayctl skill save --id readonly-triage --repos '*' --services '*'
+mgw skill save --id readonly-triage --repos '*' --services '*'
 
-gatewayctl skill list
-gatewayctl skill rm release
+mgw skill list
+mgw skill rm release
 ```
 
 `allowed_repos` 填写网关仓库 ID，`allowed_services` 填写上游服务 ID。如果 `enabled` 为 `false`，该 Skill 声明的调用一律拒绝。
@@ -197,7 +197,7 @@ gatewayctl skill rm release
 
 - MCP：在 `invoke_tool` 的 HTTP 请求头中附带 `X-Gateway-Skill: <skill_id>`。
 - REST：在 `POST /api/invoke` 或 `POST /api/cli/exec` 的 JSON 请求体中传入 `"skill_id": "<skill_id>"`。
-- CLI：运行 `gatewayctl exec -skill <skill_id> -- <gh 参数>`。
+- CLI：运行 `mgw exec -skill <skill_id> -- <gh 参数>`。
 
 省略 `skill_id` 时沿用普通调用策略。传入未注册、已禁用或超出仓库/服务白名单的 `skill_id`，网关返回 `403 policy_denied`。
 
@@ -242,7 +242,7 @@ gatewayctl skill rm release
 
 ### `${ENV_VAR}` 引用、更新与清理
 
-上游服务的 HTTP `headers` 和 stdio/CLI `env` 只保存环境变量占位符（例如 `{"Authorization": "Bearer ${API_TOKEN}"}` 或 `{"GH_TOKEN": "${GH_TOKEN}"}`），不保存明文密钥；`gatewayctl server add/save/patch` 会直接拒绝非 `${VAR}` 形式的明文值。
+上游服务的 HTTP `headers` 和 stdio/CLI `env` 只保存环境变量占位符（例如 `{"Authorization": "Bearer ${API_TOKEN}"}` 或 `{"GH_TOKEN": "${GH_TOKEN}"}`），不保存明文密钥；`mgw server add/save/patch` 会直接拒绝非 `${VAR}` 形式的明文值。
 
 出站展开规则：
 
@@ -254,19 +254,19 @@ gatewayctl skill rm release
 
 ```sh
 # 查看服务引用的凭据状态（仅返回 configured/saved/environment 布尔值，不回显密钥）
-gatewayctl server cred list my-service
+mgw server cred list my-service
 
 # 从环境变量或标准输入安全写入凭据（避免密钥进入 shell 历史或 argv）
-gatewayctl server cred set my-service API_TOKEN --from-env API_TOKEN
-printf '%s' "$API_TOKEN" | gatewayctl server cred set my-service API_TOKEN --stdin
+mgw server cred set my-service API_TOKEN --from-env API_TOKEN
+printf '%s' "$API_TOKEN" | mgw server cred set my-service API_TOKEN --stdin
 
 # 清除单个已保存凭据
-gatewayctl server cred unset my-service API_TOKEN
+mgw server cred unset my-service API_TOKEN
 ```
 
 在桌面端「服务 → 连接与认证配置 → 服务凭据」和 `PUT /api/servers/{id}/credentials` 中，留空不改动原值，提交空字符串或点击清除按钮则删除保存值。使用 `PUT /api/servers` 或修改 `headers`/`env` 的 `PATCH /api/servers/{id}` 移除变量引用时，以及删除服务或模型档案时，网关会在同一把凭据写锁内自动清理不再被引用的凭据；省略 `headers` 和 `env` 的 `PATCH` 请求会保留现有凭据。
 
-修改服务的上游目标（HTTP/远程 MCP 的 `transport` 与 `endpoint`，stdio 的 `command`、`args`、`work_dir`，受控 CLI 的 `command` 与 `command_sha256`，以及 `kind`）时，网关会在同一次凭据写入中清除该服务所有未随请求重新提供的凭据，并撤销其 OAuth 会话（含进行中的授权、已保存令牌与内存中的令牌源），防止 Agent 先改指目标、再借一个无需审批的工具把密钥发往自己控制的地址。凭据清除失败时配置不会提交。响应的 `cleared_credentials` 与活动事件只记录键名。字段清单与桌面端、`gatewayctl` 提示见[上游接入指南](upstreams.md#修改上游目标会清除已保存凭据)。
+修改服务的上游目标（HTTP/远程 MCP 的 `transport` 与 `endpoint`，stdio 的 `command`、`args`、`work_dir`，受控 CLI 的 `command` 与 `command_sha256`，以及 `kind`）时，网关会在同一次凭据写入中清除该服务所有未随请求重新提供的凭据，并撤销其 OAuth 会话（含进行中的授权、已保存令牌与内存中的令牌源），防止 Agent 先改指目标、再借一个无需审批的工具把密钥发往自己控制的地址。凭据清除失败时配置不会提交。响应的 `cleared_credentials` 与活动事件只记录键名。字段清单与桌面端、`mgw` 提示见[上游接入指南](upstreams.md#修改上游目标会清除已保存凭据)。
 
 ### 响应脱敏与审计脱敏
 

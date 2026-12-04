@@ -207,14 +207,17 @@ jobs:
             app="$smoke_home/Applications/MCP Gateway.app"
             mkdir -p "$app/Contents"
             cp "$target/MCP Gateway.app/Contents/Info.plist" "$app/Contents/"
+            mkdir -p "$smoke_home/.local/bin" "$smoke_home/.mcp-gateway/bin"
+            touch "$smoke_home/.mcp-gateway/bin/gatewayctl"
+            ln -s "$smoke_home/.mcp-gateway/bin/gatewayctl" "$smoke_home/.local/bin/gatewayctl"
             HOME="$smoke_home" sh "$smoke/install.sh"
             test -x "$app/Contents/MacOS/MCP Gateway"
-            cmp "$app/Contents/Resources/gatewayctl" "$smoke_home/.local/bin/gatewayctl"
-            cmp "$app/Contents/Resources/gatewayctl" "$smoke_home/.local/bin/mgw"
+            cmp "$app/Contents/Resources/mgw" "$smoke_home/.local/bin/mgw"
+            test ! -L "$smoke_home/.local/bin/gatewayctl"
+            test ! -e "$smoke_home/.mcp-gateway/bin/gatewayctl"
             cmp "$app/Contents/Resources/mcp-gateway-hook" "$smoke_home/.mcp-gateway/bin/mcp-gateway-hook"
             HOME="$smoke_home" sh "$smoke/install.sh" --uninstall
             test ! -e "$app"
-            test ! -L "$smoke_home/.local/bin/gatewayctl"
             test ! -L "$smoke_home/.local/bin/mgw"
           done
 

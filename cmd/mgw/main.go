@@ -12,7 +12,7 @@ import (
 	"io"
 	"os"
 
-	"gatewaylab/cmd/gatewayctl/internal/redact"
+	"gatewaylab/cmd/mgw/internal/redact"
 
 	"path/filepath"
 	"strings"
@@ -34,12 +34,7 @@ func runWithArgs(rawArgs []string, stdout io.Writer) error {
 }
 
 func commandName() string {
-	profile := buildinfo.Current()
-	name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
-	if name == profile.CLIAlias || name == profile.CLI {
-		return name
-	}
-	return "gatewayctl"
+	return buildinfo.Current().CLI
 }
 
 func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, stderr io.Writer) error {

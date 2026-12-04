@@ -63,7 +63,7 @@ func (p *ptyRun) waitFor(t *testing.T, want string, d time.Duration) {
 	}
 }
 
-// startOnPTY runs gatewayctl with args on a fresh terminal.
+// startOnPTY runs mgw with args on a fresh terminal.
 func startOnPTY(t *testing.T, args ...string) (*ptyRun, *os.File) {
 	t.Helper()
 	master, slave := openPTY(t, 100, 30)
@@ -99,7 +99,7 @@ func waitExit(t *testing.T, cmd *exec.Cmd, d time.Duration) {
 	case <-done:
 	case <-time.After(d):
 		_ = cmd.Process.Kill()
-		t.Fatalf("gatewayctl did not exit within %v", d)
+		t.Fatalf("mgw did not exit within %v", d)
 	}
 }
 
@@ -111,7 +111,7 @@ func TestNoTerminalQueryAtStartup(t *testing.T) {
 	run, _ := startOnPTY(t, "-url", "http://127.0.0.1:1", "list")
 	waitExit(t, run.cmd, 3*time.Second)
 	if out := run.output(); bytes.Contains(out, []byte("\x1b]11;?")) || bytes.Contains(out, []byte("\x1b[6n")) {
-		t.Fatalf("gatewayctl list queried the terminal: %q", out)
+		t.Fatalf("mgw list queried the terminal: %q", out)
 	}
 
 	start := time.Now()
@@ -151,7 +151,7 @@ func TestTUICtrlCRestoresTerminal(t *testing.T) {
 func exitedCleanly(t *testing.T, cmd *exec.Cmd) {
 	t.Helper()
 	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-		t.Fatalf("gatewayctl was killed by %v instead of shutting down", ws.Signal())
+		t.Fatalf("mgw was killed by %v instead of shutting down", ws.Signal())
 	}
 }
 

@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gatewaylab/cmd/gatewayctl/internal/redact"
+	"gatewaylab/cmd/mgw/internal/redact"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/uitext"
 )
@@ -231,7 +231,7 @@ func (m *Model) servicesDetail(w, h int) []string {
 
 // serverLocation is the endpoint, or the command line, as displayed: without
 // URL userinfo, query or fragment, and without arguments that pass a
-// credential (the same rules as gatewayctl server output).
+// credential (the same rules as mgw server output).
 func serverLocation(s apitypes.Server) string {
 	if s.Endpoint != "" {
 		return safeEndpoint(s.Endpoint)

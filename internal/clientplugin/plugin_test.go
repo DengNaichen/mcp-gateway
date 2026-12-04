@@ -749,7 +749,7 @@ func TestEmbeddedAssetsHaveNoDeadFilesAndTemplatesRender(t *testing.T) {
 		t.Fatalf("embedded plugin assets mismatch:\ngot:  %v\nwant: %v", actual, expectedAssets)
 	}
 
-	for slug, cli := range map[string]string{"mcp-gateway": "gatewayctl", "mcp-gateway-dev": "gatewayctl-dev"} {
+	for slug, cli := range map[string]string{"mcp-gateway": "mgw", "mcp-gateway-dev": "mgw-dev"} {
 		mgr := &Manager{slug: slug, cli: cli, version: "0.0.4", appName: "MCP Gateway"}
 		checkRenderedSkillCLI(t, mgr)
 		for _, fn := range []func() (renderedBundle, error){
@@ -935,7 +935,7 @@ func checkRenderedSkillCLI(t *testing.T, m *Manager) {
 	if strings.Count(skill, fallback) != 1 || !strings.Contains(skill, m.cli+" list") {
 		t.Fatalf("missing CLI example or fallback for %s", m.cli)
 	}
-	if m.slug == "mcp-gateway-dev" && strings.Contains(strings.ReplaceAll(skill, m.cli, ""), "gatewayctl") {
+	if m.slug == "mcp-gateway-dev" && strings.Contains(strings.ReplaceAll(skill, m.cli, ""), "mgw") {
 		t.Fatal("Dev skill still references the Stable CLI")
 	}
 }
@@ -957,7 +957,7 @@ func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Recreate a pre-API-level receipt and tree from a build with older skill text.
+	// Recreate older skill text from a build within the current plugin API level.
 	for i, f := range bundle.RootFiles {
 		if filepath.Base(f.RelPath) == "SKILL.md" {
 			bundle.RootFiles[i].Data = []byte("previous bundled instructions")
@@ -968,7 +968,6 @@ func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Digest = hashRenderedFiles(bundle.RootFiles, bundle.Endpoint, hook, data, r.Version)
-	r.APILevel = 0
 	save := func() {
 		t.Helper()
 		raw, err := json.Marshal(r)
@@ -991,6 +990,11 @@ func TestBundledPluginStatusAfterSkillEdit(t *testing.T) {
 		t.Fatalf("changed Hook: %+v", row)
 	}
 	mgr.binPath = hook
+	r.APILevel = 0
+	save()
+	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {
+		t.Fatalf("plugin from before API levels: %+v", row)
+	}
 	r.APILevel = buildinfo.PluginAPIRange().Level + 1
 	save()
 	if row := mgr.observeCursor(endpoint, false); !row.CanUpdate {

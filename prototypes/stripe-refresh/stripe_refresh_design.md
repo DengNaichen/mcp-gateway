@@ -36,7 +36,7 @@ DESIGN.md 没有深色规范。新版深色沿用当前 Zinc 中性阶梯与状�
 已采用新版。取值的唯一来源是标准库叶子包 [internal/sailpalette](../../internal/sailpalette/palette.go)（`Light` / `Dark`，颜色为 `#rrggbb` / `#rrggbbaa` 字符串，阴影为分层 `[]Shadow`）：
 
 - 桌面端 [theme.go](../../cmd/gateway-desktop/internal/theme/theme.go) 的 `setSailPalette` 把它解析为 `Sail*` token；阴影经 `applyShadow` 叠加（`mygo/ui` 的 `Shadow` 可多次调用叠加），弹窗与抽屉面板统一走 `applyModalSurface`；窗口原生背景色同样取自 `BgCanvas`。
-- 终端控制面 [cmd/gatewayctl/tui/theme.go](../../cmd/gatewayctl/tui/theme.go) 直接引用其字段，只有深色分割线与深色成功描边是终端独有取值。
+- 终端控制面 [cmd/mgw/tui/theme.go](../../cmd/mgw/tui/theme.go) 直接引用其字段，只有深色分割线与深色成功描边是终端独有取值。
 - OAuth 回调页 [internal/upstream/oauth_page.go](../../internal/upstream/oauth_page.go) 在模板解析前由它生成 CSS 自定义属性。
 
 `prototypes/` 下的 HTML 原型是定稿时的设计快照，不随之同步。

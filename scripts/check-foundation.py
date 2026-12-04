@@ -131,8 +131,8 @@ assert process_definitions == {
 }, process_definitions
 print("PASS: process environment and platform cancellation implementations stay in procutil")
 
-# gatewayctl (cmd/gatewayctl/**) may import only these first-party packages.
-gatewayctl_allowed = {
+# mgw (cmd/mgw/**) may import only these first-party packages.
+mgw_allowed = {
     "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes", "gatewaylab/internal/buildinfo",
     "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin", "gatewaylab/internal/uitext",
     "gatewaylab/internal/sailpalette", "gatewaylab/internal/workspace",
@@ -140,8 +140,8 @@ gatewayctl_allowed = {
     "gatewaylab/internal/pluginapitest",
 }
 # Reached only through clientconfig and clientplugin, which manage local MCP clients.
-gatewayctl_transitive = {"gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
-gatewayctl_seen = False
+mgw_transitive = {"gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
+mgw_seen = False
 
 # Enforce reverse edges across all buildable production packages, including commands.
 output = subprocess.check_output(["go", "list", "-json", "./..."], cwd=root, text=True)
@@ -175,19 +175,19 @@ while output.strip():
             "gatewaylab/internal/i18n", "gatewaylab/internal/sailpalette", "gatewaylab/internal/uitext",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
-    if name == "gatewaylab/cmd/gatewayctl" or name.startswith("gatewaylab/cmd/gatewayctl/"):
-        # gatewayctl-http-contract: gatewayctl and its terminal UI are
+    if name == "gatewaylab/cmd/mgw" or name.startswith("gatewaylab/cmd/mgw/"):
+        # mgw-http-contract: mgw and its terminal UI are
         # out-of-process HTTP clients. Direct imports (tests included) stay on
         # the allowlist and no backend package is reachable transitively.
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))
-        first_party = {p for p in direct if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/gatewayctl")}
-        unexpected = first_party - gatewayctl_allowed
-        assert not unexpected, f"{name} imports {sorted(unexpected)}; gatewayctl reaches the gateway only through internal/apiclient and internal/apitypes"
-        reachable = {p for p in package.get("Deps", []) if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/gatewayctl")}
-        unexpected = reachable - gatewayctl_allowed - gatewayctl_transitive
-        assert not unexpected, f"{name} depends on {sorted(unexpected)} transitively; gatewayctl must not link backend packages"
-        gatewayctl_seen = True
-assert gatewayctl_seen, "gatewayctl-http-contract found no gatewayctl package"
-print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop and gatewayctl use the HTTP contract; sandbox is independent of upstream")
+        first_party = {p for p in direct if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/mgw")}
+        unexpected = first_party - mgw_allowed
+        assert not unexpected, f"{name} imports {sorted(unexpected)}; mgw reaches the gateway only through internal/apiclient and internal/apitypes"
+        reachable = {p for p in package.get("Deps", []) if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/mgw")}
+        unexpected = reachable - mgw_allowed - mgw_transitive
+        assert not unexpected, f"{name} depends on {sorted(unexpected)} transitively; mgw must not link backend packages"
+        mgw_seen = True
+assert mgw_seen, "mgw-http-contract found no mgw package"
+print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop and mgw use the HTTP contract; sandbox is independent of upstream")
 subprocess.run(["go", "run", "scripts/check-api-boundaries.go"], cwd=root, check=True)
 subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go"], cwd=root, check=True)

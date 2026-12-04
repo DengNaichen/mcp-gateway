@@ -9,11 +9,11 @@ import (
 func TestChannelIdentity(t *testing.T) {
 	p := Current()
 	if p.Channel == "stable" {
-		if p.Name != "MCP Gateway" || p.Identifier != "NaichengDeng.mcp-gateway" || p.Slug != "mcp-gateway" || p.CLI != "gatewayctl" || p.CLIAlias != "mgw" || p.Port != 8788 || strings.Contains(p.Version, "dev") {
+		if p.Name != "MCP Gateway" || p.Identifier != "NaichengDeng.mcp-gateway" || p.Slug != "mcp-gateway" || p.CLI != "mgw" || p.Port != 8788 || strings.Contains(p.Version, "dev") {
 			t.Fatalf("changed stable identity: %+v", p)
 		}
 	} else {
-		if p.Name != "MCP Gateway Dev" || p.Identifier != "NaichengDeng.mcp-gateway.dev" || p.Slug != "mcp-gateway-dev" || p.CLI != "gatewayctl-dev" || p.CLIAlias != "mgw-dev" || p.Port != 8789 || !strings.Contains(p.Version, "-dev.") {
+		if p.Name != "MCP Gateway Dev" || p.Identifier != "NaichengDeng.mcp-gateway.dev" || p.Slug != "mcp-gateway-dev" || p.CLI != "mgw-dev" || p.Port != 8789 || !strings.Contains(p.Version, "-dev.") {
 			t.Fatalf("bad Dev identity: %+v", p)
 		}
 	}

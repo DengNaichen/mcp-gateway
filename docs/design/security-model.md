@@ -4,19 +4,19 @@
 
 ## 1. 威胁模型与本机回环边界
 
-MCP Gateway 面向单机本地开发场景。桌面端、`gatewayctl` CLI/TUI 与 Coding Agent 运行在同一本机操作系统用户下，因此网关的安全目标不是隔离恶意本机 root 或同用户进程，而是提供**本机护栏（Local Guardrail）**：防范 Agent 误操作、提示注入以及经由网关路径发生的越权或凭据泄露。
+MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Coding Agent 运行在同一本机操作系统用户下，因此网关的安全目标不是隔离恶意本机 root 或同用户进程，而是提供**本机护栏（Local Guardrail）**：防范 Agent 误操作、提示注入以及经由网关路径发生的越权或凭据泄露。
 
 - **强制回环绑定**。[`gateway.NewWithOptions`](../../internal/gateway/store.go) 在启动时解析监听地址，经 [`access.LoopbackHost`](../../internal/access/access.go) 校验主机必须是 `localhost` 或回环 IP（`127.0.0.1`、`::1`），否则拒绝启动。
 - **Host 头校验**。HTTP 层中间件 [`protectAccess`](../../internal/api/access.go) 对每个请求剥离端口后再次校验 `Host` 是否为回环地址，拒绝 DNS Rebinding 等非回环 `Host` 请求（返回 `403`）。
 - **同用户进程边界说明**。共享同一操作系统用户的其他进程在 OS 层面仍有权读取该用户文件或调用已登录的外部 CLI。要让某服务的调用完全受网关约束，需配合登出本机持有明文令牌的外部 CLI（例如 `gh auth logout`），仅把令牌交给网关凭据库托管。macOS 上网关托管的凭据存于 ACL 只信任网关程序代码签名的钥匙串条目（见第 5 节），其他进程读取会触发系统授权弹窗；Linux / 无界面部署的环境变量凭据没有这层隔离。
 
-管理接口 `/api/*` 对本机用户与同用户 Agent 开放，不区分调用方身份。作用域、策略与审批约束经 `discover_tools`、`invoke_tool` 及相应执行入口发起的调用。配置变更通过审计日志追溯。桌面端选择「仅配置变更」，或运行 `gatewayctl events list --kind config`，可查看对象类型、ID、操作和变更字段名。请求头、环境变量与凭据只记录容器名或键名。SQLite 在同一事务内提交配置与审计事件，提交后事件才进入桌面端的近期活动缓存。凭据库先保存密钥，审计事务失败时由凭据库恢复原快照。OAuth 登录地址在开始事件写入后返回，授权凭据在令牌保存时留痕。
+管理接口 `/api/*` 对本机用户与同用户 Agent 开放，不区分调用方身份。作用域、策略与审批约束经 `discover_tools`、`invoke_tool` 及相应执行入口发起的调用。配置变更通过审计日志追溯。桌面端选择「仅配置变更」，或运行 `mgw events list --kind config`，可查看对象类型、ID、操作和变更字段名。请求头、环境变量与凭据只记录容器名或键名。SQLite 在同一事务内提交配置与审计事件，提交后事件才进入桌面端的近期活动缓存。凭据库先保存密钥，审计事务失败时由凭据库恢复原快照。OAuth 登录地址在开始事件写入后返回，授权凭据在令牌保存时留痕。
 
 ## 2. `scope.key` 签名与防重放模型
 
 仓库隔离由本机 [`cmd/gateway-hook`](../../cmd/gateway-hook)、[`internal/workspace`](../../internal/workspace) 与 [`internal/scope`](../../internal/scope) 协同实现：
 
-- **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，`0600` 权限），仅由网关进程与本机 Hook / `gatewayctl` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
+- **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，`0600` 权限），仅由网关进程与本机 Hook / `mgw` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
 - **请求完整性绑定**。签发方采集会话 `cwd`、渠道身份（`channel`）、操作名（`op`）、可选宿主追踪 ID（`sid`、`turn`、`call_id`，每项上限 256 字节）以及剥离保留字段 `_gw_ctx*` 后的规范化参数哈希（`args_hash`）。MCP 入口经 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）传递并由服务端剥离；REST 入口经 `X-Gateway-Scope` 请求头传递。
 - **JTI 防重放与满载 fail-closed**。[`jtiCache`](../../internal/scope/verify.go) 跟踪有效窗口内的已消费 `jti`，上限为 `65536` 条。达到阈值或每 256 次消费时先清理已过期条目；若未过期条目仍达上限，缓存采取 fail-closed 拒绝新凭证，绝不提前淘汰未过期的 `jti`。
 - **服务端独立锚点解析**。网关不信任客户端上报的仓库 ID 或远端 URL，而是根据验签后的 `cwd` 调用 `workspace.Identify` 独立重算锚点：Git 仓库严格按本地 `common_dir` 匹配已绑定仓库，非 Git 目录按最长路径前缀匹配 `root_paths`。**未绑定的 Git 仓库绝不回退继承父级非 Git 目录的 `root_paths`**；`remote_hint` 仅作观测记录，永不作为授权依据。
