@@ -18,6 +18,7 @@ var ErrNotFound = errors.New("not found")
 
 type Store struct {
 	*sql.DB
+	dir      string
 	lock     *flock.Flock
 	once     sync.Once
 	closeErr error
@@ -47,7 +48,7 @@ func Open(dir string) (*Store, error) {
 		_ = lock.Unlock()
 		return nil, err
 	}
-	return &Store{DB: db, lock: lock}, nil
+	return &Store{DB: db, dir: absolute, lock: lock}, nil
 }
 
 func (s *Store) Close() error {

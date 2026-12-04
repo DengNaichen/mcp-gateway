@@ -241,5 +241,18 @@ PRAGMA user_version=12;
 			return fmt.Errorf("migrate v12: %w", err)
 		}
 	}
+	if version < 13 {
+		if err := RunTx(db, func(tx DBTX) error {
+			_, err := tx.Exec(`
+CREATE TABLE IF NOT EXISTS data_migrations (
+	name TEXT PRIMARY KEY
+);
+PRAGMA user_version=13;
+`)
+			return err
+		}); err != nil {
+			return fmt.Errorf("migrate v13: %w", err)
+		}
+	}
 	return nil
 }

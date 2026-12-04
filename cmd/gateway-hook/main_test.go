@@ -343,6 +343,9 @@ func TestAntigravityHookContract(t *testing.T) {
 		if err != nil || claims.Cwd != repoDir || claims.SID != "agy-conv-1" {
 			t.Fatalf("VerifyToken antigravity(%s) failed: err=%v claims=%+v", toolName, err, claims)
 		}
+		if claims.CallID != "tc-1" || claims.Turn != "" {
+			t.Fatalf("Antigravity without a transcript: call=%q turn=%q", claims.CallID, claims.Turn)
+		}
 	}
 
 	// 2. Unrelated tools receive an allow decision without an overwrite.

@@ -249,6 +249,9 @@ func (g *Gateway) loadRegistry() error {
 }
 
 func (g *Gateway) loadEvents() (err error) {
+	if err := backfillAntigravityTraces(g.storage); err != nil {
+		slog.Warn("backfill Antigravity trace groups", "error", err)
+	}
 	g.activity, err = activity.New(store.Activity(g.db), g.redactActivityDetail)
 	return err
 }

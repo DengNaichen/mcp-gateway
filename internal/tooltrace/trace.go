@@ -83,19 +83,23 @@ type Correlation struct {
 	CallID  string // host tool call
 }
 
-// group keys requests of one turn. Host turn IDs come first; a remote W3C
-// trace context is the fallback. Keys are namespaced by identity, client and
-// session so IDs from different hosts or sessions never collide.
+// TurnGroup derives the group key shared by live and recovered host turns.
+func TurnGroup(agent, session, turn string) string {
+	return groupDigest(strings.Join([]string{"turn", agent, session, turn}, "\x00"))
+}
+
 func (c Correlation) group(parent trace.SpanContext) string {
-	var key string
 	switch {
 	case c.Turn != "":
-		key = strings.Join([]string{"turn", c.Agent, c.Session, c.Turn}, "\x00")
+		return TurnGroup(c.Agent, c.Session, c.Turn)
 	case parent.IsRemote():
-		key = strings.Join([]string{"trace", parent.TraceID().String()}, "\x00")
+		return groupDigest("trace\x00" + parent.TraceID().String())
 	default:
 		return ""
 	}
+}
+
+func groupDigest(key string) string {
 	digest := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(digest[:])
 }

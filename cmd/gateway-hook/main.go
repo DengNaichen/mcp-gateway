@@ -678,6 +678,7 @@ func firstObject(obj map[string]any, keys ...string) (map[string]any, bool) {
 // grouped only by an incoming W3C trace context, if any.
 //   - Codex: turn_id
 //   - Claude Code: prompt_id ("UUID identifying the user prompt currently being processed")
+//   - Antigravity: user input step in the local transcript and toolCall.id
 //   - Cursor: generation_id ("changes with every user message"). cursor-agent
 //     2026.11.22 sends generation_id equal to conversation_id on every turn
 //     and fires no beforeSubmitPrompt hook, so an ID equal to the conversation
@@ -693,6 +694,9 @@ func hostTraceIDs(platform string, event map[string]any) (turn, callID string) {
 		if turn == firstString(event, "conversation_id", "conversationId") {
 			turn = ""
 		}
+	case "antigravity":
+		call, _ := firstObject(event, "toolCall", "tool_call")
+		return antigravityTraceTurn(event), sanitizeSID(firstString(call, "id"))
 	default:
 		return "", ""
 	}

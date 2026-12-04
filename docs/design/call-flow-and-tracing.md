@@ -96,6 +96,8 @@ sequenceDiagram
 ### 回合归组与 Span 结构
 
 - **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
+- **Antigravity 回合标识**。工具 Hook 用 `stepIdx` 在 `transcriptPath` 指向的当前会话记录中查找前一条用户消息，以其步骤编号和创建时间作为签名凭证的 `turn`，并签入 `toolCall.id`。查找限于文件末尾 2 MiB，只使用步骤元数据。无法定位用户消息时仍按通用归组规则处理。
+- **历史补写**。升级后的首次启动会用本地 Antigravity 会话里的工具计划，按时间、工具和目标匹配旧调用。只有能唯一确定回合的记录才补写 `trace.group`。有匹配时先在数据目录创建 SQLite 备份，再通过同一事务写入分组键和完成标记，随后加载审计记录。补写失败时网关继续启动，并在下次启动重试。
 - **单次请求快照与导出**。每次元工具调用生成一个 Root Span，连同按开始时间排序的子 Steps 写入 SQLite `activity.detail.trace`。配置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，通过 OTLP/HTTP 异步批量导出。
 - **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
 
