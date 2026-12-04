@@ -18,6 +18,7 @@ import (
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/model"
 	"gatewaylab/internal/registry"
+	"gatewaylab/internal/store"
 )
 
 type credentialBackend struct {
@@ -523,4 +524,36 @@ func TestRemovedCredentialReferenceStaysUnsetWhenReAdded(t *testing.T) {
 			t.Fatalf("a re-created source inherited credentials: %+v err=%v", statuses, err)
 		}
 	})
+}
+
+func TestBuiltinGitHubReplacesStoredPATWithOAuth(t *testing.T) {
+	g, _ := newBlockingGateway(t)
+	legacy := registry.Server{ID: "github", Name: "GitHub", Kind: "mcp", Transport: "http", Endpoint: registry.GitHubMCPEndpoint, Enabled: true,
+		Headers: map[string]string{"authorization": "Bearer ${GITHUB_TOKEN}", "X-Other": "${OTHER}"}, Env: map[string]string{"GITHUB_TOKEN": "${GITHUB_TOKEN}"}}
+	repo := store.Registry(g.db)
+	old := g.registry.Snapshot()
+	old.Servers = append(old.Servers, legacy)
+	if err := repo.Save(old); err != nil {
+		t.Fatal(err)
+	}
+	tokenKey := credentialPrefix("github") + "GITHUB_TOKEN"
+	otherKey := credentialPrefix("github") + "OTHER"
+	if err := g.credentials.Update(map[string]string{tokenKey: "old-token", otherKey: "keep"}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := g.loadRegistry(); err != nil {
+		t.Fatal(err)
+	}
+	s := registeredServer(t, g, "github")
+	if !s.OAuth || len(s.Headers) != 1 || s.Headers["X-Other"] != "${OTHER}" || len(s.Env) != 0 ||
+		g.credentials.Get(tokenKey) != "" || g.credentials.Get(otherKey) != "keep" {
+		t.Fatalf("unexpected GitHub definition after reopening: %+v", s)
+	}
+
+	// Editing the built-in definition can't reintroduce manual authentication.
+	saved, err := g.SaveServerDefinition(legacy)
+	if err != nil || !saved.Server.OAuth || len(saved.Server.Headers) != 1 {
+		t.Fatalf("GitHub OAuth invariant failed on save: %+v, %v", saved.Server, err)
+	}
 }

@@ -7,8 +7,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -48,6 +51,10 @@ func defaultOpenBrowserURL(rawURL string) error {
 	default:
 		cmd = exec.Command("xdg-open", rawURL) //nolint:gosec // G204: fixed binary; rawURL restricted to http(s) by parseBrowserURL
 	}
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(name, githubOAuthClientKeyEnv)
+	})
 	return cmd.Start()
 }
 
@@ -56,8 +63,10 @@ func defaultOpenBrowserURL(rawURL string) error {
 // that fallback cannot reuse the already-consumed loopback callback.
 type oauthHandler struct {
 	*auth.AuthorizationCodeHandler
-	mu  sync.Mutex
-	err error
+	mu           sync.Mutex
+	err          error
+	githubScopes *githubOAuthScopes
+	revoke       func() error
 }
 
 func (h *oauthHandler) Authorize(ctx context.Context, req *http.Request, resp *http.Response) error {
@@ -67,23 +76,41 @@ func (h *oauthHandler) Authorize(ctx context.Context, req *http.Request, resp *h
 		_ = resp.Body.Close()
 		return h.err
 	}
+	if h.revoke != nil && resp.StatusCode == http.StatusUnauthorized {
+		_ = resp.Body.Close()
+		h.err = h.revoke()
+		return h.err
+	}
+	if h.githubScopes != nil {
+		if err := h.githubScopes.prepare(resp); err != nil {
+			_ = resp.Body.Close()
+			h.err = err
+			return err
+		}
+	}
 	h.err = h.AuthorizationCodeHandler.Authorize(ctx, req, resp)
+	var retrieve *oauth2.RetrieveError
+	if h.githubScopes != nil && errors.As(h.err, &retrieve) {
+		return errors.New("GitHub OAuth 令牌交换失败")
+	}
 	return h.err
 }
 
 func (u *Service) oauthHandlerForServer(server Server) (auth.OAuthHandler, func(), error) {
 	serverID := oauthSessionKey(server)
-	existingTS, err := u.cachedOAuth(serverID)
+	existing, err := u.cachedOAuth(serverID, oauthHTTPClient(server))
 	if err != nil {
 		return nil, nil, err
 	}
-
-	if existingTS != nil {
-		h, err := newOAuthHandler("http://127.0.0.1/callback", existingTS, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
-			if err := u.clearOAuth(serverID); err != nil {
-				return nil, err
-			}
-			return nil, errors.New("OAuth 授权已失效，请重新触发同步以完成浏览器登录")
+	expired := func(source oauth2.TokenSource) error {
+		if err := u.clearOAuth(serverID, source); err != nil {
+			return err
+		}
+		return errOAuthExpired
+	}
+	if existing != nil && !server.IsBuiltinGitHub() {
+		h, err := newOAuthHandler(server, "http://127.0.0.1/callback", existing, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
+			return nil, expired(existing)
 		}, nil)
 		return h, func() {}, err
 	}
@@ -91,10 +118,16 @@ func (u *Service) oauthHandlerForServer(server Server) (auth.OAuthHandler, func(
 	if err != nil {
 		return nil, nil, err
 	}
-	h, err := cb.handler(u.openBrowser, u.oauthSaver(server))
+	h, err := newOAuthHandler(server, cb.url, existing, cb.fetch(u.openBrowser), u.oauthSaver(server))
 	if err != nil {
 		cleanup()
 		return nil, nil, err
+	}
+	if existing != nil {
+		h.revoke = func() error {
+			source, _ := h.TokenSource(context.Background())
+			return expired(source)
+		}
 	}
 	return h, cleanup, nil
 }
@@ -208,8 +241,8 @@ func listenOAuthCallback(server Server) (*oauthCallback, func(), error) {
 
 type oauthTokenSaver func(context.Context, *oauth2.Config, *oauth2.Token) (oauth2.TokenSource, error)
 
-func (cb *oauthCallback) handler(publish func(string) error, save oauthTokenSaver) (*oauthHandler, error) {
-	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
+func (cb *oauthCallback) fetch(publish func(string) error) auth.AuthorizationCodeFetcher {
+	return func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 		authURL, err := parseBrowserURL(args.URL)
 		if err != nil {
 			return nil, err
@@ -237,12 +270,19 @@ func (cb *oauthCallback) handler(publish func(string) error, save oauthTokenSave
 			return nil, fmt.Errorf("等待浏览器 OAuth 登录超时或已取消: %w", ctx.Err())
 		}
 	}
-	return newOAuthHandler(cb.url, nil, fetch, save)
 }
 
 func (u *Service) oauthSaver(server Server) oauthTokenSaver {
-	return func(_ context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
-		source, err := u.newOAuthSource(oauthSessionKey(server), cfg, tok)
+	return func(ctx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
+		if server.IsBuiltinGitHub() {
+			// GitHub's token response uses a comma-separated scope string.
+			if scope, ok := tok.Extra("scope").(string); ok {
+				granted := strings.FieldsFunc(scope, func(r rune) bool { return r == ',' || r == ' ' })
+				cfg.Scopes = granted
+				tok = tok.WithExtra(map[string]any{"scope": strings.Join(granted, " ")})
+			}
+		}
+		source, err := u.newOAuthSource(oauthSessionKey(server), cfg, tok, ctx)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errSaveOAuth, err)
 		}
@@ -250,10 +290,36 @@ func (u *Service) oauthSaver(server Server) oauthTokenSaver {
 	}
 }
 
-func newOAuthHandler(redirect string, initial oauth2.TokenSource, fetch auth.AuthorizationCodeFetcher, save oauthTokenSaver) (*oauthHandler, error) {
-	h, err := auth.NewAuthorizationCodeHandler(&auth.AuthorizationCodeHandlerConfig{
-		RedirectURL: redirect,
-		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{
+func newOAuthHandler(server Server, redirect string, initial oauth2.TokenSource, fetch auth.AuthorizationCodeFetcher, save oauthTokenSaver) (*oauthHandler, error) {
+	cfg := &auth.AuthorizationCodeHandlerConfig{
+		RedirectURL:              redirect,
+		RequestRefreshToken:      true,
+		AcceptUnadvertisedIss:    true,
+		Client:                   oauthHTTPClient(server),
+		InitialTokenSource:       initial,
+		AuthorizationCodeFetcher: fetch,
+		NewTokenSource:           save,
+	}
+	handler := &oauthHandler{}
+	if server.IsBuiltinGitHub() {
+		client, err := githubOAuthClientCredentials()
+		if err != nil {
+			return nil, err
+		}
+		handler.githubScopes = &githubOAuthScopes{}
+		if session, ok := initial.(*oauthSessionSource); ok {
+			handler.githubScopes.granted = session.config.Scopes
+		}
+		cfg.PreregisteredClient = client
+		cfg.ScopeFilter = handler.githubScopes.filter
+		cfg.AuthorizationCodeFetcher = func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
+			if err := validateGitHubAuthorizationURL(args.URL); err != nil {
+				return nil, err
+			}
+			return fetch(ctx, args)
+		}
+	} else {
+		cfg.DynamicClientRegistrationConfig = &auth.DynamicClientRegistrationConfig{
 			Metadata: &oauthex.ClientRegistrationMetadata{
 				ClientName:              "MCP Gateway",
 				RedirectURIs:            []string{redirect},
@@ -261,16 +327,12 @@ func newOAuthHandler(redirect string, initial oauth2.TokenSource, fetch auth.Aut
 				ResponseTypes:           []string{"code"},
 				TokenEndpointAuthMethod: "none",
 			},
-		},
-		RequestRefreshToken:      true,
-		AcceptUnadvertisedIss:    true,
-		Client:                   &http.Client{Timeout: 30 * time.Second},
-		InitialTokenSource:       initial,
-		AuthorizationCodeFetcher: fetch,
-		NewTokenSource:           save,
-	})
+		}
+	}
+	h, err := auth.NewAuthorizationCodeHandler(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &oauthHandler{AuthorizationCodeHandler: h}, nil
+	handler.AuthorizationCodeHandler = h
+	return handler, nil
 }

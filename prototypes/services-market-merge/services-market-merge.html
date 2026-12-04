@@ -1466,7 +1466,7 @@
           category: '开发与代码',
           transport: 'MCP Streamable HTTP',
           authType: '需登录',
-          envKey: 'GITHUB_TOKEN',
+          oauth: true,
           desc: '管理仓库、Issue、Pull Request、Actions 与代码检索。'
         },
         {
@@ -1747,9 +1747,9 @@
     function installFromMarket(marketId) {
       const m = state.market.find(x => x.id === marketId);
       if (!m) return;
-      if (m.authType === '免凭据') {
+      if (m.oauth || m.authType === '免凭据') {
         addMarketService(m, true);
-        showToast(`已添加 ${m.name} 到已接入服务`, '去查看', () => {
+        showToast(m.oauth ? `已授权并添加 ${m.name}` : `已添加 ${m.name} 到已接入服务`, '去查看', () => {
           switchTab('installed');
         });
         return;

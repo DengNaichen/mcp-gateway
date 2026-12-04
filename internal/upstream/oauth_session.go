@@ -9,10 +9,11 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 
 	"golang.org/x/oauth2"
 )
+
+var errOAuthExpired = errors.New("OAuth 授权已失效，请重新触发同步以完成浏览器登录")
 
 // Both client registration and tokens belong in the instance's secret store.
 // The endpoint hash prevents reusing a service ID from leaking an old session.
@@ -41,21 +42,24 @@ func (u *Service) HasOAuthSession(s Server) bool {
 	return u.loadOAuth != nil && u.loadOAuth(key) != ""
 }
 
-func (u *Service) clearOAuth(key string) error {
+func (u *Service) clearOAuth(key string, expected oauth2.TokenSource) error {
+	u.oauthMu.Lock()
+	defer u.oauthMu.Unlock()
+	if u.oauthTokens[key] != expected {
+		return nil
+	}
 	if u.saveOAuth != nil {
 		if err := u.saveOAuth(key, ""); err != nil {
 			return err
 		}
 	}
-	u.oauthMu.Lock()
 	delete(u.oauthTokens, key)
-	u.oauthMu.Unlock()
 	return nil
 }
 
 // Serialize restoration so concurrent first requests share one refresh source.
 // Refresh-token rotation must never race through independent token sources.
-func (u *Service) cachedOAuth(key string) (oauth2.TokenSource, error) {
+func (u *Service) cachedOAuth(key string, client *http.Client) (oauth2.TokenSource, error) {
 	u.oauthInitMu.Lock()
 	defer u.oauthInitMu.Unlock()
 	u.oauthMu.RLock()
@@ -64,10 +68,10 @@ func (u *Service) cachedOAuth(key string) (oauth2.TokenSource, error) {
 	if source != nil {
 		return source, nil
 	}
-	return u.restoreOAuth(key)
+	return u.restoreOAuth(key, client)
 }
 
-func (u *Service) restoreOAuth(key string) (oauth2.TokenSource, error) {
+func (u *Service) restoreOAuth(key string, client *http.Client) (oauth2.TokenSource, error) {
 	if u.loadOAuth == nil {
 		return nil, nil
 	}
@@ -79,29 +83,29 @@ func (u *Service) restoreOAuth(key string) (oauth2.TokenSource, error) {
 	if json.Unmarshal([]byte(raw), &session) != nil || session.Token.AccessToken == "" || session.Config.Endpoint.TokenURL == "" {
 		return nil, errors.New("无法读取 OAuth 会话，请重新连接服务")
 	}
-	return u.newOAuthSource(key, &session.Config, &session.Token)
+	return u.newOAuthSource(key, &session.Config, &session.Token, context.WithValue(context.Background(), oauth2.HTTPClient, client))
 }
 
-func (u *Service) newOAuthSource(key string, cfg *oauth2.Config, token *oauth2.Token) (oauth2.TokenSource, error) {
-	// Never retain the short-lived connect context in a refresh source.
-	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second})
+func (u *Service) newOAuthSource(key string, cfg *oauth2.Config, token *oauth2.Token, ctx context.Context) (oauth2.TokenSource, error) {
+	// The SDK's refresh context has a bounded HTTP client and no login deadline.
+	u.oauthMu.Lock()
+	defer u.oauthMu.Unlock()
 	source := &oauthSessionSource{service: u, key: key, config: *cfg, source: cfg.TokenSource(ctx, token)}
 	if err := source.save(token); err != nil {
 		return nil, err
 	}
-	u.oauthMu.Lock()
 	u.oauthTokens[key] = source
-	u.oauthMu.Unlock()
 	return source, nil
 }
 
 type oauthSessionSource struct {
-	mu      sync.Mutex
-	service *Service
-	key     string
-	config  oauth2.Config
-	source  oauth2.TokenSource
-	saved   string
+	mu         sync.Mutex
+	service    *Service
+	key        string
+	config     oauth2.Config
+	source     oauth2.TokenSource
+	saved      string
+	canRefresh bool
 }
 
 func (s *oauthSessionSource) save(token *oauth2.Token) error {
@@ -118,6 +122,7 @@ func (s *oauthSessionSource) save(token *oauth2.Token) error {
 		}
 	}
 	s.saved = string(raw)
+	s.canRefresh = token.RefreshToken != ""
 	return nil
 }
 
@@ -127,19 +132,33 @@ func (s *oauthSessionSource) Token() (*oauth2.Token, error) {
 	token, err := s.source.Token()
 	if err != nil {
 		var retrieve *oauth2.RetrieveError
-		if errors.As(err, &retrieve) && (retrieve.ErrorCode == "invalid_grant" || retrieve.ErrorCode == "invalid_client") {
-			if err := s.service.clearOAuth(s.key); err != nil {
+		if !s.canRefresh || (errors.As(err, &retrieve) && invalidRefreshGrant(retrieve.ErrorCode)) {
+			if err := s.service.clearOAuth(s.key, s); err != nil {
 				return nil, err
 			}
-			return nil, errors.New("OAuth 授权已失效，请重新触发同步以完成浏览器登录")
+			return nil, errOAuthExpired
 		}
 		// Token endpoints may echo secrets in error bodies; never expose raw errors.
 		return nil, errors.New("OAuth 刷新暂时失败，会话已保留，请稍后重试")
+	}
+	s.service.oauthMu.Lock()
+	defer s.service.oauthMu.Unlock()
+	if s.service.oauthTokens[s.key] != s {
+		return nil, errOAuthExpired
 	}
 	if err := s.save(token); err != nil {
 		return nil, err
 	}
 	return token, nil
+}
+
+func invalidRefreshGrant(code string) bool {
+	switch code {
+	case "invalid_grant", "invalid_client", "bad_refresh_token", "incorrect_client_credentials":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *oauthSessionSource) secrets() []string {

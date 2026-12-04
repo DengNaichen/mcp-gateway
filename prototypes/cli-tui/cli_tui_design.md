@@ -52,7 +52,7 @@ Request pulse                                                                   
 00:00                                      12:00
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Recent activity                                          7 │ Service readiness                           [v] top tools
-> ● Execute  sentry.list_issues          ERR  1.20s  11:55 │   ● GitHub                          Missing GITHUB_TOKEN
+> ● Execute  sentry.list_issues          ERR  1.20s  11:55 │   ● GitHub                          Sign in
   ◐ Execute  gh.pr.merge                   APPROVE   11:40 │   ● Linear                        OAuth sign-in required
 ```
 

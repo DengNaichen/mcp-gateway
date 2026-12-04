@@ -101,6 +101,7 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 			values = *update.Credentials
 		}
 	}
+	prune = s.ApplyBuiltinAuth() || prune
 	var tools []registry.Tool
 	if s.Kind == "cli" {
 		var err error

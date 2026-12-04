@@ -177,10 +177,18 @@ mgw traces list --limit 100
 mgw traces show <group-or-event-id> --max-pages 20
 
 # 写入服务凭据（仅通过环境变量或 stdin 遮罩读取，不接受明文命令行参数）
-mgw server cred set github GITHUB_TOKEN --from-env GITHUB_TOKEN
+mgw server cred set my-service SERVICE_API_KEY --from-env SERVICE_API_KEY
 ```
 
 `events follow` 基于服务端提交位置游标持续拉取，终端按行打印，管道输出为每行一条 JSON（NDJSON）。`traces show` 默认最多向历史翻页 20 页，历史更早时可调大 `--max-pages`。
+
+### 内置 GitHub 登录
+
+内置 GitHub 连接使用 GitHub 用户 OAuth。通过服务市场的「登录并添加」或 `mgw server oauth login github` 登录。已有的内置连接升级后需要授权一次。
+
+网关启动时从 `GATEWAY_GITHUB_OAUTH_CLIENT_ID` 和 `GATEWAY_GITHUB_OAUTH_CLIENT_SECRET` 读取预先注册的 GitHub OAuth App 凭据。OAuth App 的回调地址配置为 `http://127.0.0.1/callback`，实际监听端口由网关分配。本地开发通过 [`.env.tpl`](../../.env.tpl) 中的 1Password 引用加载凭据，例如 `op run --env-file=.env.tpl -- ./start.sh`。
+
+首次授权请求公开仓库权限。上游返回包含所需 scope 的授权挑战时，网关打开浏览器请求追加授权。OAuth 会话使用网关的凭据存储，启用持久化时可在重启后复用。
 
 ### 无界面与远程 OAuth 登录
 

@@ -383,7 +383,7 @@ func renderAddMCPStdioFields(c *ui.Context, add *serviceAddFormState) {
 		ui.TextArea(c.Key("add-env"), &add.envText).
 			Font("monospace").
 			FontSize(12).
-			Placeholder("{\"GITHUB_TOKEN\": \"${GITHUB_TOKEN}\"}").
+			Placeholder("{\"SERVICE_API_KEY\": \"${SERVICE_API_KEY}\"}").
 			Height(84).
 			FillWidth()
 	})
