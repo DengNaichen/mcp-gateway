@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"gatewaylab/internal/buildinfo"
@@ -29,9 +28,6 @@ type renderedBundle struct {
 	Endpoint  string
 }
 
-// Older apps shipped different plugin documentation under the same plugin
-// version. Replay the receipt digest with the originally installed Markdown
-// so that endpoint, Hook settings and executable/config changes still count.
 func (m *Manager) matchesInstallation(r *pluginReceipt, bundle renderedBundle, root, dataDir string) bool {
 	if r.Version != m.version || r.Release != (m.activeRelease != nil) {
 		return false
@@ -45,16 +41,20 @@ func (m *Manager) matchesInstallation(r *pluginReceipt, bundle renderedBundle, r
 	if r.Release || r.Endpoint != bundle.Endpoint {
 		return false
 	}
-	files := slices.Clone(bundle.RootFiles)
-	for i, f := range files {
-		if filepath.Ext(f.RelPath) != ".md" || sha256Hex(f.Data) == r.Files[f.RelPath] {
-			continue
-		}
-		old, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.RelPath))) //nolint:gosec // G304: path from the bundled plugin template
-		if err != nil || sha256Hex(old) != r.Files[f.RelPath] {
+	// Replay the installed template with the current runtime settings. A compatible
+	// bundled template can change between app builds without a plugin release.
+	installed, err := os.OpenRoot(root)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = installed.Close() }()
+	files := make([]renderedFile, 0, len(r.Files))
+	for rel, sum := range r.Files {
+		raw, err := installed.ReadFile(filepath.FromSlash(rel))
+		if err != nil || sha256Hex(raw) != sum {
 			return false
 		}
-		files[i].Data = old
+		files = append(files, renderedFile{RelPath: rel, Data: raw})
 	}
 	return hashRenderedFiles(files, bundle.Endpoint, bundle.HookBin, dataDir, m.version) == r.Digest
 }
