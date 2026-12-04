@@ -255,7 +255,6 @@ jobs:
         with:
           node-version: "22"
       - name: Test Windows runtime paths
-        id: runtime-tests
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           $tests = go test -count=1 -run '^(TestWindows|TestSyncBundledTools)' ./cmd/mgw ./internal/secrets ./internal/workspace ./internal/clientplugin ./internal/cliexec ./internal/procutil ./internal/maintenance/sandbox 2>&1
@@ -268,7 +267,6 @@ jobs:
             exit $status
           }
       - name: Build Windows installers and exercise the installer on x64
-        if: success() || steps.runtime-tests.outcome == 'failure'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           node scripts/build-channel.mjs package dev -platform windows/amd64,windows/arm64

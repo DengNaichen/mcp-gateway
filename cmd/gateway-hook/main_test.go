@@ -14,6 +14,13 @@ import (
 	"gatewaylab/internal/workspace"
 )
 
+func TestReadHookInputWithBOM(t *testing.T) {
+	doc, _, err := readBoundedJSONObject(strings.NewReader("\xef\xbb\xbf{\"intent\":\"检查日志\"}"))
+	if err != nil || doc["intent"] != "检查日志" {
+		t.Fatalf("input with UTF-8 BOM: %v, %v", doc, err)
+	}
+}
+
 func initTestRepo(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0755); err != nil {
