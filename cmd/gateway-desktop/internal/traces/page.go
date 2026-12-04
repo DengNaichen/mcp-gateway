@@ -22,14 +22,12 @@ type TracePageState struct {
 	clientIdx int
 	TurnID    string
 	SpanID    string
-	Collapsed map[string]bool
-	compress  bool
 	scroll    ui.ScrollState
 }
 
 func (u *Page) TracesState() *TracePageState {
 	if u.local == nil {
-		u.local = &TracePageState{compress: true, Collapsed: map[string]bool{}}
+		u.local = &TracePageState{}
 	}
 	return u.local
 }
@@ -234,7 +232,6 @@ func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTu
 		ui.Column(c).FillWidth().Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Text(c, i18n.T("ops.trace-timeline")).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong)
-				ui.Text(c, i18n.T("ops.trace-visible-window")).FontSize(11).TextColor(theme.SailInkMuted)
 			})
 			ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
@@ -246,6 +243,9 @@ func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTu
 						{traceOpColor("schema"), i18n.T("ops.verb-schema")},
 						{traceOpColor("invoke"), i18n.T("ops.verb-invoke")},
 						{theme.SailDangerInk, i18n.T("ops.status-error")},
+						{theme.SailSuccessBorder, i18n.T("ops.trace-legend-gateway")},
+						{theme.SailWarningInk, i18n.T("ops.trace-legend-gateway-slow")},
+						{theme.SailAccentBorder, i18n.T("ops.trace-legend-batch")},
 					} {
 						ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 							ui.Box(c).Width(8).Height(8).Radius(2).Background(item.color)
@@ -253,7 +253,6 @@ func (u *Page) renderTraceDetail(c *ui.Context, st *TracePageState, turn traceTu
 						})
 					}
 				})
-				ui.Checkbox(c.Key("trace-compress"), &st.compress, i18n.T("ops.trace-compress"))
 			})
 			renderTraceWaterfall(c, st, turn)
 		})

@@ -225,18 +225,6 @@ func fmtDurationMS(ms int64) string {
 
 func traceDuration(d time.Duration) string { return fmtDurationMS(d.Milliseconds()) }
 
-// traceTick labels ruler ticks; sub-10 ms turns keep a decimal so the ticks
-// stay distinct instead of all reading "<1 ms".
-func traceTick(d time.Duration) string {
-	if d == 0 {
-		return "0"
-	}
-	if d < 10*time.Millisecond {
-		return fmt.Sprintf("%.1f ms", float64(d)/float64(time.Millisecond))
-	}
-	return traceDuration(d)
-}
-
 func traceSpanName(name string) string {
 	switch name {
 	case "routing.select_services":

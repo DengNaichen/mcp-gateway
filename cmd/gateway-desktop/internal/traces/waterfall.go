@@ -13,108 +13,125 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// traceRow is one waterfall line: a request, one of its child spans, or the
-// time outside the gateway between two requests.
+// traceRow is one waterfall line: a single gateway request. Time outside the
+// gateway is not drawn; the row records how long the agent paused before it.
 type traceRow struct {
 	req        *traceRequest
-	span       TraceSpan
-	depth      int
-	Gap        bool
 	Start, End time.Time
-	children   int
+	// After is the pause since the previous request, zero inside a batch.
+	After time.Duration
+	// Batch marks the row's place in a run of requests the agent sent together.
+	Batch traceBatchPos
 }
 
+type traceBatchPos int
+
+const (
+	batchNone traceBatchPos = iota
+	batchFirst
+	batchMiddle
+	batchLast
+)
+
+// traceGapThreshold separates agent rounds: requests closer than this arrived
+// back to back, so the agent sent them in one round.
 const traceGapThreshold = 300 * time.Millisecond
 
-func TraceRows(st *TracePageState, turn traceTurn) []traceRow {
-	var rows []traceRow
+// traceSlowGateway is the gateway's own time (outside the upstream call) worth
+// calling out on a run row.
+const traceSlowGateway = 300 * time.Millisecond
+
+func TraceRows(turn traceTurn) []traceRow {
+	rows := make([]traceRow, 0, len(turn.Requests))
+	var lastEnd time.Time
 	for i := range turn.Requests {
 		req := &turn.Requests[i]
 		root := req.Trace.Root
+		row := traceRow{req: req, Start: root.Start, End: root.End}
 		if i > 0 {
-			prevEnd := turn.Requests[i-1].Trace.Root.End
-			if root.Start.Sub(prevEnd) >= traceGapThreshold {
-				rows = append(rows, traceRow{Gap: true, Start: prevEnd, End: root.Start})
+			if gap := root.Start.Sub(lastEnd); gap >= traceGapThreshold {
+				row.After = gap
 			}
 		}
-		children := slices.Clone(req.Trace.Steps)
-		slices.SortStableFunc(children, func(a, b TraceSpan) int { return a.Start.Compare(b.Start) })
-		rows = append(rows, traceRow{req: req, span: root, Start: root.Start, End: root.End, children: len(children)})
-		if !st.Collapsed[root.ID] {
-			for _, child := range children {
-				rows = append(rows, traceRow{req: req, span: child, depth: 1, Start: child.Start, End: child.End})
+		if root.End.After(lastEnd) {
+			lastEnd = root.End
+		}
+		rows = append(rows, row)
+	}
+	for i := 0; i < len(rows); {
+		j := i + 1
+		for j < len(rows) && rows[j].After == 0 {
+			j++
+		}
+		if j-i > 1 {
+			rows[i].Batch, rows[j-1].Batch = batchFirst, batchLast
+			for k := i + 1; k < j-1; k++ {
+				rows[k].Batch = batchMiddle
 			}
 		}
+		i = j
 	}
 	return rows
 }
 
-// traceScale maps times to percent of the waterfall width. With compression
-// each gap outside the gateway shrinks to 30% of the gateway's own working
-// time, so short gateway steps stay readable next to long agent pauses.
+// traceScale maps times to percent of the waterfall width with every pause
+// outside the gateway cut out, so requests sit end to end.
 type traceScale struct {
-	start      time.Time
-	shown      time.Duration
-	gaps       []traceRow
-	saved      []time.Duration
-	Compressed bool
+	start time.Time
+	shown time.Duration
+	cuts  []traceRow
 }
 
-func NewTraceScale(turn traceTurn, rows []traceRow, compress bool) traceScale {
-	sc := traceScale{start: turn.Start, shown: max(turn.End.Sub(turn.Start), time.Millisecond)}
-	if !compress {
-		return sc
-	}
-	var active time.Duration
-	for _, req := range turn.Requests {
-		active += req.Trace.Root.End.Sub(req.Trace.Root.Start)
-	}
-	limit := max(active*3/10, time.Millisecond)
+func NewTraceScale(turn traceTurn, rows []traceRow) traceScale {
+	sc := traceScale{start: turn.Start, shown: turn.End.Sub(turn.Start)}
 	for _, row := range rows {
-		if row.Gap && row.End.Sub(row.Start) > limit {
-			saved := row.End.Sub(row.Start) - limit
-			sc.gaps, sc.saved = append(sc.gaps, row), append(sc.saved, saved)
-			sc.shown -= saved
-			sc.Compressed = true
+		if row.After > 0 {
+			sc.cuts = append(sc.cuts, row)
+			sc.shown -= row.After
 		}
 	}
 	sc.shown = max(sc.shown, time.Millisecond)
 	return sc
 }
 
+// Shown is the time drawn on the ruler: the turn minus the cut pauses.
+func (sc traceScale) Shown() time.Duration { return sc.shown }
+
 func (sc traceScale) X(t time.Time) float32 {
 	d := t.Sub(sc.start)
-	for i, gap := range sc.gaps {
-		length := gap.End.Sub(gap.Start)
+	for _, cut := range sc.cuts {
+		gapStart := cut.Start.Add(-cut.After)
 		switch {
-		case !t.Before(gap.End):
-			d -= sc.saved[i]
-		case t.After(gap.Start):
-			d -= time.Duration(float64(sc.saved[i]) * float64(t.Sub(gap.Start)) / float64(length))
+		case !t.Before(cut.Start):
+			d -= cut.After
+		case t.After(gapStart):
+			d -= t.Sub(gapStart)
 		}
 	}
 	return float32(100 * float64(d) / float64(sc.shown))
 }
 
+// gatewayOwn is the request time not spent in the upstream call.
+func (r traceRequest) gatewayOwn() (TraceSpan, time.Duration, bool) {
+	up, ok := r.upstream()
+	if !ok {
+		return TraceSpan{}, 0, false
+	}
+	root := r.Trace.Root
+	return up, root.End.Sub(root.Start) - up.End.Sub(up.Start), true
+}
+
 const traceLabelPercent = 46
 
 func renderTraceWaterfall(c *ui.Context, st *TracePageState, turn traceTurn) {
-	rows := TraceRows(st, turn)
-	sc := NewTraceScale(turn, rows, st.compress)
+	rows := TraceRows(turn)
+	sc := NewTraceScale(turn, rows)
 	ui.Column(c.Key("trace-waterfall")).FillWidth().Radius(8).BorderWidth(1).BorderColor(theme.SailDivider).Clip().Children(func() {
 		ui.Row(c).FillWidth().Height(26).AlignItems(ui.Center).Background(theme.SailBgSubtle).Children(func() {
 			ui.Text(c, i18n.T("ops.trace-steps-column")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
 			ui.Row(c).Grow(1).MinWidth(0).Padding(0, 8).Justify(ui.SpaceBetween).Children(func() {
-				total := turn.End.Sub(turn.Start)
-				if sc.Compressed {
-					ui.Text(c, "0").FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
-					ui.Text(c, i18n.T("ops.trace-compressed")).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
-					ui.Text(c, traceDuration(total)).FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
-					return
-				}
-				for _, f := range []int64{0, 1, 2, 3, 4} {
-					ui.Text(c, traceTick(total*time.Duration(f)/4)).FontSize(10.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
-				}
+				ui.Text(c, "0").FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
+				ui.Text(c, i18n.T("ops.trace-gateway-total", traceDuration(sc.Shown()))).FontSize(10.5).TextColor(theme.SailInkFaint).FontFeatures("tnum").SingleLine()
 			})
 			ui.Box(c).Width(64).Shrink(0)
 		})
@@ -124,85 +141,85 @@ func renderTraceWaterfall(c *ui.Context, st *TracePageState, turn traceTurn) {
 	})
 }
 
+// renderBatchGutter draws the rounded bracket joining requests sent in one round.
+func renderBatchGutter(c *ui.Context, pos traceBatchPos) {
+	ui.Column(c).Width(16).Shrink(0).FillHeight().Padding(0, 0, 0, 6).Children(func() {
+		arm := func() ui.Element { return ui.Box(c).Width(7).Grow(1).BorderColor(theme.SailAccentBorder) }
+		switch pos {
+		case batchFirst:
+			ui.Box(c).Grow(1)
+			arm().BorderWidth(2, 0, 0, 2).Radius(5, 0, 0, 0)
+		case batchMiddle:
+			arm().BorderWidth(0, 0, 0, 2)
+		case batchLast:
+			arm().BorderWidth(0, 0, 2, 2).Radius(0, 0, 0, 5)
+			ui.Box(c).Grow(1)
+		}
+	})
+}
+
 func renderTraceRow(c *ui.Context, st *TracePageState, sc traceScale, row traceRow) {
 	left := sc.X(row.Start)
 	width := max(sc.X(row.End)-left, 0.4)
-	track := func(color ui.Color, height float32) {
-		ui.Row(c).Grow(1).MinWidth(0).Height(height).Padding(0, 8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).WidthPercent(left).Shrink(0)
-			ui.Box(c).WidthPercent(width).MinWidth(3).FillHeight().Radius(3).Background(color)
-		})
-		ui.Text(c, traceDuration(row.End.Sub(row.Start))).Width(64).Shrink(0).Padding(0, 10, 0, 0).
-			FontSize(11).TextColor(theme.SailInkMuted).FontFeatures("tnum").SingleLine()
-	}
+	root, ev := row.req.Trace.Root, row.req.Event
+	failed := root.Error || appstate.LogsIsErrorStatus(ev.Status)
 	line := ui.Row(c).FillWidth().Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
-	if row.Gap {
-		line.Children(func() {
-			ui.Text(c, i18n.T("ops.trace-outside")).WidthPercent(traceLabelPercent).Shrink(0).Padding(0, 10, 0, 34).
-				FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
-			track(theme.SailBorderStrong, 4)
-		})
-		return
-	}
-	root := row.req.Trace.Root
-	if row.depth == 0 && st.SpanID == root.ID {
+	if st.SpanID == root.ID {
 		line.Background(theme.SailAccentSoft)
 	}
 	line.Children(func() {
-		ui.Row(c).WidthPercent(traceLabelPercent).Shrink(0).Height(30).Gap(6).AlignItems(ui.Center).
-			Padding(0, 10, 0, float32(8+row.depth*18)).Children(func() {
-			if row.depth == 0 && row.children > 0 {
-				label := "▾"
-				if st.Collapsed[root.ID] {
-					label = "▸"
-				}
-				toggle := ui.ButtonBase(c.Key("trace-toggle-" + root.ID)).Width(16).Height(16).Shrink(0).
-					AlignItems(ui.Center).Justify(ui.Center).Radius(4).Cursor(ui.CursorPointer).Label(i18n.T("ops.trace-expand"))
-				if toggle.Hovered() {
-					toggle.Background(theme.SailBgMuted)
-				}
-				toggle.Children(func() { ui.Text(c, label).FontSize(10).TextColor(theme.SailInkMuted) })
-				if toggle.Clicked() {
-					st.Collapsed[root.ID] = !st.Collapsed[root.ID]
-				}
-			} else {
-				ui.Box(c).Width(16).Shrink(0)
-			}
-			pick := ui.ButtonBase(c.Key("trace-step-" + row.span.ID)).Grow(1).MinWidth(0).Height(30).Gap(6).
+		ui.Row(c).WidthPercent(traceLabelPercent).Shrink(0).Height(30).AlignItems(ui.Center).Padding(0, 10, 0, 2).Children(func() {
+			renderBatchGutter(c, row.Batch)
+			pick := ui.ButtonBase(c.Key("trace-step-" + root.ID)).Grow(1).MinWidth(0).Height(30).Gap(6).
 				AlignItems(ui.Center).Cursor(ui.CursorPointer)
-			pick.Children(func() { renderTraceRowLabel(c, st, row) })
+			pick.Children(func() { renderTraceRowLabel(c, row) })
 			if pick.Clicked() {
 				st.SpanID = root.ID
 			}
 		})
-		color := traceOpColor(row.req.Event.Kind)
-		height := float32(12)
-		if row.depth > 0 {
-			color, height = traceOpColor(row.span.Name), 8
-		}
-		if row.span.Error || (row.depth == 0 && appstate.LogsIsErrorStatus(row.req.Event.Status)) {
-			color = theme.SailDangerInk
-		} else if row.depth == 0 && (appstate.LogsIsUnmatchedStatus(row.req.Event.Status) || row.req.Event.Status == "pending") {
-			color = theme.SailWarningInk
-		}
-		track(color, height)
+		ui.Row(c).Grow(1).MinWidth(0).Height(12).Padding(0, 8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).WidthPercent(left).Shrink(0)
+			renderTraceBar(c, row, failed, width)
+		})
+		ui.Text(c, traceDuration(row.End.Sub(row.Start))).Width(64).Shrink(0).Padding(0, 10, 0, 0).
+			FontSize(11).TextColor(theme.SailInkMuted).FontFeatures("tnum").SingleLine()
 	})
 }
 
-func renderTraceRowLabel(c *ui.Context, st *TracePageState, row traceRow) {
-	if row.depth > 0 {
-		ui.Text(c, traceSpanName(row.span.Name)).Shrink(0).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
-		if candidates, ok := row.span.Attributes["gateway.candidates"]; ok {
-			value := fmt.Sprint(candidates)
-			if selected, ok := row.span.Attributes["gateway.selected"]; ok {
-				value += " → " + fmt.Sprint(selected)
-			}
-			ui.Text(c, value).MinWidth(0).FontSize(11.5).TextColor(theme.SailInkMuted).FontFeatures("tnum").SingleLine()
-		} else if service, ok := row.span.Attributes["gateway.service"]; ok {
-			ui.Text(c, fmt.Sprintf("%v · %v", service, row.span.Attributes["gateway.protocol"])).MinWidth(0).FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine()
+// renderTraceBar draws one request. A run that reached the upstream is split
+// by colour: the upstream call is solid, the gateway's own time is light, or
+// amber once it passes traceSlowGateway.
+func renderTraceBar(c *ui.Context, row traceRow, failed bool, width float32) {
+	ev := row.req.Event
+	up, own, ok := row.req.gatewayOwn()
+	if ev.Kind != "invoke" || !ok {
+		color := traceOpColor(ev.Kind)
+		switch {
+		case failed:
+			color = theme.SailDangerInk
+		case appstate.LogsIsUnmatchedStatus(ev.Status) || ev.Status == "pending":
+			color = theme.SailWarningInk
 		}
+		ui.Box(c).WidthPercent(width).MinWidth(3).FillHeight().Radius(3).Background(color)
 		return
 	}
+	base, solid := theme.SailSuccessBorder, theme.SailSuccessInk
+	switch {
+	case failed:
+		base, solid = theme.SailDangerBorder, theme.SailDangerInk
+	case own >= traceSlowGateway:
+		base = theme.SailWarningInk
+	}
+	total := float64(row.End.Sub(row.Start))
+	offset := float32(100 * float64(up.Start.Sub(row.Start)) / total)
+	span := float32(100 * float64(up.End.Sub(up.Start)) / total)
+	ui.Row(c).WidthPercent(width).MinWidth(3).FillHeight().Radius(3).Background(base).Clip().Children(func() {
+		ui.Box(c).WidthPercent(max(offset, 0)).Shrink(0)
+		ui.Box(c).WidthPercent(span).FillHeight().Background(solid)
+	})
+}
+
+func renderTraceRowLabel(c *ui.Context, row traceRow) {
 	ev := row.req.Event
 	ui.Text(c, TraceVerb(ev.Kind)).Shrink(0).FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 	desc, tone := row.req.result()
@@ -219,9 +236,13 @@ func renderTraceRowLabel(c *ui.Context, st *TracePageState, row traceRow) {
 	if mono {
 		text.Font("monospace")
 	}
-	if st.Collapsed[row.req.Trace.Root.ID] && row.children > 0 {
-		ui.Textf(c, "%d", row.children).Shrink(0).Padding(0, 6).Radius(999).Background(theme.SailBgMuted).
-			FontSize(10.5).TextColor(theme.SailInkFaint).SingleLine()
+	if _, own, ok := row.req.gatewayOwn(); ok && own >= traceSlowGateway {
+		ui.Text(c, i18n.T("ops.trace-gateway-own", traceDuration(own))).Shrink(0).FontSize(11).FontWeight(500).
+			TextColor(theme.SailWarningInk).FontFeatures("tnum").SingleLine()
+	}
+	if row.After > 0 {
+		ui.Text(c, "+"+traceDuration(row.After)).Shrink(0).FontSize(11).TextColor(theme.SailInkFaint).
+			FontFeatures("tnum").SingleLine().Tooltip(i18n.T("ops.trace-gap-before"))
 	}
 }
 

@@ -101,18 +101,14 @@ func TestCallTracesPage(t *testing.T) {
 		}
 
 		click("Find the latest release")
-		want("Completed", "2 / 1 / 1", "Tool scoring", "32 → 1", "Upstream call", "github · mcp", "Outside gateway")
-		want("Needs more context: Which service?", "toolu_discovery-one")
-
-		// Collapsing a request hides its child spans.
-		if err := tester.Click("Toggle child steps"); err != nil {
-			t.Fatal(err)
-		}
-		tester.Frame()
-		// The waterfall child row ("32 → 1") goes away; the step drawer still
-		// lists the routing phase with its duration.
-		if slices.Contains(tester.Texts(), "32 → 1") || !slices.Contains(tester.Texts(), "32 → 1 · 380 ms") {
-			t.Fatalf("collapse did not hide the child span row: %v", tester.Texts())
+		// One row per request: pauses outside the gateway become "+x" on the
+		// next row, and child spans are not drawn. The drawer keeps routing.
+		want("Completed", "2 / 1 / 1", "1.53 s in gateway", "+500 ms", "+970 ms")
+		want("Needs more context: Which service?", "toolu_discovery-one", "Tool scoring", "32 → 1 · 380 ms")
+		for _, gone := range []string{"Outside gateway", "32 → 1", "github · mcp"} {
+			if slices.Contains(tester.Texts(), gone) {
+				t.Fatalf("waterfall still draws %q: %v", gone, tester.Texts())
+			}
 		}
 
 		// A step links to its audit row, and the audit row links back to the step.
@@ -139,31 +135,53 @@ func TestCallTracesPage(t *testing.T) {
 	})
 }
 
-func TestTraceScaleCompressesTimeOutsideGateway(t *testing.T) {
+func TestTraceRowsJoinRequestsAndMarkRounds(t *testing.T) {
 	start := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
+	slowUpstream := traces.TraceSpan{ID: "up", Name: "upstream.call", Start: start.Add(3020 * time.Millisecond), End: start.Add(6850 * time.Millisecond)}
 	events := traceTestEvents(t, start, []traceTestCall{
-		{kind: "invoke", id: "a", title: "x.y", status: "error", group: "g", duration: 12 * time.Millisecond},
-		{kind: "schema", id: "b", title: "x.y", status: "success", group: "g", offset: 2700 * time.Millisecond, duration: 9 * time.Millisecond},
+		// Round one: two requests 40 ms apart.
+		{kind: "discover", id: "a", title: "find linear", status: "selected", group: "g", duration: 2 * time.Millisecond},
+		{kind: "discover", id: "b", title: "find roster", status: "selected", group: "g", offset: 40 * time.Millisecond, duration: time.Millisecond},
+		// Round two, after a 2.959 s pause: the gateway holds the reply 2.55 s past the upstream call.
+		{kind: "invoke", id: "c", title: "roster.search", status: "success", group: "g", offset: 3 * time.Second, duration: 6400 * time.Millisecond,
+			steps: []traces.TraceSpan{slowUpstream}},
 	})
 	turns, _ := traces.BuildTraceTurns(events)
-	st := &traces.TracePageState{Collapsed: map[string]bool{}}
-	rows := traces.TraceRows(st, turns[0])
-	if len(rows) != 3 || !rows[1].Gap {
-		t.Fatalf("expected request, gap, request rows, got %+v", rows)
+	rows := traces.TraceRows(turns[0])
+	if len(rows) != 3 {
+		t.Fatalf("want one row per request, got %d", len(rows))
 	}
-	real := traces.NewTraceScale(turns[0], rows, false)
-	compressed := traces.NewTraceScale(turns[0], rows, true)
-	if !compressed.Compressed || real.Compressed {
-		t.Fatal("only the compressed scale should report compression")
+	if rows[0].After != 0 || rows[1].After != 0 || rows[2].After != 2959*time.Millisecond {
+		t.Fatalf("pauses = %v %v %v", rows[0].After, rows[1].After, rows[2].After)
 	}
-	// Uncompressed, the first 12 ms request is a sliver; compressed it is readable.
-	if w := real.X(rows[0].End) - real.X(rows[0].Start); w > 1 {
-		t.Fatalf("real width = %.2f%%, want under 1%%", w)
+	if rows[0].Batch == rows[2].Batch || rows[0].Batch == rows[1].Batch {
+		t.Fatalf("first round should be bracketed and the lone request not: %v %v %v", rows[0].Batch, rows[1].Batch, rows[2].Batch)
 	}
-	if w := compressed.X(rows[0].End) - compressed.X(rows[0].Start); w < 20 {
-		t.Fatalf("compressed width = %.2f%%, want at least 20%%", w)
+	sc := traces.NewTraceScale(turns[0], rows)
+	if sc.Shown() != 6441*time.Millisecond {
+		t.Fatalf("shown = %v, want the turn minus the pause", sc.Shown())
 	}
-	if end := compressed.X(turns[0].End); end < 99.9 || end > 100.1 {
-		t.Fatalf("compressed scale ends at %.2f%%, want 100%%", end)
+	// The pause is cut out: the run starts right where the second discover ends.
+	if got, want := sc.X(rows[2].Start), sc.X(rows[1].End); got != want {
+		t.Fatalf("run starts at %.2f%%, want %.2f%%", got, want)
 	}
+	if end := sc.X(turns[0].End); end < 99.9 || end > 100.1 {
+		t.Fatalf("scale ends at %.2f%%, want 100%%", end)
+	}
+
+	i18n.WithLang(i18n.LangEN, func() {
+		u := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: "http://127.0.0.1:1", Mode: instance.ModeAttached}))
+		u.State = &apitypes.Bootstrap{Events: events}
+		u.Loading = false
+		u.ViewMode = appstate.ViewTraces
+		tester := ui.NewTester(func(c *ui.Context) {
+			defer u.EnterHeadlessFrame()()
+			u.renderActivePage(c)
+		}, 1400, 1100)
+		for _, text := range []string{"Gateway 2.57 s", "+2.96 s", "6.44 s in gateway"} {
+			if !tester.HasText(text) {
+				t.Fatalf("missing %q in %v", text, tester.Texts())
+			}
+		}
+	})
 }
