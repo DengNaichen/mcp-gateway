@@ -11,16 +11,14 @@
 		allClients,
 		tasks,
 		repos,
-		serviceName,
 		INSTALL,
 		REPO_URL,
 		RELEASE_URL
 	} from '#lib/catalog.ts';
 
 	const NAV = 56;
-	const LABEL_H = 36;
-	// Scroll progress of the pinned stage past which the list is routed down to three.
-	const ROUTE_AT = 0.76;
+	// Scroll progress of the pinned stage past which the topology switches into live routing.
+	const ROUTE_AT = 0.73;
 
 	let task = $state(0);
 	let repo = $state(0);
@@ -32,13 +30,14 @@
 	let wall: HTMLElement;
 	let hero: HTMLElement;
 	let topoEl: HTMLElement;
-	let rowsEl: HTMLElement;
 	let act1: HTMLElement;
 	let act2: HTMLElement;
 
 	let topoSvgSize = $state({ w: 1, h: 1 });
 	let leftPaths = $state<string[]>([]);
 	let rightPaths = $state<string[]>([]);
+	let routeInPath = $state('');
+	let routeOutPaths = $state<string[]>([]);
 
 	const picks = $derived(tasks[task].picks);
 	const allowed = $derived(repos[repo].services);
@@ -73,36 +72,62 @@
 		toastTimer = setTimeout(() => (toast = ''), 2600);
 	}
 
-	// The three picked tools enter cleanly along the reading direction.
-	async function route() {
+	// Act 2 reuses the same central Gateway hub while left collapses to the active
+	// prompt card and right swaps to the three routed tools.
+	async function route(switchTask = false) {
 		await tick();
-		const names = rowsEl.querySelectorAll<HTMLElement>('.name');
-		const rest = rowsEl.querySelectorAll<HTMLElement>('.said, .meta, .tag');
-		gsap.killTweensOf([names, rest, rowsEl, act2]);
-		gsap.set(rowsEl, { autoAlpha: 1 });
+		computeTopologyGeometry();
+		await tick();
+		const promptCard = topoEl.querySelector<HTMLElement>('.topo-prompt-card');
+		const toolRows = topoEl.querySelectorAll<HTMLElement>('.topo-tool');
+		const lineIn = topoEl.querySelector<SVGPathElement>('.topo-route-in');
+		const linesOut = topoEl.querySelectorAll<SVGPathElement>('.topo-route-out');
+		const routeGroup = topoEl.querySelector<SVGGElement>('.topo-lines-act2');
+
+		gsap.killTweensOf([promptCard, toolRows, lineIn, linesOut, routeGroup, act2]);
+		gsap.set(routeGroup, { autoAlpha: 1 });
+		if (!switchTask) {
+			gsap.fromTo(
+				promptCard,
+				{ autoAlpha: 0, x: -12 },
+				{ autoAlpha: 1, x: 0, duration: 0.36, ease: 'power3.out' }
+			);
+			gsap.fromTo(
+				lineIn,
+				{ autoAlpha: 0 },
+				{ autoAlpha: 1, duration: 0.28, delay: 0.08, ease: 'power2.out' }
+			);
+		} else {
+			gsap.set([promptCard, lineIn], { autoAlpha: 1, x: 0 });
+		}
 		gsap.fromTo(
-			names,
-			{ opacity: 0, y: 14 },
-			{ opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power3.out' }
+			linesOut,
+			{ autoAlpha: 0 },
+			{ autoAlpha: 1, duration: 0.3, stagger: 0.04, delay: 0.08, ease: 'power2.out' }
 		);
 		gsap.fromTo(
-			rest,
-			{ opacity: 0, y: 8 },
-			{ opacity: 1, y: 0, duration: 0.36, delay: 0.14, stagger: 0.035, ease: 'power2.out' }
+			toolRows,
+			{ autoAlpha: 0, x: 14 },
+			{ autoAlpha: 1, x: 0, duration: 0.4, stagger: 0.055, delay: 0.06, ease: 'power3.out' }
 		);
-		gsap.to(act2, { autoAlpha: 1, y: 0, duration: 0.45, delay: 0.12, ease: 'power2.out' });
+		if (!switchTask) {
+			gsap.to(act2, { autoAlpha: 1, y: 0, duration: 0.42, delay: 0.1, ease: 'power2.out' });
+		}
 	}
 
 	function unroute() {
-		gsap.killTweensOf([rowsEl, act2]);
-		gsap.to(rowsEl, { autoAlpha: 0, duration: 0.18 });
+		const promptCard = topoEl.querySelector<HTMLElement>('.topo-prompt-card');
+		const toolRows = topoEl.querySelectorAll<HTMLElement>('.topo-tool');
+		const routeGroup = topoEl.querySelector<SVGGElement>('.topo-lines-act2');
+		gsap.killTweensOf([promptCard, toolRows, routeGroup, act2]);
+		gsap.to([promptCard, toolRows, routeGroup], { autoAlpha: 0, duration: 0.18 });
 		gsap.to(act2, { autoAlpha: 0, y: 16, duration: 0.18 });
 	}
 
 	function pickTask(i: number) {
 		if (i === task) return;
 		task = i;
-		if (animated && routed) route();
+		if (animated && routed) route(true);
 	}
 
 	function computeTopologyGeometry() {
@@ -123,6 +148,9 @@
 		const svcs = [...inner.querySelectorAll<HTMLElement>('.topo-service')];
 
 		const lPaths: string[] = [];
+		const prevCardX = clientCards.map((el) => gsap.getProperty(el, 'x'));
+		const prevCardY = clientCards.map((el) => gsap.getProperty(el, 'y'));
+		gsap.set(clientCards, { x: 0, y: 0 });
 		clientCards.forEach((el) => {
 			const r = el.getBoundingClientRect();
 			const x = r.right - ir.left;
@@ -130,6 +158,7 @@
 			const dx = Math.max(18, (hubLeft - x) * 0.55);
 			lPaths.push(`M ${x} ${y} C ${x + dx} ${y}, ${hubLeft - dx} ${cy}, ${hubLeft} ${cy}`);
 		});
+		clientCards.forEach((el, i) => gsap.set(el, { x: prevCardX[i], y: prevCardY[i] }));
 
 		const rPaths: string[] = [];
 		const prevSvcX = svcs.map((el) => gsap.getProperty(el, 'x'));
@@ -144,8 +173,36 @@
 		});
 		svcs.forEach((el, i) => gsap.set(el, { x: prevSvcX[i], y: prevSvcY[i] }));
 
+		// Act 2 route lines: prompt card -> hub -> three picked tools.
+		const promptCard = inner.querySelector<HTMLElement>('.topo-prompt-card');
+		let rIn = '';
+		if (promptCard) {
+			const prevPx = gsap.getProperty(promptCard, 'x');
+			gsap.set(promptCard, { x: 0 });
+			const pr = promptCard.getBoundingClientRect();
+			const px = pr.right - ir.left;
+			const py = pr.top - ir.top + pr.height / 2;
+			rIn = `M ${px} ${py} L ${hubLeft} ${cy}`;
+			gsap.set(promptCard, { x: prevPx });
+		}
+
+		const toolEls = [...inner.querySelectorAll<HTMLElement>('.topo-tool')];
+		const rOut: string[] = [];
+		const prevToolX = toolEls.map((el) => gsap.getProperty(el, 'x'));
+		gsap.set(toolEls, { x: 0 });
+		toolEls.forEach((el) => {
+			const r = el.getBoundingClientRect();
+			const x = r.left - ir.left;
+			const y = r.top - ir.top + r.height / 2;
+			const dx = Math.max(18, (x - hubRight) * 0.55);
+			rOut.push(`M ${hubRight} ${cy} C ${hubRight + dx} ${cy}, ${x - dx} ${y}, ${x} ${y}`);
+		});
+		toolEls.forEach((el, i) => gsap.set(el, { x: prevToolX[i] }));
+
 		leftPaths = lPaths;
 		rightPaths = rPaths;
+		routeInPath = rIn;
+		routeOutPaths = rOut;
 	}
 
 	onMount(() => {
@@ -173,8 +230,8 @@
 			let bandH = 0;
 			let clipH = 0;
 			let openH = 0;
-			let bandTargetY: number[] = [];
-			let labelTargetX: number[] = [];
+			let clientFromX: number[] = [];
+			let clientFromY: number[] = [];
 			let serviceFromX: number[] = [];
 			let serviceFromY: number[] = [];
 
@@ -199,26 +256,24 @@
 				stage.style.setProperty('--clip-h', `${clipH}px`);
 				stage.style.setProperty('--open-h', `${openH}px`);
 
-				// Measure natural initial vs. target slot positions with transforms cleared.
-				const prevBandY = bands.map((b) => gsap.getProperty(b, 'y'));
-				const prevLabelX = labels.map((l) => gsap.getProperty(l, 'x'));
-				gsap.set(bands, { y: 0 });
-				gsap.set(labels, { x: 0 });
-
+				// Measure natural initial positions so both left client cards and right service
+				// rows fly from the scattered hero wall into their exact (0, 0) CSS slots.
+				const cardEls = [...topoEl.querySelectorAll<HTMLElement>('.topo-client-card')];
+				const prevCardX = cardEls.map((el) => gsap.getProperty(el, 'x'));
+				const prevCardY = cardEls.map((el) => gsap.getProperty(el, 'y'));
+				gsap.set(cardEls, { x: 0, y: 0 });
 				const slots = [...topoEl.querySelectorAll<HTMLElement>('.topo-slot-label')];
-				bandTargetY = bands.map((_, i) => {
+				clientFromX = cardEls.map((_, i) => {
 					const a = labels[i].getBoundingClientRect();
 					const b = slots[i].getBoundingClientRect();
-					return b.top + b.height / 2 - (a.top + a.height / 2);
+					return a.left - b.left;
 				});
-				labelTargetX = bands.map((_, i) => {
+				clientFromY = cardEls.map((_, i) => {
 					const a = labels[i].getBoundingClientRect();
 					const b = slots[i].getBoundingClientRect();
-					return b.left - a.left;
+					return a.top + a.height / 2 - (b.top + b.height / 2);
 				});
-
-				bands.forEach((b, i) => gsap.set(b, { y: prevBandY[i] }));
-				labels.forEach((l, i) => gsap.set(l, { x: prevLabelX[i] }));
+				cardEls.forEach((el, i) => gsap.set(el, { x: prevCardX[i], y: prevCardY[i] }));
 
 				const svcEls = [...topoEl.querySelectorAll<HTMLElement>('.topo-service')];
 				const prevSvcX = svcEls.map((el) => gsap.getProperty(el, 'x'));
@@ -280,7 +335,13 @@
 					if (!alive || !stage) return;
 					const pathsIn = topoEl.querySelectorAll<SVGPathElement>('.topo-path-in');
 					const pathsOut = topoEl.querySelectorAll<SVGPathElement>('.topo-path-out');
-					const clientCards = topoEl.querySelectorAll<HTMLElement>('.topo-client-card');
+					const linesAct1 = topoEl.querySelector<SVGGElement>('.topo-lines-act1')!;
+					const linesAct2 = topoEl.querySelector<SVGGElement>('.topo-lines-act2')!;
+					const clientCards = [...topoEl.querySelectorAll<HTMLElement>('.topo-client-card')];
+					const leftCol = topoEl.querySelector<HTMLElement>('.topo-left')!;
+					const rightCol = topoEl.querySelector<HTMLElement>('.topo-right')!;
+					const promptCard = topoEl.querySelector<HTMLElement>('.topo-prompt-card')!;
+					const toolRows = topoEl.querySelectorAll<HTMLElement>('.topo-tool');
 					const hub = topoEl.querySelector<HTMLElement>('.topo-hub')!;
 					const serviceNodes = [...topoEl.querySelectorAll<HTMLElement>('.topo-service')];
 					const serviceExtras = topoEl.querySelectorAll<HTMLElement>(
@@ -288,8 +349,17 @@
 					);
 
 					gsap.set([pathsIn, pathsOut], { strokeDasharray: 1, strokeDashoffset: 1 });
-					gsap.set(clientCards, { autoAlpha: 0 });
+					clientCards.forEach((el, i) => {
+						gsap.set(el, {
+							autoAlpha: 0,
+							x: clientFromX[i],
+							y: clientFromY[i],
+							borderColor: 'transparent',
+							backgroundColor: 'transparent'
+						});
+					});
 					gsap.set(hub, { autoAlpha: 0, scale: 0.92 });
+					gsap.set([promptCard, toolRows, linesAct2], { autoAlpha: 0 });
 					gsap.set(serviceExtras, { autoAlpha: 0 });
 					serviceNodes.forEach((el, i) => {
 						gsap.set(el, {
@@ -338,14 +408,15 @@
 						0.06
 					);
 
-					// 0.08–0.32: The four real client labels glide into the left column while
-					// the six services gather from the scattered wall into the right column.
-					bands.forEach((band, i) => {
+					// 0.08–0.32: Both client cards and service rows fly from the hero wall into
+					// their exact CSS (0, 0) slots so they can never drift out of alignment.
+					tl.to(labels, { autoAlpha: 0, duration: 0.03 }, 0.07);
+					clientCards.forEach((card, i) => {
 						const at = 0.08 + i * 0.018;
-						tl.to(band, { y: () => bandTargetY[i], duration: 0.24, ease: 'power2.inOut' }, at);
-						tl.to(
-							labels[i],
-							{ x: () => labelTargetX[i], duration: 0.24, ease: 'power2.inOut' },
+						tl.fromTo(
+							card,
+							{ autoAlpha: 0, x: () => clientFromX[i], y: () => clientFromY[i] },
+							{ autoAlpha: 1, x: 0, y: 0, duration: 0.24, ease: 'power2.inOut' },
 							at
 						);
 					});
@@ -362,8 +433,14 @@
 					// 0.26–0.44: Pill frames settle around both columns + curves draw through Gateway.
 					tl.to(
 						clientCards,
-						{ autoAlpha: 1, duration: 0.08, stagger: 0.012, ease: 'power2.out' },
-						0.26
+						{
+							borderColor: '#e2e8f0',
+							backgroundColor: '#ffffff',
+							duration: 0.08,
+							stagger: 0.012,
+							ease: 'power2.out'
+						},
+						0.28
 					);
 					tl.to(
 						serviceNodes,
@@ -401,9 +478,13 @@
 						0.45
 					);
 
-					// 0.68–0.75: Act 1 + topology + client labels exit cleanly for Act 2.
-					tl.to(act1, { autoAlpha: 0, y: -24, duration: 0.07, ease: 'power1.in' }, 0.68);
-					tl.to([topoEl, ...labels], { autoAlpha: 0, duration: 0.07, ease: 'power1.in' }, 0.68);
+					// 0.66–0.73: Act 1 sides and lines fade out while the central Gateway hub stays anchored.
+					tl.to(act1, { autoAlpha: 0, y: -24, duration: 0.06, ease: 'power1.in' }, 0.66);
+					tl.to(
+						[leftCol, rightCol, linesAct1],
+						{ autoAlpha: 0, duration: 0.06, ease: 'power1.in' },
+						0.66
+					);
 					tl.set({}, {}, 1);
 
 					gsap.from(wall, { opacity: 0, duration: 0.9, ease: 'power1.out' });
@@ -516,7 +597,12 @@
 			</div>
 		</div>
 
-		<div class="topology" bind:this={topoEl} aria-label="所有客户端通过 MCP Gateway 连接上游服务">
+		<div
+			class="topology"
+			class:is-routed={routed}
+			bind:this={topoEl}
+			aria-label="所有客户端通过 MCP Gateway 连接上游服务并按需路由工具"
+		>
 			<div class="topo-inner">
 				<svg
 					class="topo-svg"
@@ -536,20 +622,43 @@
 							<stop offset="100%" stop-color="#d4dce8" />
 						</linearGradient>
 					</defs>
-					{#each leftPaths as d, i (i)}
-						<path class="topo-path topo-path-in" {d} stroke="url(#topo-in)" pathLength="1" />
-					{/each}
-					{#each rightPaths as d, i (i)}
-						<path class="topo-path topo-path-out" {d} stroke="url(#topo-out)" pathLength="1" />
-					{/each}
+					<g class="topo-lines-act1">
+						{#each leftPaths as d, i (i)}
+							<path class="topo-path topo-path-in" {d} stroke="url(#topo-in)" pathLength="1" />
+						{/each}
+						{#each rightPaths as d, i (i)}
+							<path class="topo-path topo-path-out" {d} stroke="url(#topo-out)" pathLength="1" />
+						{/each}
+					</g>
+					<g class="topo-lines-act2">
+						{#if routeInPath}
+							<path class="topo-path topo-route-in" d={routeInPath} />
+						{/if}
+						{#each routeOutPaths as d, i (i)}
+							{@const p = picks[i]}
+							{@const blocked = p ? !allowed.includes(p.service) : false}
+							<path class="topo-path topo-route-out" class:is-blocked={blocked} {d} />
+						{/each}
+					</g>
 				</svg>
 
-				<div class="topo-col topo-left">
-					{#each wallClients as client (client)}
-						<div class="topo-client-card">
-							<span class="topo-slot-label"><ClientIcon name={client} />{client}</span>
+				<div class="topo-left-wrap">
+					<div class="topo-col topo-left">
+						{#each wallClients as client (client)}
+							<div class="topo-client-card">
+								<span class="topo-slot-label"><ClientIcon name={client} />{client}</span>
+							</div>
+						{/each}
+					</div>
+
+					<div class="topo-prompt-card">
+						<div class="topo-prompt-head">
+							<ClientIcon name="Claude Code" />
+							<span>Claude Code</span>
 						</div>
-					{/each}
+						<p class="topo-prompt-say">“{tasks[task].say}”</p>
+						<span class="topo-prompt-repo">{repos[repo].path}</span>
+					</div>
 				</div>
 
 				<div class="topo-hub">
@@ -570,20 +679,51 @@
 						</svg>
 					</div>
 					<span class="topo-hub-name">MCP Gateway</span>
-					<span class="topo-hub-pill">本地入口</span>
+					<span class="topo-hub-pill" class:is-active={routed}>
+						{#if !routed}
+							本地入口
+						{:else if blockedN}
+							按仓库放行
+						{:else}
+							按需路由
+						{/if}
+					</span>
 				</div>
 
-				<div class="topo-col topo-right">
-					{#each services as s (s.id)}
-						<div class="topo-service">
-							<span class="topo-service-main">
-								<i class="topo-ring"></i>
-								<ServiceIcon id={s.id} />
-								<b>{s.name}</b>
-							</span>
-							<span class="topo-service-brief">{serviceBrief[s.id]}</span>
-						</div>
-					{/each}
+				<div class="topo-right-wrap">
+					<div class="topo-col topo-right">
+						{#each services as s (s.id)}
+							<div class="topo-service">
+								<span class="topo-service-main">
+									<i class="topo-ring"></i>
+									<ServiceIcon id={s.id} />
+									<b>{s.name}</b>
+								</span>
+								<span class="topo-service-brief">{serviceBrief[s.id]}</span>
+							</div>
+						{/each}
+					</div>
+
+					<div class="topo-col topo-tools">
+						{#each picks as p (task + p.tool)}
+							{@const blocked = !allowed.includes(p.service)}
+							<div class="topo-tool" class:blocked>
+								<span class="topo-tool-main">
+									<i class="topo-tool-dot"></i>
+									<ServiceIcon id={p.service} />
+									<code class="topo-tool-name">{p.tool}</code>
+								</span>
+								<span class="topo-tool-side">
+									<span class="topo-tool-does">{p.does}</span>
+									{#if blocked}
+										<span class="tag tag-blocked">这个仓库没授权</span>
+									{:else if p.asks}
+										<span class="tag tag-asks">执行前先问你</span>
+									{/if}
+								</span>
+							</div>
+						{/each}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -599,27 +739,6 @@
 					Code、Cursor、Codex、OpenCode 连的是同一个入口，再装一个新客户端，也不用从头配。
 				</p>
 			</div>
-		</div>
-
-		<div class="rows" bind:this={rowsEl}>
-			<p class="said">
-				<span>你对 Agent 说</span>“{tasks[task].say}”
-				<em>{blockedN ? '部分工具在这个仓库没授权' : '只取这次用得上的'}</em>
-			</p>
-			<ol>
-				{#each picks as p (task + p.tool)}
-					{@const blocked = !allowed.includes(p.service)}
-					<li class:blocked>
-						<span class="name" data-src="{p.service}.{p.tool}">{p.tool}</span>
-						<span class="meta">{serviceName(p.service)} · {p.does}</span>
-						{#if blocked}
-							<span class="tag tag-blocked">这个仓库没授权</span>
-						{:else if p.asks}
-							<span class="tag tag-asks">执行前先问你</span>
-						{/if}
-					</li>
-				{/each}
-			</ol>
 		</div>
 
 		<div class="lower lower-2">
@@ -816,8 +935,7 @@
 		font-size: 14px;
 	}
 
-	.lower,
-	.rows {
+	.lower {
 		padding: 40px var(--gutter);
 	}
 	.act {
@@ -854,59 +972,10 @@
 		max-width: 30em;
 	}
 
-	/* The three tools the agent actually gets. */
-	.said {
-		margin: 0 0 clamp(8px, 1.6vh, 18px);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 4px 10px;
-		font-size: 15px;
-		font-weight: 600;
-		color: var(--color-ink);
-	}
-	.said span,
-	.said em {
-		font-style: normal;
-		font-weight: 400;
-		font-size: 13px;
-		color: var(--color-muted);
-	}
-	.said em {
-		margin-left: auto;
-		font-variant-numeric: tabular-nums;
-	}
-	.rows ol {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.rows li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 2px 20px;
-		padding: clamp(3px, 0.7vh, 8px) 0;
-	}
-	.name {
-		display: inline-block;
-		transform-origin: left top;
-		font-family: var(--font-mono);
-		font-weight: 500;
-		font-size: clamp(19px, 2.9vw, 42px);
-		line-height: 1.3;
-		letter-spacing: -0.02em;
-		color: var(--color-ink);
-		transition: color 240ms ease;
-	}
-	.meta {
-		font-size: 15px;
-		color: var(--color-muted);
-	}
 	.tag {
-		padding: 3px 9px;
+		padding: 3px 8px;
 		border-radius: 6px;
-		font-size: 12.5px;
+		font-size: 11.5px;
 		font-weight: 600;
 		white-space: nowrap;
 	}
@@ -917,11 +986,6 @@
 	.tag-blocked {
 		background: var(--color-subtle);
 		color: #586780;
-	}
-	.blocked .name {
-		color: #8795a8;
-		text-decoration: line-through;
-		text-decoration-thickness: 2px;
 	}
 
 	.try {
@@ -1010,19 +1074,19 @@
 		color: var(--color-ink);
 	}
 
-	/* ---------- topology (Act 1) ---------- */
+	/* ---------- topology (Act 1 & Act 2 shared stage) ---------- */
 	.topology {
 		padding: 36px var(--gutter);
 	}
 	.topo-inner {
 		position: relative;
-		max-width: 1020px;
+		max-width: 1060px;
 		height: 100%;
 		min-height: 280px;
 		margin: 0 auto;
 		display: grid;
-		grid-template-columns: 172px 168px minmax(0, 1fr);
-		column-gap: clamp(44px, 6.5vw, 84px);
+		grid-template-columns: 196px 168px minmax(0, 1fr);
+		column-gap: clamp(40px, 5.5vw, 76px);
 		align-items: center;
 	}
 	.topo-svg {
@@ -1036,6 +1100,34 @@
 	.topo-path {
 		stroke-width: 1.5;
 		stroke-linecap: round;
+		transition:
+			stroke 220ms ease,
+			stroke-opacity 220ms ease;
+	}
+	.topo-route-in {
+		stroke: #635bff;
+		stroke-opacity: 0.65;
+		stroke-dasharray: 4 4;
+	}
+	.topo-route-out {
+		stroke: #635bff;
+		stroke-opacity: 0.72;
+	}
+	.topo-route-out.is-blocked {
+		stroke: #cbd5e1;
+		stroke-opacity: 0.9;
+		stroke-dasharray: 4 4;
+	}
+	.topo-left-wrap,
+	.topo-right-wrap {
+		position: relative;
+		z-index: 1;
+		display: grid;
+		align-items: center;
+	}
+	.topo-left-wrap > *,
+	.topo-right-wrap > * {
+		grid-area: 1 / 1;
 	}
 	.topo-col {
 		position: relative;
@@ -1048,6 +1140,9 @@
 	}
 	.topo-right {
 		gap: 8px;
+	}
+	.topo-tools {
+		gap: 12px;
 	}
 	.topo-client-card {
 		height: 42px;
@@ -1067,8 +1162,34 @@
 		color: var(--color-ink);
 		white-space: nowrap;
 	}
-	.is-animated .topo-slot-label {
-		visibility: hidden;
+	.topo-prompt-card {
+		padding: 16px;
+		border-radius: 14px;
+		border: 1px solid var(--color-line);
+		background: #fff;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.topo-prompt-head {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--color-ink);
+	}
+	.topo-prompt-say {
+		margin: 0;
+		font-size: 13.5px;
+		font-weight: 600;
+		line-height: 1.45;
+		color: var(--color-ink);
+	}
+	.topo-prompt-repo {
+		font-family: var(--font-mono);
+		font-size: 11.5px;
+		color: var(--color-body);
 	}
 	.topo-hub {
 		position: relative;
@@ -1105,6 +1226,10 @@
 		font-size: 11px;
 		font-weight: 500;
 		line-height: 1.4;
+		transition: background-color 220ms ease;
+	}
+	.topo-hub-pill.is-active {
+		background: var(--color-accent);
 	}
 	.topo-service {
 		height: 38px;
@@ -1138,6 +1263,79 @@
 	.topo-service-brief {
 		font-size: 12.5px;
 		color: var(--color-body);
+	}
+	.topo-tool {
+		min-height: 48px;
+		padding: 8px 16px;
+		border-radius: 12px;
+		border: 1.5px solid var(--color-ink);
+		background: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		transition:
+			border-color 220ms ease,
+			background-color 220ms ease,
+			opacity 220ms ease;
+	}
+	.topo-tool.blocked {
+		border: 1px dashed #cbd5e1;
+		background: #f8fafc;
+	}
+	.topo-tool-main {
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		min-width: 0;
+	}
+	.topo-tool-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--color-ink);
+		box-shadow: 0 0 0 3px rgb(10 37 64 / 0.12);
+		flex: none;
+		transition:
+			background-color 220ms ease,
+			box-shadow 220ms ease;
+	}
+	.topo-tool.blocked .topo-tool-dot {
+		background: transparent;
+		border: 1.5px solid #94a3b8;
+		box-shadow: none;
+	}
+	.topo-tool-name {
+		font-family: var(--font-mono);
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--color-ink);
+		letter-spacing: -0.01em;
+		transition: color 220ms ease;
+	}
+	.topo-tool.blocked .topo-tool-name {
+		color: #5c6b7f;
+		text-decoration: line-through;
+		text-decoration-thickness: 1.5px;
+	}
+	.topo-tool-side {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		flex: none;
+	}
+	.topo-tool-does {
+		font-size: 12.5px;
+		color: var(--color-body);
+		white-space: nowrap;
+	}
+	.topo-tool.blocked .topo-tool-does {
+		display: none;
+	}
+	.stage:not(.is-animated) .topo-prompt-card,
+	.stage:not(.is-animated) .topo-tools,
+	.stage:not(.is-animated) .topo-lines-act2 {
+		display: none;
 	}
 
 	/* Pinned, scroll-driven layout. Without it the blocks above simply stack. */
@@ -1175,19 +1373,6 @@
 		padding-block: clamp(28px, 7vh, 80px) 0;
 	}
 	.is-animated .act {
-		visibility: hidden;
-	}
-	.is-animated .rows {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: calc(var(--nav) + var(--label-h));
-		height: calc(var(--open-h) - var(--label-h));
-		padding-block: 0;
-		z-index: 3;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
 		visibility: hidden;
 	}
 
@@ -1318,7 +1503,6 @@
 	}
 
 	@media (max-width: 760px) {
-		.said em,
 		.topo-service-brief,
 		.topo-hub-pill {
 			display: none;
@@ -1326,6 +1510,35 @@
 		.topo-inner {
 			grid-template-columns: 118px 84px minmax(0, 1fr);
 			column-gap: 14px;
+		}
+		.topology.is-routed .topo-inner {
+			grid-template-columns: 1fr;
+			align-content: center;
+			gap: 10px;
+		}
+		.topology.is-routed .topo-svg,
+		.topology.is-routed .topo-hub,
+		.topology.is-routed .topo-left,
+		.topology.is-routed .topo-right {
+			display: none;
+		}
+		.topo-prompt-card {
+			padding: 12px 14px;
+			gap: 4px;
+		}
+		.topo-tools {
+			gap: 8px;
+		}
+		.topo-tool {
+			min-height: 40px;
+			padding: 6px 12px;
+			border-radius: 10px;
+		}
+		.topo-tool-name {
+			font-size: 12px;
+		}
+		.topo-tool-does {
+			display: none;
 		}
 		.topo-hub {
 			padding: 12px 6px;
@@ -1386,9 +1599,6 @@
 		}
 		.cta {
 			margin-top: 20px;
-		}
-		.name {
-			flex-basis: 100%;
 		}
 		.hero h1 {
 			font-size: 29px;
