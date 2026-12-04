@@ -229,6 +229,10 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 			ToolsReady:      true,
 			ModelConfigured: true,
 			ModelReady:      true,
+			SourceReadiness: map[string]apitypes.ServiceReadiness{
+				"github":  {Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction, ToolCount: 1, EnabledTools: 1},
+				"billing": {Status: apitypes.ReadinessConnectionFailed, Action: apitypes.ReadinessTestConnection, ToolCount: 1},
+			},
 			SourceChecks: map[string]apitypes.ConnectionCheck{
 				"github": {
 					Status:    "ok",

@@ -378,7 +378,7 @@ func (u *Page) renderOverviewServiceDrawer(
 			srvTools = append(srvTools, t)
 		}
 	}
-	readiness := u.ReadinessForServer(srv, srvTools)
+	readiness := u.ReadinessForServer(srv)
 	enableLabel := i18n.T("common.disabled")
 	if srv.Enabled {
 		enableLabel = i18n.T("common.enabled")

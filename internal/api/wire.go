@@ -385,7 +385,25 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 	return apitypes.SetupStatus{
 		Sources: s.Sources, EnabledTools: s.EnabledTools, ToolsReady: s.ToolsReady, ModelConfigured: s.ModelConfigured,
 		ModelReady: s.ModelReady, ModelCheck: mapPtr(s.ModelCheck, wireCheck), SourceChecks: mapValues(s.SourceChecks, wireCheck),
-		AgentLastRequest: mapPtr(s.AgentLastRequest, wireEvent),
+		SourceReadiness: mapValues(s.SourceReadiness, wireReadiness), AgentLastRequest: mapPtr(s.AgentLastRequest, wireEvent),
+	}
+}
+
+func wireReadiness(r gateway.ServiceReadiness) apitypes.ServiceReadiness {
+	return apitypes.ServiceReadiness{
+		Status: apitypes.ReadinessStatus(r.Status), Action: apitypes.ReadinessAction(r.Action),
+		Credentials: apitypes.ServerCredentials{
+			Persistent: r.Credentials.Persistent,
+			Credentials: mapSlice(r.Credentials.Credentials, func(c gateway.CredentialStatus) apitypes.CredentialStatus {
+				return apitypes.CredentialStatus(c)
+			}),
+			OAuth:        mapPtr(r.Credentials.OAuth, func(o gateway.OAuthStatus) apitypes.OAuthStatus { return apitypes.OAuthStatus(o) }),
+			OAuthUpgrade: mapPtr(r.Credentials.OAuthUpgrade, func(u gateway.OAuthUpgradeInfo) apitypes.OAuthUpgradeInfo { return apitypes.OAuthUpgradeInfo(u) }),
+		},
+		MissingVars: r.MissingVars, ToolCount: r.ToolCount, EnabledTools: r.EnabledTools,
+		InvokeFailure: mapPtr(r.InvokeFailure, func(f gateway.ServiceInvokeFailure) apitypes.ServiceInvokeFailure {
+			return apitypes.ServiceInvokeFailure(f)
+		}),
 	}
 }
 

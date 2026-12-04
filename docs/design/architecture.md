@@ -149,6 +149,12 @@ flowchart TD
 - macOS 桌面端通过 [`internal/secrets`](../../internal/secrets) 将模型 Key、服务凭据与远程 MCP OAuth 令牌保存到系统 Keychain，Windows 桌面端使用用户级 DPAPI。两个后端均按渠道与规范化数据目录隔离；写配置前先落凭据，提交失败则回滚凭据。无界面部署默认使用内存加环境变量，可在 macOS 或 Windows 分别通过 `GATEWAY_CREDENTIAL_STORE=keychain` 或 `GATEWAY_CREDENTIAL_STORE=dpapi` 显式启用。
 - 出站解析禁止展开 `GATEWAY_*` 环境变量，受控 CLI 服务仅从网关凭据库读取 `GH_TOKEN` 而不回退进程环境。入站响应先执行 `upstream.RedactResponse` 脱敏，再执行 `fields` 裁剪投影；审计详情与错误信息均在落盘和返回前脱敏。详细安全机制见 [安全模型与信任边界](security-model.md)。
 
+### 3.4 服务就绪判定
+
+[`internal/gateway`](../../internal/gateway/readiness.go) 用服务和工具的注册表快照、当前凭据与 OAuth 会话、带配置指纹的连接检查，以及最近 1000 条调用事件判定服务就绪。禁用与演示服务优先归类，当前凭据和 OAuth 缺口优先于运行错误。通过且未过期的检查可以覆盖更早的调用失败。调用成功也可以覆盖此前的失败，调用方拒绝和等待审批只保留在审计中。缺少当前通过检查的服务待验证，已有通过检查的服务根据开放工具数量判定是否就绪。
+
+桌面端与 TUI 将 [控制面 API](../api/README.md#服务就绪) 返回的状态、原因和建议动作映射为各自的文案、分组和按钮。
+
 ## 4. 存储模型与双渠道隔离
 
 ### 4.1 SQLite 数据模型（17 张表）

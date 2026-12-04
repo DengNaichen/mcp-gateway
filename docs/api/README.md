@@ -39,6 +39,7 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 
 | 路由 | 说明 |
 | --- | --- |
+| `GET /api/setup/status` | 引导进度、最近连接检查与各服务的就绪判定 |
 | `GET /api/servers`、`GET /api/servers/{id}` | 服务定义 |
 | `GET /api/servers/{id}/tools`、`GET /api/tools?server_id=&enabled=` | 工具管理视图，包含已停用的工具 |
 | `GET /api/settings`、`GET /api/model-profiles` | 当前模型设置与已保存的模型档案 |
@@ -47,6 +48,14 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 | `DELETE /api/tools/{id}` | 删除单个工具 |
 | `POST /api/cli/exec` | 按固定能力白名单执行受控 CLI 服务子命令 |
 | `GET /api/skills`、`PUT /api/skills`、`DELETE /api/skills/{id}` | 管理声明式 Skill 准入白名单 |
+
+### 服务就绪
+
+`GET /api/setup/status` 的 `source_readiness` 以服务 ID 为键，`GET /api/bootstrap` 在 `setup` 中返回相同结构。每条结果包含服务状态、建议动作、工具总数与开放数。凭据元数据包含引用名称、配置状态和当前生效的 OAuth 状态，也可能包含可切换的 OAuth 目标。缺失的变量名出现在 `missing_vars`。仍然有效的调用失败出现在 `invoke_failure`，包含工具 ID、时间和脱敏描述。连接检查的时间、详情和历史标记仍由同一响应中的 `source_checks` 提供。
+
+- `status` 取值为 `demo`、`disabled`、`missing_credentials`、`oauth_required`、`connection_failed`、`invoke_failed`、`unverified`、`no_open_tools` 或 `ready`。
+- `action` 取值为 `none`、`fill_credentials`、`oauth_sign_in`、`test_connection`、`open_read_only_tools` 或 `open_tools`。
+- `POST /api/servers/{id}/sync` 使用已保存的 MCP 定义同步工具。成功和失败的连接检查均保存到后端，供两端读取。
 
 关键线缆规则：
 

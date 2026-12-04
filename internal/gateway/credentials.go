@@ -330,15 +330,47 @@ func (g *Gateway) ServerCredentials(id string) ([]CredentialStatus, error) {
 		if s.ID != id {
 			continue
 		}
-		out := []CredentialStatus{}
-		for _, name := range serverReferences(s) {
-			saved := g.lookupServerSecretOnly(id, name) != ""
-			environment := serverProcessEnv(name) != ""
-			out = append(out, CredentialStatus{Name: name, Configured: saved || s.Kind != "cli" && environment, Saved: saved, Environment: environment})
-		}
-		return out, nil
+		return g.credentialStatuses(s), nil
 	}
 	return nil, ServerNotFound()
+}
+
+func (g *Gateway) credentialStatuses(s registry.Server) []CredentialStatus {
+	out := []CredentialStatus{}
+	for _, name := range serverReferences(s) {
+		saved := g.lookupServerSecretOnly(s.ID, name) != ""
+		environment := serverProcessEnv(name) != ""
+		out = append(out, CredentialStatus{Name: name, Configured: saved || s.Kind != "cli" && environment, Saved: saved, Environment: environment})
+	}
+	return out
+}
+
+type OAuthUpgradeInfo struct {
+	Title    string `json:"title"`
+	Endpoint string `json:"endpoint"`
+	Homepage string `json:"homepage,omitempty"`
+}
+
+type ServerCredentialInfo struct {
+	Persistent   bool               `json:"persistent"`
+	Credentials  []CredentialStatus `json:"credentials"`
+	OAuth        *OAuthStatus       `json:"oauth,omitempty"`
+	OAuthUpgrade *OAuthUpgradeInfo  `json:"oauth_upgrade,omitempty"`
+}
+
+func (g *Gateway) readinessCredentials(s registry.Server) ServerCredentialInfo {
+	out := ServerCredentialInfo{Persistent: g.credentials.Persistent(), Credentials: g.credentialStatuses(s)}
+	if s.Kind == "mcp" && s.Transport != "stdio" && s.OAuth && s.Headers["Authorization"] == "" {
+		out.OAuth = g.oauthStatus(s)
+	}
+	if upgrade := market.MatchOAuthRemote(s); upgrade != nil {
+		out.OAuthUpgrade = &OAuthUpgradeInfo{Title: upgrade.Title, Endpoint: upgrade.Endpoint, Homepage: upgrade.Homepage}
+	}
+	return out
+}
+
+func (g *Gateway) oauthStatus(s registry.Server) *OAuthStatus {
+	return &OAuthStatus{Enabled: true, Authorized: g.upstream.HasOAuthSession(s)}
 }
 
 type OAuthStatus struct {
@@ -355,9 +387,7 @@ func (g *Gateway) ServerOAuthInfo(id string) (*OAuthStatus, *market.OAuthRemoteT
 		case "mcp":
 			var oauth *OAuthStatus
 			if s.Transport != "stdio" && s.OAuth {
-				oauth = &OAuthStatus{
-					Enabled: true, Authorized: g.upstream != nil && g.upstream.HasOAuthSession(s),
-				}
+				oauth = g.oauthStatus(s)
 			}
 			return oauth, market.MatchOAuthRemote(s), nil
 		case "http", "cli":

@@ -27,6 +27,7 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	detail := map[string]any{"error": g.ErrorDetail(err), "scope": evScope, "trace": request.Finish("error", time.Now())}
 	if kind == "invoke" {
 		detail["error"] = invokeAuditError(err)
+		detail["service_failure"] = false
 	}
 	if kind != "discover" && title != name {
 		detail["tool_id"] = title

@@ -115,11 +115,9 @@ type Model struct {
 // derivedCache holds values computed from the activity window. They are
 // recomputed only when the window changes (eventsGen), not on every frame.
 type derivedCache struct {
-	invokesGen int
-	invokes    []invokeRecord
-	tasksGen   int
-	tasks      []traceTask
-	ungrouped  int
+	tasksGen  int
+	tasks     []traceTask
+	ungrouped int
 }
 
 // setEvents replaces the activity window and invalidates derived values.
@@ -134,13 +132,6 @@ func (m *Model) setEvents(events []apitypes.Event) {
 	}
 }
 
-func (m *Model) invokes() []invokeRecord {
-	if m.derived.invokesGen != m.data.eventsGen+1 {
-		m.derived.invokes, m.derived.invokesGen = invokeRecords(m.data.events), m.data.eventsGen+1
-	}
-	return m.derived.invokes
-}
-
 func (m *Model) allTasks() ([]traceTask, int) {
 	if m.derived.tasksGen != m.data.eventsGen+1 {
 		m.derived.tasks, m.derived.ungrouped = buildTraceTasks(m.data.events)
@@ -149,9 +140,9 @@ func (m *Model) allTasks() ([]traceTask, int) {
 	return m.derived.tasks, m.derived.ungrouped
 }
 
-// services evaluates readiness for every non-demo service.
+// services groups non-demo services by the gateway readiness assessment.
 func (m *Model) services() [bucketCount][]serviceRow {
-	return triage(m.data.servers, m.data.tools, m.setupWithSyncs(), m.data.creds, m.invokes())
+	return triage(m.data.servers, m.data.tools, m.data.setup)
 }
 
 // snapshot is the last good data per resource. It survives a disconnect so
@@ -161,7 +152,6 @@ type snapshot struct {
 	servers    []apitypes.Server
 	tools      []apitypes.Tool
 	setup      apitypes.SetupStatus
-	creds      map[string]apitypes.ServerCredentials
 	skills     []apitypes.Skill
 	approvals  []apitypes.Approval
 	events     []apitypes.Event
@@ -196,7 +186,6 @@ func New(ctx context.Context, api GatewayAPI, theme *Theme, opts Options) *Model
 		lastFetch: map[slot]time.Time{}, errs: map[slot]error{}, busy: map[string]bool{},
 		tick: tickCmd,
 	}
-	m.data.creds = map[string]apitypes.ServerCredentials{}
 	m.data.loaded = map[slot]bool{}
 	m.tr = newTracesState()
 	m.md = newModelsState()
@@ -428,7 +417,6 @@ const (
 	slotHealth    slot = "health"
 	slotBootstrap slot = "bootstrap"
 	slotRegistry  slot = "registry"
-	slotCreds     slot = "creds"
 	slotApprovals slot = "approvals"
 	slotEvents    slot = "events"
 	slotScopes    slot = "scopes"

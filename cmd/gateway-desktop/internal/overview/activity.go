@@ -217,7 +217,7 @@ func (u *Page) ovRenderServiceSwitchRow(
 ) {
 	srvTools := snap.toolsByServer[s.ID]
 	srvToolTotal, openTotal, openWrite := countServerTools(s.ID, srvTools)
-	readiness := u.ReadinessForServer(s, srvTools)
+	readiness := u.ReadinessForServer(s)
 
 	row := ui.ButtonBase(c.Key("ov-srv-row-"+s.ID)).
 		FillWidth().

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/i18n"
 )
 
@@ -43,26 +42,25 @@ func (r ServiceReadiness) TriageBucket() ServiceTriageBucket {
 // RowAction is the single in-row fix offered by the services list, or
 // readinessActionNone when the service needs nothing.
 func (r ServiceReadiness) RowAction() (ReadinessActionKind, string) {
-	switch r.Kind {
-	case ReadinessMissingCreds:
+	switch r.AlertAction {
+	case ReadinessActionFillCreds:
 		return ReadinessActionFillCreds, i18n.T("readiness.row_action.fill_creds")
-	case ReadinessOAuthRequired:
+	case ReadinessActionOAuthSignIn:
 		return ReadinessActionOAuthSignIn, i18n.T("readiness.row_action.oauth_sign_in")
-	case ReadinessConnError, ReadinessInvokeError:
-		return ReadinessActionProbe, i18n.T("readiness.row_action.retest")
-	case ReadinessUnverified:
-		return ReadinessActionProbe, i18n.T("common.test_connection")
-	case ReadinessNoOpenTools:
-		if r.AlertAction == ReadinessActionEnableReadOnly {
-			return ReadinessActionEnableReadOnly, i18n.T("readiness.row_action.enable_read_only")
+	case ReadinessActionProbe:
+		if r.Kind == ReadinessUnverified {
+			return ReadinessActionProbe, i18n.T("common.test_connection")
 		}
+		return ReadinessActionProbe, i18n.T("readiness.row_action.retest")
+	case ReadinessActionEnableReadOnly:
+		return ReadinessActionEnableReadOnly, i18n.T("readiness.row_action.enable_read_only")
 	}
 	return ReadinessActionNone, ""
 }
 
 // Probeable reports whether a bulk "test all" should include this service.
 func (r ServiceReadiness) Probeable() bool {
-	return r.Kind == ReadinessUnverified || r.Kind == ReadinessConnError || r.Kind == ReadinessInvokeError
+	return r.AlertAction == ReadinessActionProbe
 }
 
 // servicesNeedingAttention counts real services in the 需处理 bucket.
@@ -70,16 +68,12 @@ func (u *Core) ServicesNeedingAttention() int {
 	if u.State == nil {
 		return 0
 	}
-	toolsByServer := map[string][]apitypes.Tool{}
-	for _, t := range u.State.Registry.Tools {
-		toolsByServer[t.ServerID] = append(toolsByServer[t.ServerID], t)
-	}
 	n := 0
 	for _, s := range u.State.Registry.Servers {
 		if s.Demo {
 			continue
 		}
-		if u.ReadinessForServer(s, toolsByServer[s.ID]).TriageBucket() == TriageAttention {
+		if u.ReadinessForServer(s).TriageBucket() == TriageAttention {
 			n++
 		}
 	}

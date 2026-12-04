@@ -36,14 +36,14 @@ func TestBuildAndFilterServiceListData(t *testing.T) {
 	tools := []apitypes.Tool{
 		{ID: "ready-1.ping", ServerID: "ready-1", Enabled: true, ReadOnly: true},
 	}
-	readinessFn := func(s apitypes.Server, _ []apitypes.Tool) appstate.ServiceReadiness {
+	readinessFn := func(s apitypes.Server) appstate.ServiceReadiness {
 		switch s.ID {
 		case "ready-1":
 			return appstate.ServiceReadiness{Kind: appstate.ReadinessReady}
 		case "attn-1":
 			return appstate.ServiceReadiness{Kind: appstate.ReadinessMissingCreds, MissingVars: []string{"API_TOKEN"}}
 		case "pend-1":
-			return appstate.ServiceReadiness{Kind: appstate.ReadinessUnverified}
+			return appstate.ServiceReadiness{Kind: appstate.ReadinessUnverified, AlertAction: appstate.ReadinessActionProbe}
 		default:
 			return appstate.ServiceReadiness{Kind: appstate.ReadinessDisabled}
 		}

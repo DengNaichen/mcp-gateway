@@ -243,6 +243,7 @@ func (c *Client) Events(ctx context.Context) ([]apitypes.Event, error) {
 	return out, err
 }
 
+// SetupStatus reads onboarding progress and current service readiness.
 func (c *Client) SetupStatus(ctx context.Context) (apitypes.SetupStatus, error) {
 	var out apitypes.SetupStatus
 	err := c.doJSON(ctx, http.MethodGet, "/setup/status", nil, &out)

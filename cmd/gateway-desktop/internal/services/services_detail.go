@@ -64,7 +64,7 @@ func (u *Page) RenderServiceDetail(c *ui.Context, st *ServicesPageState, server 
 	st.EnterDetail(server.ID)
 
 	srvTools, counts := collectServerTools(u.State.Registry.Tools, server.ID)
-	readiness := u.ReadinessForServer(server, srvTools)
+	readiness := u.ReadinessForServer(server)
 
 	u.renderServiceDetailTopBar(c, st, server)
 

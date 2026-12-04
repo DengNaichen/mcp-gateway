@@ -56,7 +56,6 @@ type Core struct {
 	SelectedCredentials *CredentialSelection
 	ClientsPageState
 	hookModal *hookSnippetModalState
-	credCache serverCredentialCache
 
 	// Auth & bootstrap lifecycle state.
 	sessionState
@@ -195,7 +194,7 @@ func (u *Core) Refresh() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		data, tel, creds, err := u.fetchBootstrapSnapshot(ctx)
+		data, tel, err := u.fetchBootstrapSnapshot(ctx)
 		u.UpdateUI(func() {
 			u.finishRefresh()
 			if err != nil {
@@ -206,7 +205,7 @@ func (u *Core) Refresh() {
 				}
 				return
 			}
-			u.applyBootstrapSnapshot(data, tel, creds)
+			u.applyBootstrapSnapshot(data, tel)
 		})
 	}()
 }
@@ -218,30 +217,33 @@ func (u *Core) RefreshSync() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	data, tel, creds, err := u.fetchBootstrapSnapshot(ctx)
+	data, tel, err := u.fetchBootstrapSnapshot(ctx)
 	if err != nil {
 		return err
 	}
 	u.UpdateUI(func() {
-		u.applyBootstrapSnapshot(data, tel, creds)
+		u.applyBootstrapSnapshot(data, tel)
 	})
 	return nil
 }
 
-func (u *Core) fetchBootstrapSnapshot(ctx context.Context) (apitypes.Bootstrap, telemetry.GatewayTelemetry, map[string]apitypes.ServerCredentials, error) {
+func (u *Core) fetchBootstrapSnapshot(ctx context.Context) (apitypes.Bootstrap, telemetry.GatewayTelemetry, error) {
 	data, err := u.Client.Bootstrap(ctx)
 	if err != nil {
-		return apitypes.Bootstrap{}, telemetry.GatewayTelemetry{}, nil, err
+		return apitypes.Bootstrap{}, telemetry.GatewayTelemetry{}, err
 	}
 	tel := telemetry.ComputeGatewayTelemetry(data)
-	creds := u.fetchReferencedServerCredentials(ctx, data.Registry.Servers)
-	return data, tel, creds, nil
+	return data, tel, nil
 }
 
-func (u *Core) applyBootstrapSnapshot(data apitypes.Bootstrap, tel telemetry.GatewayTelemetry, creds map[string]apitypes.ServerCredentials) {
+func (u *Core) applyBootstrapSnapshot(data apitypes.Bootstrap, tel telemetry.GatewayTelemetry) {
 	u.State = &data
 	u.Telemetry = tel
-	u.ApplyServerCredentialsSnapshot(data.Registry.Servers, creds)
+	if u.SelectedCredentials != nil {
+		if source, ok := data.Setup.SourceReadiness[u.SelectedCredentials.CredentialServerID]; ok {
+			u.SelectedCredentials.CredentialState = source.Credentials
+		}
+	}
 	u.markReady()
 }
 
@@ -271,13 +273,13 @@ func (u *Core) pollOnce(ctx context.Context) {
 		return
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	data, tel, creds, err := u.fetchBootstrapSnapshot(reqCtx)
+	data, tel, err := u.fetchBootstrapSnapshot(reqCtx)
 	cancel()
 	if err != nil {
 		return
 	}
 	u.UpdateUI(func() {
-		u.applyBootstrapSnapshot(data, tel, creds)
+		u.applyBootstrapSnapshot(data, tel)
 	})
 }
 

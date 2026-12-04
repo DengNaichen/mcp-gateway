@@ -21,7 +21,7 @@ func (u *Page) renderServiceConnectionTab(c *ui.Context, st *ServicesPageState, 
 		st.HydrateConnForm(server)
 	}
 	cachedCreds := u.CachedServerCredentials(server)
-	credsFirst := len(appstate.ServerReferencedEnvVars(server)) > 0 || appstate.ServerUsesOAuth(server) || (cachedCreds != nil && cachedCreds.OAuthUpgrade != nil)
+	credsFirst := cachedCreds != nil && (len(cachedCreds.Credentials) > 0 || cachedCreds.OAuth != nil || cachedCreds.OAuthUpgrade != nil)
 	if credsFirst {
 		u.RenderServerCredentials(c, st, server)
 	}

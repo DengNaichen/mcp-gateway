@@ -66,14 +66,15 @@ type ConnectionCheck struct {
 
 // SetupStatus is returned by GET /api/setup/status.
 type SetupStatus struct {
-	Sources          int                        `json:"sources"`
-	EnabledTools     int                        `json:"enabled_tools"`
-	ToolsReady       bool                       `json:"tools_ready"`
-	ModelConfigured  bool                       `json:"model_configured"`
-	ModelReady       bool                       `json:"model_ready"`
-	ModelCheck       *ConnectionCheck           `json:"model_check"`
-	SourceChecks     map[string]ConnectionCheck `json:"source_checks"`
-	AgentLastRequest *Event                     `json:"agent_last_request"`
+	Sources          int                         `json:"sources"`
+	EnabledTools     int                         `json:"enabled_tools"`
+	ToolsReady       bool                        `json:"tools_ready"`
+	ModelConfigured  bool                        `json:"model_configured"`
+	ModelReady       bool                        `json:"model_ready"`
+	ModelCheck       *ConnectionCheck            `json:"model_check"`
+	SourceChecks     map[string]ConnectionCheck  `json:"source_checks"`
+	SourceReadiness  map[string]ServiceReadiness `json:"source_readiness"`
+	AgentLastRequest *Event                      `json:"agent_last_request"`
 }
 
 // PulseBucket aggregates gateway requests over a 15-minute window.

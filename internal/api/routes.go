@@ -62,7 +62,7 @@ var apiRoutes = []route{
 	{Method: "DELETE", Path: "/api/servers/{id}/oauth", Summary: "Clear a service's cached and saved OAuth session", Responses: ok(apitypes.Deleted{})},
 	{Method: "DELETE", Path: "/api/servers/{id}", Summary: "Delete a service, its tools and saved credentials", Responses: ok(apitypes.Deleted{})},
 
-	{Method: "POST", Path: "/api/servers/{id}/sync", Summary: "Re-read an MCP source's tools/list", Responses: ok(apitypes.SyncServerResult{})},
+	{Method: "POST", Path: "/api/servers/{id}/sync", Summary: "Sync MCP tools and record a connection check", Responses: ok(apitypes.SyncServerResult{})},
 	{Method: "GET", Path: "/api/servers/{id}/tools", Summary: "Management view of a source's tools, enabled and disabled", Responses: ok(apitypes.ToolList{})},
 	{Method: "POST", Path: "/api/servers/{id}/tools", Summary: "Choose which of a source's tools are enabled", Request: apitypes.EnableToolsRequest{}, Responses: ok(apitypes.Saved{})},
 	{Method: "GET", Path: "/api/tools", Summary: "Management view of every registered tool, enabled and disabled", Query: []query{{"server_id", "string", "Only tools of this source"}, {"enabled", "boolean", "Only enabled (true) or disabled (false) tools"}}, Responses: ok(apitypes.ToolList{})},
@@ -70,7 +70,7 @@ var apiRoutes = []route{
 	{Method: "PATCH", Path: "/api/tools/{id}", Summary: "Update the given fields of one tool without touching its siblings", Request: apitypes.PatchToolRequest{}, Responses: ok(apitypes.Tool{})},
 	{Method: "DELETE", Path: "/api/tools/{id}", Summary: "Delete one tool", Responses: ok(apitypes.Deleted{})},
 
-	{Method: "GET", Path: "/api/setup/status", Summary: "Onboarding progress", Responses: ok(apitypes.SetupStatus{})},
+	{Method: "GET", Path: "/api/setup/status", Summary: "Onboarding progress and per-service readiness", Responses: ok(apitypes.SetupStatus{})},
 	{Method: "POST", Path: "/api/setup/source", Summary: "Save a source and test its connection", Request: apitypes.Server{}, Responses: map[int]any{200: apitypes.ConnectionCheck{}, 400: apitypes.Error{}}},
 	{Method: "POST", Path: "/api/setup/model", Summary: "Save model settings and try a routing request", Request: apitypes.SetupModelRequest{}, Responses: ok(apitypes.DiscoverResult{})},
 	{Method: "POST", Path: "/api/model/ping", Summary: "Test model connectivity without saving", Request: apitypes.PingModelRequest{}, Responses: ok(apitypes.PingModelResult{})},

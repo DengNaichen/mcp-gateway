@@ -311,9 +311,10 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 		})
 	}
 
-	// Readiness: an env-only GH_TOKEN is still missing for a controlled CLI.
-	creds := &apitypes.ServerCredentials{Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: false, Environment: true}}}
-	r := appstate.EvaluateServiceReadiness(server, ghTestTools(), apitypes.ConnectionCheck{}, false, creds, nil)
+	source := apitypes.ServiceReadiness{
+		Status: apitypes.ReadinessMissingCredentials, Action: apitypes.ReadinessFillCredentials, MissingVars: []string{"GH_TOKEN"},
+	}
+	r := appstate.PresentServiceReadiness(server, source, apitypes.ConnectionCheck{}, false)
 	if r.Kind != appstate.ReadinessMissingCreds || !strings.Contains(r.AlertDetail, "不读取宿主机环境变量") {
 		t.Fatalf("expected CLI-specific missing credential readiness, got kind=%v detail=%q", r.Kind, r.AlertDetail)
 	}
@@ -326,9 +327,10 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 	app.Loading = false
 	app.ViewMode = appstate.ViewServices
 	app.market.MarketState().Loaded = true
-	app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
-		Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}},
-	}})
+	boot.Setup.SourceReadiness = map[string]apitypes.ServiceReadiness{"gh": {
+		Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction,
+		Credentials: apitypes.ServerCredentials{Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}}},
+	}}
 	st := app.services.ServicesState()
 	tester := ui.NewTester(func(c *ui.Context) {
 		defer app.EnterHeadlessFrame()()

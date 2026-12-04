@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -84,12 +83,10 @@ func (c *credsModal) Update(m *Model, msg tea.Msg) tea.Cmd {
 		}
 		c.creds = msg.creds
 		c.status = map[string]apitypes.CredentialStatus{}
-		names := referencedEnvVars(c.server)
+		names := make([]string, 0, len(msg.creds.Credentials))
 		for _, st := range msg.creds.Credentials {
 			c.status[st.Name] = st
-			if !slices.Contains(names, st.Name) {
-				names = append(names, st.Name)
-			}
+			names = append(names, st.Name)
 		}
 		c.names = names
 		c.inputs = make([]textinput.Model, len(names))

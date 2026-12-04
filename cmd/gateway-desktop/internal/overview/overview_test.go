@@ -25,6 +25,9 @@ func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {
 		},
 		Setup: apitypes.SetupStatus{
 			ModelReady: true,
+			SourceReadiness: map[string]apitypes.ServiceReadiness{
+				"gh": {Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction, ToolCount: 2, EnabledTools: 1},
+			},
 			SourceChecks: map[string]apitypes.ConnectionCheck{
 				"gh": {Status: "ok", ToolCount: 2},
 			},

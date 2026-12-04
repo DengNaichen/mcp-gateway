@@ -84,6 +84,10 @@ func primaryI18nBootstrap(now time.Time) apitypes.Bootstrap {
 			ToolsReady:      true,
 			ModelConfigured: true,
 			ModelReady:      true,
+			SourceReadiness: map[string]apitypes.ServiceReadiness{
+				"github":  {Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction, ToolCount: 1, EnabledTools: 1},
+				"billing": {Status: apitypes.ReadinessUnverified, Action: apitypes.ReadinessTestConnection, ToolCount: 1},
+			},
 			SourceChecks: map[string]apitypes.ConnectionCheck{
 				"github": {Status: "success", Message: "Connected cleanly", CheckedAt: now, ToolCount: 1},
 			},
@@ -267,9 +271,10 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 // and detail drawer surface without needing a rendered frame.
 func TestReadinessCopyEnglish(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
-		creds := &apitypes.ServerCredentials{Credentials: []apitypes.CredentialStatus{
-			{Name: "GITHUB_TOKEN", Configured: false},
-		}}
+		source := apitypes.ServiceReadiness{
+			Status: apitypes.ReadinessMissingCredentials, Action: apitypes.ReadinessFillCredentials,
+			MissingVars: []string{"GITHUB_TOKEN"},
+		}
 		srv := apitypes.Server{
 			ID:        "github",
 			Name:      "GitHub MCP",
@@ -279,15 +284,7 @@ func TestReadinessCopyEnglish(t *testing.T) {
 			Headers:   map[string]string{"Authorization": "Bearer ${GITHUB_TOKEN}"},
 			Enabled:   true,
 		}
-		tools := []apitypes.Tool{{
-			ID:       "github.list_prs",
-			ServerID: "github",
-			Name:     "list_prs",
-			Enabled:  true,
-			ReadOnly: true,
-		}}
-
-		r := appstate.EvaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
+		r := appstate.PresentServiceReadiness(srv, source, apitypes.ConnectionCheck{}, false)
 		if r.Kind != appstate.ReadinessMissingCreds {
 			t.Fatalf("expected readinessMissingCreds, got %v", r.Kind)
 		}
@@ -313,7 +310,7 @@ func TestReadinessCopyEnglish(t *testing.T) {
 		// The zh-CN catalog must still be the faithful default for tests that
 		// assert on Chinese copy.
 		i18n.Set(i18n.LangZH)
-		rZH := appstate.EvaluateServiceReadiness(srv, tools, apitypes.ConnectionCheck{}, false, creds, nil)
+		rZH := appstate.PresentServiceReadiness(srv, source, apitypes.ConnectionCheck{}, false)
 		if rZH.BadgeLabel != "缺少凭据" {
 			t.Fatalf("zh BadgeLabel = %q, want 缺少凭据", rZH.BadgeLabel)
 		}
@@ -367,9 +364,10 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 		boot.Registry.Tools = ghTestTools()
 		app.State = &boot
 		app.Loading = false
-		app.ApplyServerCredentialsSnapshot(boot.Registry.Servers, map[string]apitypes.ServerCredentials{"gh": {
-			Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Environment: true}},
-		}})
+		boot.Setup.SourceReadiness = map[string]apitypes.ServiceReadiness{"gh": {
+			Status: apitypes.ReadinessMissingCredentials, Action: apitypes.ReadinessFillCredentials, MissingVars: []string{"GH_TOKEN"},
+			Credentials: apitypes.ServerCredentials{Persistent: true, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Environment: true}}},
+		}}
 		st := app.services.ServicesState()
 		assertEnglish := func(tester *ui.Tester, wants ...string) {
 			t.Helper()

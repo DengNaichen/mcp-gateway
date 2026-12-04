@@ -18,7 +18,6 @@ type overviewKPIs struct {
 	DiscoverHits         int
 	DiscoverP50          int64
 	ReadyServices, Total int
-	Checking             bool
 	EnabledTools         int
 }
 
@@ -52,9 +51,6 @@ func computeKPIs(pulse []apitypes.PulseBucket, events []apitypes.Event, buckets 
 		}
 		k.Total += len(rows)
 		for _, r := range rows {
-			if r.Ready.Checking {
-				k.Checking = true
-			}
 			if bucket(b) == bucketReady {
 				k.ReadyServices++
 			}

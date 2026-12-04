@@ -82,7 +82,7 @@ func (u *Page) buildOverviewSnapshot(state *apitypes.Bootstrap, telemetry teleme
 	errServerCount := 0
 	pendingServerCount := 0
 	for _, s := range realServers {
-		r := u.ReadinessForServer(s, toolsByServer[s.ID])
+		r := u.ReadinessForServer(s)
 		switch {
 		case r.IsHealthyReady():
 			readyServerCount++

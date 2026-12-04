@@ -38,6 +38,7 @@ type fakeGateway struct {
 	servers     []apitypes.Server
 	tools       []apitypes.Tool
 	checks      map[string]apitypes.ConnectionCheck
+	readiness   map[string]apitypes.ServiceReadiness
 	creds       map[string]apitypes.ServerCredentials
 	saved       map[string]map[string]string
 	approvals   []apitypes.Approval
@@ -117,6 +118,16 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 			"gh":       {Persistent: false, Credentials: []apitypes.CredentialStatus{{Name: "GH_TOKEN", Configured: true, Saved: true}}},
 			"postgres": {Persistent: false},
 		},
+		readiness: map[string]apitypes.ServiceReadiness{
+			"github": {Status: apitypes.ReadinessMissingCredentials, Action: apitypes.ReadinessFillCredentials, MissingVars: []string{"GITHUB_TOKEN"}, ToolCount: 2, EnabledTools: 1},
+			"linear": {Status: apitypes.ReadinessOAuthRequired, Action: apitypes.ReadinessSignIn, ToolCount: 1, EnabledTools: 1},
+			"sentry": {Status: apitypes.ReadinessInvokeFailed, Action: apitypes.ReadinessTestConnection, ToolCount: 1, EnabledTools: 1,
+				InvokeFailure: &apitypes.ServiceInvokeFailure{Time: now.Add(-5 * time.Minute), ToolID: "sentry.list_issues", Detail: "upstream: connection refused"}},
+			"postgres": {Status: apitypes.ReadinessUnverified, Action: apitypes.ReadinessTestConnection, ToolCount: 1, EnabledTools: 1},
+			"archive":  {Status: apitypes.ReadinessDisabled, Action: apitypes.ReadinessNoAction},
+			"gh":       {Status: apitypes.ReadinessReady, Action: apitypes.ReadinessNoAction, ToolCount: 2, EnabledTools: 2},
+			"demo":     {Status: apitypes.ReadinessDemo, Action: apitypes.ReadinessNoAction},
+		},
 		saved: map[string]map[string]string{},
 		approvals: []apitypes.Approval{{
 			ID: "apv_1", Status: "pending", Agent: "claude", RepoName: "mcp-gateway", ServiceID: "gh", Action: "pr.merge",
@@ -170,7 +181,7 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 	// Untraced turn ID and handshake records.
 	loose := ev("ev-6", "discover", "recent 500s in checkout", "success", now.Add(-4*time.Minute), 228*time.Millisecond, traceDetail("", "r6", now.Add(-4*time.Minute), 228*time.Millisecond, nil, nil))
 	hs := apitypes.Event{ID: "ev-7", Time: now.Add(-3 * time.Minute), Kind: "agent", Status: "success", Title: "initialize"}
-	esc := apitypes.Event{ID: "ev-8", Time: now.Add(-2 * time.Minute), Kind: "invoke", Status: "error", Title: "evil\x1b]8;;http://x\x07link\x1b]8;;\x07.tool\x1b[5m", Detail: json.RawMessage(`{"error":"bad \u001b[31m arguments: 参数不符合工具 schema"}`)}
+	esc := apitypes.Event{ID: "ev-8", Time: now.Add(-2 * time.Minute), Kind: "invoke", Status: "error", Title: "evil\x1b]8;;http://x\x07link\x1b]8;;\x07.tool\x1b[5m", Detail: json.RawMessage(`{"error":"bad \u001b[31m arguments: bad schema"}`)}
 	g.events = []apitypes.Event{esc, hs, loose, fail, merge, view, schema, discover}
 	slices.SortFunc(g.events, func(a, b apitypes.Event) int { return b.Time.Compare(a.Time) })
 	for i := 0; i < 48; i++ {
@@ -190,6 +201,15 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, msg, code string) {
 	writeJSON(w, status, apitypes.Error{Error: msg, Code: code})
+}
+
+func (g *fakeGateway) setupStatus() apitypes.SetupStatus {
+	sources := make(map[string]apitypes.ServiceReadiness, len(g.readiness))
+	for id, r := range g.readiness {
+		r.Credentials = g.creds[id]
+		sources[id] = r
+	}
+	return apitypes.SetupStatus{SourceChecks: g.checks, SourceReadiness: sources, ModelConfigured: true}
 }
 
 func (g *fakeGateway) routes() http.Handler {
@@ -220,7 +240,7 @@ func (g *fakeGateway) routes() http.Handler {
 		writeJSON(w, 200, apitypes.Bootstrap{Pulse: g.pulse, Skills: g.skills, CredentialsPersistent: false})
 	})
 	h("GET /api/setup/status", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, 200, apitypes.SetupStatus{SourceChecks: g.checks, ModelConfigured: true})
+		writeJSON(w, 200, g.setupStatus())
 	})
 	h("GET /api/servers", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, apitypes.ServerList{Items: g.servers}) })
 	h("GET /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -265,11 +285,19 @@ func (g *fakeGateway) routes() http.Handler {
 		writeJSON(w, 200, chk)
 	})
 	h("POST /api/servers/{id}/sync", func(w http.ResponseWriter, r *http.Request) {
-		chk := g.checkResult(r.PathValue("id"))
+		id := r.PathValue("id")
+		chk := g.checkResult(id)
+		g.checks[id] = chk
+		status := g.readiness[id]
 		if chk.Status == "error" {
+			status.Status, status.Action = apitypes.ReadinessConnectionFailed, apitypes.ReadinessTestConnection
+			g.readiness[id] = status
 			writeErr(w, 502, chk.Message, "upstream_error")
 			return
 		}
+		status.Status, status.Action = apitypes.ReadinessReady, apitypes.ReadinessNoAction
+		status.MissingVars, status.InvokeFailure = nil, nil
+		g.readiness[id] = status
 		writeJSON(w, 200, apitypes.SyncServerResult{Imported: chk.ToolCount})
 	})
 	h("GET /api/servers/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {

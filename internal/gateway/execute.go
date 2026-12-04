@@ -40,13 +40,32 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 	default:
 		return 0, invalid("未知服务协议")
 	}
+	s := r.Servers[i]
+	fingerprint, err := upstream.Fingerprint(s, g.serverLookup(s))
+	if err != nil {
+		return 0, err
+	}
+	count, err := g.importMCP(ctx, s)
+	check := mcpSourceCheck(count)
+	if err != nil {
+		check.Status, check.Message, check.Detail = "error", "Tool sync failed", g.ErrorDetail(err)
+	}
+	check.CheckedAt = time.Now()
+	if saveErr := g.saveCheck("source:"+id, fingerprint, check); saveErr != nil {
+		return count, errors.Join(err, saveErr)
+	}
+	return count, err
+}
+
+func (g *Gateway) importMCP(ctx context.Context, s registry.Server) (int, error) {
+	id := s.ID
 	timeout := 30 * time.Second
-	if r.Servers[i].OAuth {
+	if s.OAuth {
 		timeout = 5 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	imported, err := g.upstream.ImportTools(ctx, r.Servers[i])
+	imported, err := g.upstream.ImportTools(ctx, s)
 	if err != nil {
 		return 0, err
 	}
@@ -91,6 +110,8 @@ func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
 	return len(imported), nil
 }
 
+const upstreamCallSpan = "upstream.call"
+
 func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
 	started := time.Now()
 	scopeEv := scope.EventForContext(ctx)
@@ -103,6 +124,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if req.CLIServiceID != "" {
 		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
 	}
+	serviceFailure := false
 	ctx, request := g.startToolTrace(ctx, "invoke_tool", started)
 	defer func() {
 		status := "success"
@@ -117,6 +139,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		if retErr != nil {
 			status = "error"
 			detail["error"] = invokeAuditError(retErr)
+			detail["service_failure"] = serviceFailure
 		}
 		detail["trace"] = request.Finish(status, time.Now())
 		g.activity.RecordAudit("invoke", status, req.ToolID, started, audit, detail)
@@ -150,6 +173,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	switch s.Kind {
 	case "cli", "mcp", "http":
 	default:
+		serviceFailure = true
 		return result, fault.WithCode(fault.New(fault.Invalid, "Unknown service protocol", nil), "service_kind_invalid")
 	}
 	if req.Arguments == nil {
@@ -184,6 +208,8 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			return result, err
 		}
 	} else if err := validateInvokeArguments(t, req); err != nil {
+		var validation *fault.Error
+		serviceFailure = errors.As(err, &validation) && validation.Kind == fault.Internal
 		return result, err
 	}
 	if needsApproval && req.ApprovalID == "" {
@@ -191,7 +217,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	callCtx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, "upstream.call",
+	callCtx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, upstreamCallSpan,
 		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(attribute.String("gateway.service", s.ID), attribute.String("gateway.protocol", s.Kind), attribute.String("gen_ai.tool.name", t.ID)))
 	var data any
@@ -219,6 +245,7 @@ func (g *Gateway) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		if errors.As(err, &sandboxErr) {
 			return result, err
 		}
+		serviceFailure = true
 		var faultErr *fault.Error
 		if errors.As(err, &faultErr) {
 			return result, err
