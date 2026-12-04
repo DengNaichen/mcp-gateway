@@ -71,9 +71,9 @@ func viewHelp(v viewID) []helpEntry {
 	case viewScopes:
 		return []helpEntry{{"space", "grant/revoke (new = ro)"}, {"w", "flip ro/rw"}, {"enter", "repo tool subset"}, {"b", "bind observed repo"}, {"e", "toggle enforce"}, {"p", "policy rules (space toggle, x delete)"}, {"s", "hook config snippet"}}
 	case viewTraces:
-		return []helpEntry{{"enter/l h", "expand/collapse request"}, {"x", "compressed/linear time"}, {"[ ]", "previous/next turn"}, {"e", "open audit event"}, {"a", "decide pending approval"}}
+		return []helpEntry{{"enter/l h", "expand/collapse request"}, {"x", "compressed/linear time"}, {"[ ]", "previous/next task"}, {"e", "open audit event"}, {"a", "decide pending approval"}}
 	case viewAudit:
-		return []helpEntry{{"a / d", "approve / deny pending"}, {"[ ]", "All / Allow / Approve / Deny"}, {"H", "show handshakes"}, {"/", "search"}, {"J", "raw JSON"}, {"t", "open turn in Traces"}}
+		return []helpEntry{{"a / d", "approve / deny pending"}, {"[ ]", "All / Allow / Approve / Deny"}, {"H", "show handshakes"}, {"/", "search"}, {"J", "raw JSON"}, {"t", "open task in Traces"}}
 	case viewModels:
 		return []helpEntry{{"enter/u", "activate profile"}, {"p", "ping (no save)"}, {"n", "new profile"}, {"e", "edit profile"}}
 	}

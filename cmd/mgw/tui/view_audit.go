@@ -228,7 +228,7 @@ func (m *Model) eventDetailLines(w int) []string {
 		}
 	}
 	if traced && req.Trace.Group != "" {
-		lines = append(lines, "", t.Key.Render("[t]")+" open turn in Traces")
+		lines = append(lines, "", t.Key.Render("[t]")+" open task in Traces")
 	} else {
 		lines = append(lines, "", t.Faint.Render("t unavailable: no turn ID recorded"))
 	}
@@ -358,6 +358,9 @@ func (m *Model) auditKey(msg tea.KeyMsg) tea.Cmd {
 // it they are suspended for the jump and restored on Esc; an event outside
 // the loaded window is read by ID.
 func (m *Model) openAuditEvent(id string) tea.Cmd {
+	if m.view == viewTraces {
+		m.pinTraceSelection()
+	}
 	m.jump = &jumpFrame{from: m.view, target: viewAudit, auFilter: m.filters[viewAudit], auDecision: m.au.decision, auHandshakes: m.au.handshakes, auSel: m.au.sel, auZone: m.au.zone}
 	m.view, m.zoom = viewAudit, false
 	m.au.sel, m.au.zone, m.au.scroll = id, 1, 0

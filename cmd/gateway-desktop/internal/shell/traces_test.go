@@ -3,6 +3,7 @@ package shell
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 type traceTestCall struct {
 	kind, id, title, status, group string
+	service                        string
 	offset, duration               time.Duration
 	steps                          []traces.TraceSpan
 	extra                          map[string]any
@@ -43,7 +45,7 @@ func traceTestEvents(t *testing.T, start time.Time, calls []traceTestCall) []api
 		if err != nil {
 			t.Fatal(err)
 		}
-		events = append(events, apitypes.Event{ID: call.id, Kind: call.kind, Status: call.status, Title: call.title, Time: end, Detail: raw})
+		events = append(events, apitypes.Event{ID: call.id, Kind: call.kind, Status: call.status, Title: call.title, ServiceID: call.service, Time: end, Detail: raw})
 	}
 	return events
 }
@@ -59,7 +61,7 @@ func TestCallTracesPage(t *testing.T) {
 			{kind: "discover", id: "discovery-one", title: "Find the latest release", status: "needs_context", group: "turn-one", duration: 500 * time.Millisecond,
 				steps: []traces.TraceSpan{scoring}, extra: map[string]any{"question": "Which service?"}},
 			{kind: "discover", id: "discovery-two", title: "Find the latest GitHub release", status: "selected", group: "turn-one", offset: time.Second, duration: 500 * time.Millisecond,
-				extra: map[string]any{"tools": []map[string]string{{"id": "github.get_latest_release"}}}},
+				extra: map[string]any{"tools": []map[string]string{{"id": "github.get_latest_release", "server_id": "github"}}}},
 			{kind: "schema", id: "schema", title: "github.get_latest_release", status: "success", group: "turn-one", offset: 2 * time.Second, duration: 30 * time.Millisecond},
 			{kind: "invoke", id: "invoke", title: "github.get_latest_release", status: "success", group: "turn-one", offset: 3 * time.Second, duration: 500 * time.Millisecond,
 				steps: []traces.TraceSpan{upstream}},
@@ -95,9 +97,9 @@ func TestCallTracesPage(t *testing.T) {
 		// The newest turn is selected first; the client without a turn ID is
 		// summarised instead of becoming a turn of its own.
 		want("Run observability.list_incidents", "No successful run", "Calls without a turn", "Find the latest release")
-		want("Invalid tool arguments; the request never reached the upstream", "The gateway received no successful run request in this turn.")
+		want("Invalid tool arguments; the request never reached the upstream", "The gateway received no successful run request in this task.")
 		if tester.HasText("old.log") || tester.HasText("initialize") {
-			t.Fatal("untraced and handshake rows must not appear as turns")
+			t.Fatal("untraced and handshake rows must not appear as tasks")
 		}
 
 		click("Find the latest release")
@@ -129,8 +131,8 @@ func TestCallTracesPage(t *testing.T) {
 			t.Fatal("audit log should hide connection handshakes by default")
 		}
 		click("View in call traces")
-		if st := u.traces.TracesState(); u.CurrentView() != appstate.ViewTraces || st.TurnID != "turn-one" || st.SpanID != "schema" {
-			t.Fatalf("returned to %s turn=%q span=%q", u.CurrentView(), st.TurnID, st.SpanID)
+		if st := u.traces.TracesState(); u.CurrentView() != appstate.ViewTraces || st.TaskID != "turn-one/discovery-one" || st.SpanID != "schema" {
+			t.Fatalf("returned to %s task=%q span=%q", u.CurrentView(), st.TaskID, st.SpanID)
 		}
 	})
 }
@@ -146,8 +148,8 @@ func TestTraceRowsJoinRequestsAndMarkRounds(t *testing.T) {
 		{kind: "invoke", id: "c", title: "roster.search", status: "success", group: "g", offset: 3 * time.Second, duration: 6400 * time.Millisecond,
 			steps: []traces.TraceSpan{slowUpstream}},
 	})
-	turns, _ := traces.BuildTraceTurns(events)
-	rows := traces.TraceRows(turns[0])
+	tasks, _ := traces.BuildTraceTasks(events)
+	rows := traces.TraceRows(tasks[0])
 	if len(rows) != 3 {
 		t.Fatalf("want one row per request, got %d", len(rows))
 	}
@@ -157,15 +159,15 @@ func TestTraceRowsJoinRequestsAndMarkRounds(t *testing.T) {
 	if rows[0].Batch == rows[2].Batch || rows[0].Batch == rows[1].Batch {
 		t.Fatalf("first round should be bracketed and the lone request not: %v %v %v", rows[0].Batch, rows[1].Batch, rows[2].Batch)
 	}
-	sc := traces.NewTraceScale(turns[0], rows)
+	sc := traces.NewTraceScale(tasks[0], rows)
 	if sc.Shown() != 6441*time.Millisecond {
-		t.Fatalf("shown = %v, want the turn minus the pause", sc.Shown())
+		t.Fatalf("shown = %v, want the task minus the pause", sc.Shown())
 	}
 	// The pause is cut out: the run starts right where the second discover ends.
 	if got, want := sc.X(rows[2].Start), sc.X(rows[1].End); got != want {
 		t.Fatalf("run starts at %.2f%%, want %.2f%%", got, want)
 	}
-	if end := sc.X(turns[0].End); end < 99.9 || end > 100.1 {
+	if end := sc.X(tasks[0].End); end < 99.9 || end > 100.1 {
 		t.Fatalf("scale ends at %.2f%%, want 100%%", end)
 	}
 
@@ -184,4 +186,95 @@ func TestTraceRowsJoinRequestsAndMarkRounds(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestTraceTasksSplitATurnByIntent(t *testing.T) {
+	start := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
+	roster := map[string]any{"tools": []map[string]string{{"id": "roster.prod.search", "server_id": "roster.prod"}}}
+	events := traceTestEvents(t, start, []traceTestCall{
+		{kind: "discover", id: "find-issues", title: "search roster issues", status: "selected", group: "g", duration: time.Second, extra: roster},
+		{kind: "invoke", id: "search-1", title: "roster.prod.search", service: "roster.prod", status: "success", group: "g", offset: 2 * time.Second, duration: time.Second},
+		// Seven minutes of local work inside the same intent stay in the task.
+		{kind: "invoke", id: "search-2", title: "roster.prod.search", service: "roster.prod", status: "success", group: "g", offset: 7 * time.Minute, duration: time.Second},
+		// A remembered tool on another service starts a task without a discover.
+		{kind: "invoke", id: "list-prs", title: "github.list_pull_requests", service: "github", status: "success", group: "g", offset: 8 * time.Minute, duration: time.Second},
+		{kind: "discover", id: "find-teams", title: "list roster teams", status: "selected", group: "g", offset: 9 * time.Minute, duration: time.Second, extra: roster},
+		{kind: "invoke", id: "teams", title: "roster.prod.list_teams", service: "roster.prod", status: "success", group: "g", offset: 10 * time.Minute, duration: time.Second},
+	})
+	var tasks []traces.TraceTask
+	i18n.WithLang(i18n.LangEN, func() { tasks, _ = traces.BuildTraceTasks(events) })
+	var got []string
+	for _, task := range tasks {
+		got = append(got, task.Title)
+	}
+	// Newest task first.
+	if want := []string{"list roster teams", "Run github.list_pull_requests", "search roster issues"}; !slices.Equal(got, want) {
+		t.Fatalf("tasks = %q, want %q", got, want)
+	}
+	if last := tasks[2]; last.Turn != "g" || last.Index != 1 || last.Of != 3 || len(last.Requests) != 3 {
+		t.Fatalf("first task = turn %q, %d of %d, %d requests", last.Turn, last.Index, last.Of, len(last.Requests))
+	}
+
+	i18n.WithLang(i18n.LangEN, func() {
+		u := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: "http://127.0.0.1:1", Mode: instance.ModeAttached}))
+		u.State = &apitypes.Bootstrap{Events: events}
+		u.Loading = false
+		u.ViewMode = appstate.ViewTraces
+		// Opening a request from the audit log lands on the task holding it.
+		u.traces.OpenTrace("g", "search-2")
+		tester := ui.NewTester(func(c *ui.Context) {
+			defer u.EnterHeadlessFrame()()
+			u.renderActivePage(c)
+		}, 1400, 1100)
+		if st := u.traces.TracesState(); st.TaskID != "g/find-issues" || st.SpanID != "search-2" {
+			t.Fatalf("opened task %q span %q", st.TaskID, st.SpanID)
+		}
+		if !slices.ContainsFunc(tester.Texts(), func(text string) bool { return strings.Contains(text, "Task 1 of 3 in the turn") }) {
+			t.Fatalf("missing task position in %v", tester.Texts())
+		}
+
+		// A discovery that finished late becomes the first root of this task.
+		earlier := traceTestEvents(t, start.Add(-time.Second), []traceTestCall{
+			{kind: "discover", id: "earlier", group: "g", title: "first search", status: "no_match", duration: 9 * time.Minute},
+		})
+		u.State = &apitypes.Bootstrap{Events: append(earlier, events...)}
+		tester.Frame()
+		if st := u.traces.TracesState(); st.TaskID != "g/earlier" || st.SpanID != "search-2" {
+			t.Fatalf("after refresh selected task %q span %q", st.TaskID, st.SpanID)
+		}
+
+		u.Navigate(appstate.ViewLogs)
+		if u.traces.HasTrace("g", "outside-window") {
+			t.Fatal("audit inspector would offer a missing trace")
+		}
+		u.traces.OpenTrace("g", "outside-window")
+		if st := u.traces.TracesState(); u.CurrentView() != appstate.ViewLogs || st.TaskID != "g/earlier" || st.SpanID != "search-2" {
+			t.Fatalf("missing trace moved to %s task %q span %q", u.CurrentView(), st.TaskID, st.SpanID)
+		}
+	})
+}
+
+func TestTraceApprovalAcrossTasksWithEqualStartTimes(t *testing.T) {
+	// Event a precedes z at the same instant, even when the input is reversed.
+	events := traceTestEvents(t, time.Unix(100, 0), []traceTestCall{
+		{kind: "discover", id: "z", title: "find release", group: "g", status: "selected"},
+		{kind: "invoke", id: "a", title: "gh.publish", service: "gh", group: "g", status: "pending"},
+		{kind: "invoke", id: "retry", title: "gh.publish", service: "gh", group: "g", status: "success", offset: time.Second},
+	})
+	events[len(events)-2].ApprovalID = "held"
+	retry := &events[len(events)-1]
+	for _, tc := range []struct{ approval, state string }{{"other", "pending"}, {"held", "not_run"}} {
+		retry.ApprovalID = tc.approval
+		tasks, _ := traces.BuildTraceTasks(events)
+		if len(tasks) != 2 {
+			t.Fatalf("task count = %d, want 2", len(tasks))
+		}
+		held := tasks[1]
+		if held.ID != "g/a" || held.State != tc.state || held.Invoke != 1 || held.Discover != 0 || !held.FirstSuccess.IsZero() {
+			t.Fatalf("held task for approval %q = %+v", tc.approval, held)
+		}
+		if task := tasks[0]; task.ID != "g/z" || task.State != "done" || task.Invoke != 1 || task.Discover != 1 {
+			t.Fatalf("retry task = %+v", task)
+		}
+	}
 }

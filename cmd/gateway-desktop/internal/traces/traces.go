@@ -12,6 +12,7 @@ import (
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/i18n"
+	"gatewaylab/internal/tracetask"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -50,7 +51,8 @@ type traceRequest struct {
 	Model        string `json:"model"`
 	PromptTokens int    `json:"prompt_tokens"`
 	Tools        []struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		ServerID string `json:"server_id"`
 	} `json:"tools"`
 }
 
@@ -78,26 +80,32 @@ func isMetaToolEvent(kind string) bool {
 }
 
 const (
-	turnDone    = "done"
-	turnFailed  = "failed"
-	turnNoTool  = "no_tool"
-	turnPending = "pending"
-	turnNotRun  = "not_run"
+	taskDone    = "done"
+	taskFailed  = "failed"
+	taskNoTool  = "no_tool"
+	taskPending = "pending"
+	taskNotRun  = "not_run"
 )
 
-type traceTurn struct {
-	ID, Title, Agent, Repo   string
+// TraceTask is one discover intent and the requests that act on it, cut from
+// a host turn by tracetask.Split. Turn is the trace group; Index and Of place
+// the task within the turn.
+type TraceTask struct {
+	ID, Turn, Title, Agent   string
+	Repo                     string
+	Index, Of                int
 	Requests                 []traceRequest
 	Start, End, FirstSuccess time.Time
 	Discover, Schema, Invoke int
 	Errors                   int
 	State                    string
+	pendingApprovalID        string
 }
 
-// buildTraceTurns groups traced requests by turn and counts traced requests
-// whose client sent no turn ID, which the page links to the audit log instead
-// of inventing a turn for them.
-func BuildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int) {
+// BuildTraceTasks groups traced requests by turn, cuts each turn into tasks
+// and counts traced requests whose client sent no turn ID, which the page
+// links to the audit log instead of inventing a turn for them.
+func BuildTraceTasks(events []apitypes.Event) (tasks []TraceTask, ungrouped int) {
 	groups := make(map[string][]traceRequest)
 	for _, event := range events {
 		req, ok := ReadTraceRequest(event)
@@ -110,68 +118,92 @@ func BuildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int)
 		}
 		groups[req.Trace.Group] = append(groups[req.Trace.Group], req)
 	}
-	for id, reqs := range groups {
-		slices.SortStableFunc(reqs, func(a, b traceRequest) int { return a.Trace.Root.Start.Compare(b.Trace.Root.Start) })
-		turns = append(turns, newTraceTurn(id, reqs))
+	for group, reqs := range groups {
+		slices.SortStableFunc(reqs, func(a, b traceRequest) int {
+			if c := a.Trace.Root.Start.Compare(b.Trace.Root.Start); c != 0 {
+				return c
+			}
+			return strings.Compare(a.Event.ID, b.Event.ID)
+		})
+		steps := make([]tracetask.Step, len(reqs))
+		for i, req := range reqs {
+			steps[i] = tracetask.Step{Kind: req.Event.Kind, Service: req.Event.ServiceID}
+			for _, tool := range req.Tools {
+				steps[i].SelectedServices = append(steps[i].SelectedServices, tool.ServerID)
+			}
+		}
+		starts := tracetask.Split(steps)
+		for i, start := range starts {
+			end := len(reqs)
+			if i+1 < len(starts) {
+				end = starts[i+1]
+			}
+			task := newTraceTask(group, reqs, start, end)
+			task.Turn, task.Index, task.Of = group, i+1, len(starts)
+			tasks = append(tasks, task)
+		}
 	}
-	slices.SortFunc(turns, func(a, b traceTurn) int {
+	slices.SortFunc(tasks, func(a, b TraceTask) int {
 		if order := b.End.Compare(a.End); order != 0 {
 			return order
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return turns, ungrouped
+	return tasks, ungrouped
 }
 
-func newTraceTurn(id string, reqs []traceRequest) traceTurn {
+func newTraceTask(group string, turn []traceRequest, start, end int) TraceTask {
+	reqs := turn[start:end]
 	first := reqs[0]
-	turn := traceTurn{ID: id, Agent: first.agent(), Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: reqs}
+	task := TraceTask{ID: group + "/" + first.Trace.Root.ID, Agent: first.agent(), Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: reqs}
 	pending := false
 	for i, req := range reqs {
 		root := req.Trace.Root
-		if root.End.After(turn.End) {
-			turn.End = root.End
+		if root.End.After(task.End) {
+			task.End = root.End
 		}
 		if appstate.LogsIsErrorStatus(req.Event.Status) {
-			turn.Errors++
+			task.Errors++
 		}
 		switch req.Event.Kind {
 		case "discover":
-			turn.Discover++
-			if turn.Title == "" {
-				turn.Title = strings.TrimSpace(req.Event.Title)
+			task.Discover++
+			if task.Title == "" {
+				task.Title = strings.TrimSpace(req.Event.Title)
 			}
 		case "schema":
-			turn.Schema++
+			task.Schema++
 		case "invoke":
-			turn.Invoke++
-			if req.Event.Status == "success" && (turn.FirstSuccess.IsZero() || root.End.Before(turn.FirstSuccess)) {
-				turn.FirstSuccess = root.End
+			task.Invoke++
+			if req.Event.Status == "success" && (task.FirstSuccess.IsZero() || root.End.Before(task.FirstSuccess)) {
+				task.FirstSuccess = root.End
 			}
-			if req.Event.Status == "pending" && !slices.ContainsFunc(reqs[i+1:], func(later traceRequest) bool {
-				return later.Event.Kind == "invoke" && later.Event.Title == req.Event.Title && later.Event.Status == "success"
+			if req.Event.Status == "pending" && !slices.ContainsFunc(turn[start+i+1:], func(later traceRequest) bool {
+				return later.Event.Kind == "invoke" && later.Event.Status == "success" && later.Event.Title == req.Event.Title &&
+					(req.Event.ApprovalID == "" || later.Event.ApprovalID == req.Event.ApprovalID)
 			}) {
 				pending = true
+				task.pendingApprovalID = req.Event.ApprovalID
 			}
 		}
 	}
-	if turn.Title == "" {
-		turn.Title = TraceVerb(first.Event.Kind) + " " + first.Event.Title
+	if task.Title == "" {
+		task.Title = TraceVerb(first.Event.Kind) + " " + first.Event.Title
 	}
 	last := reqs[len(reqs)-1].Event
 	switch {
-	case !turn.FirstSuccess.IsZero():
-		turn.State = turnDone
+	case !task.FirstSuccess.IsZero():
+		task.State = taskDone
 	case pending:
-		turn.State = turnPending
-	case turn.Discover == len(reqs) && appstate.LogsIsUnmatchedStatus(last.Status):
-		turn.State = turnNoTool
-	case turn.Errors > 0:
-		turn.State = turnFailed
+		task.State = taskPending
+	case task.Discover == len(reqs) && appstate.LogsIsUnmatchedStatus(last.Status):
+		task.State = taskNoTool
+	case task.Errors > 0:
+		task.State = taskFailed
 	default:
-		turn.State = turnNotRun
+		task.State = taskNotRun
 	}
-	return turn
+	return task
 }
 
 func TraceVerb(kind string) string {
@@ -195,11 +227,11 @@ func traceStateLabel(state string) string {
 
 func traceStateTone(state string) (ui.Color, theme.BadgeTone) {
 	switch state {
-	case turnFailed:
+	case taskFailed:
 		return theme.SailDangerInk, theme.ToneDanger
-	case turnNoTool, turnPending:
+	case taskNoTool, taskPending:
 		return theme.SailWarningInk, theme.ToneWarning
-	case turnNotRun:
+	case taskNotRun:
 		return theme.SailInkFaint, theme.ToneNeutral
 	default:
 		return theme.SailSuccessInk, theme.ToneSuccess

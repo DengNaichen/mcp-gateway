@@ -9,11 +9,13 @@ import (
 	"time"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/tracetask"
 )
 
 // Traces mirror cmd/gateway-desktop/internal/traces/traces.go: requests that carry a
-// detail.trace are grouped by trace.group into agent turns; each turn is a
-// waterfall of root requests and their recorded child spans. Only what the
+// detail.trace are grouped by trace.group into agent turns and cut into
+// tasks; each task is a waterfall of root requests and their recorded child
+// spans. Only what the
 // gateway records is shown.
 
 type traceSpan struct {
@@ -43,7 +45,8 @@ type traceRequest struct {
 	Model        string `json:"model"`
 	PromptTokens int    `json:"prompt_tokens"`
 	Tools        []struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		ServerID string `json:"server_id"`
 	} `json:"tools"`
 }
 
@@ -80,19 +83,21 @@ func isMetaToolEvent(kind string) bool {
 func isErrorStatus(status string) bool { return status == "error" || status == "failed" }
 
 const (
-	turnDone    = "done"
-	turnFailed  = "failed"
-	turnNoTool  = "no_tool"
-	turnPending = "pending"
-	turnNotRun  = "not_run"
+	taskDone    = "done"
+	taskFailed  = "failed"
+	taskNoTool  = "no_tool"
+	taskPending = "pending"
+	taskNotRun  = "not_run"
 )
 
 var turnStateLabels = map[string]string{
-	turnDone: "Done", turnFailed: "Failed", turnNoTool: "No match", turnPending: "Waiting approval", turnNotRun: "Not executed",
+	taskDone: "Done", taskFailed: "Failed", taskNoTool: "No match", taskPending: "Waiting approval", taskNotRun: "Not executed",
 }
 
-type traceTurn struct {
-	ID, Title, Agent, Repo   string
+type traceTask struct {
+	ID, Turn, Title, Agent   string
+	Repo                     string
+	Index, Of                int // position of the task within its turn
 	Requests                 []traceRequest
 	Start, End, FirstSuccess time.Time
 	Discover, Schema, Invoke int
@@ -100,9 +105,10 @@ type traceTurn struct {
 	State                    string
 }
 
-// buildTraceTurns groups traced meta-tool requests by turn, newest turn first,
-// and counts traced requests without a turn ID instead of inventing turns.
-func buildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int) {
+// buildTraceTasks groups traced meta-tool requests by turn, cuts each turn
+// into tasks with tracetask.Split, newest task first, and counts traced
+// requests without a turn ID instead of inventing turns.
+func buildTraceTasks(events []apitypes.Event) (tasks []traceTask, ungrouped int) {
 	groups := map[string][]traceRequest{}
 	for _, ev := range events {
 		req, ok := readTraceRequest(ev)
@@ -115,73 +121,91 @@ func buildTraceTurns(events []apitypes.Event) (turns []traceTurn, ungrouped int)
 		}
 		groups[req.Trace.Group] = append(groups[req.Trace.Group], req)
 	}
-	for id, reqs := range groups {
+	for group, reqs := range groups {
 		slices.SortStableFunc(reqs, func(a, b traceRequest) int {
 			if c := a.Trace.Root.Start.Compare(b.Trace.Root.Start); c != 0 {
 				return c
 			}
 			return strings.Compare(a.Event.ID, b.Event.ID)
 		})
-		turns = append(turns, newTraceTurn(id, reqs))
+		steps := make([]tracetask.Step, len(reqs))
+		for i, req := range reqs {
+			steps[i] = tracetask.Step{Kind: req.Event.Kind, Service: req.Event.ServiceID}
+			for _, tool := range req.Tools {
+				steps[i].SelectedServices = append(steps[i].SelectedServices, tool.ServerID)
+			}
+		}
+		starts := tracetask.Split(steps)
+		for i, start := range starts {
+			end := len(reqs)
+			if i+1 < len(starts) {
+				end = starts[i+1]
+			}
+			task := newTraceTask(group, reqs, start, end)
+			task.Turn, task.Index, task.Of = group, i+1, len(starts)
+			tasks = append(tasks, task)
+		}
 	}
-	slices.SortFunc(turns, func(a, b traceTurn) int {
+	slices.SortFunc(tasks, func(a, b traceTask) int {
 		if c := b.End.Compare(a.End); c != 0 {
 			return c
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return turns, ungrouped
+	return tasks, ungrouped
 }
 
-func newTraceTurn(id string, reqs []traceRequest) traceTurn {
+func newTraceTask(group string, turn []traceRequest, start, end int) traceTask {
+	reqs := turn[start:end]
 	first := reqs[0]
-	turn := traceTurn{ID: id, Agent: first.agent(), Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: reqs}
+	task := traceTask{ID: group + "/" + first.Trace.Root.ID, Agent: first.agent(), Repo: first.Scope.Repo, Start: first.Trace.Root.Start, Requests: reqs}
 	pending := false
 	for i, req := range reqs {
 		root := req.Trace.Root
-		if root.End.After(turn.End) {
-			turn.End = root.End
+		if root.End.After(task.End) {
+			task.End = root.End
 		}
 		if isErrorStatus(req.Event.Status) {
-			turn.Errors++
+			task.Errors++
 		}
 		switch req.Event.Kind {
 		case "discover":
-			turn.Discover++
-			if turn.Title == "" {
-				turn.Title = strings.TrimSpace(req.Event.Title)
+			task.Discover++
+			if task.Title == "" {
+				task.Title = strings.TrimSpace(req.Event.Title)
 			}
 		case "schema":
-			turn.Schema++
+			task.Schema++
 		case "invoke":
-			turn.Invoke++
-			if req.Event.Status == "success" && (turn.FirstSuccess.IsZero() || root.End.Before(turn.FirstSuccess)) {
-				turn.FirstSuccess = root.End
+			task.Invoke++
+			if req.Event.Status == "success" && (task.FirstSuccess.IsZero() || root.End.Before(task.FirstSuccess)) {
+				task.FirstSuccess = root.End
 			}
-			if req.Event.Status == "pending" && !slices.ContainsFunc(reqs[i+1:], func(later traceRequest) bool {
-				return later.Event.Kind == "invoke" && later.Event.Title == req.Event.Title && later.Event.Status == "success"
+			if req.Event.Status == "pending" && !slices.ContainsFunc(turn[start+i+1:], func(later traceRequest) bool {
+				return later.Event.Kind == "invoke" && later.Event.Status == "success" && later.Event.Title == req.Event.Title &&
+					(req.Event.ApprovalID == "" || later.Event.ApprovalID == req.Event.ApprovalID)
 			}) {
 				pending = true
 			}
 		}
 	}
-	if turn.Title == "" {
-		turn.Title = traceVerb(first.Event.Kind) + " " + first.Event.Title
+	if task.Title == "" {
+		task.Title = traceVerb(first.Event.Kind) + " " + first.Event.Title
 	}
 	last := reqs[len(reqs)-1].Event
 	switch {
-	case !turn.FirstSuccess.IsZero():
-		turn.State = turnDone
+	case !task.FirstSuccess.IsZero():
+		task.State = taskDone
 	case pending:
-		turn.State = turnPending
-	case turn.Discover == len(reqs) && (last.Status == "no_match" || last.Status == "needs_context"):
-		turn.State = turnNoTool
-	case turn.Errors > 0:
-		turn.State = turnFailed
+		task.State = taskPending
+	case task.Discover == len(reqs) && (last.Status == "no_match" || last.Status == "needs_context"):
+		task.State = taskNoTool
+	case task.Errors > 0:
+		task.State = taskFailed
 	default:
-		turn.State = turnNotRun
+		task.State = taskNotRun
 	}
-	return turn
+	return task
 }
 
 func traceVerb(kind string) string {
@@ -230,9 +254,9 @@ type interval struct{ start, end time.Time }
 
 // coveredIntervals sorts the root intervals and unions overlaps, so parallel
 // requests are never counted twice and never produce phantom gaps.
-func coveredIntervals(turn traceTurn) []interval {
+func coveredIntervals(task traceTask) []interval {
 	var ivs []interval
-	for _, r := range turn.Requests {
+	for _, r := range task.Requests {
 		ivs = append(ivs, interval{r.Trace.Root.Start, r.Trace.Root.End})
 	}
 	sort.SliceStable(ivs, func(i, j int) bool { return ivs[i].start.Before(ivs[j].start) })
@@ -250,8 +274,8 @@ func coveredIntervals(turn traceTurn) []interval {
 }
 
 // turnGaps lists the gaps of at least 300 ms between covered intervals.
-func turnGaps(turn traceTurn) []interval {
-	cov := coveredIntervals(turn)
+func taskGaps(task traceTask) []interval {
+	cov := coveredIntervals(task)
 	var gaps []interval
 	for i := 1; i < len(cov); i++ {
 		if cov[i].start.Sub(cov[i-1].end) >= traceGapThreshold {
@@ -262,12 +286,12 @@ func turnGaps(turn traceTurn) []interval {
 }
 
 // traceRows lays out a turn. Collapsing a request only removes its child rows.
-func traceRows(turn traceTurn, collapsed map[string]bool) []traceRow {
-	gaps := turnGaps(turn)
+func traceRows(task traceTask, collapsed map[string]bool) []traceRow {
+	gaps := taskGaps(task)
 	var rows []traceRow
 	gi := 0
-	for i := range turn.Requests {
-		req := &turn.Requests[i]
+	for i := range task.Requests {
+		req := &task.Requests[i]
 		root := req.Trace.Root
 		for gi < len(gaps) && !gaps[gi].end.After(root.Start) {
 			rows = append(rows, traceRow{gap: true, start: gaps[gi].start, end: gaps[gi].end})
@@ -298,17 +322,17 @@ type traceScale struct {
 	compressed bool
 }
 
-func newTraceScale(turn traceTurn, compress bool) traceScale {
-	sc := traceScale{start: turn.Start, shown: max(turn.End.Sub(turn.Start), time.Millisecond)}
+func newTraceScale(task traceTask, compress bool) traceScale {
+	sc := traceScale{start: task.Start, shown: max(task.End.Sub(task.Start), time.Millisecond)}
 	if !compress {
 		return sc
 	}
 	var covered time.Duration
-	for _, iv := range coveredIntervals(turn) {
+	for _, iv := range coveredIntervals(task) {
 		covered += iv.end.Sub(iv.start)
 	}
 	limit := max(covered*3/10, time.Millisecond)
-	for _, gap := range turnGaps(turn) {
+	for _, gap := range taskGaps(task) {
 		if d := gap.end.Sub(gap.start); d > limit {
 			sc.gaps = append(sc.gaps, gap)
 			sc.saved = append(sc.saved, d-limit)

@@ -117,15 +117,21 @@ type Model struct {
 type derivedCache struct {
 	invokesGen int
 	invokes    []invokeRecord
-	turnsGen   int
-	turns      []traceTurn
+	tasksGen   int
+	tasks      []traceTask
 	ungrouped  int
 }
 
 // setEvents replaces the activity window and invalidates derived values.
 func (m *Model) setEvents(events []apitypes.Event) {
+	if m.view == viewTraces {
+		m.pinTraceSelection()
+	}
 	m.data.events = events
 	m.data.eventsGen++
+	if m.tr.sel != "" {
+		m.restoreTraceSelection()
+	}
 }
 
 func (m *Model) invokes() []invokeRecord {
@@ -135,12 +141,12 @@ func (m *Model) invokes() []invokeRecord {
 	return m.derived.invokes
 }
 
-func (m *Model) allTurns() ([]traceTurn, int) {
-	if m.derived.turnsGen != m.data.eventsGen+1 {
-		m.derived.turns, m.derived.ungrouped = buildTraceTurns(m.data.events)
-		m.derived.turnsGen = m.data.eventsGen + 1
+func (m *Model) allTasks() ([]traceTask, int) {
+	if m.derived.tasksGen != m.data.eventsGen+1 {
+		m.derived.tasks, m.derived.ungrouped = buildTraceTasks(m.data.events)
+		m.derived.tasksGen = m.data.eventsGen + 1
 	}
-	return m.derived.turns, m.derived.ungrouped
+	return m.derived.tasks, m.derived.ungrouped
 }
 
 // services evaluates readiness for every non-demo service.
@@ -703,7 +709,7 @@ func (m *Model) viewHints() string {
 	case viewTraces:
 		return m.keyHints("enter", "expand", "x", "time axis", "e", "audit event", "a", "decide", "?", "keys")
 	case viewAudit:
-		return m.keyHints("a", "approve", "d", "deny", "[ ]", "decision", "H", "handshakes", "t", "turn", "?", "keys")
+		return m.keyHints("a", "approve", "d", "deny", "[ ]", "decision", "H", "handshakes", "t", "task", "?", "keys")
 	case viewModels:
 		return m.keyHints("enter", "activate", "p", "ping", "n", "new", "e", "edit", "?", "keys")
 	}
@@ -789,9 +795,6 @@ func (m *Model) pinSelections() {
 	case viewTools:
 		tools, _ := m.toolList()
 		pin(&m.tl.sel, toolIDs(tools))
-	case viewTraces:
-		turns, _ := m.turns()
-		pin(&m.tr.sel, turnIDs(turns))
 	case viewAudit:
 		pin(&m.au.sel, eventIDs(m.ledger()))
 		pin(&m.au.appSel, approvalIDs(pendingApprovals(m.data.approvals)))
