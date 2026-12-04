@@ -29,3 +29,17 @@ func TestDetailedAndHelpers(t *testing.T) {
 		t.Fatalf("unexpected detailed error: %+v", fe)
 	}
 }
+
+func TestSentinelAndCause(t *testing.T) {
+	sentinel := errors.New("domain classification")
+	cause := errors.New("connection refused")
+	err := &Error{Kind: Upstream, Message: "connection failed", Cause: cause, Sentinel: sentinel}
+	for _, candidate := range []error{err, WithCode(err, "connection_failed"), WithRetryAfter(err, time.Second)} {
+		if !errors.Is(candidate, sentinel) || !errors.Is(candidate, cause) || errors.Unwrap(candidate) != cause {
+			t.Fatalf("sentinel or cause lost from %v", candidate)
+		}
+		if got := candidate.Error(); got != "connection failed: connection refused" {
+			t.Fatalf("unexpected error text %q", got)
+		}
+	}
+}
