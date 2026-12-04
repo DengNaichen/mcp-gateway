@@ -1,10 +1,17 @@
 package procutil
 
-import "os"
+import (
+	"os"
+	"runtime"
+)
 
 func ProcessEnvironment(extra map[string]string) []string {
 	env := []string{}
-	for _, key := range []string{"PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "SYSTEMROOT"} {
+	keys := []string{"PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "SYSTEMROOT"}
+	if runtime.GOOS == "windows" {
+		keys = append(keys, "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH", "PATHEXT", "COMSPEC")
+	}
+	for _, key := range keys {
 		if v, ok := os.LookupEnv(key); ok {
 			env = append(env, key+"="+v)
 		}

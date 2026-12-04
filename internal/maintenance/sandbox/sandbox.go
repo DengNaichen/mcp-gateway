@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -77,7 +78,12 @@ func (p Policy) dockerArgs(opts dockerRunOptions) ([]string, error) {
 		destination = "/input"
 	}
 	mount := "type=bind,src=" + abs + ",dst=" + destination + ",readonly"
-	args := []string{"run", "--pull=never", "--name", opts.Name, "--label", "gateway.sandbox=true", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=512m", "--cpus=1", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--mount", mount, "--workdir", "/job", "--env", "HOME=/tmp", "--env", "NODE_OPTIONS=--max-old-space-size=256"}
+	user := fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
+	if runtime.GOOS == "windows" {
+		// Docker Desktop runs our Linux image. The host has no Unix UID/GID.
+		user = "1000:1000"
+	}
+	args := []string{"run", "--pull=never", "--name", opts.Name, "--label", "gateway.sandbox=true", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=512m", "--cpus=1", "--user", user, "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--mount", mount, "--workdir", "/job", "--env", "HOME=/tmp", "--env", "NODE_OPTIONS=--max-old-space-size=256"}
 	if opts.Writable {
 		args = append(args, "--tmpfs", "/job:rw,nosuid,nodev,size=128m,mode=1777")
 	}

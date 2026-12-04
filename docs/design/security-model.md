@@ -53,9 +53,9 @@ REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调�
 受控 GitHub CLI（`kind: "cli"`）由 [`internal/cliexec`](../../internal/cliexec) 实现，用于把高权限 `GH_TOKEN` 与本机通用 Shell 隔离：
 
 - **注册期钉扎（`cliexec.Pin`）**。配置只允许指定 `command` 和唯一的 `env: {"GH_TOKEN": "${GH_TOKEN}"}`，拒绝多余参数、请求头、端点或 OAuth 配置。网关解析可执行文件绝对路径与符号链接，校验其为可执行常规文件，计算并持久化 `command_sha256`。后续更新二进制必须在保存配置时显式提交新 SHA-256；运行前检测到路径漂移、符号链接篡改或哈希不符一律返回 `409 cli_binary_changed`。
-- **每调用临时副本与 inode 校验**。每次执行在网关数据目录（须由当前网关用户拥有且权限严格为 `0700`）下创建独立临时目录 `cliexec-run-*`，用 `O_NOFOLLOW` 打开源文件并复制出 `0500` 权限的 `bin/gh` 副本，随后将 `bin` 与运行目录权限收紧为 `0500`。启动子进程前再次通过 `verifySnapshot` 验证 `os.SameFile`（设备号与 inode 一致）、文件权限 `0500` 与 SHA-256 哈希，压缩路径替换的 TOCTOU 窗口。
+- **每调用临时副本与文件身份校验**。在 Unix 上，每次执行在网关数据目录（须由当前网关用户拥有且权限严格为 `0700`）下创建独立临时目录 `cliexec-run-*`，用 `O_NOFOLLOW` 打开源文件并复制出 `0500` 权限的 `bin/gh` 副本，随后将 `bin` 与运行目录权限收紧为 `0500`。启动子进程前再次通过 `verifySnapshot` 验证 `os.SameFile`（设备号与 inode 一致）、文件权限 `0500` 与 SHA-256 哈希，压缩路径替换的 TOCTOU 窗口。Windows 在当前用户拥有的数据目录中创建配有用户专属 ACL 的临时目录，拒绝打开重解析点，持有禁止写入和删除共享的文件句柄，并在启动 `gh.exe` 前检查文件身份、只读属性和 SHA-256。
 - **固定能力白名单与无原始透传**。`ParseGHArgs` 仅接受 8 个固定子命令（只读：`pr.list`、`pr.view`、`issue.list`、`issue.view`、`repo.view`；写入：`issue.comment`、`pr.comment`、`pr.merge`），强制校验 `OWNER/REPO` 正则与数值/长度上限，再由 `RenderGHArgs` 从类型化参数重新渲染 `argv`，从不透传原始命令行。
-- **最小化进程环境与输出边界**。子进程通过 `procutil.ConfigureProcess` 配置进程组取消，环境变量锁定为独立临时 `HOME`/`XDG_CONFIG_HOME`/`GH_CONFIG_DIR`/`TMPDIR`、`PATH=/usr/bin:/bin`、禁用提示与分页、显式设置不存在的 `GIT_DIR` 以防发现祖先仓库 Git 配置，并只注入托管的 `GH_TOKEN`。`stderr` 丢弃到空设备避免诊断信息带出凭据；`stdout` 限制 512 KiB（超限返回 `cli_output_limit`）；输出先按固定字段白名单投影，再经 `SecretVariants` 替换原文、URL 编码与多种 Base64 变体为 `[redacted]`。
+- **最小化进程环境与输出边界**。子进程通过 Unix 进程组或 Windows Job Object 管理后代进程。Unix 环境变量锁定为独立临时 `HOME`/`XDG_CONFIG_HOME`/`GH_CONFIG_DIR`/`TMPDIR`与 `PATH=/usr/bin:/bin`。Windows 使用独立 `USERPROFILE`、`APPDATA`、`LOCALAPPDATA`、`GH_CONFIG_DIR`、`TEMP` 与系统目录 PATH。两端均禁用提示与分页、显式设置不存在的 `GIT_DIR` 以防发现祖先仓库 Git 配置，并只注入托管的 `GH_TOKEN`。`stderr` 丢弃到空设备避免诊断信息带出凭据；`stdout` 限制 512 KiB（超限返回 `cli_output_limit`）；输出先按固定字段白名单投影，再经 `SecretVariants` 替换原文、URL 编码与多种 Base64 变体为 `[redacted]`。
 
 ## 5. 凭据托管与投影前脱敏
 

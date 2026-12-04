@@ -18,6 +18,7 @@ import (
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/i18n"
+	"gatewaylab/internal/procutil"
 )
 
 const cliCommandTimeout = 45 * time.Second
@@ -172,7 +173,7 @@ func (r execRunner) Run(ctx context.Context, env []string, dir, binary string, a
 	runCtx, cancel := context.WithTimeout(ctx, cliCommandTimeout)
 	defer cancel()
 
-	cmd, err := hostCLICommand(runCtx, resolved, args)
+	cmd, err := procutil.CommandContext(runCtx, resolved, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -184,7 +185,7 @@ func (r execRunner) Run(ctx context.Context, env []string, dir, binary string, a
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err = cmd.Run()
+	err = procutil.Run(cmd)
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {

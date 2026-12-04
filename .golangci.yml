@@ -156,11 +156,12 @@ linters:
             - gatewaylab/internal/clientconfig
             - gatewaylab/internal/clientplugin/github
             - gatewaylab/internal/i18n
+            - gatewaylab/internal/procutil
             - gatewaylab/internal/workspace
             - gatewaylab/internal/pluginapitest
           deny:
             - pkg: gatewaylab/internal
-              desc: "clientplugin may only import local configuration, identity, i18n, workspace, and its GitHub transport (plus pluginapitest in contract tests)"
+              desc: "clientplugin may only import local configuration, identity, i18n, workspace, process helpers, and its GitHub transport (plus pluginapitest in contract tests)"
         clientplugin-github-layer:
           files: ["**/internal/clientplugin/github/**"]
           list-mode: lax

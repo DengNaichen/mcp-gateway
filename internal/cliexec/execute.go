@@ -39,7 +39,7 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 			return nil, fault.New(fault.Internal, "Could not prepare the GitHub CLI working directory", nil)
 		}
 	}
-	resolvedBin := filepath.Join(binDir, "gh")
+	resolvedBin := filepath.Join(binDir, executableName("gh"))
 	snapshot, original, err := snapshotBinary(s, resolvedBin)
 	if err != nil {
 		return nil, err
@@ -54,16 +54,16 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 	}
 
 	cmd := exec.CommandContext(ctx, resolvedBin, argv...) //nolint:gosec // Verified private executable and arguments rendered from fixed templates.
-	procutil.ConfigureProcess(cmd)
 	cmd.Dir = dir
 	cmd.Env = []string{
 		"HOME=" + dir, "XDG_CONFIG_HOME=" + config, "GH_CONFIG_DIR=" + ghConfig, "TMPDIR=" + temp,
-		"PATH=/usr/bin:/bin", "NO_COLOR=1", "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_NO_EXTENSION_UPDATE_NOTIFIER=1",
-		"GH_SPINNER_DISABLED=1", "GH_PAGER=", "PAGER=cat", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+		"NO_COLOR=1", "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_NO_EXTENSION_UPDATE_NOTIFIER=1",
+		"GH_SPINNER_DISABLED=1", "GH_PAGER=", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1",
 		// The configured data directory can sit inside a repository. An explicit
 		// absent Git directory prevents discovery of an ancestor's Git config.
 		"GIT_DIR=" + filepath.Join(dir, ".no-repository"), "GH_TOKEN=" + token,
 	}
+	cmd.Env = append(cmd.Env, platformEnvironment(dir, config, temp)...)
 	var output boundedOutput
 	cmd.Stdout = &output
 	// The check narrows the path-based exec window. A separate OS account
@@ -72,7 +72,7 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 		return nil, err
 	}
 	// Leave stderr on the null device. Diagnostics can contain credentials.
-	runErr := cmd.Run()
+	runErr := procutil.Run(cmd)
 	if ctx.Err() != nil {
 		return nil, fault.WithCode(fault.New(fault.Timeout, "GitHub CLI execution timed out or was cancelled", nil), "cli_timeout")
 	}

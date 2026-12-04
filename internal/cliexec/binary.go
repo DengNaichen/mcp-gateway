@@ -57,7 +57,7 @@ func openExecutable(path string) (*os.File, os.FileInfo, error) {
 		return nil, nil, err
 	}
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+	if err != nil || !info.Mode().IsRegular() || !isExecutable(path, info) {
 		_ = f.Close()
 		return nil, nil, os.ErrInvalid
 	}
@@ -125,6 +125,9 @@ func snapshotBinary(s registry.Server, destination string) (*os.File, os.FileInf
 	if err != nil || file.Chmod(0500) != nil {
 		return nil, nil, fault.New(fault.Internal, "Could not seal the GitHub CLI executable", nil)
 	}
+	if err := file.Close(); err != nil {
+		return nil, nil, fault.New(fault.Internal, "Could not close the staged GitHub CLI executable", nil)
+	}
 	anchor, info, err := openExecutable(destination)
 	if err != nil {
 		return nil, nil, binaryChanged()
@@ -143,7 +146,7 @@ func verifySnapshot(path string, original os.FileInfo, pin string) error {
 	}
 	defer func() { _ = file.Close() }()
 	// On Unix, SameFile compares device and inode from fstat on both descriptors.
-	if !os.SameFile(original, info) || info.Mode().Perm() != 0500 {
+	if !os.SameFile(original, info) || !isSealedExecutable(info) {
 		return binaryChanged()
 	}
 	sum, err := digest(file, io.Discard)
