@@ -93,10 +93,16 @@ func (g *server) rejectMCPTool(ctx context.Context, name string, started time.Ti
 	return g.toolError(err)
 }
 
+// alwaysLoadMeta asks clients that defer MCP tool schemas (Claude Code's tool
+// search) to load a tool upfront. The gateway exposes only its two meta tools,
+// so loading them costs little and saves the agent a schema lookup per session.
+func alwaysLoadMeta() mcp.Meta { return mcp.Meta{"anthropic/alwaysLoad": true} }
+
 func (g *server) mcpServer() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
+		Meta:        alwaysLoadMeta(),
 		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Request related lookup and action tools together. Returns tool IDs and full input schemas for invoke_tool.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
 		InputSchema: metaToolSchema(map[string]any{
@@ -126,6 +132,7 @@ func (g *server) mcpServer() *mcp.Server {
 	})
 	s.AddTool(&mcp.Tool{
 		Name:        "invoke_tool",
+		Meta:        alwaysLoadMeta(),
 		Description: "Execute an authorized tool returned by discover_tools with arguments matching its input_schema.",
 		InputSchema: metaToolSchema(map[string]any{
 			"tool_id":     map[string]any{"type": "string", "description": "Registered tool ID returned by discover_tools."},
