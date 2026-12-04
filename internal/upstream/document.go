@@ -15,7 +15,7 @@ import (
 // commonly served behind them.
 func FetchDocument(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
 	if err := registry.ValidateURL(rawURL); err != nil {
-		return nil, invalid("文档 URL 必须是有效的 HTTP(S) 地址")
+		return nil, invalidImport("文档 URL 必须是有效的 HTTP(S) 地址")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -33,7 +33,7 @@ func FetchDocument(ctx context.Context, rawURL string, limit int64) ([]byte, err
 	}
 	b, err := input.ReadBounded(resp.Body, limit)
 	if err != nil {
-		return nil, invalid(fmt.Sprintf("文档超过 %d MB 上限", limit>>20))
+		return nil, invalidImport(fmt.Sprintf("文档超过 %d MB 上限", limit>>20))
 	}
 	return b, nil
 }
