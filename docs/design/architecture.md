@@ -166,6 +166,7 @@ flowchart TD
 | --- | --- | --- |
 | 应用名 / Bundle ID | `MCP Gateway Dev` / `NaichengDeng.mcp-gateway.dev` | `MCP Gateway` / `NaichengDeng.mcp-gateway` |
 | 命令行二进制名 | `gatewayctl-dev` | `gatewayctl` |
+| 安装后的短命令 | `mgw-dev` | `mgw` |
 | 默认监听地址 | `127.0.0.1:8789` | `127.0.0.1:8788` |
 | 渠道 Slug 与配置目录 | `mcp-gateway-dev` | `mcp-gateway` |
 | MCP 保留上下文字段 | `_gw_ctx_mcp_gateway_dev` | `_gw_ctx` |

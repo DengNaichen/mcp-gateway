@@ -1,12 +1,12 @@
 # 连接客户端与命令行使用
 
-本文说明如何把本地 Coding Agent 客户端接到 MCP Gateway，如何使用 `gatewayctl` 命令行和终端控制面（TUI），以及按需启用 Decisions 模型路由的操作方式。
+本文说明如何把本地 Coding Agent 客户端接到 MCP Gateway，如何使用 `mgw` 命令行和终端控制面（TUI），以及按需启用 Decisions 模型路由的操作方式。
 
 MCP 协议出入参边界见 [MCP 调用链路与追踪边界](../design/call-flow-and-tracing.md)，本机回环护栏与信任边界见 [安全模型与信任边界](../design/security-model.md)，权限作用域与审批规则配置见 [权限作用域与护栏配置](scopes-and-guardrails.md)。
 
 ## 1. 连接 6 个 Coding Agent 客户端
 
-网关同时支持桌面端「连接客户端」页面和命令行 `gatewayctl plugin`，两者共用 [`internal/clientplugin`](../../internal/clientplugin) 引擎（模板内嵌自 [`plugins/`](../../plugins)）以及用户级配置写入器 [`internal/clientconfig`](../../internal/clientconfig)。安装官方插件会一并写入客户端 MCP 入口、Agent 引导规则，以及 `gateway-hook` 工作区作用域签名 Hook。
+网关同时支持桌面端「连接客户端」页面和命令行 `mgw plugin`，两者共用 [`internal/clientplugin`](../../internal/clientplugin) 引擎（模板内嵌自 [`plugins/`](../../plugins)）以及用户级配置写入器 [`internal/clientconfig`](../../internal/clientconfig)。安装官方插件会一并写入客户端 MCP 入口、Agent 引导规则，以及 `gateway-hook` 工作区作用域签名 Hook。
 
 支持的 6 个客户端与默认配置路径如下：
 
@@ -19,17 +19,17 @@ MCP 协议出入参边界见 [MCP 调用链路与追踪边界](../design/call-fl
 | `pi` | Pi | `$PI_CODING_AGENT_DIR` 或 `~/.pi/agent` | `mcp.json`（`mcpServers`） |
 | `antigravity` | Antigravity | `~/.gemini/config` | `~/.gemini/config/mcp_config.json`（`mcpServers`） |
 
-Dev 与 Stable 渠道在客户端配置中相互隔离，可以同时安装运行：Stable 写入条目名为 `mcp-gateway`（默认端口 `8788`，CLI 名 `gatewayctl`），Dev 为 `mcp-gateway-dev`（默认端口 `8789`，CLI 名 `gatewayctl-dev`）。
+Dev 与 Stable 渠道在客户端配置中相互隔离，可以同时安装运行：Stable 写入条目名为 `mcp-gateway`（默认端口 `8788`，终端命令 `mgw`），Dev 为 `mcp-gateway-dev`（默认端口 `8789`，终端命令 `mgw-dev`）。 安装时会在 `~/.local/bin` 创建短命令链接，同时保留 `gatewayctl` 和 `gatewayctl-dev` 供现有脚本和插件使用。
 
-### 使用 `gatewayctl plugin` 管理插件
+### 使用 `mgw plugin` 管理插件
 
 ```sh
-gatewayctl plugin status
-gatewayctl plugin check
-gatewayctl plugin install -client claude
-gatewayctl plugin update -client all
-gatewayctl plugin remove -client cursor
-gatewayctl plugin verify-prompt -client claude
+mgw plugin status
+mgw plugin check
+mgw plugin install -client claude
+mgw plugin update -client all
+mgw plugin remove -client cursor
+mgw plugin verify-prompt -client claude
 ```
 
 常用说明：
@@ -41,7 +41,7 @@ gatewayctl plugin verify-prompt -client claude
 
 ### 插件独立更新检查
 
-在 macOS（arm64 / amd64）上，桌面端每 6 小时在后台检查一次独立的插件 Release（tag 前缀 `plugin-v`），只更新本地检查状态并在界面提示可用版本，不会静默下载或覆盖宿主配置。用户点击更新按钮，或在命令行依次执行 `gatewayctl plugin check` 和 `gatewayctl plugin update`，才会真正写入新版插件。
+在 macOS（arm64 / amd64）上，桌面端每 6 小时在后台检查一次独立的插件 Release（tag 前缀 `plugin-v`），只更新本地检查状态并在界面提示可用版本，不会静默下载或覆盖宿主配置。用户点击更新按钮，或在命令行依次执行 `mgw plugin check` 和 `mgw plugin update`，才会真正写入新版插件。
 
 插件与 App 通过整数 **插件 API 级别**判定兼容：App 在 [profiles.json](../../internal/buildinfo/profiles.json) 的 `pluginApi` 中声明支持区间 `[minLevel, level]`，每个插件 Release 的签名清单记录其构建时的 `api_level`（缺省视为 1）。检查更新时只提供 App 支持区间内的最新插件；更新的插件若需要更高级别，会在客户端行显示「需要更新版本的 MCP Gateway 应用」提示。已安装插件的级别低于 `minLevel` 时显示为需要更新，更新会改装兼容的 Release 或 App 随附的插件。对于 App 随附的插件，已装版本相同、API 级别兼容且只有随附 Markdown 内容变化时，客户端行保持「已安装」。各级别的契约快照与兼容矩阵见 [plugins/contract](../../plugins/contract/README.md)。
 
@@ -87,16 +87,16 @@ gatewayctl plugin verify-prompt -client claude
 
 两个元工具的完整入参、出参、严格解码约束和 OpenTelemetry 追踪结构见 [MCP 调用链路与追踪边界](../design/call-flow-and-tracing.md)。
 
-## 3. `gatewayctl` 命令行工具
+## 3. `mgw` 命令行工具
 
-`gatewayctl` 全部通过网关 `/api/*` 契约通信，兼顾脚本/Agent 调试与无界面运维。运行 `gatewayctl --help` 或 `gatewayctl <group> --help` 可查看实时帮助。
+`mgw` 全部通过网关 `/api/*` 契约通信，兼顾脚本/Agent 调试与无界面运维。运行 `mgw --help` 或 `mgw <group> --help` 可查看实时帮助。
 
 ### 全局参数与地址解析
 
 全局参数必须放在子命令之前：
 
 ```sh
-gatewayctl [global flags] <command> [arguments]
+mgw [global flags] <command> [arguments]
 ```
 
 网关地址按以下优先级解析：
@@ -105,7 +105,7 @@ gatewayctl [global flags] <command> [arguments]
 2. 环境变量 `GATEWAY_URL`
 3. 当前构建渠道的默认本机回环地址（Stable 为 `http://127.0.0.1:8788`，Dev 为 `http://127.0.0.1:8789`）
 
-`gatewayctl plugin` 也沿用同一套地址解析规则来生成客户端配置。
+`mgw plugin` 也沿用同一套地址解析规则来生成客户端配置。
 
 网关只运行在本机回环护栏模式，不设共享认证令牌（因此没有 `-token`、`GATEWAY_TOKEN` 或 `auth status`）。与客户端和作用域相关的全局参数如下：
 
@@ -119,23 +119,23 @@ Agent 命令（`list`、`search`、`schema`、`call`、`exec`）默认输出格�
 
 ```sh
 # 列出当前身份可见的服务与工具
-gatewayctl list
+mgw list
 
 # 发现匹配的工具及其输入 Schema，也可直接查询已知工具
-gatewayctl search 'CI job log trace'
-gatewayctl schema gitlab.job_trace
+mgw search 'CI job log trace'
+mgw schema gitlab.job_trace
 
 # 附加上下文或包含内置演示工具
-gatewayctl -demo -context '已知服务名为 billing' search '查错误日志'
+mgw -demo -context '已知服务名为 billing' search '查错误日志'
 
 # 调用工具并按字段路径裁剪返回结果
-gatewayctl -args '{"service":"billing","minutes":10}' \
+mgw -args '{"service":"billing","minutes":10}' \
   -fields 'logs.timestamp,logs.message' \
   call observability.search_error_logs > result.json
 
 # 调用受控 GitHub CLI（默认服务 ID 为 gh）
-gatewayctl exec -- pr view 42 -R owner/repo
-gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
+mgw exec -- pr view 42 -R owner/repo
+mgw exec -skill release -- pr merge 42 -R owner/repo --squash
 ```
 
 使用细节：
@@ -166,14 +166,14 @@ gatewayctl exec -skill release -- pr merge 42 -R owner/repo --squash
 
 ```sh
 # 实时跟踪审计日志（默认 2 秒轮询，不支持与 --before 联用）
-gatewayctl events follow --service github --interval 2s
+mgw events follow --service github --interval 2s
 
 # 查看最近调用回合，并用 group ID 或单条 event ID 展开 Span 树
-gatewayctl traces list --limit 100
-gatewayctl traces show <group-or-event-id> --max-pages 20
+mgw traces list --limit 100
+mgw traces show <group-or-event-id> --max-pages 20
 
 # 写入服务凭据（仅通过环境变量或 stdin 遮罩读取，不接受明文命令行参数）
-gatewayctl server cred set github GITHUB_TOKEN --from-env GITHUB_TOKEN
+mgw server cred set github GITHUB_TOKEN --from-env GITHUB_TOKEN
 ```
 
 `events follow` 基于服务端提交位置游标持续拉取，终端按行打印，管道输出为每行一条 JSON（NDJSON）。`traces show` 默认最多向历史翻页 20 页，历史更早时可调大 `--max-pages`。
@@ -184,11 +184,11 @@ gatewayctl server cred set github GITHUB_TOKEN --from-env GITHUB_TOKEN
 
 ```sh
 # 第一步：向网关发起 OAuth 发现，获取 authorization_url 和 session_id
-gatewayctl -o json server oauth start my-service
+mgw -o json server oauth start my-service
 
 # 在本地浏览器打开 authorization_url 完成授权，获取完整回调 URL
 # 第二步：将回调 URL（或含 code、state 及可选 iss 的单行 JSON）交给网关
-gatewayctl server oauth complete my-service --session "$session_id" --stdin
+mgw server oauth complete my-service --session "$session_id" --stdin
 ```
 
 也可以用 `--from-env VAR` 代替 `--stdin` 从环境变量读取回调内容。再次执行 `server oauth start` 会作废并替换该服务的旧会话（默认会话有效期 5 分钟）。
@@ -196,7 +196,7 @@ gatewayctl server oauth complete my-service --session "$session_id" --stdin
 如果希望在同一终端内交互完成，运行：
 
 ```sh
-gatewayctl server oauth login my-service
+mgw server oauth login my-service
 ```
 
 命令会打印授权地址与回调地址：可以直接粘贴浏览器地址栏里的完整回调 URL；如果通过 SSH 端口转发把远端回环回调端口映射到了本机，浏览器完成回调后直接按回车即可。授权成功后默认立即同步该服务工具，传 `--no-sync` 可跳过同步。
@@ -204,13 +204,13 @@ gatewayctl server oauth login my-service
 ### 导入 OpenAPI 文档
 
 ```sh
-gatewayctl server import-openapi \
+mgw server import-openapi \
   --server-id billing \
   --name 'Billing API' \
   --spec https://api.example.com/openapi.yaml
 
 # 本地文件或 stdin（-）缺少绝对 servers URL 时显式指定 --base-url
-gatewayctl server import-openapi \
+mgw server import-openapi \
   --server-id billing \
   --spec ./openapi.yaml \
   --base-url https://api.example.com
@@ -218,17 +218,17 @@ gatewayctl server import-openapi \
 
 命令会输出导入的工具数量和最终保存的 `endpoint`。远程文档中的相对 `servers` 地址以文档 URL 为基准解析，省略 `servers` 时采用文档所在站点的根路径。若 `--server-id` 指向已存在的 `http` 服务，会保留原有请求头与凭据配置，仅更新本次指定的字段。HTTP 参数映射与响应校验规则见 [上游服务接入指南](upstreams.md)。
 
-### 终端控制面 `gatewayctl tui`
+### 终端控制面 `mgw tui`
 
-`gatewayctl tui` 在终端内打开交互式控制面，包含概览、上游服务、工具、仓库授权、调用追踪、审计、模型 7 个视图，适合在无桌面环境的 Linux 主机或 `ssh -t` 会话中日常管理：
+`mgw tui` 在终端内打开交互式控制面，包含概览、上游服务、工具、仓库授权、调用追踪、审计、模型 7 个视图，适合在无桌面环境的 Linux 主机或 `ssh -t` 会话中日常管理：
 
 ```sh
-gatewayctl -url http://127.0.0.1:8788 tui -theme auto
+mgw -url http://127.0.0.1:8788 tui -theme auto
 ```
 
 - 全局参数 `-url` 放在 `tui` 之前。
 - `tui` 子命令支持 `-theme auto|dark|light`（也可用环境变量 `GATEWAY_TUI_THEME`）和 `-no-color`（也尊重 `NO_COLOR`）。
-- 当 stdin 或 stdout 不是交互终端时，`gatewayctl tui` 会直接报错退出，防止破坏脚本管道。
+- 当 stdin 或 stdout 不是交互终端时，`mgw tui` 会直接报错退出，防止破坏脚本管道。
 
 界面布局、快捷键与交互规范见 [终端控制面设计](../../prototypes/cli-tui/cli_tui_design.md)。
 
@@ -266,15 +266,15 @@ export GATEWAY_MODEL_API_KEY='你的 API Key'
 
 ### 通过 CLI 或 API 管理模型档案
 
-环境变量 `GATEWAY_MODEL_BASE_URL`、`GATEWAY_MODEL` 和 `GATEWAY_MODEL_API_KEY` 在进程启动时覆盖当前激活档案的内存配置。平时可以通过 `gatewayctl model` 或 `/api/model-profiles` 保存和切换多组档案，API Key 保存在当前实例凭据存储中（macOS 桌面端为系统钥匙串），不写入 SQLite：
+环境变量 `GATEWAY_MODEL_BASE_URL`、`GATEWAY_MODEL` 和 `GATEWAY_MODEL_API_KEY` 在进程启动时覆盖当前激活档案的内存配置。平时可以通过 `mgw model` 或 `/api/model-profiles` 保存和切换多组档案，API Key 保存在当前实例凭据存储中（macOS 桌面端为系统钥匙串），不写入 SQLite：
 
 ```sh
 # 查看当前生效配置与已保存档案
-gatewayctl model status
-gatewayctl model list
+mgw model status
+mgw model list
 
 # 添加并激活新档案（默认会先调用 /api/model/ping 测试连通性）
-gatewayctl model add \
+mgw model add \
   --id gemini-prod \
   --base-url 'https://generativelanguage.googleapis.com/v1beta' \
   --model 'gemini-decision-1' \
@@ -283,12 +283,12 @@ gatewayctl model add \
   --api-key-env GEMINI_API_KEY
 
 # 测试指定档案或当前配置连通性（验证缓存 15 分钟）
-gatewayctl model ping --profile gemini-prod
+mgw model ping --profile gemini-prod
 
 # 修改已有档案、切换激活档案或删除档案（至少保留一个）
-gatewayctl model set --id gemini-prod --max-tools 8 --keep-active
-gatewayctl model use gemini-prod
-gatewayctl model rm old-profile
+mgw model set --id gemini-prod --max-tools 8 --keep-active
+mgw model use gemini-prod
+mgw model rm old-profile
 ```
 
 `model add` 与 `model set` 支持 `--api-key-stdin` 从标准输入读取密钥，支持 `--skip-ping` 跳过保存前连通性测试，支持 `--keep-active` 在保存后保持原激活档案不变。对应的 REST 路由与字段定义见 [控制面 HTTP API 契约](../api/README.md) 与 [openapi.json](../api/openapi.json)。

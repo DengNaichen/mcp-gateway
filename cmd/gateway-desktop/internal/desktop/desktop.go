@@ -284,8 +284,11 @@ func prepareBundledTools() {
 	}
 	src := filepath.Join(home, clilink.BundledRelativePath())
 	dir := filepath.Join(home, clilink.LocalBinDir)
-	if err := clilink.LinkCLI(src, dir); err != nil {
-		slog.Warn("link bundled CLI", "error", err)
+	profile := buildinfo.Current()
+	for _, name := range []string{profile.CLI, profile.CLIAlias} {
+		if err := clilink.LinkCLI(src, filepath.Join(dir, name)); err != nil {
+			slog.Warn("link bundled CLI", "name", name, "error", err)
+		}
 	}
 }
 

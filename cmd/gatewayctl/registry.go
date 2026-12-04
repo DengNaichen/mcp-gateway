@@ -239,11 +239,11 @@ func (c *command) warnTargetChange(current, next apitypes.Server, credentialsSup
 	if !apiclient.UpstreamTargetChanged(current, next) {
 		return
 	}
-	msg := "warning: this changes the upstream target of %s; the gateway clears its saved credentials and OAuth session. Re-enter them with `gatewayctl server cred set`.\n"
 	if credentialsSupplied {
-		msg = "warning: this changes the upstream target of %s; the gateway clears its saved credentials not supplied in \"credentials\" and its OAuth session.\n"
+		_, _ = fmt.Fprintf(c.errOut, "warning: this changes the upstream target of %s; the gateway clears its saved credentials not supplied in \"credentials\" and its OAuth session.\n", current.ID)
+		return
 	}
-	_, _ = fmt.Fprintf(c.errOut, msg, current.ID)
+	_, _ = fmt.Fprintf(c.errOut, "warning: this changes the upstream target of %s; the gateway clears its saved credentials and OAuth session. Re-enter them with `%s server cred set`.\n", current.ID, commandName())
 }
 
 // reportCleared lists, on stderr, the credential names a save cleared.
@@ -252,7 +252,7 @@ func (c *command) reportCleared(id string, names []string, oauth bool) {
 		_, _ = fmt.Fprintf(c.errOut, "cleared saved credentials of %s: %s\n", id, strings.Join(names, ", "))
 	}
 	if oauth {
-		_, _ = fmt.Fprintf(c.errOut, "cleared OAuth session of %s; authorize again with `gatewayctl server oauth login`\n", id)
+		_, _ = fmt.Fprintf(c.errOut, "cleared OAuth session of %s; authorize again with `%s server oauth login`\n", id, commandName())
 	}
 }
 func (c *command) patchServer(a *action) (any, error) {

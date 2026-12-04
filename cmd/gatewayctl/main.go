@@ -33,8 +33,17 @@ func runWithArgs(rawArgs []string, stdout io.Writer) error {
 	return execute(context.Background(), rawArgs, os.Stdin, stdout, os.Stderr)
 }
 
+func commandName() string {
+	profile := buildinfo.Current()
+	name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
+	if name == profile.CLIAlias || name == profile.CLI {
+		return name
+	}
+	return "gatewayctl"
+}
+
 func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("gatewayctl", flag.ContinueOnError)
+	fs := flag.NewFlagSet(commandName(), flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	endpoint := fs.String("url", "", "Gateway URL (default GATEWAY_URL or the channel loopback address)")
 	args := fs.String("args", "{}", "Tool arguments as JSON")
@@ -50,10 +59,10 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		if errors.Is(err, flag.ErrHelp) {
 			return printHelp(stdout, fs, "")
 		}
-		return errors.New("invalid global flag (see gatewayctl --help)")
+		return fmt.Errorf("invalid global flag (see %s --help)", fs.Name())
 	}
 	if fs.NArg() == 0 {
-		return errors.New("usage: gatewayctl [flags] <command> (see --help)")
+		return fmt.Errorf("usage: %s [flags] <command> (see --help)", fs.Name())
 	}
 	argsLeft := fs.Args()
 	group := argsLeft[0]
@@ -207,10 +216,10 @@ func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (st
 
 func runPluginCommand(args []string, defaultURL string, stdout io.Writer) error {
 	if len(args) < 1 {
-		return fmt.Errorf("usage: gatewayctl plugin <status|check|install|update|remove|verify-prompt> [flags]")
+		return fmt.Errorf("usage: %s plugin <status|check|install|update|remove|verify-prompt> [flags]", commandName())
 	}
 	action := args[0]
-	fs := flag.NewFlagSet("gatewayctl plugin "+action, flag.ContinueOnError)
+	fs := flag.NewFlagSet(commandName()+" plugin "+action, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	clientList := strings.Join(clientconfig.ClientIDs(), "|")
 	clientFlag := fs.String("client", "", "Target client ("+clientList+"|all)")

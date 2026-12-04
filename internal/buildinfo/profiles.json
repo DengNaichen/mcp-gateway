@@ -10,6 +10,7 @@
     "identifier": "NaichengDeng.mcp-gateway",
     "slug": "mcp-gateway",
     "cli": "gatewayctl",
+    "cliAlias": "mgw",
     "port": 8788
   },
   "dev": {
@@ -17,6 +18,7 @@
     "identifier": "NaichengDeng.mcp-gateway.dev",
     "slug": "mcp-gateway-dev",
     "cli": "gatewayctl-dev",
+    "cliAlias": "mgw-dev",
     "port": 8789
   }
 }

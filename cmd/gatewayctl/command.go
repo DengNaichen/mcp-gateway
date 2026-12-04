@@ -64,7 +64,7 @@ func printHelp(w io.Writer, globals *flag.FlagSet, group string) error {
 		_, err := fmt.Fprintf(w, "%s  %s\n", group, usage)
 		return err
 	}
-	if _, err := fmt.Fprintln(w, "Usage: gatewayctl [global flags] <command> [arguments]\n\nCommands"); err != nil {
+	if _, err := fmt.Fprintf(w, "Usage: %s [global flags] <command> [arguments]\n\nCommands\n", globals.Name()); err != nil {
 		return err
 	}
 	keys := make([]string, 0, len(commands))
