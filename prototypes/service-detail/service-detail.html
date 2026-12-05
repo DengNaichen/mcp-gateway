@@ -633,6 +633,250 @@
       gap: 12px;
       flex-shrink: 0;
     }
+    .hit-count {
+      font-size: 12px;
+      color: var(--ink-faint);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .svc-chip {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 0 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .write-inline-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-faint);
+      width: 36px;
+      justify-content: flex-end;
+    }
+    .write-inline-right.active-risk { color: var(--warning-ink); }
+
+    /* Services List View */
+    .global-search-wrap {
+      position: relative;
+      margin-bottom: 18px;
+    }
+    .global-search-wrap input {
+      width: 100%;
+      height: 38px;
+      padding: 0 70px 0 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+      color: var(--ink-strong);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .global-search-wrap input:focus { border-color: var(--accent); }
+    .global-search-wrap .search-icon { left: 12px; font-size: 14px; }
+    .global-search-hint {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--ink-faint);
+      font-family: var(--mono);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .svc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--divider);
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .svc-row:last-child { border-bottom: 0; }
+    .svc-row:hover { background: var(--bg-hover); }
+    .svc-row-name { font-weight: 600; color: var(--ink-strong); font-size: 14px; }
+    .svc-row-desc { font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; }
+    .svc-row-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* Quick Search Cmd+K Modal */
+    .cmdk-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-backdrop);
+      z-index: 70;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 12vh;
+    }
+    .cmdk-backdrop.open { display: flex; }
+    .cmdk-modal {
+      width: 560px;
+      max-width: 92vw;
+      background: var(--bg-surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-floating);
+      overflow: hidden;
+    }
+    .cmdk-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .cmdk-input-wrap input {
+      flex: 1;
+      border: 0;
+      background: none;
+      outline: none;
+      font-size: 14px;
+      color: var(--ink-strong);
+    }
+    .cmdk-results {
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .cmdk-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 7px;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+    }
+    .cmdk-item:hover { background: var(--bg-hover); }
+    .topbar-cmdk {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .topbar-cmdk:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .drawer-id-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .schema-pre {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-body);
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    /* Add Service / Marketplace View (HIG drill-in) */
+    .market-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .market-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+    }
+    .market-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .market-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .market-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ink-strong);
+      flex-shrink: 0;
+    }
+    .market-name {
+      font-weight: 600;
+      color: var(--ink-strong);
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .market-auth {
+      font-size: 11.5px;
+      color: var(--ink-faint);
+      margin-top: 2px;
+    }
+    .market-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+    .installed-tag {
+      font-size: 12px;
+      color: var(--ink-faint);
+      padding: 4px 8px;
+    }
+    .custom-panel {
+      margin-bottom: 18px;
+      display: none;
+    }
+    .custom-panel.open { display: block; }
     .row-chevron {
       color: var(--ink-faint);
       font-size: 13px;
@@ -928,8 +1172,14 @@
   <!-- Prototype State Switcher -->
   <div class="proto-bar">
     <div class="proto-group">
-      <span class="proto-label">原型状态模拟</span>
-      <button class="proto-pill active" data-scenario="ready">正常就绪</button>
+      <span class="proto-label">视图</span>
+      <button class="proto-pill" data-view="services">服务 / 已接入</button>
+      <button class="proto-pill" data-view="market">服务 / 市场</button>
+      <button class="proto-pill active" data-view="detail">服务详情 / GitHub</button>
+    </div>
+    <div class="proto-group">
+      <span class="proto-label">状态</span>
+      <button class="proto-pill active" data-scenario="ready">正常</button>
       <button class="proto-pill" data-scenario="conn_error">连接失败</button>
       <button class="proto-pill" data-scenario="auth_expired">OAuth 过期</button>
       <button class="proto-pill" data-scenario="disabled">已停用</button>
@@ -954,9 +1204,8 @@
       <nav class="nav">
         <div class="nav-group">
           <div class="nav-heading">工作台</div>
-          <button class="nav-item"><span>概览</span></button>
-          <button class="nav-item active"><span>服务</span><span class="nav-badge">7</span></button>
-          <button class="nav-item"><span>工具目录</span><span class="nav-badge" id="sidebarCatalogCount">513/793</span></button>
+          <button class="nav-item" id="navOverview"><span>概览</span></button>
+          <button class="nav-item active" id="navServices"><span>服务</span><span class="nav-badge" id="navServicesCount">7</span></button>
           <button class="nav-item"><span>仓库绑定</span><span class="nav-badge">5</span></button>
           <button class="nav-item"><span>连接客户端</span><span class="nav-badge">6</span></button>
         </div>
@@ -976,15 +1225,82 @@
     <!-- Main Content -->
     <div class="main-wrap">
       <header class="topbar">
-        <div class="breadcrumb">
+        <div class="breadcrumb" id="topbarBreadcrumb">
           <button type="button" id="backToServices">服务</button>
           <span class="sep">/</span>
           <span class="current" id="crumbName">GitHub</span>
         </div>
+        <button type="button" class="topbar-cmdk" id="openCmdkBtn">
+          <span>⌕ 搜索服务或工具…</span>
+          <span class="mono" style="font-size:11px;color:var(--ink-faint)">⌘K</span>
+        </button>
       </header>
 
       <main class="main">
-        <div class="page">
+        <!-- VIEW 1: SERVICES (Unified Installed + Market segmented in header) -->
+        <div class="page" id="view-services" style="display:none">
+          <div class="svc-head" style="margin-bottom:16px;align-items:center">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+              <h1 class="svc-title">服务</h1>
+              <div class="segmented" id="servicesModeGroup">
+                <button type="button" class="seg-btn active" data-smode="installed">已接入</button>
+                <button type="button" class="seg-btn" data-smode="market">市场</button>
+              </div>
+              <span class="svc-meta" id="servicesHeaderHint" style="font-size:12.5px"></span>
+            </div>
+            <button type="button" class="btn" id="toggleCustomBtn">自定义接入</button>
+          </div>
+
+          <div class="custom-panel" id="customPanel">
+            <div class="card-group">
+              <div class="cfg-row stack">
+                <div class="cfg-grid-2">
+                  <div>
+                    <div class="cfg-key" style="margin-bottom:6px">服务名称</div>
+                    <input type="text" class="cfg-input" id="customName" placeholder="例如：Internal Docs" />
+                  </div>
+                  <div>
+                    <div class="cfg-key" style="margin-bottom:6px">Endpoint URL</div>
+                    <input type="text" class="cfg-input mono" id="customUrl" placeholder="https://mcp.example.com/mcp" />
+                  </div>
+                </div>
+              </div>
+              <div class="cfg-row" style="justify-content:flex-end;gap:8px">
+                <button type="button" class="btn" id="cancelCustomBtn">取消</button>
+                <button type="button" class="btn primary" id="submitCustomBtn">连接并添加</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-panel: Installed Services + Cross-service tool search -->
+          <div id="subpanel-installed">
+            <div class="global-search-wrap">
+              <span class="search-icon">⌕</span>
+              <input type="text" id="globalServiceSearch" placeholder="搜索服务或任意工具（试试输入 pull_request、sql、issue）…" />
+              <span class="global-search-hint">跨服务搜工具</span>
+            </div>
+            <div id="servicesContent"></div>
+          </div>
+
+          <!-- Sub-panel: Marketplace (Clean orthogonal filters, no redundant 已接入 pill) -->
+          <div id="subpanel-market" style="display:none">
+            <div class="global-search-wrap" style="margin-bottom:14px">
+              <span class="search-icon">⌕</span>
+              <input type="text" id="marketSearch" placeholder="搜索 MCP 服务器 — GitHub、Postgres、Figma、URL 或包名…" />
+            </div>
+            <div class="toolbar" style="margin-bottom:14px">
+              <div class="segmented" id="marketCatGroup">
+                <button type="button" class="seg-btn active" data-cat="all">全部</button>
+                <button type="button" class="seg-btn" data-cat="cloud">云端 SaaS</button>
+                <button type="button" class="seg-btn" data-cat="local">本地工具</button>
+              </div>
+            </div>
+            <div class="market-grid" id="marketGrid"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: SERVICE DETAIL -->
+        <div class="page" id="view-detail">
           <!-- Compact Single-Row Service Header -->
           <div class="svc-head">
             <div>
@@ -1041,6 +1357,10 @@
                   <option value="all">状态：全部</option>
                   <option value="enabled">仅已启用</option>
                   <option value="disabled">仅未启用</option>
+                </select>
+                <select class="filter-select" id="sortFilter" aria-label="排序方式">
+                  <option value="hits">按命中</option>
+                  <option value="name">名称 A–Z</option>
                 </select>
               </div>
 
@@ -1174,9 +1494,13 @@
         <button type="button" class="btn icon-only" id="closeDrawerBtn" aria-label="关闭">✕</button>
       </div>
       <div class="drawer-body">
+        <div class="drawer-id-row">
+          <code id="drawerToolId" style="color:var(--ink-body)"></code>
+          <button type="button" class="btn" id="drawerCopyIdBtn" style="height:24px;padding:0 8px;font-size:12px">复制 ID</button>
+        </div>
         <div>
           <div class="section-label">对 Agent 可见的描述（可覆写）</div>
-          <textarea class="cfg-textarea" id="drawerDescInput" rows="4"></textarea>
+          <textarea class="cfg-textarea" id="drawerDescInput" rows="3"></textarea>
         </div>
         <div class="card-group">
           <div class="cfg-row">
@@ -1188,14 +1512,33 @@
           </div>
         </div>
         <div>
+          <div class="section-label">Input Schema</div>
+          <pre class="schema-pre" id="drawerSchema"></pre>
+        </div>
+        <div>
           <div class="section-label">上游原始描述</div>
           <div class="raw-box" id="drawerRawDesc"></div>
         </div>
       </div>
       <div class="drawer-foot">
-        <button type="button" class="btn" id="drawerResetBtn">恢复上游默认</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" id="drawerSandboxBtn">沙盒测试</button>
+          <button type="button" class="btn" id="drawerResetBtn">恢复默认</button>
+        </div>
         <button type="button" class="btn primary" id="drawerSaveBtn">保存</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Cmd+K Quick Tool & Service Search -->
+  <div class="cmdk-backdrop" id="cmdkBackdrop">
+    <div class="cmdk-modal" role="dialog" aria-modal="true">
+      <div class="cmdk-input-wrap">
+        <span style="color:var(--ink-faint)">⌕</span>
+        <input type="text" id="cmdkInput" placeholder="跨服务搜索工具或服务（如 pull_request、sql、linear）…" />
+        <span class="mono" style="font-size:11px;color:var(--ink-faint)">ESC</span>
+      </div>
+      <div class="cmdk-results" id="cmdkResults"></div>
     </div>
   </div>
 
@@ -1208,23 +1551,47 @@
   <script>
     const INITIAL_TOOLS = [
       {
-        name: "add_comment_to_pending_review",
+        name: "merge_pull_request",
         write: true,
         enabled: true,
-        rawDesc: "Add review comment to the requester's latest pending pull request review.\n\n**Notes:**\n- Requires an active pending review on the PR.\n- Supports `line` and `side` anchors.",
-        desc: "Add review comment to the requester's latest pending pull request review."
+        hits: 9,
+        schema: { owner: "string (required)", repo: "string (required)", pull_number: "number (required)", merge_method: "\"merge\" | \"squash\" | \"rebase\"" },
+        rawDesc: "Merge a pull request using merge, squash, or rebase strategy. Irreversible once merged into protected branches.",
+        desc: "Merge a pull request using merge, squash, or rebase strategy."
+      },
+      {
+        name: "create_pull_request",
+        write: true,
+        enabled: true,
+        hits: 8,
+        schema: { owner: "string (required)", repo: "string (required)", title: "string (required)", head: "string (required)", base: "string (required)" },
+        rawDesc: "Create a new pull request in a GitHub repository.",
+        desc: "Create a new pull request in a GitHub repository."
       },
       {
         name: "add_issue_comment",
         write: true,
         enabled: true,
+        hits: 7,
+        schema: { owner: "string (required)", repo: "string (required)", issue_number: "number (required)", body: "string (required)" },
         rawDesc: "Add a comment and/or reaction to a specific issue or issue comment in a GitHub repository.",
         desc: "Add a comment and/or reaction to a specific issue or issue comment in a GitHub repository."
+      },
+      {
+        name: "add_comment_to_pending_review",
+        write: true,
+        enabled: true,
+        hits: 3,
+        schema: { owner: "string (required)", repo: "string (required)", pull_number: "number (required)", path: "string", line: "number", body: "string" },
+        rawDesc: "Add review comment to the requester's latest pending pull request review.\n\n**Notes:**\n- Requires an active pending review on the PR.\n- Supports `line` and `side` anchors.",
+        desc: "Add review comment to the requester's latest pending pull request review."
       },
       {
         name: "create_branch",
         write: true,
         enabled: true,
+        hits: 1,
+        schema: { owner: "string (required)", repo: "string (required)", branch: "string (required)", from_branch: "string" },
         rawDesc: "Create a new branch in a GitHub repository from a specified base SHA or branch name.",
         desc: "Create a new branch in a GitHub repository from a specified base SHA or branch name."
       },
@@ -1232,34 +1599,17 @@
         name: "create_or_update_file",
         write: true,
         enabled: false,
+        hits: 0,
+        schema: { owner: "string (required)", repo: "string (required)", path: "string (required)", content: "string (required)", message: "string (required)" },
         rawDesc: "### Create or Update File\nCreate or update a single file in a GitHub repository directly on a branch. Automatically commits the base64-encoded content with the provided commit message.",
         desc: "Create or update a single file in a GitHub repository directly on a branch."
-      },
-      {
-        name: "create_pull_request",
-        write: true,
-        enabled: true,
-        rawDesc: "Create a new pull request in a GitHub repository.",
-        desc: "Create a new pull request in a GitHub repository."
-      },
-      {
-        name: "merge_pull_request",
-        write: true,
-        enabled: false,
-        rawDesc: "Merge a pull request using merge, squash, or rebase strategy. Irreversible once merged into protected branches.",
-        desc: "Merge a pull request using merge, squash, or rebase strategy."
-      },
-      {
-        name: "get_issue",
-        write: false,
-        enabled: true,
-        rawDesc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state.",
-        desc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state."
       },
       {
         name: "get_pull_request",
         write: false,
         enabled: true,
+        hits: 14,
+        schema: { owner: "string (required)", repo: "string (required)", pull_number: "number (required)" },
         rawDesc: "Get full metadata, mergeability status, and review state for a GitHub pull request.",
         desc: "Get full metadata, mergeability status, and review state for a GitHub pull request."
       },
@@ -1267,38 +1617,88 @@
         name: "get_pull_request_diff",
         write: false,
         enabled: true,
+        hits: 11,
+        schema: { owner: "string (required)", repo: "string (required)", pull_number: "number (required)" },
         rawDesc: "Get the unified diff of a pull request.",
         desc: "Get the unified diff of a pull request."
-      },
-      {
-        name: "list_commits",
-        write: false,
-        enabled: true,
-        rawDesc: "Get list of commits of a branch in a GitHub repository with optional author and path filters.",
-        desc: "Get list of commits of a branch in a GitHub repository with optional author and path filters."
       },
       {
         name: "search_code",
         write: false,
         enabled: true,
+        hits: 6,
+        schema: { q: "string (required)", per_page: "number" },
         rawDesc: "Search for code across GitHub repositories using GitHub code search syntax (`repo:`, `language:`, `path:`).",
         desc: "Search for code across GitHub repositories using GitHub code search syntax."
+      },
+      {
+        name: "get_issue",
+        write: false,
+        enabled: true,
+        hits: 4,
+        schema: { owner: "string (required)", repo: "string (required)", issue_number: "number (required)" },
+        rawDesc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state.",
+        desc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state."
+      },
+      {
+        name: "list_commits",
+        write: false,
+        enabled: true,
+        hits: 2,
+        schema: { owner: "string (required)", repo: "string (required)", sha: "string", path: "string" },
+        rawDesc: "Get list of commits of a branch in a GitHub repository with optional author and path filters.",
+        desc: "Get list of commits of a branch in a GitHub repository with optional author and path filters."
       },
       {
         name: "search_issues",
         write: false,
         enabled: true,
+        hits: 0,
+        schema: { q: "string (required)", sort: "string" },
         rawDesc: "Search for issues and pull requests across GitHub repositories.",
         desc: "Search for issues and pull requests across GitHub repositories."
       }
     ];
 
+    const OTHER_SERVICES = [
+      { id: "linear", name: "Linear", desc: "Linear issues, projects, cycles, teams, comments and documents", status: "ready", enabled: 24, total: 28, writeOpen: 8 },
+      { id: "notion", name: "Notion", desc: "Notion workspace pages, databases, blocks, comments and users", status: "ready", enabled: 18, total: 22, writeOpen: 5 },
+      { id: "supabase", name: "Supabase", desc: "Supabase projects, database tables, SQL, edge functions and logs", status: "ready", enabled: 15, total: 19, writeOpen: 0 },
+      { id: "vercel", name: "Vercel", desc: "Vercel deployments, projects, domains, env vars and runtime logs", status: "ready", enabled: 20, total: 25, writeOpen: 4 },
+      { id: "playwright", name: "Playwright", desc: "Browser automation: open pages, click, type, screenshots and console", status: "ready", enabled: 19, total: 19, writeOpen: 0 },
+      { id: "roster", name: "Roster", desc: "Roster workspace, teams, issues and specs", status: "ready", enabled: 12, total: 14, writeOpen: 3 }
+    ];
+
+    const OTHER_TOOLS = [
+      { serviceId: "linear", serviceName: "Linear", name: "create_issue", write: true, enabled: true, hits: 6, desc: "Create a new Linear issue in a team with priority and assignee." },
+      { serviceId: "linear", serviceName: "Linear", name: "list_issues", write: false, enabled: true, hits: 12, desc: "List Linear issues filtered by team, cycle, or state." },
+      { serviceId: "supabase", serviceName: "Supabase", name: "execute_sql", write: false, enabled: true, hits: 10, desc: "Execute a read-only SQL query against a Supabase project database." },
+      { serviceId: "supabase", serviceName: "Supabase", name: "list_tables", write: false, enabled: true, hits: 5, desc: "List database schemas and tables in a Supabase project." },
+      { serviceId: "notion", serviceName: "Notion", name: "search_pages", write: false, enabled: true, hits: 4, desc: "Search Notion workspace pages and databases by title." },
+      { serviceId: "vercel", serviceName: "Vercel", name: "get_deployment_logs", write: false, enabled: true, hits: 7, desc: "Fetch build and runtime logs for a Vercel deployment." }
+    ];
+
+    const MARKET_CATALOG = [
+      { id: "sentry", name: "Sentry", abbr: "Se", cat: "cloud", meta: "远程 · 需登录", desc: "查询线上报错堆栈、Issue 趋势、Release 回归与性能追踪。", total: 18 },
+      { id: "figma", name: "Figma", abbr: "Fg", cat: "cloud", meta: "远程 · 需登录", desc: "读取设计稿节点、组件变量、设计 Token 与评论上下文。", total: 14 },
+      { id: "slack", name: "Slack", abbr: "Sl", cat: "cloud", meta: "远程 · 需登录", desc: "检索频道消息、线程上下文与工作区成员，按需发送通知。", total: 16 },
+      { id: "postgres", name: "Postgres", abbr: "Pg", cat: "local", meta: "本地 · stdio", desc: "直接查询本地或内网 PostgreSQL 表结构与只读 SQL 诊断。", total: 10 },
+      { id: "filesystem", name: "Filesystem", abbr: "FS", cat: "local", meta: "本地 · stdio", desc: "在授权目录内读取、检索和编辑本地项目文件。", total: 11 },
+      { id: "notion", name: "Notion", abbr: "N", cat: "cloud", meta: "远程 · 需登录", desc: "工作区页面、数据库、块内容与评论检索。", total: 22 }
+    ];
+
     const state = {
+      view: "detail", // services | market | detail
+      servicesMode: "installed", // installed | market
+      marketCat: "all", // all | cloud | local
+      marketQuery: "",
       scenario: "ready", // ready | conn_error | auth_expired | disabled
       activeTab: "tools",
       kindFilter: "all", // all | write | readonly
       statusFilter: "all", // all | enabled | disabled
+      sortBy: "hits", // hits | name
       query: "",
+      globalQuery: "",
       tools: INITIAL_TOOLS.map(t => ({ ...t, custom: false })),
       selectedTool: null,
       undoSnapshot: null,
@@ -1320,11 +1720,12 @@
     const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
     let toastTimer = null;
-    function showToast(msg, undoFn = null) {
+    function showToast(msg, undoFn = null, actionLabel = "撤销") {
       const el = $("#toast");
       $("#toastText").textContent = msg;
       const undoBtn = $("#toastUndo");
       if (undoFn) {
+        undoBtn.textContent = actionLabel;
         undoBtn.style.display = "inline";
         undoBtn.onclick = () => {
           undoFn();
@@ -1459,6 +1860,9 @@
         if (state.statusFilter === "disabled" && t.enabled) return false;
         if (q && !t.name.toLowerCase().includes(q) && !t.desc.toLowerCase().includes(q)) return false;
         return true;
+      }).sort((a, b) => {
+        if (state.sortBy === "hits") return (b.hits - a.hits) || a.name.localeCompare(b.name);
+        return a.name.localeCompare(b.name);
       });
 
       const container = $("#toolList");
@@ -1480,6 +1884,7 @@
             <div class="tool-desc">${t.desc}</div>
           </div>
           <div class="tool-right">
+            ${t.hits > 0 ? `<span class="hit-count">${t.hits} 次</span>` : ""}
             <span class="row-chevron">›</span>
             <button type="button" class="switch tool-switch" role="switch" aria-checked="${t.enabled}" data-toggle="${t.name}" ${svcDisabled ? "disabled" : ""}></button>
           </div>
@@ -1560,14 +1965,296 @@
       if (!tool) return;
       state.selectedTool = toolName;
       $("#drawerToolName").textContent = tool.name;
+      $("#drawerToolId").textContent = `github.${tool.name}`;
+      const hitBadge = tool.hits > 0 ? `<span style="font-size:12px;color:var(--ink-muted)">· 近期命中 ${tool.hits} 次</span>` : "";
       $("#drawerMeta").innerHTML = tool.write
-        ? `<span class="write-pill">写操作</span><span style="font-size:12px;color:var(--ink-muted)">受仓库只读策略约束</span>`
-        : `<span style="font-size:12px;color:var(--ink-muted)">只读工具</span>`;
+        ? `<span class="write-pill">写操作</span><span style="font-size:12px;color:var(--ink-muted)">受仓库只读策略约束</span>${hitBadge}`
+        : `<span style="font-size:12px;color:var(--ink-muted)">只读工具</span>${hitBadge}`;
       $("#drawerDescInput").value = tool.desc;
       $("#drawerWriteSwitch").setAttribute("aria-checked", String(tool.write));
+      $("#drawerSchema").textContent = JSON.stringify(tool.schema || {}, null, 2);
       $("#drawerRawDesc").textContent = tool.rawDesc;
       $("#drawerBackdrop").classList.add("open");
       renderTools();
+    }
+
+    function allCrossServiceTools() {
+      const ghTools = state.tools.map(t => ({
+        serviceId: "github",
+        serviceName: state.config.name,
+        name: t.name,
+        write: t.write,
+        enabled: t.enabled,
+        hits: t.hits,
+        desc: t.desc
+      }));
+      return [...ghTools, ...OTHER_TOOLS];
+    }
+
+    function renderServicesView() {
+      const q = state.globalQuery.trim().toLowerCase();
+      const container = $("#servicesContent");
+      const ghEnabled = state.tools.filter(t => t.enabled).length;
+      const ghWrite = state.tools.filter(t => t.enabled && t.write).length;
+      const services = [
+        {
+          id: "github",
+          name: state.config.name,
+          desc: state.config.desc,
+          status: state.scenario,
+          enabled: ghEnabled,
+          total: state.tools.length,
+          writeOpen: ghWrite
+        },
+        ...OTHER_SERVICES
+      ];
+
+      const penSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z"/></svg>`;
+
+      $("#navServicesCount").textContent = services.length;
+      if (state.servicesMode === "installed") {
+        $("#servicesHeaderHint").textContent = `${services.length} 个已接入 · 开放 ${513 + (services.length - 7) * 14} / ${793 + (services.length - 7) * 18} 工具`;
+      }
+
+      if (!q) {
+        container.innerHTML = `
+          <div class="card-group">
+            ${services.map(s => {
+              const dotClass = s.status === "conn_error" ? "danger" : s.status === "auth_expired" ? "warn" : s.status === "disabled" ? "muted" : "";
+              const writeText = s.writeOpen > 0 ? `<span class="write-pill">写 ×${s.writeOpen}</span>` : `<span style="color:var(--ink-faint)">仅只读</span>`;
+              return `
+                <div class="svc-row" data-open-svc="${s.id}">
+                  <div style="min-width:0;flex:1">
+                    <div class="svc-row-name" style="display:flex;align-items:center;gap:8px">
+                      <span class="status-dot ${dotClass}"></span>
+                      <span>${s.name}</span>
+                    </div>
+                    <div class="svc-row-desc">${s.desc}</div>
+                  </div>
+                  <div class="svc-row-right">
+                    <span>${s.enabled} / ${s.total} 工具</span>
+                    ${writeText}
+                    <span style="color:var(--ink-faint)">›</span>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        const matchedServices = services.filter(s => s.name.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q));
+        const matchedTools = allCrossServiceTools()
+          .filter(t => t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q) || t.serviceName.toLowerCase().includes(q))
+          .sort((a, b) => b.hits - a.hits);
+
+        let html = "";
+        if (matchedServices.length > 0) {
+          html += `
+            <div class="section-label">匹配的服务 (${matchedServices.length})</div>
+            <div class="card-group" style="margin-bottom:20px">
+              ${matchedServices.map(s => `
+                <div class="svc-row" data-open-svc="${s.id}">
+                  <div>
+                    <div class="svc-row-name">${s.name}</div>
+                    <div class="svc-row-desc">${s.desc}</div>
+                  </div>
+                  <div class="svc-row-right"><span>${s.enabled} / ${s.total} 工具</span><span>›</span></div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+        if (matchedTools.length > 0) {
+          html += `
+            <div class="section-label">跨服务匹配的工具 (${matchedTools.length}) · 无需独立「工具目录」页</div>
+            <div class="card-group">
+              ${matchedTools.map(t => `
+                <div class="tool-row" style="padding:11px 16px" data-jump-svc="${t.serviceId}" data-jump-tool="${t.name}">
+                  <div class="tool-main">
+                    <div class="tool-name-line">
+                      <span class="tool-name">${t.name}</span>
+                      <span class="svc-chip">${t.serviceName}</span>
+                    </div>
+                    <div class="tool-desc">${t.desc}</div>
+                  </div>
+                  <div class="tool-right">
+                    ${t.hits > 0 ? `<span class="hit-count">${t.hits} 次</span>` : ""}
+                    ${t.write ? `<span class="write-inline-right ${t.enabled ? "active-risk" : ""}">${penSvg}<span>写</span></span>` : `<span class="write-inline-right"></span>`}
+                    <span class="row-chevron">›</span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+        if (!html) {
+          html = `<div class="empty-state">没有匹配的服务或工具</div>`;
+        }
+        container.innerHTML = html;
+      }
+
+      $$("[data-open-svc]").forEach(el => {
+        el.onclick = () => {
+          if (el.dataset.openSvc === "github") {
+            setView("detail");
+          } else {
+            showToast(`原型演示：将进入 ${el.dataset.openSvc} 服务详情页`);
+          }
+        };
+      });
+      $$("[data-jump-tool]").forEach(el => {
+        el.onclick = () => {
+          if (el.dataset.jumpSvc === "github") {
+            setView("detail");
+            openDrawer(el.dataset.jumpTool);
+          } else {
+            showToast(`原型演示：将跳进 ${el.dataset.jumpSvc} 并展开 ${el.dataset.jumpTool} 抽屉`);
+          }
+        };
+      });
+    }
+
+    function renderMarketView() {
+      const installedIds = new Set(["github", ...OTHER_SERVICES.map(s => s.id)]);
+      const q = state.marketQuery.trim().toLowerCase();
+      const items = MARKET_CATALOG.filter(m => {
+        if (state.marketCat !== "all" && m.cat !== state.marketCat) return false;
+        if (q && !m.name.toLowerCase().includes(q) && !m.desc.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const grid = $("#marketGrid");
+      if (items.length === 0) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">没有匹配的服务，可以点右上角「自定义接入」</div>`;
+        return;
+      }
+      grid.innerHTML = items.map(m => {
+        const installed = installedIds.has(m.id);
+        return `
+          <div class="market-card">
+            <div class="market-card-top">
+              <div class="market-brand">
+                <div class="market-avatar">${m.abbr}</div>
+                <div>
+                  <div class="market-name">${m.name}</div>
+                  <div class="market-auth">${m.meta}</div>
+                </div>
+              </div>
+              ${installed
+                ? `<span class="installed-tag">已接入</span>`
+                : `<button type="button" class="btn" data-install="${m.id}">接入</button>`}
+            </div>
+            <div class="market-desc">${m.desc}</div>
+          </div>
+        `;
+      }).join("");
+
+      $$("[data-install]").forEach(btn => {
+        btn.onclick = () => {
+          const item = MARKET_CATALOG.find(m => m.id === btn.dataset.install);
+          if (!item) return;
+          OTHER_SERVICES.unshift({
+            id: item.id,
+            name: item.name,
+            desc: item.desc,
+            status: "ready",
+            enabled: Math.max(1, item.total - 4),
+            total: item.total,
+            writeOpen: 0
+          });
+          $("#navServicesCount").textContent = OTHER_SERVICES.length + 1;
+          renderMarketView();
+          showToast(`已通过 OAuth 接入 ${item.name}（默认仅开放只读工具）`, () => {
+            setView("services");
+          }, "去查看");
+        };
+      });
+    }
+
+    function setServicesMode(mode) {
+      state.servicesMode = mode;
+      $$("#servicesModeGroup .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.smode === mode));
+      $("#subpanel-installed").style.display = mode === "installed" ? "block" : "none";
+      $("#subpanel-market").style.display = mode === "market" ? "block" : "none";
+      if (mode === "market") {
+        $("#servicesHeaderHint").textContent = "精选与官方 MCP Registry";
+        renderMarketView();
+      } else {
+        renderServicesView();
+      }
+    }
+
+    function setView(v) {
+      state.view = v;
+      const isServicesPage = v === "services" || v === "market";
+      $("#view-services").style.display = isServicesPage ? "block" : "none";
+      $("#view-detail").style.display = v === "detail" ? "block" : "none";
+      $$(".proto-pill[data-view]").forEach(p => p.classList.toggle("active", p.dataset.view === v));
+      if (isServicesPage) {
+        $("#topbarBreadcrumb").innerHTML = `<span class="current">服务</span>`;
+        setServicesMode(v === "market" ? "market" : "installed");
+      } else {
+        $("#topbarBreadcrumb").innerHTML = `
+          <button type="button" id="backToServices">服务</button>
+          <span class="sep">/</span>
+          <span class="current" id="crumbName">${state.config.name}</span>
+        `;
+        $("#backToServices").onclick = () => setView("services");
+        renderHeader();
+        renderTools();
+      }
+    }
+
+    function renderCmdk(q) {
+      const query = q.trim().toLowerCase();
+      const penSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z"/></svg>`;
+      const items = allCrossServiceTools()
+        .filter(t => !query || t.name.toLowerCase().includes(query) || t.desc.toLowerCase().includes(query) || t.serviceName.toLowerCase().includes(query))
+        .sort((a, b) => b.hits - a.hits)
+        .slice(0, 10);
+
+      const box = $("#cmdkResults");
+      if (items.length === 0) {
+        box.innerHTML = `<div class="empty-state" style="padding:28px">未找到匹配工具</div>`;
+        return;
+      }
+      box.innerHTML = items.map(t => `
+        <button type="button" class="cmdk-item" data-cmdk-svc="${t.serviceId}" data-cmdk-tool="${t.name}">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="tool-name">${t.name}</span>
+              <span class="svc-chip">${t.serviceName}</span>
+            </div>
+            <div class="tool-desc">${t.desc}</div>
+          </div>
+          <div class="tool-right">
+            ${t.hits > 0 ? `<span class="hit-count">${t.hits} 次</span>` : ""}
+            ${t.write ? `<span class="write-inline-right ${t.enabled ? "active-risk" : ""}">${penSvg}<span>写</span></span>` : ""}
+          </div>
+        </button>
+      `).join("");
+
+      $$("[data-cmdk-tool]").forEach(btn => {
+        btn.onclick = () => {
+          closeCmdk();
+          if (btn.dataset.cmdkSvc === "github") {
+            setView("detail");
+            openDrawer(btn.dataset.cmdkTool);
+          } else {
+            showToast(`跳转到 ${btn.dataset.cmdkSvc} → ${btn.dataset.cmdkTool}`);
+          }
+        };
+      });
+    }
+
+    function openCmdk() {
+      $("#cmdkBackdrop").classList.add("open");
+      $("#cmdkInput").value = "";
+      renderCmdk("");
+      setTimeout(() => $("#cmdkInput").focus(), 20);
+    }
+
+    function closeCmdk() {
+      $("#cmdkBackdrop").classList.remove("open");
     }
 
     function closeDrawer() {
@@ -1608,9 +2295,73 @@
     }
 
     // Event bindings
+    $$(".proto-pill[data-view]").forEach(btn => {
+      btn.onclick = () => setView(btn.dataset.view);
+    });
+
     $$(".proto-pill[data-scenario]").forEach(btn => {
       btn.onclick = () => setScenario(btn.dataset.scenario);
     });
+
+    $("#navServices").onclick = () => setView("services");
+    $("#globalServiceSearch").oninput = (e) => {
+      state.globalQuery = e.target.value;
+      renderServicesView();
+    };
+    $("#sortFilter").onchange = (e) => {
+      state.sortBy = e.target.value;
+      renderTools();
+    };
+    $("#openCmdkBtn").onclick = openCmdk;
+    $("#cmdkBackdrop").onclick = (e) => {
+      if (e.target === $("#cmdkBackdrop")) closeCmdk();
+    };
+    $("#cmdkInput").oninput = (e) => renderCmdk(e.target.value);
+    document.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCmdk();
+      } else if (e.key === "Escape") {
+        closeCmdk();
+        closeDrawer();
+      }
+    });
+    $("#drawerCopyIdBtn").onclick = () => showToast(`已复制 ${$("#drawerToolId").textContent}`);
+    $("#drawerSandboxBtn").onclick = () => showToast(`已在路由沙盒中载入 ${state.selectedTool}`);
+    $$("#servicesModeGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => setView(btn.dataset.smode === "market" ? "market" : "services");
+    });
+    $("#marketSearch").oninput = (e) => {
+      state.marketQuery = e.target.value;
+      renderMarketView();
+    };
+    $$("#marketCatGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => {
+        state.marketCat = btn.dataset.cat;
+        $$("#marketCatGroup .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+        renderMarketView();
+      };
+    });
+    $("#toggleCustomBtn").onclick = () => $("#customPanel").classList.toggle("open");
+    $("#cancelCustomBtn").onclick = () => $("#customPanel").classList.remove("open");
+    $("#submitCustomBtn").onclick = () => {
+      const name = $("#customName").value.trim() || "Custom MCP";
+      const url = $("#customUrl").value.trim() || "https://mcp.example.com/mcp";
+      OTHER_SERVICES.unshift({
+        id: name.toLowerCase().replace(/\s+/g, "-"),
+        name,
+        desc: `自定义 MCP 服务 · ${url}`,
+        status: "ready",
+        enabled: 6,
+        total: 6,
+        writeOpen: 0
+      });
+      $("#customName").value = "";
+      $("#customUrl").value = "";
+      $("#customPanel").classList.remove("open");
+      setView("services");
+      showToast(`已添加自定义服务 ${name}`);
+    };
 
     $("#themeToggle").onclick = () => {
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -1782,11 +2533,10 @@
       showToast("已清除本地 OAuth 授权");
     };
     $("#copyJsonBtn").onclick = () => showToast("已复制服务原始 JSON 定义");
-    $("#backToServices").onclick = () => showToast("返回「服务」列表页");
+    $("#backToServices").onclick = () => setView("services");
 
     // Init
-    renderHeader();
-    renderTools();
+    setView("detail");
     renderConfig();
   </script>
 </body>
