@@ -1,0 +1,1793 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Gateway — 服务详情极简原型</title>
+  <style>
+    /* Sail palette, mirrored from internal/sailpalette/palette.go */
+    :root {
+      --bg-canvas: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-control: #ffffff;
+      --bg-sidebar: #f6f9fc;
+      --bg-subtle: #f6f9fc;
+      --bg-muted: #ebeff5;
+      --bg-hover: #f1f4f9;
+      --ink-strong: #0d253d;
+      --ink-body: #273951;
+      --ink-muted: #64748d;
+      --ink-faint: #8d9bae;
+      --border: #e3e8ee;
+      --divider: #edf1f5;
+      --border-strong: #a8c3de;
+      --accent: #533afd;
+      --accent-hover: #4434d4;
+      --accent-soft: #f1efff;
+      --accent-border: #cfc8fe;
+      --on-accent: #ffffff;
+      --success-bg: #dcfce7;
+      --success-border: #bbf7d0;
+      --success-ink: #15803d;
+      --success-dot: #16a34a;
+      --warning-bg: #fef3c7;
+      --warning-border: #fde68a;
+      --warning-ink: #b45309;
+      --danger-bg: #fee2e2;
+      --danger-border: #fecaca;
+      --danger-ink: #b91c1c;
+      --surface-border: #00377014;
+      --shadow-control: 0 2px 6px #00377014;
+      --shadow-card: 0 1px 3px #00377014;
+      --shadow-floating: 0 8px 24px #00377014, 0 2px 6px #0037700a;
+      --modal-backdrop: #0d253d42;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #1a1a1e;
+      --bg-surface: #232327;
+      --bg-control: #28282d;
+      --bg-sidebar: #1a1a1e;
+      --bg-subtle: #1c1c20;
+      --bg-muted: #303037;
+      --bg-hover: #2c2c33;
+      --ink-strong: #f4f4f5;
+      --ink-body: #d4d4d8;
+      --ink-muted: #a1a1aa;
+      --ink-faint: #71717a;
+      --border: #303036;
+      --divider: #2b2b31;
+      --border-strong: #43434c;
+      --accent: #7b68ff;
+      --accent-hover: #9082ff;
+      --accent-soft: #251f4d;
+      --accent-border: #44398f;
+      --success-bg: #132b20;
+      --success-border: #1e4633;
+      --success-ink: #4ade80;
+      --success-dot: #4ade80;
+      --warning-bg: #2c2211;
+      --warning-border: #564019;
+      --warning-ink: #fbbf24;
+      --danger-bg: #2e161a;
+      --danger-border: #5c252c;
+      --danger-ink: #f87171;
+      --surface-border: #ffffff14;
+      --shadow-control: 0 2px 6px #00000038;
+      --shadow-card: 0 3px 10px #00000029;
+      --shadow-floating: 0 8px 24px #00000066;
+      --modal-backdrop: #00000080;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--ink-body);
+      background: var(--bg-canvas);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    code, .mono { font-family: var(--mono); font-size: 12px; }
+
+    /* Prototype control bar */
+    .proto-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+    .proto-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .proto-label { font-weight: 600; color: var(--ink-strong); margin-right: 4px; }
+    .proto-pill {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-control);
+      color: var(--ink-muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .proto-pill:hover { color: var(--ink-strong); background: var(--bg-hover); }
+    .proto-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* App frame */
+    .app { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 216px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+    }
+    .traffic { display: flex; gap: 7px; padding: 14px 16px 6px; }
+    .traffic span { width: 11px; height: 11px; border-radius: 50%; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 16px 14px;
+      font-weight: 650;
+      color: var(--ink-strong);
+      font-size: 14px;
+    }
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--ink-strong);
+      color: var(--bg-canvas);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .nav { flex: 1; overflow: auto; padding: 4px 8px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-heading { padding: 4px 10px 6px; font-size: 11px; font-weight: 600; color: var(--ink-faint); }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      text-align: left;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .nav-item:hover { background: var(--bg-hover); color: var(--ink-body); }
+    .nav-item.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: var(--shadow-control);
+      outline: 1px solid var(--surface-border);
+    }
+    .nav-badge { font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+    .nav-item.active .nav-badge { color: var(--accent); }
+    .sidebar-foot {
+      padding: 10px 14px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Main Workspace */
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Breadcrumb Topbar */
+    .topbar {
+      height: 44px;
+      flex-shrink: 0;
+      padding: 0 28px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-canvas);
+    }
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+    .breadcrumb button {
+      border: 0;
+      background: none;
+      padding: 2px 4px;
+      margin-left: -4px;
+      border-radius: 4px;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .breadcrumb button:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .breadcrumb .sep { color: var(--ink-faint); }
+    .breadcrumb .current { color: var(--ink-strong); font-weight: 600; }
+
+    /* Scrollable Page */
+    .main { flex: 1; overflow-y: auto; }
+    .page { max-width: 920px; margin: 0 auto; padding: 24px 28px 88px; }
+
+    /* Compact Service Header */
+    .svc-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .svc-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .svc-title {
+      font-size: 22px;
+      font-weight: 650;
+      color: var(--ink-strong);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .svc-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .svc-meta .dot-sep { color: var(--ink-faint); }
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-body);
+      font-weight: 500;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success-dot);
+      flex-shrink: 0;
+    }
+    .status-dot.warn { background: var(--warning-ink); }
+    .status-dot.danger { background: var(--danger-ink); }
+    .status-dot.muted { background: var(--ink-faint); }
+
+    .write-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-ink);
+    }
+
+    .svc-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+
+    /* Inline Alert Banner (only shown on error / expired auth) */
+    .alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+    .alert-banner.danger {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-ink);
+    }
+    .alert-banner.warn {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: var(--warning-ink);
+    }
+    .alert-body strong { display: block; font-weight: 600; margin-bottom: 2px; }
+    .alert-body span { font-size: 12.5px; opacity: 0.9; }
+
+    /* Tabs (Only 2!) */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .tab {
+      border: 0;
+      background: none;
+      padding: 9px 12px;
+      margin-bottom: -1px;
+      cursor: pointer;
+      color: var(--ink-muted);
+      border-bottom: 2px solid transparent;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab:hover { color: var(--ink-strong); }
+    .tab.active {
+      color: var(--ink-strong);
+      font-weight: 600;
+      border-bottom-color: var(--accent);
+    }
+    .tab-count {
+      font-size: 12px;
+      color: var(--ink-faint);
+      font-variant-numeric: tabular-nums;
+    }
+    .tab.active .tab-count { color: var(--ink-muted); }
+
+    /* Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid var(--surface-border);
+      background: var(--bg-control);
+      box-shadow: var(--shadow-control);
+      color: var(--ink-body);
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn.primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: transparent;
+    }
+    .btn.primary:hover { background: var(--accent-hover); color: var(--on-accent); }
+    .btn.danger-ghost {
+      background: none;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--danger-ink);
+    }
+    .btn.danger-ghost:hover { background: var(--danger-bg); }
+    .btn.icon-only { width: 30px; padding: 0; }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      border-radius: 99px;
+      border: 0;
+      padding: 0;
+      background: var(--border-strong);
+      cursor: pointer;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease;
+    }
+    .switch[aria-checked="true"] { background: var(--accent); }
+    .switch[aria-checked="true"]::after { transform: translateX(14px); }
+    .switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-right: 4px;
+    }
+
+    /* Dropdown Menu */
+    .menu-anchor { position: relative; display: inline-block; }
+    .dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 172px;
+      background: var(--bg-surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 8px;
+      box-shadow: var(--shadow-floating);
+      padding: 4px;
+      z-index: 40;
+      display: none;
+    }
+    .dropdown.open { display: block; }
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 5px;
+      background: none;
+      text-align: left;
+      color: var(--ink-body);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .dropdown-item:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .dropdown-item.danger { color: var(--danger-ink); }
+    .dropdown-item.danger:hover { background: var(--danger-bg); }
+    .dropdown-sep { height: 1px; background: var(--divider); margin: 4px 0; }
+
+    /* Tools Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 280px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+      max-width: 280px;
+    }
+    .search-box input {
+      width: 100%;
+      height: 30px;
+      padding: 0 10px 0 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-control);
+      color: var(--ink-strong);
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-faint);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      height: 24px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--ink-muted);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .seg-btn:hover { color: var(--ink-strong); }
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--ink-strong);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .filter-select {
+      height: 30px;
+      padding: 0 26px 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-control);
+      color: var(--ink-body);
+      font-size: 12.5px;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%), linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+      background-position: calc(100% - 13px) 12px, calc(100% - 8px) 12px;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .filter-select:hover { background-color: var(--bg-hover); color: var(--ink-strong); }
+    .filter-select:focus { border-color: var(--accent); }
+    .filter-select.is-filtered {
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Hairline Tool List */
+    .tool-list {
+      border-top: 1px solid var(--divider);
+      border-bottom: 1px solid var(--divider);
+    }
+    .tool-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--divider);
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .tool-row:last-child { border-bottom: 0; }
+    .tool-row:hover { background: var(--bg-hover); }
+    .tool-row.selected { background: var(--accent-soft); }
+    .tool-row.disabled-service { opacity: 0.55; }
+
+    .tool-main { min-width: 0; flex: 1; }
+    .tool-name-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .tool-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-strong);
+    }
+    .tool-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tool-edited-tag {
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 0 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .tool-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .row-chevron {
+      color: var(--ink-faint);
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+    .tool-row:hover .row-chevron { opacity: 1; }
+
+    /* Write indicator variants */
+    .tool-group-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-surface);
+      overflow: hidden;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
+    }
+    .tool-group-card:last-child { margin-bottom: 0; }
+    .tool-group-card.write-group.has-active-write {
+      border-color: rgba(217, 119, 6, 0.42);
+      box-shadow: 0 1px 3px rgba(217, 119, 6, 0.09), 0 0 0 2px rgba(245, 158, 11, 0.09);
+    }
+    html[data-theme="dark"] .tool-group-card.write-group.has-active-write {
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 0 0 2px rgba(245, 158, 11, 0.1);
+    }
+    .seg-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warning-ink);
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+    .tool-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-body);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--divider);
+    }
+    .tool-group-card.write-group.has-active-write .tool-group-head {
+      background: #fffbeb;
+      border-bottom-color: var(--warning-border);
+      color: var(--warning-ink);
+    }
+    html[data-theme="dark"] .tool-group-card.write-group.has-active-write .tool-group-head {
+      background: #282012;
+    }
+    .tool-group-head .sec-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tool-group-head .sec-count {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+    .tool-group-head .sec-hint {
+      font-weight: 400;
+      font-size: 12px;
+      opacity: 0.78;
+    }
+    .sec-action {
+      border: 1px solid var(--surface-border);
+      background: var(--bg-control);
+      color: var(--ink-body);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 3px 9px;
+      border-radius: 5px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .sec-action:hover { background: var(--bg-hover); color: var(--ink-strong); }
+    .tool-group-card .tool-row { padding: 11px 14px; }
+
+    .tool-list.is-grouped {
+      border: 0;
+    }
+
+    .empty-state {
+      padding: 48px 16px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    /* Config Tab */
+    .config-section { margin-bottom: 24px; }
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin: 0 0 8px;
+    }
+    .card-group {
+      border: 1px solid var(--surface-border);
+      border-radius: 10px;
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+    }
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 16px;
+    }
+    .cfg-row + .cfg-row { border-top: 1px solid var(--divider); }
+    .cfg-row.stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .cfg-key {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-strong);
+    }
+    .cfg-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+    .cfg-input, .cfg-textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-strong);
+      outline: none;
+      font-size: 13px;
+    }
+    .cfg-input:focus, .cfg-textarea:focus {
+      background: var(--bg-control);
+      border-color: var(--accent);
+    }
+    .cfg-input.mono, .cfg-textarea.mono { font-family: var(--mono); font-size: 12.5px; }
+    .cfg-textarea { resize: vertical; min-height: 62px; line-height: 1.5; }
+
+    .cfg-grid-2 {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 12px;
+    }
+
+    /* Collapsible Advanced */
+    .advanced-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .advanced-toggle:hover { color: var(--ink-strong); background: var(--bg-hover); }
+    .advanced-body {
+      margin-top: 10px;
+      display: none;
+    }
+    .advanced-body.open { display: block; }
+
+    /* Dirty Save Bar */
+    .save-bar {
+      position: sticky;
+      bottom: 16px;
+      margin-top: 20px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--surface-border);
+      box-shadow: var(--shadow-floating);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .save-bar.visible { display: flex; }
+    .save-bar-text { font-size: 13px; color: var(--ink-strong); font-weight: 500; }
+
+    /* Slide-over Tool Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-backdrop);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 440px;
+      max-width: 92vw;
+      height: 100%;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-floating);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-title {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--ink-strong);
+      word-break: break-all;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .drawer-foot {
+      padding: 12px 20px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .raw-box {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--ink-strong);
+      color: var(--bg-canvas);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-floating);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.16s ease;
+      z-index: 80;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .toast button {
+      border: 0;
+      background: none;
+      color: #a5b4fc;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Prototype State Switcher -->
+  <div class="proto-bar">
+    <div class="proto-group">
+      <span class="proto-label">原型状态模拟</span>
+      <button class="proto-pill active" data-scenario="ready">正常就绪</button>
+      <button class="proto-pill" data-scenario="conn_error">连接失败</button>
+      <button class="proto-pill" data-scenario="auth_expired">OAuth 过期</button>
+      <button class="proto-pill" data-scenario="disabled">已停用</button>
+    </div>
+    <div class="proto-group">
+      <button class="proto-pill" id="themeToggle">深色模式</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="traffic">
+        <span style="background:#ff5f57"></span>
+        <span style="background:#febc2e"></span>
+        <span style="background:#28c840"></span>
+      </div>
+      <div class="brand">
+        <div class="brand-icon">M</div>
+        <span>MCP Gateway</span>
+      </div>
+      <nav class="nav">
+        <div class="nav-group">
+          <div class="nav-heading">工作台</div>
+          <button class="nav-item"><span>概览</span></button>
+          <button class="nav-item active"><span>服务</span><span class="nav-badge">7</span></button>
+          <button class="nav-item"><span>工具目录</span><span class="nav-badge" id="sidebarCatalogCount">513/793</span></button>
+          <button class="nav-item"><span>仓库绑定</span><span class="nav-badge">5</span></button>
+          <button class="nav-item"><span>连接客户端</span><span class="nav-badge">6</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-heading">观测与调试</div>
+          <button class="nav-item"><span>调用追踪</span></button>
+          <button class="nav-item"><span>审计日志</span></button>
+          <button class="nav-item"><span>路由沙盒</span></button>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <span>设置</span>
+        <span class="mono" style="font-size:11px;color:var(--ink-faint)">⌘,</span>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="breadcrumb">
+          <button type="button" id="backToServices">服务</button>
+          <span class="sep">/</span>
+          <span class="current" id="crumbName">GitHub</span>
+        </div>
+      </header>
+
+      <main class="main">
+        <div class="page">
+          <!-- Compact Single-Row Service Header -->
+          <div class="svc-head">
+            <div>
+              <div class="svc-title-row">
+                <h1 class="svc-title" id="svcTitle">GitHub</h1>
+              </div>
+              <div class="svc-meta" id="svcMeta"></div>
+            </div>
+
+            <div class="svc-actions">
+              <label class="switch-wrap">
+                <span id="enableLabel">已启用</span>
+                <button type="button" class="switch" id="serviceEnableSwitch" role="switch" aria-checked="true" aria-label="启用或停用服务"></button>
+              </label>
+              <button type="button" class="btn" id="syncBtn">同步工具</button>
+              <div class="menu-anchor">
+                <button type="button" class="btn icon-only" id="moreMenuBtn" aria-label="更多操作">⋯</button>
+                <div class="dropdown" id="moreMenu">
+                  <button type="button" class="dropdown-item" data-more="test">测试连接</button>
+                  <button type="button" class="dropdown-item" data-more="copy-url">复制 Endpoint URL</button>
+                  <button type="button" class="dropdown-item" data-more="copy-id">复制服务 ID (github)</button>
+                  <div class="dropdown-sep"></div>
+                  <button type="button" class="dropdown-item danger" data-more="delete">删除服务</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contextual Alert Banner (hidden when healthy) -->
+          <div id="alertSlot"></div>
+
+          <!-- 2 Tabs Only -->
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" data-tab="tools">
+              工具 <span class="tab-count" id="tabToolCount">12</span>
+            </button>
+            <button type="button" class="tab" data-tab="config">配置</button>
+          </div>
+
+          <!-- TAB 1: TOOLS -->
+          <section id="panel-tools">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <div class="search-box">
+                  <span class="search-icon">⌕</span>
+                  <input type="text" id="toolSearch" placeholder="搜索工具名称或描述…" />
+                </div>
+                <div class="segmented" id="filterGroup">
+                  <button type="button" class="seg-btn active" data-kind="all">全部</button>
+                  <button type="button" class="seg-btn" data-kind="write">写操作</button>
+                  <button type="button" class="seg-btn" data-kind="readonly">只读</button>
+                </div>
+                <select class="filter-select" id="statusFilter" aria-label="按启用状态筛选">
+                  <option value="all">状态：全部</option>
+                  <option value="enabled">仅已启用</option>
+                  <option value="disabled">仅未启用</option>
+                </select>
+              </div>
+
+              <div class="menu-anchor">
+                <button type="button" class="btn" id="bulkMenuBtn">批量操作 ▾</button>
+                <div class="dropdown" id="bulkMenu">
+                  <button type="button" class="dropdown-item" data-bulk="readonly">仅开放只读工具</button>
+                  <button type="button" class="dropdown-item" data-bulk="enable-all">全部启用</button>
+                  <div class="dropdown-sep"></div>
+                  <button type="button" class="dropdown-item danger" data-bulk="disable-all">全部停用</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tool-list is-grouped" id="toolList"></div>
+          </section>
+
+          <!-- TAB 2: CONFIG -->
+          <section id="panel-config" style="display:none">
+            <!-- Auth -->
+            <div class="config-section">
+              <div class="section-label">授权</div>
+              <div class="card-group">
+                <div class="cfg-row">
+                  <div>
+                    <div class="cfg-key" style="display:flex;align-items:center;gap:8px">
+                      <span>OAuth 2.0</span>
+                      <span class="status-inline" id="authStatusInline" style="font-size:12.5px;font-weight:500"></span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px">
+                    <button type="button" class="btn" id="reauthBtn">重新授权</button>
+                    <button type="button" class="btn danger-ghost" id="clearAuthBtn">清除</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Connection -->
+            <div class="config-section">
+              <div class="section-label">连接与同步</div>
+              <div class="card-group">
+                <div class="cfg-row stack">
+                  <div class="cfg-grid-2">
+                    <div>
+                      <div class="cfg-key" style="margin-bottom:6px">显示名称</div>
+                      <input type="text" class="cfg-input" id="cfgName" />
+                    </div>
+                    <div>
+                      <div class="cfg-key" style="margin-bottom:6px">Endpoint URL</div>
+                      <input type="text" class="cfg-input mono" id="cfgUrl" />
+                    </div>
+                  </div>
+                </div>
+                <div class="cfg-row stack">
+                  <div class="cfg-key">服务描述</div>
+                  <textarea class="cfg-textarea" id="cfgDesc" rows="2"></textarea>
+                </div>
+                <div class="cfg-row">
+                  <div>
+                    <div class="cfg-key">使用 OAuth 2.0 浏览器登录</div>
+                  </div>
+                  <button type="button" class="switch" id="cfgOAuthSwitch" role="switch" aria-checked="true"></button>
+                </div>
+                <div class="cfg-row">
+                  <div>
+                    <div class="cfg-key">定期自动同步上游工具</div>
+                    <div class="cfg-hint">每小时检查一次上游工具清单变化</div>
+                  </div>
+                  <button type="button" class="switch" id="cfgAutoSyncSwitch" role="switch" aria-checked="false"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Collapsed Advanced -->
+            <div class="config-section">
+              <button type="button" class="advanced-toggle" id="advancedToggle">
+                <span>高级设置（自定义请求头、隐私脱敏、原始 JSON）</span>
+                <span id="advancedCaret">▸</span>
+              </button>
+              <div class="advanced-body" id="advancedBody">
+                <div class="card-group">
+                  <div class="cfg-row stack">
+                    <div class="cfg-key">自定义请求头 (JSON)</div>
+                    <div class="cfg-hint">支持 <code>${ENV_VAR}</code>；若配置了 Authorization 将覆盖 OAuth</div>
+                    <textarea class="cfg-textarea mono" id="cfgHeaders" rows="3">{}</textarea>
+                  </div>
+                  <div class="cfg-row">
+                    <div>
+                      <div class="cfg-key">自动脱敏邮箱</div>
+                    </div>
+                    <button type="button" class="switch" id="cfgRedactEmail" role="switch" aria-checked="false"></button>
+                  </div>
+                  <div class="cfg-row stack">
+                    <div class="cfg-key">自定义脱敏字段</div>
+                    <input type="text" class="cfg-input mono" id="cfgRedactFields" placeholder="user.ssn, token" />
+                  </div>
+                  <div class="cfg-row">
+                    <div>
+                      <div class="cfg-key">原始服务定义</div>
+                      <div class="cfg-hint">服务 ID：<code class="mono">github</code> · 协议：MCP Streamable HTTP</div>
+                    </div>
+                    <button type="button" class="btn" id="copyJsonBtn">复制 JSON</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sticky Dirty Save Bar -->
+            <div class="save-bar" id="saveBar">
+              <span class="save-bar-text">配置有未保存的更改</span>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn" id="discardCfgBtn">放弃</button>
+                <button type="button" class="btn primary" id="saveCfgBtn">保存</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Tool Inspector Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop">
+    <div class="drawer" role="dialog" aria-modal="true">
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-title" id="drawerToolName"></div>
+          <div style="margin-top:6px;display:flex;align-items:center;gap:8px" id="drawerMeta"></div>
+        </div>
+        <button type="button" class="btn icon-only" id="closeDrawerBtn" aria-label="关闭">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div>
+          <div class="section-label">对 Agent 可见的描述（可覆写）</div>
+          <textarea class="cfg-textarea" id="drawerDescInput" rows="4"></textarea>
+        </div>
+        <div class="card-group">
+          <div class="cfg-row">
+            <div>
+              <div class="cfg-key">标记为写操作</div>
+              <div class="cfg-hint">只读仓库绑定将自动拦截写操作</div>
+            </div>
+            <button type="button" class="switch" id="drawerWriteSwitch" role="switch" aria-checked="false"></button>
+          </div>
+        </div>
+        <div>
+          <div class="section-label">上游原始描述</div>
+          <div class="raw-box" id="drawerRawDesc"></div>
+        </div>
+      </div>
+      <div class="drawer-foot">
+        <button type="button" class="btn" id="drawerResetBtn">恢复上游默认</button>
+        <button type="button" class="btn primary" id="drawerSaveBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">
+    <span id="toastText"></span>
+    <button type="button" id="toastUndo" style="display:none">撤销</button>
+  </div>
+
+  <script>
+    const INITIAL_TOOLS = [
+      {
+        name: "add_comment_to_pending_review",
+        write: true,
+        enabled: true,
+        rawDesc: "Add review comment to the requester's latest pending pull request review.\n\n**Notes:**\n- Requires an active pending review on the PR.\n- Supports `line` and `side` anchors.",
+        desc: "Add review comment to the requester's latest pending pull request review."
+      },
+      {
+        name: "add_issue_comment",
+        write: true,
+        enabled: true,
+        rawDesc: "Add a comment and/or reaction to a specific issue or issue comment in a GitHub repository.",
+        desc: "Add a comment and/or reaction to a specific issue or issue comment in a GitHub repository."
+      },
+      {
+        name: "create_branch",
+        write: true,
+        enabled: true,
+        rawDesc: "Create a new branch in a GitHub repository from a specified base SHA or branch name.",
+        desc: "Create a new branch in a GitHub repository from a specified base SHA or branch name."
+      },
+      {
+        name: "create_or_update_file",
+        write: true,
+        enabled: false,
+        rawDesc: "### Create or Update File\nCreate or update a single file in a GitHub repository directly on a branch. Automatically commits the base64-encoded content with the provided commit message.",
+        desc: "Create or update a single file in a GitHub repository directly on a branch."
+      },
+      {
+        name: "create_pull_request",
+        write: true,
+        enabled: true,
+        rawDesc: "Create a new pull request in a GitHub repository.",
+        desc: "Create a new pull request in a GitHub repository."
+      },
+      {
+        name: "merge_pull_request",
+        write: true,
+        enabled: false,
+        rawDesc: "Merge a pull request using merge, squash, or rebase strategy. Irreversible once merged into protected branches.",
+        desc: "Merge a pull request using merge, squash, or rebase strategy."
+      },
+      {
+        name: "get_issue",
+        write: false,
+        enabled: true,
+        rawDesc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state.",
+        desc: "Get details of a specific issue in a GitHub repository, including labels, assignees, and state."
+      },
+      {
+        name: "get_pull_request",
+        write: false,
+        enabled: true,
+        rawDesc: "Get full metadata, mergeability status, and review state for a GitHub pull request.",
+        desc: "Get full metadata, mergeability status, and review state for a GitHub pull request."
+      },
+      {
+        name: "get_pull_request_diff",
+        write: false,
+        enabled: true,
+        rawDesc: "Get the unified diff of a pull request.",
+        desc: "Get the unified diff of a pull request."
+      },
+      {
+        name: "list_commits",
+        write: false,
+        enabled: true,
+        rawDesc: "Get list of commits of a branch in a GitHub repository with optional author and path filters.",
+        desc: "Get list of commits of a branch in a GitHub repository with optional author and path filters."
+      },
+      {
+        name: "search_code",
+        write: false,
+        enabled: true,
+        rawDesc: "Search for code across GitHub repositories using GitHub code search syntax (`repo:`, `language:`, `path:`).",
+        desc: "Search for code across GitHub repositories using GitHub code search syntax."
+      },
+      {
+        name: "search_issues",
+        write: false,
+        enabled: true,
+        rawDesc: "Search for issues and pull requests across GitHub repositories.",
+        desc: "Search for issues and pull requests across GitHub repositories."
+      }
+    ];
+
+    const state = {
+      scenario: "ready", // ready | conn_error | auth_expired | disabled
+      activeTab: "tools",
+      kindFilter: "all", // all | write | readonly
+      statusFilter: "all", // all | enabled | disabled
+      query: "",
+      tools: INITIAL_TOOLS.map(t => ({ ...t, custom: false })),
+      selectedTool: null,
+      undoSnapshot: null,
+      config: {
+        name: "GitHub",
+        url: "https://api.githubcopilot.com/mcp/",
+        desc: "GitHub repositories: issues, pull requests, commits, branches, releases, code search, teams and secret scanning",
+        oauth: true,
+        autoSync: false,
+        headers: "{}",
+        redactEmail: false,
+        redactFields: ""
+      },
+      draftConfig: null
+    };
+    state.draftConfig = { ...state.config };
+
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    let toastTimer = null;
+    function showToast(msg, undoFn = null) {
+      const el = $("#toast");
+      $("#toastText").textContent = msg;
+      const undoBtn = $("#toastUndo");
+      if (undoFn) {
+        undoBtn.style.display = "inline";
+        undoBtn.onclick = () => {
+          undoFn();
+          el.classList.remove("show");
+        };
+      } else {
+        undoBtn.style.display = "none";
+      }
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
+    }
+
+    function renderHeader() {
+      const total = state.tools.length;
+      const enabledTools = state.tools.filter(t => t.enabled);
+      const enabledWrite = enabledTools.filter(t => t.write).length;
+      const isEnabled = state.scenario !== "disabled";
+
+      $("#crumbName").textContent = state.config.name;
+      $("#svcTitle").textContent = state.config.name;
+      $("#tabToolCount").textContent = total;
+      $("#enableLabel").textContent = isEnabled ? "已启用" : "已停用";
+      $("#serviceEnableSwitch").setAttribute("aria-checked", String(isEnabled));
+
+      let dotClass = "";
+      let statusText = "已连接";
+      let authText = "OAuth 已授权";
+      if (state.scenario === "conn_error") {
+        dotClass = "danger";
+        statusText = "连接失败";
+      } else if (state.scenario === "auth_expired") {
+        dotClass = "warn";
+        statusText = "需要重新授权";
+        authText = "OAuth 已过期";
+      } else if (state.scenario === "disabled") {
+        dotClass = "muted";
+        statusText = "已停用";
+      }
+
+      const writeChip = enabledWrite > 0
+        ? `<span class="write-pill">写 ×${enabledWrite}</span>`
+        : `<span style="color:var(--ink-faint)">仅只读</span>`;
+
+      $("#svcMeta").innerHTML = `
+        <span class="status-inline"><span class="status-dot ${dotClass}"></span>${statusText}</span>
+        <span class="dot-sep">·</span>
+        <span>${authText}</span>
+        <span class="dot-sep">·</span>
+        <span>开放 ${enabledTools.length} / ${total} 工具</span>
+        ${writeChip}
+      `;
+
+      // Contextual Alert Banner
+      const alertSlot = $("#alertSlot");
+      if (state.scenario === "conn_error") {
+        alertSlot.innerHTML = `
+          <div class="alert-banner danger">
+            <div class="alert-body">
+              <strong>无法连接到上游服务</strong>
+              <span>dial tcp api.githubcopilot.com:443: i/o timeout（最近尝试：12-05 11:58）</span>
+            </div>
+            <button type="button" class="btn" id="alertRetryBtn">重试连接</button>
+          </div>
+        `;
+        $("#alertRetryBtn").onclick = () => {
+          setScenario("ready");
+          showToast("连接已恢复，工具清单已是最新");
+        };
+      } else if (state.scenario === "auth_expired") {
+        alertSlot.innerHTML = `
+          <div class="alert-banner warn">
+            <div class="alert-body">
+              <strong>OAuth 授权已过期</strong>
+              <span>上游返回 401 Unauthorized，Agent 当前无法调用此服务的工具。</span>
+            </div>
+            <button type="button" class="btn primary" id="alertReauthBtn">重新授权</button>
+          </div>
+        `;
+        $("#alertReauthBtn").onclick = () => {
+          setScenario("ready");
+          showToast("已完成浏览器 OAuth 授权");
+        };
+      } else {
+        alertSlot.innerHTML = "";
+      }
+
+      // Config tab auth status
+      const authInline = $("#authStatusInline");
+      if (state.scenario === "auth_expired") {
+        authInline.innerHTML = `<span class="status-dot warn"></span><span style="color:var(--warning-ink)">授权已过期</span>`;
+      } else {
+        authInline.innerHTML = `<span class="status-dot"></span><span style="color:var(--success-ink)">已通过浏览器授权</span>`;
+      }
+    }
+
+    function renderFilterCounts() {
+      const scoped = state.tools.filter(t => {
+        if (state.statusFilter === "enabled" && !t.enabled) return false;
+        if (state.statusFilter === "disabled" && t.enabled) return false;
+        return true;
+      });
+      const total = scoped.length;
+      const wr = scoped.filter(t => t.write).length;
+      const ro = total - wr;
+      const activeWriteCount = state.tools.filter(t => t.write && t.enabled).length;
+      $$("#filterGroup .seg-btn").forEach(btn => {
+        const k = btn.dataset.kind;
+        btn.classList.toggle("active", k === state.kindFilter);
+        if (k === "all") btn.textContent = `全部 ${total}`;
+        if (k === "write") {
+          btn.innerHTML = `${activeWriteCount > 0 && state.scenario !== "disabled" ? `<span class="seg-dot"></span>` : ""}写操作 ${wr}`;
+        }
+        if (k === "readonly") btn.textContent = `只读 ${ro}`;
+      });
+      const sel = $("#statusFilter");
+      const enCount = state.tools.filter(t => t.enabled).length;
+      const disCount = state.tools.length - enCount;
+      sel.options[0].textContent = `状态：全部`;
+      sel.options[1].textContent = `仅已启用 (${enCount})`;
+      sel.options[2].textContent = `仅未启用 (${disCount})`;
+      sel.classList.toggle("is-filtered", state.statusFilter !== "all");
+    }
+
+    function renderTools() {
+      renderFilterCounts();
+      const q = state.query.trim().toLowerCase();
+      const list = state.tools.filter(t => {
+        if (state.kindFilter === "write" && !t.write) return false;
+        if (state.kindFilter === "readonly" && t.write) return false;
+        if (state.statusFilter === "enabled" && !t.enabled) return false;
+        if (state.statusFilter === "disabled" && t.enabled) return false;
+        if (q && !t.name.toLowerCase().includes(q) && !t.desc.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const container = $("#toolList");
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">没有匹配的工具</div>`;
+        return;
+      }
+
+      const svcDisabled = state.scenario === "disabled";
+      const penSvg = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z"/></svg>`;
+
+      const renderRow = (t) => `
+        <div class="tool-row ${svcDisabled ? "disabled-service" : ""} ${state.selectedTool === t.name ? "selected" : ""}" data-tool="${t.name}">
+          <div class="tool-main">
+            <div class="tool-name-line">
+              <span class="tool-name">${t.name}</span>
+              ${t.custom ? `<span class="tool-edited-tag">已改写</span>` : ""}
+            </div>
+            <div class="tool-desc">${t.desc}</div>
+          </div>
+          <div class="tool-right">
+            <span class="row-chevron">›</span>
+            <button type="button" class="switch tool-switch" role="switch" aria-checked="${t.enabled}" data-toggle="${t.name}" ${svcDisabled ? "disabled" : ""}></button>
+          </div>
+        </div>
+      `;
+
+      const writeTools = list.filter(t => t.write);
+      const readTools = list.filter(t => !t.write);
+      let html = "";
+      if (writeTools.length > 0) {
+        const openWrite = writeTools.filter(t => t.enabled).length;
+        const activeClass = openWrite > 0 && !svcDisabled ? "has-active-write" : "";
+        html += `
+          <div class="tool-group-card write-group ${activeClass}">
+            <div class="tool-group-head">
+              <span class="sec-left">
+                ${penSvg}
+                <span>写操作</span>
+                <span class="sec-count">${openWrite} / ${writeTools.length} 已开启</span>
+                <span class="sec-hint">· 可修改或创建上游数据</span>
+              </span>
+              ${openWrite > 0 && !svcDisabled ? `<button type="button" class="sec-action" id="closeAllWriteBtn">全部关闭</button>` : ""}
+            </div>
+            ${writeTools.map(renderRow).join("")}
+          </div>
+        `;
+      }
+      if (readTools.length > 0) {
+        const openRead = readTools.filter(t => t.enabled).length;
+        html += `
+          <div class="tool-group-card">
+            <div class="tool-group-head">
+              <span class="sec-left">
+                <span>只读</span>
+                <span class="sec-count">${openRead} / ${readTools.length} 已开启</span>
+              </span>
+            </div>
+            ${readTools.map(renderRow).join("")}
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+      const closeWriteBtn = $("#closeAllWriteBtn");
+      if (closeWriteBtn) {
+        closeWriteBtn.onclick = () => {
+          const snapshot = state.tools.map(t => t.enabled);
+          state.tools.forEach(t => { if (t.write) t.enabled = false; });
+          renderHeader();
+          renderTools();
+          showToast("已关闭全部写操作工具", () => {
+            state.tools.forEach((t, i) => { t.enabled = snapshot[i]; });
+            renderHeader();
+            renderTools();
+          });
+        };
+      }
+
+      $$(".tool-row").forEach(row => {
+        row.onclick = (e) => {
+          if (e.target.closest(".tool-switch")) return;
+          openDrawer(row.dataset.tool);
+        };
+      });
+      $$(".tool-switch").forEach(sw => {
+        sw.onclick = (e) => {
+          e.stopPropagation();
+          const tool = state.tools.find(t => t.name === sw.dataset.toggle);
+          if (!tool) return;
+          tool.enabled = !tool.enabled;
+          renderHeader();
+          renderTools();
+        };
+      });
+    }
+
+    function openDrawer(toolName) {
+      const tool = state.tools.find(t => t.name === toolName);
+      if (!tool) return;
+      state.selectedTool = toolName;
+      $("#drawerToolName").textContent = tool.name;
+      $("#drawerMeta").innerHTML = tool.write
+        ? `<span class="write-pill">写操作</span><span style="font-size:12px;color:var(--ink-muted)">受仓库只读策略约束</span>`
+        : `<span style="font-size:12px;color:var(--ink-muted)">只读工具</span>`;
+      $("#drawerDescInput").value = tool.desc;
+      $("#drawerWriteSwitch").setAttribute("aria-checked", String(tool.write));
+      $("#drawerRawDesc").textContent = tool.rawDesc;
+      $("#drawerBackdrop").classList.add("open");
+      renderTools();
+    }
+
+    function closeDrawer() {
+      state.selectedTool = null;
+      $("#drawerBackdrop").classList.remove("open");
+      renderTools();
+    }
+
+    function renderConfig() {
+      const d = state.draftConfig;
+      $("#cfgName").value = d.name;
+      $("#cfgUrl").value = d.url;
+      $("#cfgDesc").value = d.desc;
+      $("#cfgOAuthSwitch").setAttribute("aria-checked", String(d.oauth));
+      $("#cfgAutoSyncSwitch").setAttribute("aria-checked", String(d.autoSync));
+      $("#cfgHeaders").value = d.headers;
+      $("#cfgRedactEmail").setAttribute("aria-checked", String(d.redactEmail));
+      $("#cfgRedactFields").value = d.redactFields;
+      checkDirty();
+    }
+
+    function checkDirty() {
+      const dirty = JSON.stringify(state.draftConfig) !== JSON.stringify(state.config);
+      $("#saveBar").classList.toggle("visible", dirty);
+    }
+
+    function setScenario(sc) {
+      state.scenario = sc;
+      $$(".proto-pill[data-scenario]").forEach(p => {
+        p.classList.toggle("active", p.dataset.scenario === sc);
+      });
+      renderHeader();
+      renderTools();
+    }
+
+    function closeMenus() {
+      $$(".dropdown").forEach(d => d.classList.remove("open"));
+    }
+
+    // Event bindings
+    $$(".proto-pill[data-scenario]").forEach(btn => {
+      btn.onclick = () => setScenario(btn.dataset.scenario);
+    });
+
+    $("#themeToggle").onclick = () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      document.documentElement.setAttribute("data-theme", isDark ? "" : "dark");
+      $("#themeToggle").textContent = isDark ? "深色模式" : "浅色模式";
+    };
+
+    $$(".tab").forEach(tab => {
+      tab.onclick = () => {
+        state.activeTab = tab.dataset.tab;
+        $$(".tab").forEach(t => t.classList.toggle("active", t === tab));
+        $("#panel-tools").style.display = state.activeTab === "tools" ? "block" : "none";
+        $("#panel-config").style.display = state.activeTab === "config" ? "block" : "none";
+      };
+    });
+
+    $("#serviceEnableSwitch").onclick = () => {
+      setScenario(state.scenario === "disabled" ? "ready" : "disabled");
+      showToast(state.scenario === "disabled" ? "已停用 GitHub 服务" : "已启用 GitHub 服务");
+    };
+
+    $("#syncBtn").onclick = () => {
+      const btn = $("#syncBtn");
+      btn.disabled = true;
+      btn.textContent = "同步中…";
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = "同步工具";
+        if (state.scenario === "conn_error") setScenario("ready");
+        showToast("已同步上游工具清单（12 个工具，无变更）");
+      }, 450);
+    };
+
+    $("#moreMenuBtn").onclick = (e) => {
+      e.stopPropagation();
+      const open = $("#moreMenu").classList.contains("open");
+      closeMenus();
+      if (!open) $("#moreMenu").classList.add("open");
+    };
+
+    $("#bulkMenuBtn").onclick = (e) => {
+      e.stopPropagation();
+      const open = $("#bulkMenu").classList.contains("open");
+      closeMenus();
+      if (!open) $("#bulkMenu").classList.add("open");
+    };
+
+    document.addEventListener("click", closeMenus);
+
+    $$("#moreMenu .dropdown-item").forEach(item => {
+      item.onclick = () => {
+        const act = item.dataset.more;
+        if (act === "test") showToast("连接正常 · 延迟 118 ms");
+        if (act === "copy-url") showToast("已复制 Endpoint URL");
+        if (act === "copy-id") showToast("已复制服务 ID：github");
+        if (act === "delete") showToast("原型演示：将弹出二次确认后删除服务");
+      };
+    });
+
+    $$("#bulkMenu .dropdown-item").forEach(item => {
+      item.onclick = () => {
+        const snapshot = state.tools.map(t => t.enabled);
+        const act = item.dataset.bulk;
+        let label = "";
+        if (act === "readonly") {
+          state.tools.forEach(t => { t.enabled = !t.write; });
+          label = "已切换为仅开放只读工具";
+        } else if (act === "enable-all") {
+          state.tools.forEach(t => { t.enabled = true; });
+          label = "已启用全部工具";
+        } else if (act === "disable-all") {
+          state.tools.forEach(t => { t.enabled = false; });
+          label = "已停用全部工具";
+        }
+        renderHeader();
+        renderTools();
+        showToast(label, () => {
+          state.tools.forEach((t, i) => { t.enabled = snapshot[i]; });
+          renderHeader();
+          renderTools();
+        });
+      };
+    });
+
+    $("#toolSearch").oninput = (e) => {
+      state.query = e.target.value;
+      renderTools();
+    };
+
+    $$("#filterGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => {
+        state.kindFilter = btn.dataset.kind;
+        renderTools();
+      };
+    });
+
+    $("#statusFilter").onchange = (e) => {
+      state.statusFilter = e.target.value;
+      renderTools();
+    };
+
+    // Drawer events
+    $("#closeDrawerBtn").onclick = closeDrawer;
+    $("#drawerBackdrop").onclick = (e) => {
+      if (e.target === $("#drawerBackdrop")) closeDrawer();
+    };
+    $("#drawerWriteSwitch").onclick = () => {
+      const cur = $("#drawerWriteSwitch").getAttribute("aria-checked") === "true";
+      $("#drawerWriteSwitch").setAttribute("aria-checked", String(!cur));
+    };
+    $("#drawerResetBtn").onclick = () => {
+      const orig = INITIAL_TOOLS.find(t => t.name === state.selectedTool);
+      if (!orig) return;
+      $("#drawerDescInput").value = orig.desc;
+      $("#drawerWriteSwitch").setAttribute("aria-checked", String(orig.write));
+    };
+    $("#drawerSaveBtn").onclick = () => {
+      const tool = state.tools.find(t => t.name === state.selectedTool);
+      const orig = INITIAL_TOOLS.find(t => t.name === state.selectedTool);
+      if (!tool || !orig) return;
+      tool.desc = $("#drawerDescInput").value.trim() || orig.desc;
+      tool.write = $("#drawerWriteSwitch").getAttribute("aria-checked") === "true";
+      tool.custom = tool.desc !== orig.desc || tool.write !== orig.write;
+      closeDrawer();
+      renderHeader();
+      renderTools();
+      showToast(`已更新 ${tool.name}`);
+    };
+
+    // Config form events
+    $("#cfgName").oninput = (e) => { state.draftConfig.name = e.target.value; checkDirty(); };
+    $("#cfgUrl").oninput = (e) => { state.draftConfig.url = e.target.value; checkDirty(); };
+    $("#cfgDesc").oninput = (e) => { state.draftConfig.desc = e.target.value; checkDirty(); };
+    $("#cfgHeaders").oninput = (e) => { state.draftConfig.headers = e.target.value; checkDirty(); };
+    $("#cfgRedactFields").oninput = (e) => { state.draftConfig.redactFields = e.target.value; checkDirty(); };
+
+    ["cfgOAuthSwitch", "cfgAutoSyncSwitch", "cfgRedactEmail"].forEach(id => {
+      $("#" + id).onclick = () => {
+        const key = id === "cfgOAuthSwitch" ? "oauth" : id === "cfgAutoSyncSwitch" ? "autoSync" : "redactEmail";
+        state.draftConfig[key] = !state.draftConfig[key];
+        $("#" + id).setAttribute("aria-checked", String(state.draftConfig[key]));
+        checkDirty();
+      };
+    });
+
+    $("#advancedToggle").onclick = () => {
+      const open = $("#advancedBody").classList.toggle("open");
+      $("#advancedCaret").textContent = open ? "▾" : "▸";
+    };
+
+    $("#discardCfgBtn").onclick = () => {
+      state.draftConfig = { ...state.config };
+      renderConfig();
+    };
+
+    $("#saveCfgBtn").onclick = () => {
+      state.config = { ...state.draftConfig };
+      renderHeader();
+      checkDirty();
+      showToast("配置已保存并验证连接正常");
+    };
+
+    $("#reauthBtn").onclick = () => {
+      setScenario("ready");
+      showToast("已完成浏览器 OAuth 授权");
+    };
+    $("#clearAuthBtn").onclick = () => {
+      setScenario("auth_expired");
+      showToast("已清除本地 OAuth 授权");
+    };
+    $("#copyJsonBtn").onclick = () => showToast("已复制服务原始 JSON 定义");
+    $("#backToServices").onclick = () => showToast("返回「服务」列表页");
+
+    // Init
+    renderHeader();
+    renderTools();
+    renderConfig();
+  </script>
+</body>
+</html>
