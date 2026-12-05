@@ -164,7 +164,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 		return nil, Services{}, err
 	}
 	g.market = market.New(market.Options{Dir: dir, Snapshot: g.registry.Snapshot, ImportMCP: g.ImportMCP, SaveCredentials: g.saveServerCredentials, ErrorDetail: g.ErrorDetail})
-	g.tracer = tooltrace.New(g.instanceID)
+	g.tracer = tooltrace.New(g.instanceID, dir)
 	g.stopToolSync = g.startPeriodicToolSync()
 	ready = true
 	return g, g.services(), nil
