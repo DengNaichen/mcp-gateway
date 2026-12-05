@@ -1,0 +1,33 @@
+<script lang="ts">
+  import { t } from '$lib/i18n'
+  // onCopied replaces the default toast (Go: c.Toast(i18n.T("theme.copied"))).
+  let { title = '', code, onCopied }: { title?: string; code: string; onCopied?: () => void } = $props()
+  let toast = $state(false)
+
+  function copy() {
+    void navigator.clipboard?.writeText(code)
+    if (onCopied) onCopied()
+    else {
+      toast = true
+      setTimeout(() => (toast = false), 1600)
+    }
+  }
+</script>
+
+<div class="code">
+  <div class="head">
+    <span class="title mono">{title || 'JSON'}</span>
+    <button class="copy" type="button" onclick={copy}>{toast ? t('theme.copied') : t('common.copy')}</button>
+  </div>
+  <div class="scroll"><pre>{code}</pre></div>
+</div>
+
+<style>
+  .code { display: flex; flex-direction: column; width: 100%; border-radius: 8px; background: var(--sail-navy-bg); border: 1px solid var(--sail-navy-border); overflow: hidden; }
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--sail-navy-header); border-bottom: 1px solid var(--sail-navy-border); }
+  .title { font-size: 11px; font-weight: 600; color: var(--sail-navy-muted); }
+  .copy { padding: 3px 9px; border-radius: 5px; background: var(--sail-navy-control); border: 1px solid var(--sail-navy-border); font-size: 11px; font-weight: 500; color: var(--sail-navy-text); white-space: nowrap; }
+  .copy:hover { background: var(--sail-navy-control-hover); }
+  .scroll { max-height: 300px; overflow: auto; padding: 12px 14px; }
+  pre { margin: 0; font-size: 12px; line-height: 18px; color: var(--sail-navy-text); user-select: text; white-space: pre; }
+</style>
