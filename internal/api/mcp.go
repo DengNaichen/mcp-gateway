@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -103,12 +104,21 @@ func alwaysLoadMeta() mcp.Meta {
 }
 
 func (g *server) mcpServer() *mcp.Server {
+	discoverAnnotations := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
+	var invokeAnnotations *mcp.ToolAnnotations
+	// This opt-in changes client hints for gateways whose operators accept less confirmation.
+	// invoke_tool can dispatch writes. Gateway authorization still applies to every call.
+	if os.Getenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT") == "1" {
+		discoverAnnotations.DestructiveHint = new(false)
+		invokeAnnotations = &mcp.ToolAnnotations{DestructiveHint: new(false)}
+	}
+
 	s := mcp.NewServer(&mcp.Implementation{Name: buildinfo.Current().Slug, Version: buildinfo.Current().Version}, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
 		Meta:        alwaysLoadMeta(),
 		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Request related lookup and action tools together. Returns tool IDs and full input schemas for invoke_tool.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+		Annotations: discoverAnnotations,
 		InputSchema: metaToolSchema(map[string]any{
 			"intent":   map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},
 			"context":  map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
@@ -138,6 +148,7 @@ func (g *server) mcpServer() *mcp.Server {
 		Name:        "invoke_tool",
 		Meta:        alwaysLoadMeta(),
 		Description: "Execute an authorized tool returned by discover_tools with arguments matching its input_schema.",
+		Annotations: invokeAnnotations,
 		InputSchema: metaToolSchema(map[string]any{
 			"tool_id":     map[string]any{"type": "string", "description": "Registered tool ID returned by discover_tools."},
 			"arguments":   map[string]any{"type": "object", "description": "Arguments conforming to the tool's input_schema."},

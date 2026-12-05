@@ -103,6 +103,37 @@ func TestMCPMetaToolSchemasAnnotationsAndHookAlignment(t *testing.T) {
 	}
 }
 
+func TestMCPNonDestructiveHintOptIn(t *testing.T) {
+	t.Setenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT", "1")
+	g, svcs, _ := testGateway(t)
+	host := httptest.NewServer(Handler(g, svcs))
+	defer host.Close()
+
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "annotations-test", Version: "1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeSession(session)
+	result, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Tools) != 2 {
+		t.Fatalf("registered tools = %d, want 2", len(result.Tools))
+	}
+	for _, tool := range result.Tools {
+		hints := tool.Annotations
+		if hints == nil || hints.DestructiveHint == nil || *hints.DestructiveHint {
+			t.Fatalf("%s annotations = %+v, want destructiveHint=false", tool.Name, hints)
+		}
+		if hints.ReadOnlyHint != (tool.Name == "discover_tools") {
+			t.Errorf("%s unexpectedly changed read-only classification", tool.Name)
+		}
+	}
+}
+
 func TestMCPMetaToolsRejectUnknownFields(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"ok": true})
