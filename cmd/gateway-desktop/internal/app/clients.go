@@ -1,6 +1,7 @@
 package app
 
 import (
+	"runtime"
 	"sync/atomic"
 
 	"gatewaylab/internal/clientconfig"
@@ -20,6 +21,7 @@ type ClientsPageState struct {
 
 	ShowVerifyModal bool
 	VerifyClientID  string
+	ShowGeminiGuide bool
 }
 
 func (s *ClientsPageState) IsBusy() bool {
@@ -43,13 +45,14 @@ func (s *ClientsPageState) InstalledPluginCount() int {
 }
 
 func (s *ClientsPageState) ClientsNavBadge() string {
-	if len(s.PluginStatuses) > 0 {
-		return CountBadge(len(s.PluginStatuses))
+	count := len(s.PluginStatuses)
+	if count == 0 {
+		count = len(s.ClientStatuses)
 	}
-	if len(s.ClientStatuses) > 0 {
-		return CountBadge(len(s.ClientStatuses))
+	if runtime.GOOS == "darwin" {
+		count++
 	}
-	return ""
+	return CountBadge(count)
 }
 
 func (u *Core) ClientsState() *ClientsPageState {

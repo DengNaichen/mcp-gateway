@@ -5,6 +5,7 @@
   import { untrack } from 'svelte'
   import { clientSession } from './state.svelte'
   import { t } from '$lib/i18n'
+  import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$lib/mock/scenario.svelte'
   import {
     applyConfigAction, applyPluginAction, clientAgents, clientVerificationPrompt,
@@ -13,6 +14,7 @@
   import { AlertBox, Button, FlushCard } from '$lib/sail'
   import type { PageProps } from '../index'
   import CliCard from './CliCard.svelte'
+  import GeminiGuide from './GeminiGuide.svelte'
   import HookModal from '$lib/HookModal.svelte'
   import LegacyRow from './LegacyRow.svelte'
   import PluginRow from './PluginRow.svelte'
@@ -30,6 +32,9 @@
   let verifyId = $state('')
   let hookOpen = $state(false)
   let hookIdx = $state(1)
+  let geminiOpen = $state(false)
+  const geminiIcon = clientIcon('gemini')
+  const gatewayName = $derived(snap.slug === 'mcp-gateway-dev' ? 'MCP Gateway Dev' : 'MCP Gateway')
 
   const installedCount = $derived(snap.plugins.filter((p) => p.state === 'client.state.installed').length)
   const legacyMap = $derived(new Map(snap.configs.map((c) => [c.id, c])))
@@ -138,12 +143,20 @@
       />
     {/each}
   {/if}
+  <div class="gemini-row" class:divided={(snap.pluginsAvailable ? snap.plugins.length : snap.configs.length) > 0}>
+    <div class="gemini-identity">
+      {#if geminiIcon}<span class="gemini-icon" aria-hidden="true">{@html geminiIcon}</span>{/if}
+      <strong>Gemini for Mac</strong>
+    </div>
+    <Button size="sm" onclick={() => (geminiOpen = true)}>{t('ops.gemini-setup')}</Button>
+  </div>
 </FlushCard>
 
 <CliCard cli={snap.cli} />
 
 <VerifyModal bind:open={verifyOpen} clientName={verifyName} prompt={clientVerificationPrompt(snap, verifyId)} />
 <HookModal bind:open={hookOpen} bind:agentIdx={hookIdx} />
+<GeminiGuide bind:open={geminiOpen} endpoint={snap.endpoint} name={gatewayName} />
 
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 16px; }
@@ -153,4 +166,9 @@
   .count { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
   .right { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .endpoint { font-size: 12px; color: var(--sail-ink-muted); }
+  .gemini-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; gap: 12px; }
+  .gemini-row.divided { border-top: 1px solid var(--sail-divider); }
+  .gemini-identity { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--sail-ink-strong); }
+  .gemini-icon { display: inline-flex; width: 26px; height: 26px; }
+  .gemini-icon :global(svg) { width: 100%; height: 100%; }
 </style>
