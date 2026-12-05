@@ -25,16 +25,6 @@ const (
 	ReadinessNoOpenTools   = apitypes.ReadinessNoOpenTools
 )
 
-type serviceCheckDisplay uint8
-
-const (
-	CheckDisplayNone serviceCheckDisplay = iota
-	CheckDisplaySuccess
-	checkDisplaySubtle
-	CheckDisplayWarn
-	CheckDisplayDanger
-)
-
 type ReadinessActionKind = apitypes.ReadinessAction
 
 const (
@@ -58,7 +48,6 @@ type ServiceReadiness struct {
 	CredDanger       bool
 	OAuthUpgrade     *apitypes.OAuthUpgradeInfo
 	CheckLabel       string
-	CheckDisplay     serviceCheckDisplay
 	AlertTone        theme.BadgeTone
 	AlertTitle       string
 	AlertDetail      string
@@ -115,7 +104,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.DotColor, r.StatusLabel = theme.SailInkFaint, i18n.T("common.disabled")
 		r.OAuthUpgrade = source.Credentials.OAuthUpgrade
 		if hasCheck {
-			r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.history", at), checkDisplaySubtle
+			r.CheckLabel = i18n.T("readiness.check.history", at)
 		}
 		if len(r.MissingVars) > 0 {
 			r.RowSummary = i18n.T("readiness.cred.disabled_missing", joined)
@@ -124,7 +113,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.DotColor, r.BadgeTone, r.AlertTone = theme.SailDangerInk, theme.ToneDanger, theme.ToneDanger
 		r.BadgeLabel = i18n.T("common.missing_credentials")
 		r.RowSummary = i18n.T("readiness.alert.missing_creds", joined)
-		r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.unchecked"), checkDisplaySubtle
+		r.CheckLabel = i18n.T("readiness.check.unchecked")
 		if failedCheck {
 			r.CheckLabel = i18n.T("readiness.check.error_at", at)
 		} else if hasCheck {
@@ -149,13 +138,13 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.BadgeLabel = i18n.T("readiness.oauth.status_unauthorized")
 		r.RowSummary = i18n.T("readiness.oauth.row_summary")
 		r.CredDanger = true
-		r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.unauthorized"), checkDisplaySubtle
+		r.CheckLabel = i18n.T("readiness.check.unauthorized")
 		r.AlertTitle = i18n.T("readiness.alert.oauth_required")
 		r.AlertDetail = i18n.T("readiness.oauth.detail_required", s.Name)
 		if failedCheck && !check.Stale {
 			r.DotColor, r.BadgeTone, r.AlertTone = theme.SailDangerInk, theme.ToneDanger, theme.ToneDanger
 			r.BadgeLabel = i18n.T("readiness.oauth.status_failed")
-			r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.error_at", at), CheckDisplayDanger
+			r.CheckLabel = i18n.T("readiness.check.error_at", at)
 			r.AlertTitle = i18n.T("readiness.alert.oauth_failed")
 			if detail != "" {
 				r.AlertDetail = i18n.T("readiness.oauth.detail_failed", detail)
@@ -166,7 +155,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.DotColor, r.BadgeTone, r.AlertTone = theme.SailDangerInk, theme.ToneDanger, theme.ToneDanger
 		r.BadgeLabel = i18n.T("readiness.conn.error")
 		r.RowSummary = cmp.Or(detail, message)
-		r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.error_at", at), CheckDisplayDanger
+		r.CheckLabel = i18n.T("readiness.check.error_at", at)
 		r.AlertTitle = cmp.Or(message, i18n.T("readiness.conn.failed_title"))
 		r.AlertDetail = detail
 		r.AlertActionLabel = i18n.T("readiness.action.retest")
@@ -174,7 +163,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.DotColor, r.BadgeTone, r.AlertTone = theme.SailDangerInk, theme.ToneDanger, theme.ToneDanger
 		r.BadgeLabel = i18n.T("readiness.invoke.failed_badge")
 		r.StatusLabel = i18n.T("readiness.invoke.failed_status")
-		r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.unchecked"), checkDisplaySubtle
+		r.CheckLabel = i18n.T("readiness.check.unchecked")
 		if failedCheck {
 			r.CheckLabel = i18n.T("readiness.check.error_at", at)
 		} else if hasCheck {
@@ -191,13 +180,13 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.BadgeLabel = i18n.T("readiness.unverified.badge")
 		r.StatusLabel = i18n.T("readiness.unverified.status")
 		r.RowSummary = i18n.T("readiness.unverified.row_summary")
-		r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.unchecked"), checkDisplaySubtle
+		r.CheckLabel = i18n.T("readiness.check.unchecked")
 		r.AlertTitle = i18n.T("readiness.unverified.row_prefix")
 		r.AlertDetail = i18n.T("readiness.unverified.alert_detail")
 		if hasCheck && check.Stale {
 			r.StatusLabel = i18n.T("readiness.stale.status")
 			r.RowSummary = fmt.Sprintf(i18n.T("readiness.stale.row_summary"), at)
-			r.CheckLabel, r.CheckDisplay = i18n.T("readiness.check.stale_at", at), CheckDisplayWarn
+			r.CheckLabel = i18n.T("readiness.check.stale_at", at)
 			r.AlertTitle = i18n.T("readiness.stale.alert_title")
 			r.AlertDetail = fmt.Sprintf(i18n.T("readiness.stale.alert_detail"), at)
 		}
@@ -208,7 +197,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		r.RowSummary = fmt.Sprintf(i18n.T("readiness.no_tools.row_summary"), source.ToolCount)
 		r.AlertTitle = i18n.T("readiness.no_tools.alert_title")
 		r.AlertDetail = i18n.T("readiness.no_tools.alert_detail")
-		r.CheckLabel, r.CheckDisplay = at, CheckDisplaySuccess
+		r.CheckLabel = at
 		if r.AlertAction == ReadinessActionEnableReadOnly {
 			r.AlertActionLabel = i18n.T("readiness.action.enable_read_only")
 		}
@@ -221,7 +210,7 @@ func PresentServiceReadiness(s apitypes.Server, source apitypes.ServiceReadiness
 		}
 	case ReadinessReady:
 		r.DotColor, r.StatusLabel = theme.SailSuccessInk, i18n.T("readiness.ready.status")
-		r.CheckLabel, r.CheckDisplay = at, CheckDisplaySuccess
+		r.CheckLabel = at
 	}
 	r.StatusLabel = cmp.Or(r.StatusLabel, r.BadgeLabel)
 	return r

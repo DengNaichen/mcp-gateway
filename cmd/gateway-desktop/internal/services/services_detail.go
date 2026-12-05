@@ -1,8 +1,11 @@
 package services
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
@@ -14,19 +17,22 @@ import (
 )
 
 type serviceDetailState struct {
-	detailServerID    string
-	DetailSubtab      int // 0=工具白名单, 1=连接与认证配置, 2=健康与维护概览
-	toolQuery         string
-	toolFilter        int // 0=全部, 1=已启用, 2=未启用, 3=仅只读
-	toolPage          int
-	toolBatchBusy     bool
-	confirmDeactivate bool
-	deactivateBusy    bool
+	detailServerID string
+	DetailSubtab   int // tools or configuration
+	toolQuery      string
+	toolFilter     int // all, enabled, disabled
+	toolKind       int // all, write, read-only
+	toolSort       int
+	undoWhitelist  *whitelistUndo
+	toolBatchBusy  bool
+	confirmDelete  bool
+	deleteBusy     bool
 }
 
 type ServiceConnFormState struct {
 	connHydratedID       string
-	connMode             int // 0=表单视图, 1=JSON 定义
+	connAdvanced         bool
+	connBaseline         string
 	ConnName             string
 	connDesc             string
 	ConnEndpoint         string
@@ -36,19 +42,12 @@ type ServiceConnFormState struct {
 	connEnvText          string
 	ConnHeadersText      string
 	connOAuth            bool
+	connAutoSync         bool
 	connRedactEmails     bool
 	connRedactFieldsText string
-	connRawJSON          string
 	connBusy             bool
 	connError            string
 }
-
-type connSaveMode uint8
-
-const (
-	connSaveOnly connSaveMode = iota
-	connSaveAndTest
-)
 
 func collectServerTools(tools []apitypes.Tool, serverID string) ([]apitypes.Tool, serviceToolCounts) {
 	var srvTools []apitypes.Tool
@@ -66,222 +65,113 @@ func (u *Page) RenderServiceDetail(c *ui.Context, st *ServicesPageState, server 
 	srvTools, counts := collectServerTools(u.State.Registry.Tools, server.ID)
 	readiness := u.ReadinessForServer(server)
 
-	u.renderServiceDetailTopBar(c, st, server)
-
-	theme.SailSectionHeader(c, server.Name, "", func() {
-		u.renderServiceDetailHeaderActions(c, st, server, readiness)
+	ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+			ui.Text(c, server.Name).FontSize(23).Bold().TextColor(theme.SailInkStrong).SingleLine().Tooltip(server.Name)
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				theme.SailQuietStatus(c, cmp.Or(readiness.StatusLabel, readiness.BadgeLabel), readiness.DotColor, theme.SailInkMuted)
+				if readiness.CredSummary != "" {
+					detailMeta(c, readiness.CredSummary)
+				}
+				detailMeta(c, i18n.T("services.detail.open_count", counts.enabled, counts.total))
+				if counts.writable > 0 {
+					theme.SailBadge(c, i18n.T("common.write_badge", counts.writable), theme.ToneWarning)
+				} else {
+					detailMeta(c, i18n.T("services.tools.filter_read_only"))
+				}
+			})
+		})
+		u.renderServiceDetailHeaderActions(c, st, server)
 	})
 
-	switch ui.AlertDialog(
-		c.Key("deactivate-alert-"+server.ID),
-		&st.confirmDeactivate,
-		fmt.Sprintf(i18n.T("services.confirm.deactivate_title"), server.Name),
-		i18n.T("services.confirm.deactivate_body"),
-		i18n.T("common.cancel"),
-		i18n.T("services.confirm.deactivate_confirm"),
-	) {
-	case 1:
-		u.deactivateService(st, server)
+	if ui.AlertDialog(c.Key("delete-service-"+server.ID), &st.confirmDelete,
+		i18n.T("services.detail.delete_title", server.Name), i18n.T("services.detail.delete_body"),
+		i18n.T("common.cancel"), i18n.T("services.detail.delete")) == 1 {
+		u.deleteService(st, server)
 	}
 
-	u.renderServiceDetailSummaryCard(c, server, readiness, counts)
 	u.renderServiceDetailReadinessBanner(c, st, server, readiness, srvTools)
 	u.renderServiceDetailSubtab(c, st, server, srvTools, counts.enabled)
 }
 
-func (u *Page) renderServiceDetailTopBar(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		backBtn := ui.ButtonBase(c.Key("svc-back-btn")).
-			Padding(5, 10).
-			Radius(6).
-			Background(theme.SailBgSubtle).
-			Cursor(ui.CursorPointer)
-		if backBtn.Hovered() {
-			backBtn.Background(theme.SailBgHover)
-		}
-		backBtn.Children(func() {
-			ui.Text(c, i18n.T("services.detail.back")).FontSize(12.5).FontWeight(500).TextColor(theme.SailInkBody).SingleLine()
-		})
-		if backBtn.Clicked() {
-			u.ClearActiveService()
-			st.detailServerID = ""
-		}
-
-		if theme.SailSmallButton(c.Key("detail-open-catalog-"+server.ID), i18n.T("services.detail.open_in_catalog")).Clicked() {
-			u.OpenCatalogFilter(server.ID, "")
-		}
-	})
+func detailMeta(c *ui.Context, text string) {
+	ui.Text(c, "·").FontSize(12).TextColor(theme.SailInkFaint)
+	ui.Text(c, text).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
 }
 
-func (u *Page) renderServiceDetailHeaderActions(
-	c *ui.Context,
-	st *ServicesPageState,
-	server apitypes.Server,
-	readiness appstate.ServiceReadiness,
-) {
-	ui.Text(c, ServiceProtocolTag(server)).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+func (u *Page) renderServiceDetailHeaderActions(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	if server.Demo {
-		ui.Text(c, i18n.T("common.demo")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
+		ui.Text(c, i18n.T("common.demo")).FontSize(12).TextColor(theme.SailInkFaint)
 		return
 	}
-
-	if readiness.BadgeLabel != "" {
-		theme.SailBadgeDot(c, readiness.BadgeLabel, readiness.BadgeTone)
-	} else {
-		theme.SailQuietStatus(c, readiness.StatusLabel, readiness.DotColor, theme.SailInkBody)
-	}
-
-	enabledVal := server.Enabled
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		swLbl := i18n.T("common.disabled")
-		if enabledVal {
-			swLbl = i18n.T("common.enabled")
+	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
+		enabled := server.Enabled
+		enableLabel := i18n.T("common.disabled")
+		if enabled {
+			enableLabel = i18n.T("common.enabled")
 		}
-		ui.Text(c, swLbl).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
-		sw := ui.Switch(c.Key("detail-srv-sw-"+server.ID), &enabledVal).
-			Label(i18n.T("services.detail.enable_label")).
-			Disabled(st.toggleBusyID == server.ID)
-		if sw.Changed() {
-			u.toggleServerEnabled(st, server, enabledVal)
+		ui.Text(c, enableLabel).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+		if ui.Switch(c.Key("detail-srv-sw-"+server.ID), &enabled).
+			Label(i18n.T("services.detail.enable_label")).Disabled(st.toggleBusyID == server.ID || st.connBusy || st.deleteBusy).Changed() {
+			u.toggleServerEnabled(st, server, enabled)
 		}
-	})
-
-	probeLabel := i18n.T("common.test_connection")
-	if st.connBusy {
-		probeLabel = i18n.T("common.testing")
-	}
-	if theme.SailSmallButton(c.Key("detail-probe-"+server.ID), probeLabel).
-		Disabled(st.connBusy || st.syncingServerID != "").
-		Clicked() {
-		u.probeServerConnection(st, server)
-	}
-
-	if server.Kind == "mcp" {
-		syncLabel := i18n.T("services.detail.sync_tools")
-		if st.syncingServerID == server.ID {
-			syncLabel = i18n.T("common.syncing")
+		switch server.Kind {
+		case "mcp":
+			label := i18n.T("services.detail.sync_tools")
+			if st.syncingServerID == server.ID {
+				label = i18n.T("common.syncing")
+			}
+			if theme.SailSmallButton(c.Key("detail-sync-"+server.ID), label).
+				Disabled(st.syncingServerID != "" || st.connBusy || st.deleteBusy).Clicked() {
+				u.syncServerTools(st, server)
+			}
+		case "http":
+			if theme.SailSmallButton(c.Key("detail-add-http-tool"), i18n.T("services.detail.add_http_tool")).Clicked() {
+				st.httpTool.open()
+			}
 		}
-		if theme.SailSmallButton(c.Key("detail-sync-"+server.ID), syncLabel).
-			Disabled(st.syncingServerID != "" || st.connBusy).
-			Clicked() {
-			u.syncServerTools(st, server)
-		}
-	}
-
-	if server.Kind == "http" {
-		if theme.SailPrimaryButton(c.Key("detail-add-http-tool"), i18n.T("services.detail.add_http_tool")).
-			Padding(5, 11).
-			FontSize(12.5).
-			Clicked() {
-			st.httpTool.open()
-		}
-	}
-
-	if theme.SailDangerButton(c.Key("detail-del-btn-"+server.ID), i18n.T("common.disable")).
-		Disabled(st.deactivateBusy).
-		Clicked() {
-		st.confirmDeactivate = true
-	}
-}
-
-func (u *Page) renderServiceDetailSummaryCard(
-	c *ui.Context,
-	server apitypes.Server,
-	readiness appstate.ServiceReadiness,
-	counts serviceToolCounts,
-) {
-	target := ServerTargetText(server)
-	theme.SailCard(c, func() {
-		if strings.TrimSpace(server.Description) != "" {
-			theme.SailDescriptionDetail(c, "svc-desc-"+server.ID, server.Description)
-			ui.Box(c).FillWidth().Height(1).Background(theme.SailDivider)
-		}
-
-		ui.Row(c).FillWidth().Gap(24).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Children(func() {
-			ui.Row(c).Gap(24).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Column(c).Gap(3).Children(func() {
-					ui.Text(c, i18n.T("services.field.service_id")).FontSize(11.5).TextColor(theme.SailInkMuted)
-					ui.Text(c, server.ID).Font("monospace").FontSize(12.5).TextColor(theme.SailInkStrong).Selectable()
-				})
-
-				ui.Column(c).MinWidth(180).MaxWidth(480).Gap(3).Children(func() {
-					lbl := i18n.T("services.field.endpoint")
-					switch {
-					case appstate.ServerIsCLI(server):
-						lbl = i18n.T("services.cli.command_label")
-					case server.Kind == "mcp" && server.Transport == "stdio":
-						lbl = i18n.T("services.field.command")
-					}
-					ui.Text(c, lbl).FontSize(11.5).TextColor(theme.SailInkMuted)
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, target).Font("monospace").FontSize(12.5).TextColor(theme.SailInkStrong).SingleLine().TruncateMiddle().Tooltip(target).Selectable()
-						if theme.SailSmallButton(c.Key("detail-copy-target"), i18n.T("common.copy")).Padding(2, 7).FontSize(11).Clicked() {
-							c.WriteClipboard(target)
-							u.Notify(i18n.T("services.toast.endpoint_copied"))
-						}
-					})
-				})
-				if appstate.ServerIsCLI(server) {
-					u.renderServiceCLIDigest(c, server)
+		theme.SailSmallButton(c.Key("detail-more-"+server.ID), "⋯").
+			Label(i18n.T("ops.more-actions-for", server.Name)).Disabled(st.deleteBusy).
+			PopoverMenuButton(func(menu *ui.Menu) {
+				if menu.Item(i18n.T("common.test_connection")).Disabled(st.connBusy || st.syncingServerID != "").Chosen() {
+					u.probeServerConnection(st, server)
+				}
+				if menu.Item(i18n.T("services.detail.copy_endpoint")).Disabled(server.Endpoint == "").Chosen() {
+					c.WriteClipboard(server.Endpoint)
+					u.Notify(i18n.T("services.toast.endpoint_copied"))
+				}
+				if menu.Item(i18n.T("services.detail.copy_id")).Chosen() {
+					c.WriteClipboard(server.ID)
+					u.Notify(i18n.T("services.detail.id_copied"))
+				}
+				if menu.Item(i18n.T("services.detail.delete")).Disabled(st.connBusy || st.syncingServerID != "").Chosen() {
+					st.confirmDelete = true
 				}
 			})
+	})
+}
 
-			renderServiceDetailMetrics(c, readiness, counts)
+func (u *Page) deleteService(st *ServicesPageState, server apitypes.Server) {
+	if u.Client == nil || st.deleteBusy {
+		return
+	}
+	st.deleteBusy = true
+	u.RunAsync(func() error {
+		defer u.UpdateUI(func() { st.deleteBusy = false })
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := u.Client.DeleteServer(ctx, server.ID); err != nil {
+			return err
+		}
+		u.UpdateUI(func() {
+			if u.ActiveServiceID() == server.ID {
+				u.ClearActiveService()
+				st.Subtab = 0
+			}
 		})
+		u.Notify(i18n.T("services.detail.deleted", server.Name))
+		return u.RefreshSync()
 	})
-}
-
-func renderServiceDetailMetrics(c *ui.Context, readiness appstate.ServiceReadiness, counts serviceToolCounts) {
-	ui.Row(c).Gap(18).AlignItems(ui.Center).Wrap().Children(func() {
-		if readiness.CredSummary != "" {
-			ui.Column(c).Gap(3).AlignItems(ui.End).Children(func() {
-				ui.Text(c, i18n.T("services.field.credentials")).FontSize(11.5).TextColor(theme.SailInkMuted)
-				credColor := theme.SailInkStrong
-				if readiness.CredDanger {
-					credColor = theme.SailDangerInk
-				}
-				ui.Text(c, readiness.CredSummary).
-					FontSize(12.5).
-					FontWeight(600).
-					TextColor(credColor).
-					SingleLine()
-			})
-		}
-
-		ui.Column(c).Gap(3).AlignItems(ui.End).Children(func() {
-			ui.Text(c, i18n.T("services.field.open_tools")).FontSize(11.5).TextColor(theme.SailInkMuted)
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d / %d", counts.enabled, counts.total)).
-					FontSize(13.5).
-					FontWeight(600).
-					FontFeatures("tnum").
-					TextColor(theme.SailInkStrong)
-				if counts.writable > 0 {
-					theme.SailBadge(c, fmt.Sprintf(i18n.T("common.write_badge"), counts.writable), theme.ToneWarning)
-				}
-			})
-		})
-
-		if readiness.CheckDisplay != appstate.CheckDisplayNone && readiness.CheckLabel != "" {
-			ui.Column(c).Gap(3).AlignItems(ui.End).Children(func() {
-				ui.Text(c, i18n.T("common.last_check")).FontSize(11.5).TextColor(theme.SailInkMuted)
-				renderServiceCheckBadge(c, readiness)
-			})
-		}
-	})
-}
-
-func renderServiceCheckBadge(c *ui.Context, readiness appstate.ServiceReadiness) {
-	switch readiness.CheckDisplay {
-	case appstate.CheckDisplayDanger:
-		theme.SailBadge(c, readiness.CheckLabel, theme.ToneDanger)
-	case appstate.CheckDisplayWarn:
-		theme.SailBadge(c, readiness.CheckLabel, theme.ToneWarning)
-	case appstate.CheckDisplaySuccess:
-		theme.SailQuietStatus(c, readiness.CheckLabel, theme.SailSuccessInk, theme.SailInkBody)
-	default:
-		ui.Text(c, readiness.CheckLabel).FontSize(12).Font("monospace").TextColor(theme.SailInkMuted).SingleLine()
-	}
 }
 
 func (u *Page) renderServiceDetailReadinessBanner(
@@ -291,6 +181,14 @@ func (u *Page) renderServiceDetailReadinessBanner(
 	readiness appstate.ServiceReadiness,
 	srvTools []apitypes.Tool,
 ) {
+	switch readiness.AlertAction {
+	case appstate.ReadinessActionOAuthSignIn:
+		readiness.AlertActionLabel = i18n.T("services.detail.reauthorize")
+	case appstate.ReadinessActionProbe:
+		if readiness.AlertTone == theme.ToneDanger {
+			readiness.AlertActionLabel = i18n.T("services.detail.retry")
+		}
+	}
 	renderReadinessActionBanner(
 		c,
 		"detail-readiness-"+server.ID,
@@ -300,7 +198,6 @@ func (u *Page) renderServiceDetailReadinessBanner(
 			switch readiness.AlertAction {
 			case appstate.ReadinessActionFillCreds:
 				st.DetailSubtab = 1
-				st.connMode = 0
 			case appstate.ReadinessActionOAuthSignIn, appstate.ReadinessActionProbe:
 				u.probeServerConnection(st, server)
 			case appstate.ReadinessActionEnableReadOnly:
@@ -320,33 +217,28 @@ func (u *Page) renderServiceDetailSubtab(
 	srvTools []apitypes.Tool,
 	enabledCount int,
 ) {
-	switch {
-	case appstate.ServerIsCLI(server):
-		// Controlled CLI tools are generated and maintained by the gateway, so
-		// the health & maintenance tab does not apply.
-		if st.DetailSubtab > 1 {
-			st.DetailSubtab = 0
-		}
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Segmented(
-				c.Key("detail-subtab-"+server.ID),
-				&st.DetailSubtab,
-				fmt.Sprintf(i18n.T("services.tools.whitelist_tab"), len(srvTools)),
-				i18n.T("services.tabs.connection"),
-			)
-		})
-	case !server.Demo:
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Segmented(
-				c.Key("detail-subtab-"+server.ID),
-				&st.DetailSubtab,
-				fmt.Sprintf(i18n.T("services.tools.whitelist_tab"), len(srvTools)),
-				i18n.T("services.tabs.connection"),
-				i18n.T("services.tabs.health"),
-			)
-		})
-	default:
+	if server.Demo {
 		st.DetailSubtab = 0
+	} else {
+		ui.Row(c).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Gap(16).Children(func() {
+			for index, label := range []string{i18n.T("services.tabs.tools"), i18n.T("services.tabs.config")} {
+				tab := ui.ButtonBase(c.Key(fmt.Sprintf("detail-tab-%d", index))).Padding(8, 6).Cursor(ui.CursorPointer).AlignItems(ui.Center).Gap(6)
+				ink := theme.SailInkMuted
+				if st.DetailSubtab == index {
+					tab.BorderWidth(0, 0, 2, 0).BorderColor(theme.SailAccent)
+					ink = theme.SailAccent
+				}
+				tab.Children(func() {
+					ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(ink)
+					if index == 0 {
+						ui.Text(c, appstate.CountBadge(len(srvTools))).FontSize(11.5).TextColor(theme.SailInkMuted)
+					}
+				})
+				if tab.Clicked() {
+					st.DetailSubtab = index
+				}
+			}
+		})
 	}
 
 	switch st.DetailSubtab {
@@ -354,8 +246,6 @@ func (u *Page) renderServiceDetailSubtab(
 		u.renderServiceToolsTab(c, st, server, srvTools, enabledCount)
 	case 1:
 		u.renderServiceConnectionTab(c, st, server)
-	case 2:
-		u.renderServiceMaintenanceTab(c, st, server)
 	}
 }
 
@@ -382,10 +272,23 @@ func (st *ServiceConnFormState) HydrateConnForm(server apitypes.Server) {
 		st.ConnHeadersText = "{}"
 	}
 	st.connOAuth = server.OAuth
+	st.connAutoSync = server.AutoSync
 	st.connRedactEmails = server.RedactEmails
 	st.connRedactFieldsText = strings.Join(server.RedactFields, ", ")
-	st.connRawJSON = telemetry.PrettyJSON(server)
+	st.connBaseline = st.connectionFormSnapshot()
 	st.connError = ""
+}
+
+func (st *ServiceConnFormState) connectionFormSnapshot() string {
+	return telemetry.PrettyJSON([]any{
+		st.ConnName, st.connDesc, st.ConnEndpoint, st.connCommand, st.connWorkDir,
+		st.connArgsText, st.connEnvText, st.ConnHeadersText, st.connOAuth,
+		st.connAutoSync, st.connRedactEmails, st.connRedactFieldsText,
+	})
+}
+
+func (st *ServiceConnFormState) connectionDirty() bool {
+	return st.connectionFormSnapshot() != st.connBaseline
 }
 
 func (st *ServiceConnFormState) BuildServerFromConnForm(orig apitypes.Server) (apitypes.Server, error) {
@@ -393,6 +296,7 @@ func (st *ServiceConnFormState) BuildServerFromConnForm(orig apitypes.Server) (a
 	out.Name = strings.TrimSpace(st.ConnName)
 	out.Description = strings.TrimSpace(st.connDesc)
 	out.RedactEmails = st.connRedactEmails
+	out.AutoSync = st.connAutoSync
 	out.RedactFields = splitCommaList(st.connRedactFieldsText)
 
 	if appstate.ServerIsCLI(out) {

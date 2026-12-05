@@ -112,7 +112,6 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 		build func(u *DesktopUI) func(*ui.Context)
 	}{
 		{name: "overview", title: "1 pending approvals", build: func(u *DesktopUI) func(*ui.Context) { return u.overview.RenderOverview }},
-		{name: "catalog", title: "Tool catalog", build: func(u *DesktopUI) func(*ui.Context) { return u.catalog.RenderCatalog }},
 		{name: "clients", title: "Connected clients", build: func(u *DesktopUI) func(*ui.Context) { return u.Clients.RenderClients }},
 		{name: "repos", title: "Repository bindings", build: func(u *DesktopUI) func(*ui.Context) { return u.repos.RenderRepos }},
 		{name: "logs", title: "Audit log", build: func(u *DesktopUI) func(*ui.Context) { return u.logs.RenderLogs }},
@@ -154,7 +153,6 @@ func TestDesktopOpsViewsRenderEnglish(t *testing.T) {
 func TestDesktopOpsEnglishSamples(t *testing.T) {
 	i18n.WithLang(i18n.LangEN, func() {
 		cases := []struct{ key, want string }{
-			{"ops.catalog-title", "Tool catalog"},
 			{"ops.clients-title", "Connected clients"},
 			{"ops.logs-title", "Audit log"},
 			{"approval.block-self", "Self-approval blocked: another admin must decide"},
@@ -188,9 +186,7 @@ func TestDesktopOpsEnglishSamples(t *testing.T) {
 		}
 	})
 	i18n.WithLang(i18n.LangZH, func() {
-		if got := i18n.T("ops.catalog-title"); got != "工具目录" {
-			t.Fatalf("zh-CN ops.catalog-title = %q", got)
-		}
+
 		if got := i18n.T("ops.plugins-installed-count", 1, 2); got != "官方插件已安装 1 / 2" {
 			t.Fatalf("zh-CN formatted template = %q", got)
 		}

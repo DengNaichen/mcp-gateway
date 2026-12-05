@@ -51,7 +51,6 @@ type serviceListData struct {
 	demoServers   []apitypes.Server
 	probeTargets  []apitypes.Server
 	bucketCounts  [appstate.TriageBucketCount]int
-	enabledCount  int
 }
 
 func groupToolsByServer(tools []apitypes.Tool) map[string][]apitypes.Tool {
@@ -104,9 +103,6 @@ func buildServiceListData(
 		b := r.TriageBucket()
 		data.rows = append(data.rows, serviceListRow{server: s, readiness: r, bucket: b})
 		data.bucketCounts[b]++
-		if s.Enabled {
-			data.enabledCount++
-		}
 		if r.Probeable() {
 			data.probeTargets = append(data.probeTargets, s)
 		}
@@ -168,7 +164,18 @@ func (u *Page) RenderServiceList(c *ui.Context, st *ServicesPageState) {
 		return
 	}
 
-	u.renderServiceListCard(c, st, data)
+	u.renderServiceListToolbar(c, st, data)
+	filtered := filterServiceListRows(data.rows, st.listStatusFilter, st.ListQuery)
+	if strings.TrimSpace(st.ListQuery) != "" {
+		if len(filtered) > 0 {
+			u.renderServiceListCard(c, st, data, filtered)
+		}
+		if !u.SearchRegistry(c, st.ListQuery, false, 0, nil) && len(filtered) == 0 {
+			theme.SailEmptyState(c, i18n.T("services.search.no_match"), "", "", nil)
+		}
+		return
+	}
+	u.renderServiceListCard(c, st, data, filtered)
 	if len(data.demoServers) > 0 {
 		u.renderDemoServicesCard(c, st, data.demoServers, data.toolsByServer)
 	}
@@ -182,33 +189,28 @@ func (u *Page) renderServiceListHeader(c *ui.Context, st *ServicesPageState, dat
 			ui.Segmented(c.Key("svc-subtab"), &st.Subtab, i18n.T("common.connected"), i18n.T("services.tab.market")).
 				Label(i18n.T("services.tab.switch"))
 			if st.Subtab == 0 {
-				if attention := data.bucketCounts[appstate.TriageAttention]; attention > 0 {
-					ui.Text(c, fmt.Sprintf(i18n.T("services.summary.attention"), attention)).FontSize(12.5).FontWeight(600).TextColor(theme.SailDangerInk).SingleLine()
+				enabled, total := 0, 0
+				for _, row := range data.rows {
+					counts := summarizeServiceTools(data.toolsByServer[row.server.ID])
+					enabled += counts.enabled
+					total += counts.total
 				}
-				ui.Text(c, fmt.Sprintf(i18n.T("services.summary.ready"), data.bucketCounts[appstate.TriageReady], data.enabledCount, len(data.rows))).
+				ui.Text(c, i18n.T("services.summary.installed", len(data.rows), enabled, total)).
 					FontSize(12.5).FontFeatures("tnum").TextColor(theme.SailInkMuted).SingleLine()
 			} else {
-				theme.SailQuietStatus(c, i18n.T("services.summary.market_hint"), theme.SailSuccessInk, theme.SailInkMuted)
+				ui.Text(c, i18n.T("services.summary.market_hint")).FontSize(12.5).TextColor(theme.SailInkMuted).SingleLine()
 			}
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if st.Subtab == 1 {
-				mktSt := u.Market.MarketState()
-				if theme.SailSmallButton(c.Key("mkt-refresh"), i18n.T("common.refresh")).Disabled(mktSt.Loading).Clicked() {
-					u.Market.FetchMarket(mktSt, mktSt.RegistryQuery)
-				}
-			}
-			u.renderServiceAddDropdown(c, st)
-		})
+		u.renderServiceAddDropdown(c, st)
 	})
 }
 
 func (u *Page) renderServiceAddDropdown(c *ui.Context, st *ServicesPageState) {
 	ui.Row(c).Gap(1).AlignItems(ui.Center).Shrink(0).Children(func() {
-		if theme.SailPrimaryButton(c.Key("svc-btn-add"), i18n.T("services.action.add")).Clicked() {
+		if theme.SailButton(c.Key("svc-btn-add"), i18n.T("services.action.add")).Clicked() {
 			st.Add.Open(0)
 		}
-		theme.SailPrimaryButton(c.Key("svc-btn-add-more"), "▾").
+		theme.SailButton(c.Key("svc-btn-add-more"), "▾").
 			Padding(0, 8).
 			Label(i18n.T("services.action.more_add")).
 			PopoverMenuButton(func(menu *ui.Menu) {
@@ -232,8 +234,11 @@ func (u *Page) renderServiceAddDropdown(c *ui.Context, st *ServicesPageState) {
 	})
 }
 
-func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data serviceListData) {
+func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data serviceListData, filtered []serviceListRow) {
 	// Hairline-divided service list card, triaged by readiness.
+	if strings.TrimSpace(st.ListQuery) != "" {
+		configLabel(c, i18n.T("services.search.matched_services", len(filtered)))
+	}
 	theme.SailFlushCard(c, func() {
 		if len(data.rows) == 0 {
 			ui.Column(c).FillWidth().Padding(20).Children(func() {
@@ -242,9 +247,6 @@ func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data 
 			return
 		}
 
-		u.renderServiceListToolbar(c, st, data)
-
-		filtered := filterServiceListRows(data.rows, st.listStatusFilter, st.ListQuery)
 		if len(filtered) == 0 {
 			title := serviceListEmptyTitle(st.listStatusFilter, st.ListQuery)
 			ui.Column(c).FillWidth().Padding(20).Children(func() {
@@ -275,13 +277,13 @@ func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data 
 func (u *Page) renderServiceListToolbar(c *ui.Context, st *ServicesPageState, data serviceListData) {
 	ui.Row(c).
 		FillWidth().
-		Padding(12, 20).
 		Gap(10).
-		BorderWidth(0, 0, 1, 0).
-		BorderColor(theme.SailDivider).
+		Wrap().
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
 		Children(func() {
+			theme.SailSearchField(c.Key("svc-list-search"), &st.ListQuery).
+				Placeholder(i18n.T("services.search.placeholder")).Grow(1).MinWidth(220)
 			theme.SailSegmented(c.Key("svc-status-filter"), &st.listStatusFilter, serviceListFilterLabels(data.bucketCounts)...)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Justify(ui.End).Children(func() {
 				if len(data.probeTargets) > 1 {
@@ -293,9 +295,7 @@ func (u *Page) renderServiceListToolbar(c *ui.Context, st *ServicesPageState, da
 						u.probeServersBulk(st, data.probeTargets)
 					}
 				}
-				theme.SailSearchField(c.Key("svc-list-search"), &st.ListQuery).
-					Placeholder(i18n.T("services.search.placeholder")).
-					Width(240)
+
 				if strings.TrimSpace(st.ListQuery) != "" || st.listStatusFilter != 0 {
 					if theme.SailButton(c.Key("svc-filter-reset"), i18n.T("common.reset")).Clicked() {
 						st.ListQuery = ""
@@ -512,7 +512,6 @@ func (u *Page) runServiceRowAction(st *ServicesPageState, s apitypes.Server, srv
 		st.EnterDetail(s.ID)
 		u.OpenServiceDetail(s.ID)
 		st.DetailSubtab = 1
-		st.connMode = 0
 	case appstate.ReadinessActionOAuthSignIn, appstate.ReadinessActionProbe:
 		u.probeServerConnection(st, s)
 	case appstate.ReadinessActionEnableReadOnly:

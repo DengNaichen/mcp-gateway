@@ -81,6 +81,10 @@ func Clone(r Registry) Registry {
 		t.InputSchema = cloneMap(t.InputSchema)
 		t.OutputSchema = cloneMap(t.OutputSchema)
 		t.Example = cloneMap(t.Example)
+		if t.Defaults != nil {
+			defaults := *t.Defaults
+			t.Defaults = &defaults
+		}
 		if t.HTTP != nil {
 			h := *t.HTTP
 			h.Parameters = slices.Clone(h.Parameters)
@@ -211,6 +215,9 @@ func (g *Service) SaveServerWithCommit(s Server, commit func(Registry) error, co
 	if !ValidID(s.ID) || s.Name == "" {
 		return invalid("请提供合法 ID、名称及协议类型 http/mcp/cli")
 	}
+	if s.AutoSync && (s.Kind != "mcp" || s.Demo) {
+		return invalid("仅已接入的 MCP 服务支持定期同步")
+	}
 	cliServiceID := ""
 	switch s.Kind {
 	case "mcp":
@@ -327,6 +334,7 @@ func (g *Service) SaveToolWithCommit(t Tool, commit func(Registry) error) error 
 		r := Registry{Servers: current.Servers, Tools: slices.Clone(current.Tools)}
 		i = slices.IndexFunc(r.Tools, func(old Tool) bool { return old.ID == t.ID })
 		if i >= 0 {
+			t.Defaults = r.Tools[i].Defaults
 			r.Tools[i] = t
 		} else {
 			r.Tools = append(r.Tools, t)

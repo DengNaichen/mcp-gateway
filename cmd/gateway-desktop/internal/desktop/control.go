@@ -137,8 +137,20 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "window not open"})
 			return
 		}
+		view := appstate.ViewID(in.View)
+		switch view {
+		case appstate.ViewOverview, appstate.ViewServices, appstate.ViewRepos, appstate.ViewClients,
+			appstate.ViewTraces, appstate.ViewLogs, appstate.ViewPlayground, appstate.ViewSettings, "market":
+		default:
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"error": "unknown view"})
+			return
+		}
 		win.Update(func() {
-			uiApp.Navigate(appstate.ViewID(in.View))
+			if view == "market" {
+				uiApp.OpenMarket()
+				return
+			}
+			uiApp.Navigate(view)
 		})
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "view": in.View})
 	})

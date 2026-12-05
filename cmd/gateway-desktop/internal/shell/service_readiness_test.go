@@ -169,8 +169,8 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 	if !tester.HasText("当前缺少凭据：GITHUB_TOKEN") {
 		t.Fatal("expected Service Detail first screen to highlight missing GITHUB_TOKEN")
 	}
-	if !tester.HasText("历史通过 · " + telemetry.FormatTime(historicalCheckAt)) {
-		t.Fatalf("expected historical check timestamp preserved as non-current history, want %q", "历史通过 · "+telemetry.FormatTime(historicalCheckAt))
+	if tester.HasText("历史通过 · " + telemetry.FormatTime(historicalCheckAt)) {
+		t.Fatal("compact detail should only show current readiness")
 	}
 	if tester.HasText("就绪") {
 		t.Fatal("must not display 就绪 while GITHUB_TOKEN is missing")
@@ -182,7 +182,7 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 	}
 	waitAsyncIdle(t, tester, app)
 	if app.services.ServicesState().DetailSubtab != 1 {
-		t.Fatalf("expected detailSubtab=1 (连接与认证配置), got %d", app.services.ServicesState().DetailSubtab)
+		t.Fatalf("expected detailSubtab=1 (配置), got %d", app.services.ServicesState().DetailSubtab)
 	}
 
 	// Stage secret value in credential input; verify plaintext secret is never exposed in UI text.
@@ -211,8 +211,8 @@ func TestIssue63MissingCredentialLifecycleAndRecovery(t *testing.T) {
 	if !tester.HasText("就绪") || tester.HasText("缺少凭据") {
 		t.Fatal("expected service status to recover to 就绪 after credential save and connection test")
 	}
-	if !tester.HasText(telemetry.FormatTime(recoveredCheckAt)) {
-		t.Fatalf("expected updated check timestamp %q after recovery", telemetry.FormatTime(recoveredCheckAt))
+	if got := app.ReadinessForServer(app.State.Registry.Servers[0]).CheckLabel; got != telemetry.FormatTime(recoveredCheckAt) {
+		t.Fatalf("expected connection check to update after recovery, got %q", got)
 	}
 }
 
@@ -343,8 +343,8 @@ func TestNotionStdioOneClickSwitchToRemoteOAuth(t *testing.T) {
 	}
 
 	// Switch to Connection & Auth tab and clear OAuth session.
-	if err := tester.Click("连接与认证配置"); err != nil {
-		t.Fatalf("click 连接与认证配置: %v", err)
+	if err := tester.Click("配置"); err != nil {
+		t.Fatalf("click 配置: %v", err)
 	}
 	waitAsyncIdle(t, tester, app)
 	if !tester.HasText("已通过浏览器授权") {

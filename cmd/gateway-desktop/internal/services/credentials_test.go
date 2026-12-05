@@ -26,7 +26,7 @@ func TestServiceCredentialStatusAndPasswordRendering(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			state := &ServicesPageState{CredentialValues: map[string]string{"GITHUB_TOKEN": "secret-must-be-masked"}, CredentialSelection: appstate.CredentialSelection{CredentialServerID: server.ID, CredentialState: apitypes.ServerCredentials{Persistent: tc.persistent, Credentials: []apitypes.CredentialStatus{{Name: "GITHUB_TOKEN", Configured: tc.configured, Saved: tc.saved, Environment: tc.environment}}}}}
 			tester := ui.NewTester(func(c *ui.Context) { app.RenderServerCredentials(c, state, server) }, 1100, 500)
-			if !tester.HasText("服务凭据") || !tester.HasText("GITHUB_TOKEN") || !tester.HasText(tc.status) {
+			if !tester.HasText("授权") || !tester.HasText("GITHUB_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatal("missing credential status")
 			}
 			if tester.HasText("secret-must-be-masked") {

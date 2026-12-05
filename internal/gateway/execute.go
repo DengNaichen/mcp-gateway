@@ -72,11 +72,12 @@ func (g *Gateway) importMCP(ctx context.Context, s registry.Server) (int, error)
 	// Commit all imported definitions atomically. New and changed definitions
 	// remain disabled until their local owner explicitly enables them again.
 	err = g.registry.UpdateWithCommit(func(current registry.Registry) (registry.Registry, error) {
-		if !slices.ContainsFunc(current.Servers, func(s registry.Server) bool {
-			return s.ID == id && s.Kind == "mcp"
-		}) {
-			return registry.Registry{}, invalid("服务已删除或不再是 MCP 服务")
+		i := slices.IndexFunc(current.Servers, func(candidate registry.Server) bool { return candidate.ID == id })
+		if i < 0 || targetFingerprint(current.Servers[i]) != targetFingerprint(s) ||
+			current.Servers[i].OAuth != s.OAuth || !maps.Equal(current.Servers[i].Headers, s.Headers) || !maps.Equal(current.Servers[i].Env, s.Env) {
+			return registry.Registry{}, invalid("服务连接已变更，请重新同步")
 		}
+
 		updated := registry.Registry{Servers: current.Servers, Tools: slices.Clone(current.Tools)}
 		for i, t := range updated.Tools {
 			if t.ServerID == id && !slices.ContainsFunc(imported, func(found registry.Tool) bool { return found.ID == t.ID }) {
@@ -84,6 +85,7 @@ func (g *Gateway) importMCP(ctx context.Context, s registry.Server) (int, error)
 			}
 		}
 		for _, t := range imported {
+			t.Defaults = &registry.ToolDefaults{Description: t.Description, ReadOnly: t.ReadOnly}
 			i := slices.IndexFunc(updated.Tools, func(old registry.Tool) bool { return old.ID == t.ID })
 			if i >= 0 {
 				old := updated.Tools[i]
@@ -95,7 +97,17 @@ func (g *Gateway) importMCP(ctx context.Context, s registry.Server) (int, error)
 				if err != nil {
 					return registry.Registry{}, fmt.Errorf("encode updated schema: %w", err)
 				}
-				t.Enabled = old.Enabled && old.Description == t.Description && bytes.Equal(a, b)
+				previous := registry.ToolDefaults{Description: old.Description, ReadOnly: old.ReadOnly}
+				if old.Defaults != nil {
+					previous = *old.Defaults
+					if old.Description != previous.Description {
+						t.Description = old.Description
+					}
+					if old.ReadOnly != previous.ReadOnly {
+						t.ReadOnly = old.ReadOnly
+					}
+				}
+				t.Enabled = old.Enabled && previous == *t.Defaults && bytes.Equal(a, b)
 				t.Tags, t.Example = old.Tags, old.Example
 				updated.Tools[i] = t
 			} else {

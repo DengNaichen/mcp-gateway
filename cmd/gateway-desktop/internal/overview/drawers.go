@@ -492,9 +492,9 @@ func (u *Page) renderOverviewToolDrawer(
 				ov.drawerOpen = false
 				u.OpenPlaygroundReplay(i18n.T("overview.tool.replay_with", t.Name))
 			}
-			if ovRenderDrawerArrowBtn(c, "ov-drawer-open-cat", i18n.T("overview.tool.open_catalog")) {
+			if ovRenderDrawerArrowBtn(c, "ov-drawer-open-tool", i18n.T("services.search.open_tool")) {
 				ov.drawerOpen = false
-				u.OpenCatalogTool(t.ID, t.ServerID)
+				u.OpenServiceTool(t.ID, t.ServerID)
 			}
 		},
 	)

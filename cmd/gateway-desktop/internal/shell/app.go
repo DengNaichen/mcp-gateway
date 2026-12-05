@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/catalog"
 	"gatewaylab/cmd/gateway-desktop/internal/clients"
 	"gatewaylab/cmd/gateway-desktop/internal/logs"
 	"gatewaylab/cmd/gateway-desktop/internal/market"
@@ -28,8 +27,6 @@ func viewTitle(v appstate.ViewID) string {
 		return i18n.T("nav.overview")
 	case appstate.ViewServices:
 		return i18n.T("nav.services")
-	case appstate.ViewCatalog:
-		return i18n.T("nav.catalog")
 	case appstate.ViewRepos:
 		return i18n.T("nav.repos")
 	case appstate.ViewPlayground:
@@ -49,16 +46,19 @@ func viewTitle(v appstate.ViewID) string {
 
 type DesktopUI struct {
 	*appstate.Core
-	overview   overview.Page
-	services   services.Page
-	market     market.Page
-	catalog    catalog.Page
-	repos      repos.Page
-	playground playground.Page
-	logs       logs.Page
-	traces     traces.Page
-	Clients    clients.Page
-	settings   settings.Page
+	overview          overview.Page
+	services          services.Page
+	market            market.Page
+	repos             repos.Page
+	playground        playground.Page
+	logs              logs.Page
+	traces            traces.Page
+	Clients           clients.Page
+	settings          settings.Page
+	searchOpen        bool
+	searchQuery       string
+	detailScroll      ui.ScrollState
+	scrolledServiceID string
 }
 
 func NewDesktopUI(core *appstate.Core) *DesktopUI {
@@ -67,7 +67,6 @@ func NewDesktopUI(core *appstate.Core) *DesktopUI {
 		overview:   overview.Page{Core: core},
 		services:   services.Page{Core: core},
 		market:     market.Page{Core: core},
-		catalog:    catalog.Page{Core: core},
 		repos:      repos.Page{Core: core},
 		playground: playground.Page{Core: core},
 		logs:       logs.Page{Core: core},
@@ -79,6 +78,11 @@ func NewDesktopUI(core *appstate.Core) *DesktopUI {
 	u.repos.Market = &u.market
 	u.logs.Traces = &u.traces
 	return u
+}
+
+func (u *DesktopUI) OpenMarket() {
+	u.Navigate(appstate.ViewServices)
+	u.services.ServicesState().Subtab = 1
 }
 
 // View renders the entire native mygo/ui window.
@@ -94,6 +98,9 @@ func (u *DesktopUI) View(c *ui.Context) {
 		return
 	}
 
+	if u.ConsumeQuickSearch() || c.Shortcut(ui.Cmd, ui.KeyK) {
+		u.openQuickSearch()
+	}
 	bar := c.TitleBar()
 
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.SailBgCanvas).Children(func() {
@@ -101,6 +108,7 @@ func (u *DesktopUI) View(c *ui.Context) {
 		u.renderMainWorkspace(c, bar)
 	})
 
+	u.renderQuickSearch(c)
 	u.DrainToasts(c)
 }
 
@@ -152,28 +160,19 @@ func (u *DesktopUI) renderBootView(c *ui.Context) {
 	})
 }
 
-func countRealRegistryStats(reg apitypes.Registry) (activeServers, totalTools int) {
-	realServerSet := make(map[string]bool)
-	for _, s := range reg.Servers {
-		if s.Demo {
-			continue
-		}
-		realServerSet[s.ID] = true
-		if s.Enabled {
-			activeServers++
+func countEnabledServices(servers []apitypes.Server) int {
+	count := 0
+	for _, server := range servers {
+		if server.Enabled && !server.Demo {
+			count++
 		}
 	}
-	for _, t := range reg.Tools {
-		if realServerSet[t.ServerID] {
-			totalTools++
-		}
-	}
-	return activeServers, totalTools
+	return count
 }
 
 func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 	state := u.State
-	activeRealServers, realToolCount := countRealRegistryStats(state.Registry)
+	activeRealServers := countEnabledServices(state.Registry.Servers)
 
 	topPad := bar.Bottom + 10
 	if topPad < 16 {
@@ -205,7 +204,6 @@ func (u *DesktopUI) renderSidebar(c *ui.Context, bar ui.TitleBar) {
 				u.renderNavGroup(c, i18n.T("nav.group.workspace"), []navItem{
 					{id: appstate.ViewOverview, label: i18n.T("nav.overview"), icon: theme.IconHome},
 					servicesNavItem(activeRealServers, u.ServicesNeedingAttention()),
-					{id: appstate.ViewCatalog, label: i18n.T("nav.catalog"), icon: theme.IconLayers, badge: fmt.Sprintf("%d/%d", state.Setup.EnabledTools, realToolCount)},
 					{id: appstate.ViewRepos, label: i18n.T("nav.repos"), icon: theme.IconFolderGit, badge: reposNavBadge(state.Scopes)},
 					{id: appstate.ViewClients, label: i18n.T("nav.clients"), icon: theme.IconServer, badge: u.ClientsNavBadge()},
 				})
@@ -361,16 +359,33 @@ func (u *DesktopUI) renderMainWorkspace(c *ui.Context, bar ui.TitleBar) {
 		u.renderTopBar(c, bar)
 
 		// Main scrollable page viewport with generous breathing room.
-		ui.Scroll(c.Key("main-scroll-"+string(u.ViewMode))).
-			TrackScroll(u.ScrollState(u.ViewMode)).
+		scroll := u.ScrollState(u.ViewMode)
+		if id := u.ActiveServiceID(); u.ViewMode == appstate.ViewServices && id != "" {
+			if id != u.scrolledServiceID {
+				u.detailScroll = ui.ScrollState{}
+				u.scrolledServiceID = id
+			}
+			scroll = &u.detailScroll
+		} else {
+			u.scrolledServiceID = ""
+		}
+		gap := float32(24)
+		if u.ViewMode == appstate.ViewServices {
+			gap = 14
+		}
+		ui.Scroll(c.Key("main-scroll-"+string(u.ViewMode)+"-"+u.ActiveServiceID())).
+			TrackScroll(scroll).
 			Grow(1).
 			FillWidth().
 			Padding(28, 32).
 			Children(func() {
-				ui.Column(c).FillWidth().MaxWidth(1200).Gap(24).Children(func() {
+				ui.Column(c).FillWidth().MaxWidth(1200).Gap(gap).Children(func() {
 					u.renderActivePage(c)
 				})
 			})
+		if u.ViewMode == appstate.ViewServices {
+			u.services.RenderConfigSaveBar(c)
+		}
 	})
 }
 
@@ -396,7 +411,7 @@ func (u *DesktopUI) renderTopBar(c *ui.Context, bar ui.TitleBar) {
 		DragWindow().
 		Children(func() {
 			u.renderBreadcrumbs(c, activeServerName)
-			u.renderTopControls(c, state)
+			u.renderQuickSearchTrigger(c)
 		})
 }
 
@@ -414,35 +429,27 @@ func (u *DesktopUI) renderBreadcrumbs(c *ui.Context, activeServerName string) {
 			ui.Text(c, i18n.T("app.topbar.services")).FontSize(13).TextColor(theme.SailInkMuted).SingleLine()
 		})
 		if svcLink.Clicked() {
-			u.Navigate(appstate.ViewServices)
+			u.ClearActiveService()
+			u.services.ServicesState().Subtab = 0
 		}
 		ui.Text(c, "/").FontSize(13).TextColor(theme.SailInkFaint)
 		ui.Text(c, activeServerName).FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 	})
 }
 
-func (u *DesktopUI) renderTopControls(c *ui.Context, state *apitypes.Bootstrap) {
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		refreshBtn := theme.SailButton(c.Key("top-refresh-btn"), "").
-			Height(theme.SailControlHeightSm).
-			Padding(0, 10).
-			Radius(6).
-			Gap(5).
-			AlignItems(ui.Center).
-			Disabled(u.Refreshing).
-			Cursor(ui.CursorPointer)
-		refreshBtn.Children(func() {
-			ui.Icon(c, theme.IconRefresh).Size(12.5, 12.5).TextColor(theme.SailInkMuted)
-			lbl := i18n.T("app.topbar.refresh")
-			if u.Refreshing {
-				lbl = i18n.T("app.topbar.syncing")
-			}
-			ui.Text(c, lbl).FontSize(12).TextColor(theme.SailInkBody).SingleLine()
-		})
-		if refreshBtn.Clicked() {
-			u.Refresh()
-		}
+func (u *DesktopUI) renderQuickSearchTrigger(c *ui.Context) {
+	button := ui.ButtonBase(c.Key("quick-search-trigger")).Padding(6, 9).Gap(10).Radius(6).
+		AlignItems(ui.Center).Border(1, theme.SailBorder).Cursor(ui.CursorPointer)
+	if button.Hovered() {
+		button.Background(theme.SailBgHover)
+	}
+	button.Children(func() {
+		ui.Text(c, i18n.T("services.search.trigger")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+		ui.Text(c, "⌘K").FontSize(11.5).TextColor(theme.SailInkFaint)
 	})
+	if button.Clicked() {
+		u.openQuickSearch()
+	}
 }
 
 func (u *DesktopUI) renderActivePage(c *ui.Context) {
@@ -451,8 +458,6 @@ func (u *DesktopUI) renderActivePage(c *ui.Context) {
 		u.overview.RenderOverview(c)
 	case appstate.ViewServices:
 		u.services.RenderServices(c)
-	case appstate.ViewCatalog:
-		u.catalog.RenderCatalog(c)
 	case appstate.ViewRepos:
 		u.repos.RenderRepos(c)
 	case appstate.ViewPlayground:

@@ -34,7 +34,7 @@ type MarketPageState struct {
 	Loading       bool
 	query         string
 	RegistryQuery string
-	filter        string // "all" | "http" | "stdio" | "installed"
+	filter        int
 	Items         []apitypes.MarketServer
 	registryErr   string
 	fetchErr      string
@@ -52,7 +52,6 @@ type MarketPageState struct {
 func (u *Page) MarketState() *MarketPageState {
 	if u.Local == nil {
 		u.Local = &MarketPageState{
-			filter:      "all",
 			modalInputs: map[string]string{},
 			icons:       map[string]*marketIconEntry{},
 		}
@@ -61,7 +60,6 @@ func (u *Page) MarketState() *MarketPageState {
 }
 
 type marketViewModel struct {
-	installedCount   int
 	featuredFiltered []apitypes.MarketServer
 	registryFiltered []apitypes.MarketServer
 }
@@ -80,9 +78,6 @@ func buildMarketViewModel(state *apitypes.Bootstrap, st *MarketPageState) market
 	q := strings.ToLower(strings.TrimSpace(st.query))
 	for _, item := range st.Items {
 		item.Installed = item.Installed || installedByID[item.ServerID]
-		if item.Installed {
-			vm.installedCount++
-		}
 		if !marketMatchesFilter(item, st.filter) {
 			continue
 		}
@@ -107,7 +102,7 @@ func (u *Page) RenderMarketContent(c *ui.Context) {
 	vm := buildMarketViewModel(u.State, st)
 
 	u.renderMarketSearchBar(c, st)
-	renderMarketFilterBar(c, st, vm.installedCount)
+	renderMarketFilterBar(c, st)
 
 	if st.fetchErr != "" {
 		theme.SailAlertBox(c, theme.ToneDanger, i18n.T("market.error.load"), st.fetchErr)
@@ -146,12 +141,10 @@ func (u *Page) renderMarketSearchBar(c *ui.Context, st *MarketPageState) {
 	})
 }
 
-func renderMarketFilterBar(c *ui.Context, st *MarketPageState, installedCount int) {
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-		renderMarketFilterPill(c, st, "all", i18n.T("common.all"))
-		renderMarketFilterPill(c, st, "http", i18n.T("market.filter.cloud"))
-		renderMarketFilterPill(c, st, "stdio", i18n.T("market.filter.local"))
-		renderMarketFilterPill(c, st, "installed", fmt.Sprintf(i18n.T("market.filter.installed"), installedCount))
+func renderMarketFilterBar(c *ui.Context, st *MarketPageState) {
+	ui.Row(c).FillWidth().Children(func() {
+		theme.SailSegmented(c.Key("market-filter"), &st.filter,
+			i18n.T("common.all"), i18n.T("market.filter.cloud"), i18n.T("market.filter.local"))
 	})
 }
 
@@ -194,26 +187,12 @@ func (u *Page) renderMarketBody(c *ui.Context, st *MarketPageState, vm marketVie
 	}
 }
 
-func renderMarketFilterPill(c *ui.Context, st *MarketPageState, id, label string) {
-	if st.filter == id {
-		if theme.SailSmallPrimaryButton(c.Key("mkt-flt-"+id), label).Clicked() {
-			st.filter = id
-		}
-		return
-	}
-	if theme.SailSmallButton(c.Key("mkt-flt-"+id), label).Clicked() {
-		st.filter = id
-	}
-}
-
-func marketMatchesFilter(item apitypes.MarketServer, filter string) bool {
+func marketMatchesFilter(item apitypes.MarketServer, filter int) bool {
 	switch filter {
-	case "http":
-		return item.Transport == "http"
-	case "stdio":
+	case 1:
+		return item.Transport == "sse" || item.Transport == "http"
+	case 2:
 		return item.Transport == "stdio"
-	case "installed":
-		return item.Installed
 	default:
 		return true
 	}
@@ -266,7 +245,9 @@ func (u *Page) renderMarketCard(c *ui.Context, st *MarketPageState, item apitype
 				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 					ui.Text(c, item.Title).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-						ui.Text(c, item.Publisher).FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine()
+						if !strings.EqualFold(strings.TrimSpace(item.Publisher), strings.TrimSpace(item.Title)) {
+							ui.Text(c, item.Publisher).FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine()
+						}
 						renderMarketChip(c, marketRunsLabel(item.Runs))
 						if chip := marketAuthChipLabel(item); chip != "" {
 							renderMarketChip(c, chip)

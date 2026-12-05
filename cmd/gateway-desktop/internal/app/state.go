@@ -26,7 +26,6 @@ type ViewID string
 const (
 	ViewOverview   ViewID = "overview"
 	ViewServices   ViewID = "services"
-	ViewCatalog    ViewID = "catalog"
 	ViewRepos      ViewID = "repos"
 	ViewPlayground ViewID = "playground"
 	ViewTraces     ViewID = "traces"
@@ -300,6 +299,27 @@ func (u *Core) OpenServiceDetail(serverID string) {
 	u.Nav.openService(serverID)
 }
 
+func (u *Core) OpenServiceTool(toolID, serverID string) {
+	u.OpenServiceDetail(serverID)
+	u.Nav.serviceTool = toolID
+}
+
+func (u *Core) ConsumeServiceTool() string {
+	id := u.Nav.serviceTool
+	u.Nav.serviceTool = ""
+	return id
+}
+
+func (u *Core) OpenQuickSearch() {
+	u.Nav.quickSearch = true
+}
+
+func (u *Core) ConsumeQuickSearch() bool {
+	open := u.Nav.quickSearch
+	u.Nav.quickSearch = false
+	return open
+}
+
 func (u *Core) ActiveServiceID() string {
 	return u.Nav.ServiceID
 }
@@ -315,33 +335,6 @@ func (u *Core) OpenAddServiceModal() {
 
 func (u *Core) ConsumePendingAddService() bool {
 	return u.Nav.consumeAddService()
-}
-
-func (u *Core) OpenCatalogFilter(serverID, access string) {
-	u.ViewMode = ViewCatalog
-	u.Nav.openCatalogFilter(serverID, access)
-}
-
-func (u *Core) ConsumePendingCatalogFilter() (string, string, bool) {
-	intent, ok := takeIntent(&u.Nav.catalogFilter)
-	if !ok {
-		return "", "", false
-	}
-	return intent.serverID, intent.access, true
-}
-
-// OpenCatalogTool navigates to the Catalog page focused on a specific tool and service.
-func (u *Core) OpenCatalogTool(toolID, serverID string) {
-	u.ViewMode = ViewCatalog
-	u.Nav.openCatalogTool(toolID, serverID)
-}
-
-func (u *Core) ConsumePendingCatalogTool() (string, string, bool) {
-	intent, ok := takeIntent(&u.Nav.catalogTool)
-	if !ok {
-		return "", "", false
-	}
-	return intent.toolID, intent.serverID, true
 }
 
 func (u *Core) OpenPlaygroundReplay(intent string, scope ...string) {

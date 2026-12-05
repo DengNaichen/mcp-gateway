@@ -19,7 +19,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
+func TestReposAndBootstrap401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
@@ -36,29 +36,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 		},
 	}
 
-	// 1. Services saveMaintenanceConfig 401 -> BusyCount=0, maintBusy=false, error queued as toast.
-	uiSvc := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
-	uiSvc.State = &boot
-	uiSvc.Loading = false
-	uiSvc.services.SaveMaintenanceConfig(uiSvc.services.ServicesState(), boot.Registry.Servers[0], false, false)
-
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		leave := uiSvc.EnterHeadlessFrame()
-		done := uiSvc.BusyCount == 0 && !uiSvc.services.ServicesState().MaintBusy
-		hasToast := len(uiSvc.Toasts.Pending) > 0
-		hasState := uiSvc.State != nil
-		leave()
-		if done && hasToast && hasState {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("expected BusyCount=0, preserved State, and toast error after 401 in saveMaintenanceConfig")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-
-	// 2. Repos mutation 401 -> BusyCount=0, error surfaced, UI remains responsive.
+	// Repos mutation 401 -> BusyCount=0, error surfaced, UI remains responsive.
 	uiRepos := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
 	uiRepos.State = &boot
 	uiRepos.Loading = false
@@ -74,10 +52,10 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 		t.Fatalf("expected Repos HTTP 401 to clear BusyCount and preserve State (busy=%d stateNil=%v)", uiRepos.BusyCount, uiRepos.State == nil)
 	}
 
-	// 3. Initial bootstrap 401 -> sets BootError cleanly so the boot retry screen renders.
+	// Initial bootstrap 401 -> sets BootError cleanly so the boot retry screen renders.
 	uiBoot := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
 	uiBoot.Refresh()
-	deadline = time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for {
 		leave := uiBoot.EnterHeadlessFrame()
 		done := !uiBoot.Refreshing && !uiBoot.Loading
@@ -93,7 +71,7 @@ func TestServicesAndRepos401SurfacesErrorWithoutStickingBusy(t *testing.T) {
 	}
 }
 
-func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
+func TestDesktopUIStateIsolationAndServiceToolIntent(t *testing.T) {
 	a := NewDesktopUI(appstate.NewCore(nil))
 	b := NewDesktopUI(appstate.NewCore(nil))
 
@@ -102,16 +80,15 @@ func TestDesktopUIStateIsolationAndCatalogToolIntent(t *testing.T) {
 		t.Fatalf("expected isolated per-instance servicesState, got %q", b.services.ServicesState().ListQuery)
 	}
 
-	a.OpenCatalogTool("github.list_prs", "github")
-	if a.CurrentView() != appstate.ViewCatalog {
-		t.Fatalf("expected ViewCatalog, got %s", a.CurrentView())
+	a.OpenServiceTool("github.list_prs", "github")
+	if a.CurrentView() != appstate.ViewServices || a.ActiveServiceID() != "github" {
+		t.Fatalf("expected GitHub service detail, got %s / %s", a.CurrentView(), a.ActiveServiceID())
 	}
-	toolID, serverID, ok := a.ConsumePendingCatalogTool()
-	if !ok || toolID != "github.list_prs" || serverID != "github" {
-		t.Fatalf("unexpected pending catalog tool: ok=%v tool=%q server=%q", ok, toolID, serverID)
+	if toolID := a.ConsumeServiceTool(); toolID != "github.list_prs" {
+		t.Fatalf("unexpected pending service tool: %q", toolID)
 	}
-	if _, _, again := a.ConsumePendingCatalogTool(); again {
-		t.Fatal("expected pending catalog tool intent to be consumed once")
+	if again := a.ConsumeServiceTool(); again != "" {
+		t.Fatal("expected pending service tool intent to be consumed once")
 	}
 }
 
@@ -260,15 +237,15 @@ func TestSubmitAddCLIServiceSavesPinAndKeychainToken(t *testing.T) {
 	if st.Add.Show || st.Add.CliToken != "" || uiApp.ActiveServiceID() != "gh" {
 		t.Fatalf("expected modal closed, token cleared and detail opened (active=%q)", uiApp.ActiveServiceID())
 	}
-	for _, want := range []string{"CLI", "/opt/homebrew/bin/gh", "0123456789ab", "SHA-256"} {
+	if err := tester.Click("配置"); err != nil {
+		t.Fatalf("open CLI configuration: %v", err)
+	}
+	for _, want := range []string{"/opt/homebrew/bin/gh", testGHDigest, "SHA-256"} {
 		if !tester.HasText(want) {
-			t.Fatalf("detail page missing %q: %v", want, tester.Texts())
+			t.Fatalf("configuration missing %q: %v", want, tester.Texts())
 		}
 	}
-	if tester.HasText(testGHDigest) {
-		t.Fatal("detail summary should show only the 12-character digest prefix")
-	}
-	for _, unwanted := range []string{"同步下游工具", "浏览器 OAuth 登录", "健康与维护概览", "编辑"} {
+	for _, unwanted := range []string{"同步工具", "浏览器 OAuth 登录", "健康与维护概览", "编辑"} {
 		if tester.HasText(unwanted) {
 			t.Fatalf("CLI detail must not show %q", unwanted)
 		}
@@ -302,9 +279,7 @@ func TestCLIServiceListRowAndCredentialStatus(t *testing.T) {
 			if !tester.HasText("GH_TOKEN") || !tester.HasText(tc.status) {
 				t.Fatalf("missing %q: %v", tc.status, tester.Texts())
 			}
-			if !tester.HasText("受控 CLI 仅读取网关凭据库中的凭据，不读取宿主机环境变量") {
-				t.Fatal("CLI credential card must explain the keychain-only source")
-			}
+
 			if tester.HasText("浏览器 OAuth 登录") {
 				t.Fatal("CLI credentials must not offer OAuth")
 			}

@@ -58,6 +58,7 @@ type Gateway struct {
 	maintenance         *maintenance.Maintainer
 	scope               *scope.Service
 	governance          *governance.Service
+	stopToolSync        func()
 }
 
 type Options struct {
@@ -164,6 +165,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	}
 	g.market = market.New(market.Options{Dir: dir, Snapshot: g.registry.Snapshot, ImportMCP: g.ImportMCP, SaveCredentials: g.saveServerCredentials, ErrorDetail: g.ErrorDetail})
 	g.tracer = tooltrace.New(g.instanceID)
+	g.stopToolSync = g.startPeriodicToolSync()
 	ready = true
 	return g, g.services(), nil
 }
@@ -215,6 +217,7 @@ func relocateDemoEndpoints(reg registry.Registry, baseURL string) registry.Regis
 }
 
 func (g *Gateway) Close() error {
+	g.stopToolSync()
 	if g.maintenance != nil {
 		g.maintenance.Close()
 	}
