@@ -29,3 +29,5 @@ export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:14318/v1/traces
 [看板页面](dashboard/index.html) 展示最近 7 天的并发峰值、发现与调用次数、失败数、工具耗时和最近 100 次请求。[快照查询](dashboard/snapshot.sql) 按 TraceId、SpanId 去重，按网关进程计算并发，再取所有进程的最大值。P95 仅统计已收到的上游执行。实例排除参数用于区分并发演示与日常采集。
 
 页面每 15 秒读取同目录的 `daily.json` 和 `all.json` 中当前选中的快照。服务端定时用只读 ClickHouse 账号执行查询，分别传入演示实例 ID 和空串作为 `excluded_instance`，将结果原子替换为对应的 JSON 文件。浏览器通过 SSH 转发访问回环 HTTP 服务。
+
+近 7 天的安装调用分布按数据目录区分安装。启用 OTLP 后首次生成随机 UUID，保存为 `telemetry-installation-id`。重启复用同一标识，复制整个数据目录也会复制标识。资源属性为 `gateway.installation_id` 和 `os.type`，请求的 `gateway.agent` 来自已验证的宿主信息。看板按安装去重统计 `invoke_tool` 请求（含失败），分组前应用 Agent 和操作系统过滤。缺少安装标识的旧记录单独计数。静态看板快照只包含各区间的安装数。

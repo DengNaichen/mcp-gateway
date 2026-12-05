@@ -1,14 +1,45 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工具调用观测</title>
 <style>
 :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#182b29;background:#f4f7f5}*{box-sizing:border-box}body{margin:0}main{max-width:1120px;margin:auto;padding:42px 20px}header,section,article{background:white;border:1px solid #dbe4df;border-radius:12px;padding:20px}header{border-top:4px solid #17695b}h1{margin:0;font-size:30px}h2{margin:0 0 14px;font-size:18px}p,label{color:#465c56;font-size:14px}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}article span{display:block;color:#526861;font-size:13px}article strong{font-size:30px;line-height:1.7}section{margin-top:14px;overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid #e5ede8}th{color:#486158;font-weight:600}td{overflow-wrap:anywhere}td:first-child{white-space:nowrap}.err{color:#a03233}small{color:#53675f}input{accent-color:#17695b}
+.filters{display:flex;gap:18px;flex-wrap:wrap}.filters select{font:inherit;margin-left:6px}.bucket{display:grid;grid-template-columns:90px 1fr 68px;align-items:center;gap:12px;margin:8px 0}.track{background:#edf2ef;border-radius:4px;height:12px}.bar{height:100%;background:#257869;border-radius:4px}
 </style><main><header><h1>工具调用观测</h1><p>过去 7 天 · 上海时间 · <span id="updated">读取中</span></p><label><input type="checkbox" id="demo"> 包含六路并发演示实例</label></header><aside id="metrics"></aside>
+<section><h2>近 7 天每份活跃安装的调用次数</h2>
+<div class="filters"><label>Agent<select id="agent"></select></label><label>操作系统<select id="os"></select></label></div>
+<div id="distribution"></div><small id="coverage"></small></section>
 <section><h2>上游执行</h2><table><thead><tr><th>工具</th><th>执行次数</th><th>P95 耗时（ms）</th></tr></thead><tbody id="tools"></tbody></table></section>
 <section><h2>最近 100 次发现与调用</h2><table><thead><tr><th>开始时间</th><th>操作</th><th>工具 / 发现候选</th><th>结果</th><th>耗时（ms）</th><th>回合键</th></tr></thead><tbody id="recent"></tbody></table></section></main>
 <script>
 const el=id=>document.getElementById(id);
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function rows(id,items){const body=el(id);body.replaceChildren();for(const values of items){const row=document.createElement('tr');for(const v of values){const cell=node('td',v);if(v==='error')cell.className='err';row.append(cell)}body.append(row)}if(!items.length){const cell=node('td','暂无记录');cell.colSpan=id==='tools'?3:6;const row=document.createElement('tr');row.append(cell);body.append(row)}}
+let snapshot;
+function options(id, values) {
+  const select=el(id), previous=select.value;
+  select.replaceChildren(new Option('全部',''));
+  for(const value of [...new Set(values)].filter(Boolean).sort()) {
+    const label=({darwin:'macOS',linux:'Linux',windows:'Windows',unknown:'未知'})[value] || value;
+    select.add(new Option(label,value));
+  }
+  select.value=values.includes(previous)?previous:'';
+}
+function renderDistribution() {
+  if(!snapshot)return;
+  const counts=[0,0,0,0,0];
+  for(const [agent,os,bucket,count] of snapshot.distribution) {
+    if(agent===el('agent').value && os===el('os').value)counts[bucket]=Number(count);
+  }
+  const total=counts.reduce((a,b)=>a+b,0), max=Math.max(1,...counts);
+  el('distribution').replaceChildren();
+  ['1 次','2–5 次','6–20 次','21–100 次','101 次以上'].forEach((label,i)=>{
+    const row=node('div',''), track=node('div',''), bar=node('div','');
+    row.className='bucket';track.className='track';bar.className='bar';
+    bar.style.width=(100*counts[i]/max)+'%';track.append(bar);
+    row.append(node('span',label),track,node('span',counts[i]+' 份'));el('distribution').append(row);
+  });
+  el('coverage').textContent='当前筛选共 '+total+' 份有调用的安装。全量中有 '+snapshot.unattributed+' 次调用缺少安装标识，未计入分布。';
+}
+el('agent').onchange=el('os').onchange=renderDistribution;
 let seq=0;
-async function refresh(){const current=++seq;try{const res=await fetch(el('demo').checked?'all.json':'daily.json',{cache:'no-store'});if(!res.ok)throw Error();const d=await res.json();if(current!==seq)return;el('updated').textContent='数据更新于 '+d.updated;el('metrics').replaceChildren();for(const [name,value] of [['单进程上游并发峰值',d.peak],['工具发现',d.discoveries],['调用请求',d.invokes],['调用失败',d.errors],['有回合键的请求',d.grouped+' / '+(Number(d.discoveries)+Number(d.invokes))]]){const a=document.createElement('article');a.append(node('span',name),node('strong',value));el('metrics').append(a)}rows('tools',d.tools);rows('recent',d.recent.map(([t,op,tool,status,ms,group,choices])=>[t,op==='invoke_tool'?'调用':'发现',tool||choices||'—',status,ms,group?group.slice(0,12):'—']))}catch{if(current===seq)el('updated').textContent='读取失败，请检查 SSH 连接'}}
+async function refresh(){const current=++seq;try{const res=await fetch(el('demo').checked?'all.json':'daily.json',{cache:'no-store'});if(!res.ok)throw Error();const d=await res.json();if(current!==seq)return;snapshot=d;options('agent',d.distribution.map(r=>r[0]));options('os',d.distribution.map(r=>r[1]));renderDistribution();el('updated').textContent='数据更新于 '+d.updated;el('metrics').replaceChildren();for(const [name,value] of [['单进程上游并发峰值',d.peak],['工具发现',d.discoveries],['调用请求',d.invokes],['调用失败',d.errors],['有回合键的请求',d.grouped+' / '+(Number(d.discoveries)+Number(d.invokes))]]){const a=document.createElement('article');a.append(node('span',name),node('strong',value));el('metrics').append(a)}rows('tools',d.tools);rows('recent',d.recent.map(([t,op,tool,status,ms,group,choices])=>[t,op==='invoke_tool'?'调用':'发现',tool||choices||'—',status,ms,group?group.slice(0,12):'—']))}catch{if(current===seq)el('updated').textContent='读取失败，请检查 SSH 连接'}}
 el('demo').onchange=refresh;refresh();setInterval(refresh,15000)
 </script></html>
