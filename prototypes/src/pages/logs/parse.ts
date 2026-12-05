@@ -36,7 +36,7 @@ export function formatDate(iso: string): string {
 }
 
 const agentNames: Record<string, string> = {
-  codex: 'Codex CLI', claude: 'Claude Code', cursor: 'Cursor', opencode: 'OpenCode v2', pi: 'Pi', antigravity: 'Antigravity',
+  codex: 'Codex CLI', claude: 'Claude Code', cursor: 'Cursor', opencode: 'OpenCode v2', pi: 'Pi', antigravity: 'Antigravity', gemini: 'Gemini for Mac',
 }
 /** clientconfig.ClientDisplayName / app.AgentDisplayName. */
 export function agentName(id: string): string {

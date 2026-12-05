@@ -102,7 +102,7 @@ func scopeProblem(kind error, code, message string) error {
 
 func (g *Service) ResolveMCPToolCallScope(ctx context.Context, urlAgent, toolName string, rawArgs []byte) (context.Context, []byte, error) {
 	urlAgent = strings.ToLower(strings.TrimSpace(urlAgent))
-	if urlAgent != "" && !workspace.IsKnownAgent(urlAgent) {
+	if urlAgent != "" && urlAgent != workspace.GeminiAgent && !workspace.IsKnownAgent(urlAgent) {
 		return ctx, rawArgs, scopeProblem(ErrForbidden, "scope_invalid", fmt.Sprintf("未知客户端标识 %q", urlAgent))
 	}
 
