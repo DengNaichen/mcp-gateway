@@ -48,6 +48,10 @@ def changed_paths(base):
     return [os.fsdecode(path) for path in diff.split(b"\0") if path]
 
 
+# Sources the prototypes derive generated files and copy from (see prototypes/README.md).
+PROTOTYPE_SOURCES = ("docs/api/openapi.json", "internal/sailpalette/", "internal/i18n/locales/")
+
+
 def classify(paths, event):
     extended = event in {"schedule", "workflow_dispatch"}
     checks = dict.fromkeys(("landing", "installer", "tooling", "prototypes", "workflows", "tools"), False)
@@ -61,6 +65,9 @@ def classify(paths, event):
     for path in paths:
         if any(fnmatchcase(path, pattern) for pattern in DOCS):
             continue
+        if path.startswith(PROTOTYPE_SOURCES):
+            # The prototypes generate tokens, API types and copy from these; they also keep their own lanes.
+            checks["prototypes"] = True
         if path in (".github/workflows/ci.yml", "scripts/ci-scope.py", "scripts/test-ci-scope.py"):
             checks.update(dict.fromkeys(checks, True), go="full", extended=extended, landing=landing_check)
         elif path.startswith(".github/workflows/") or path == ".github/dependabot.yml":

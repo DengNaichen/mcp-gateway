@@ -24,9 +24,9 @@
 ## Prototypes
 
 - UI / 交互原型设计、本地预览与校验流程遵循 [.agents/skills/prototype/SKILL.md](.agents/skills/prototype/SKILL.md)。
-- 仓库内的所有 UI / 交互原型与配套设计文档统一存放在根目录 `prototypes/` 下（索引见 [prototypes/README.md](prototypes/README.md)），一律使用仓库相对路径链接，严禁留在 `~/.gemini` 等临时目录或 artifact 目录中。
-- 在开发新界面、调整布局层级、精简文案或修改交互流程前，先查阅 [prototypes/README.md](prototypes/README.md) 及对应设计文档，复用已定稿的信息层级、降噪规则与交互规范。
-- 新增或更新原型时，直接保存在 `prototypes/` 下并同步更新 [prototypes/README.md](prototypes/README.md)；提交前运行 `python3 .agents/skills/prototype/scripts/verify-prototype.py`（含 `python3 scripts/check-doc-links.py`）。
+- 原型是 `prototypes/` 下一个长期维护的 Svelte 应用（约定见 [prototypes/README.md](prototypes/README.md)）：`src/pages/` 逐页复刻当前桌面端，`src/explore/` 放方案对比；颜色、API 类型与文案从 `internal/sailpalette`、[docs/api/openapi.json](docs/api/openapi.json) 与 Go i18n 目录派生，mock 数据集中在 `src/lib/mock/`，不在单个原型里另造。
+- 在开发新界面、调整布局层级、精简文案或修改交互流程前，先在 `src/explore/` 做对比，并查阅 [prototypes/design/](prototypes/design/control_plane_design.md) 中已定稿的信息层级与降噪规则；桌面端界面改动合入后同步更新 `src/pages/`。
+- 提交前运行 `python3 .agents/skills/prototype/scripts/verify-prototype.py`（生成文件新鲜度、`svelte-check`、构建与文档链接）。
 - 原生桌面端代码实现遵循 `cmd/gateway-desktop/`（`mygo/ui`）架构与 `cmd/gateway-desktop/internal/theme/theme.go` 中的 Stripe Sail / Linear 极简主题与描述清洗规范；本地 Dev 运行、打包与桌面验收遵循 [.agents/skills/desktop-dev/SKILL.md](.agents/skills/desktop-dev/SKILL.md)。
 
 ## Release

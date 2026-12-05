@@ -2,7 +2,7 @@
 
 本文档说明一次 MCP 调用从宿主 Hook 到上游执行的端到端时序，明确两个 MCP 元工具的出入参边界，并对照 `internal/tooltrace` 的实际实现列出各环节记录的 Span 与属性。
 
-相关文档：[系统架构总览](architecture.md)、[工具路由策略](routing.md)、[安全模型与信任边界](security-model.md)、[调用追踪与审计日志拆分](../../prototypes/observability-split/observability_split_design.md)。
+相关文档：[系统架构总览](architecture.md)、[工具路由策略](routing.md)、[安全模型与信任边界](security-model.md)、[调用追踪与审计日志拆分](../../prototypes/design/observability_split_design.md)。
 
 ## 1. 端到端调用时序
 
@@ -123,4 +123,4 @@ sequenceDiagram
 | 上游执行 | 是（Child） | `upstream.call` | `gateway.service`、`gateway.protocol`、`gen_ai.tool.name` |
 | 传输边界被拒（Scope 失败或参数解码失败） | 是（Root，无 Child） | 原元工具名 | 通过 `RecordRejectedTool` 写入 `error` 状态；`invoke_tool` 仅持久化稳定错误码 |
 
-桌面端 `internal/traces/traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合为回合，再由 `internal/tracetask` 按「找工具」意图与执行服务切成任务逐条展示（规则见 [observability_split_design.md](../../prototypes/observability-split/observability_split_design.md)）。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。
+桌面端 `internal/traces/traces.go` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合为回合，再由 `internal/tracetask` 按「找工具」意图与执行服务切成任务逐条展示（规则见 [observability_split_design.md](../../prototypes/design/observability_split_design.md)）。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。

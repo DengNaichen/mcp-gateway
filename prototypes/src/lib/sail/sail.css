@@ -1,0 +1,36 @@
+/* Shared Sail surfaces: ApplyCardElevation, ApplyControlElevation and
+   ApplyModalSurface from cmd/gateway-desktop/internal/theme/theme.go.
+   Light: plain --sail-surface-border + outer shadow. Dark (--sail-rimmed=1):
+   the border is replaced by a top-lit gradient rim drawn in ::before. */
+.sail-elev-card, .sail-elev-control {
+  position: relative;
+  border: var(--sail-elevation-border-width) solid var(--sail-surface-border);
+}
+.sail-elev-card { box-shadow: var(--sail-card-shadow); }
+.sail-elev-control { box-shadow: var(--sail-control-shadow); }
+.sail-elev-card::before, .sail-elev-control::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sail-elevation-border-width));
+  border-radius: inherit;
+  padding: var(--sail-elevation-border-width);
+  pointer-events: none;
+  opacity: var(--sail-rimmed);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.sail-elev-card::before { background: var(--sail-card-rim); }
+.sail-elev-control::before { background: var(--sail-control-rim); }
+:root[data-theme="dark"] .sail-elev-card,
+:root[data-theme="dark"] .sail-elev-control { border-color: transparent; }
+/* Pressed secondary buttons drop shadow and rim (flat pressed face). */
+.sail-elev-control.flat { box-shadow: none; }
+.sail-elev-control.flat::before { display: none; }
+:root[data-theme="dark"] .sail-elev-control.flat { border-color: var(--sail-surface-border); }
+
+.sail-modal-surface {
+  border-radius: 10px;
+  background: var(--sail-bg-surface);
+  border: 1px solid var(--sail-border);
+  box-shadow: var(--sail-modal-shadow);
+}

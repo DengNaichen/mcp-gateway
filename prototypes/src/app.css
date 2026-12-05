@@ -1,0 +1,18 @@
+/* Base mirrors ApplySailTheme in cmd/gateway-desktop/internal/theme/theme.go:
+   radius 6, spacing 4, font 13.5. mygo sets no line height (font metrics,
+   about 1.25), so neither do we. Colors come only from tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  font: 13.5px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  color: var(--sail-ink-body);
+  background: var(--sail-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+/* Native ButtonBase draws no face. Sail components add their own treatment. */
+button { appearance: none; border: 0; background: transparent; cursor: pointer; }
+code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+::selection { background: var(--sail-accent-soft); }

@@ -5,66 +5,56 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
 
 # Prototype
 
-本 skill 拥有 `mcp-gateway` 前端控制面的高保真原型迭代、本地预览与校验流程。所有原型资产统一沉淀在根目录 `prototypes/`（索引见 [prototypes/README.md](../../../prototypes/README.md)），定稿后再按 [desktop-dev](../desktop-dev/SKILL.md) 落到原生桌面端 `cmd/gateway-desktop/`。
+本 skill 拥有 `mcp-gateway` 控制面的原型迭代、本地预览与校验流程。原型是 `prototypes/` 下一个长期维护的 Svelte 5 + Vite 应用，目录、单一事实来源与对比流程见 [prototypes/README.md](../../../prototypes/README.md)。定稿后按 [desktop-dev](../desktop-dev/SKILL.md) 落到原生桌面端 `cmd/gateway-desktop/`。
 
-## 何时先改原型
+## 何时先做原型
 
-以下改动优先在 `prototypes/` 中完成设计推演与交互验证，再修改 `cmd/gateway-desktop/` 原生代码：
+以下改动先在 `prototypes/src/explore/` 里做方案对比，再改 `cmd/gateway-desktop/`：
 
 - 新增一级页面、子视图、弹窗或抽屉；
 - 调整现有页面的信息层级、列表行密度、状态呈现或主要操作入口；
 - 修改跨页面跳转、筛选联动、作用域切换或空/异常态反馈流程；
-- 精简文案、验证真实超长或 Markdown 混排上游数据的展示降噪效果。
+- 精简文案，验证超长或 Markdown 混排的上游数据的展示效果。
 
-## 存放与设计基线
+## 两个区域
 
-1. **目录与路径规范**：
-   - 所有 UI / 交互原型（`.html`）与配套设计规范（`*_design.md`）统一存放在 `prototypes/<topic>/` 下，并同步登记到 [prototypes/README.md](../../../prototypes/README.md)。
-   - 文档与原型内所有仓库资源引用必须使用仓库相对路径，**严禁**将原型或设计稿留在 `~/.gemini`、`/tmp` 或 artifact 目录中。
-2. **设计准则（Stripe Sail / Linear 极简规范）**：
-   - 继承 [control_plane_design.md](../../../prototypes/control-plane/control_plane_design.md) 与 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go) 的设计语言：
-     - **砍掉冗余说明文案**：自明标题不堆砌副标题与常识性解释；
-     - **Hairline Divider 替代卡片套娃**：列表行统一使用细分割线行，单行聚焦最多 3 个信息锚点，次要元数据收进右侧检视面板；
-     - **徽标降噪**：常规在线/只读状态使用状态圆点 + 柔和灰字，高饱和彩色仅留给写操作风险（`RW`）与错误告警；
-     - **真实脏数据压测**：原型中的示例数据须覆盖超长文本、Markdown 混排 `description` 等边界场景，对应 `CleanDescriptionSummary` / `ParseStructuredDescription` 展示标准。
-3. **自包含 HTML 约定**：
-   - 原型使用单文件自包含 HTML/CSS/JS（不引入额外前端打包构建链），保证可离线通过静态 HTTP 服务直接运行并完成全页面与弹窗交互切换。
+- `src/pages/`：**当前应用**的逐页复刻，只反映桌面端已实现的样子，是每次讨论的基线。桌面端界面改动合入后，同步更新对应页面。
+- `src/explore/<id>/`：**探索**。每个方案一个组件，用 `<Compare>` 并排对比，配 `README.md` 写问题、取舍、结论和后端差距。以当前页面为基线时，直接把 `$pages/...` 的组件作为「当前」方案放进对比。
 
-## 启动本地预览
+## 设计与数据规则
 
-使用 [serve-prototype.py](scripts/serve-prototype.py) 启动本地静态 HTTP 服务（绑定 `127.0.0.1`，根目录为 `prototypes/`）：
+1. **只用权威来源**：颜色用 `var(--sail-*)`（由 `internal/sailpalette` 生成），文案用 `t('key')`（读 Go i18n 目录），数据类型来自 `docs/api/openapi.json` 生成的 `api.d.ts`，基础组件用 `src/lib/sail/`（对应 `theme/components.go`）。生成文件不手改，改源头后 `npm run gen`。
+2. **共享 mock 只扩不造**：数据从 `src/lib/mock/` 取，按场景（`default`、`healthy`、`attention`、`first-run`、`empty`、`dirty`）回答。新数据加进对应领域文件，每个场景都要有合理的值。方案需要 API 里没有的字段时，在探索目录里扩展本地类型，并写进该探索的 README，作为后端差距。
+3. **探索不改共享代码**：方案要改 `lib/` 或 `pages/` 里的组件时，先复制到探索目录里改。定稿并落到桌面端之后，再把胜出方案同步回 `pages/`，然后删掉探索目录。
+4. **设计语言**：沿用 [control_plane_design.md](../../../prototypes/design/control_plane_design.md) 与 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)：
+   - 自明的标题不加副标题和常识性解释；
+   - 列表用细分割线行，不套卡片；一行最多 3 个信息点，次要信息放进右侧检视面板；
+   - 在线、只读等常规状态用圆点加灰字，高饱和颜色只留给写操作风险（`RW`）和错误告警；
+   - 用 `dirty` 场景检查超长文本和 Markdown 混排描述的展示效果。
+
+## 本地预览
 
 ```sh
-# 列出当前所有可预览原型
-python3 .agents/skills/prototype/scripts/serve-prototype.py --list
-
-# 启动预览服务（默认随机可用端口；可用 --port 指定端口，--open 自动在浏览器打开）
-python3 .agents/skills/prototype/scripts/serve-prototype.py --target control-plane --port 4173
-
-# 直接拉起默认/唯一原型并在浏览器打开
-python3 .agents/skills/prototype/scripts/serve-prototype.py --open
+cd prototypes
+npm install          # 首次
+npm run dev          # http://127.0.0.1:5173；--port <n> 指定端口
 ```
 
-- 相比直接打开 `file://`，通过 `http://127.0.0.1:<port>/...` 预览可保证剪贴板、相对资源及浏览器自动化工具正常运作。
-- 若由 agent 在后台启动该服务用于浏览器截图或交互走查，命令会输出 `URL` 与 `PID`，验收完成后按该 PID 精准停止进程，不留孤儿进程。
+- 用 URL 参数切换原型状态：`#/app/services?scenario=attention&theme=dark`、`#/explore/<id>?layout=single&variant=b`。
+- Agent 在后台启动预览用于截图时，记下进程 PID，验收后按 PID 停止，不留孤儿进程。
 
-## 原型校验
+## 校验
 
-每次新增或修改 `prototypes/` 下的原型、设计文档或索引后，提交前运行 [verify-prototype.py](scripts/verify-prototype.py)：
+提交前运行（CI 在 `prototypes/`、OpenAPI 契约、`internal/sailpalette`、`internal/i18n/locales` 变更时也会运行）：
 
 ```sh
 python3 .agents/skills/prototype/scripts/verify-prototype.py
 ```
 
-脚本按顺序执行以下校验（全部无外部第三方依赖）：
-1. **索引完整性**：核对 `prototypes/` 下所有 `.html` 原型与 `*.md` 设计文档均已在 [prototypes/README.md](../../../prototypes/README.md) 中登记；
-2. **文档链接检查**：调用 [check-doc-links.py](../../../scripts/check-doc-links.py) 校验仓库内 Markdown 相对路径链接有效性；
-3. **HTML 结构与资源引用检查**：确认存在基础文档结构（`<!doctype html>`、`<html>`、`<body>`），且 `src`/`href` 不指向 `file://`、`~/.gemini` 或失效本地路径；
-4. **内联 JS 语法校验**：提取原型 HTML 内所有内联 `<script>` 块并调用 `node --check` 检查语法错误（跳过时可传 `--skip-js`）；
-5. **本地 HTTP 冒烟**：通过内建静态服务对每个原型 HTML 发起真实 `GET` 请求，确认 HTTP 200 与内容完整（跳过时可传 `--skip-serve`）。
+[verify-prototype.py](scripts/verify-prototype.py) 依次检查：生成文件与源头一致（`tokens.css`、`api.d.ts`）、每个探索有 `README.md`、`svelte-check` 零错误零警告、`vite build` 成功、Markdown 链接有效。
 
 ## 交付到原生桌面端
 
-原型定稿后：
-1. 对照原型与设计文档在 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[app.go](../../../cmd/gateway-desktop/internal/shell/app.go) 及对应页面文件中实现原生 UI；
-2. 切入 [desktop-dev](../desktop-dev/SKILL.md) 执行 `make package` 与 `verify-desktop-theme.py`（明暗主题与全页面截图验收）。
+1. 对照胜出方案与探索 README，在 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[app.go](../../../cmd/gateway-desktop/internal/shell/app.go) 及对应页面文件中实现原生 UI；
+2. 切入 [desktop-dev](../desktop-dev/SKILL.md) 执行 `make package` 与 `verify-desktop-theme.py`（明暗主题与全页面截图验收）；
+3. 把胜出方案同步进 `src/pages/`，删除探索目录。
