@@ -463,10 +463,29 @@ func matchCursorMetaTool(toolName string) (string, bool) {
 	return m[1], true
 }
 
+const antigravityHostToolSummaryKey = "toolSummary"
+
+func stripAntigravityHostArgs(args map[string]any) map[string]any {
+	if _, exists := args[antigravityHostToolSummaryKey]; !exists {
+		return args
+	}
+	cleaned := make(map[string]any, len(args)-1)
+	for k, v := range args {
+		if k == antigravityHostToolSummaryKey {
+			continue
+		}
+		cleaned[k] = v
+	}
+	return cleaned
+}
+
 func extractAntigravityMetaTool(toolName string, args map[string]any) (string, map[string]any, bool) {
 	if toolName != workspace.AntigravityLazyToolName {
 		op, ok := matchAntigravityMetaTool(toolName)
-		return op, args, ok
+		if !ok {
+			return "", nil, false
+		}
+		return op, stripAntigravityHostArgs(args), true
 	}
 
 	slug := buildinfo.Current().Slug
@@ -476,7 +495,10 @@ func extractAntigravityMetaTool(toolName string, args map[string]any) (string, m
 		return "", nil, false
 	}
 	arguments, ok := firstObject(args, "Arguments")
-	return op, arguments, ok
+	if !ok {
+		return "", nil, false
+	}
+	return op, stripAntigravityHostArgs(arguments), true
 }
 
 var antigravityEagerToolRe = regexp.MustCompile(workspace.AntigravityEagerToolMatcher(buildinfo.Current().Slug))
