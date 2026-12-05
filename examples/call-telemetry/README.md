@@ -23,3 +23,9 @@ export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:14318/v1/traces
 分析单个回合时，从请求 span 取 `gateway.group` 和 `gateway.group_source`，再用 TraceId 和 ParentSpanId 将上游子 span 关联到请求。宿主回合来源为 `host_turn`，W3C 回退来源为 `traceparent`。没有归组依据时这两个属性缺省。发现请求记录有序的 `gateway.selected_tools`，执行请求在注册表匹配成功后记录 `gateway.tool_id`。上传的数据包含已注册工具的原始 ID，其中可能含有自定义服务名称。Collector 的属性筛选发生在接收之后。
 
 [turn.sql](turn.sql) 按时间列出指定回合的发现候选与实际执行。运行 `clickhouse-client --param_group=<回合键> --queries-file turn.sql`。为对比切分规则，可以在同一份调用记录上重算关联。
+
+## SSH 看板
+
+[看板页面](dashboard/index.html) 展示最近 7 天的并发峰值、发现与调用次数、失败数、工具耗时和最近 100 次请求。[快照查询](dashboard/snapshot.sql) 按 TraceId、SpanId 去重，按网关进程计算并发，再取所有进程的最大值。P95 仅统计已收到的上游执行。实例排除参数用于区分并发演示与日常采集。
+
+页面每 15 秒读取同目录的 `daily.json` 和 `all.json` 中当前选中的快照。服务端定时用只读 ClickHouse 账号执行查询，分别传入演示实例 ID 和空串作为 `excluded_instance`，将结果原子替换为对应的 JSON 文件。浏览器通过 SSH 转发访问回环 HTTP 服务。
