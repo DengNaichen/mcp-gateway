@@ -24,7 +24,7 @@ type ToolSchema struct {
 
 func (g *Gateway) ToolSchema(ctx context.Context, id string) (_ ToolSchema, retErr error) {
 	started := time.Now()
-	ctx, request := g.startToolTrace(ctx, "get_tool_schema", started)
+	ctx, request := g.tracer.Start(ctx, "get_tool_schema", started, g.identity(ctx).Trace)
 	defer func() {
 		status := "success"
 		detail := map[string]any{"tool_id": id, "scope": scope.EventForContext(ctx)}

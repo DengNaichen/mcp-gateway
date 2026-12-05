@@ -85,11 +85,11 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := opts.prepare(ctx, req, "discover_tools")
 		if scopeErr != nil {
-			return opts.reject(ctx, "discover_tools", started, scopeErr)
+			return opts.reject(runtime, ctx, "discover_tools", started, scopeErr)
 		}
 		var in mcpDiscoverInput
 		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
-			return opts.reject(scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
+			return opts.reject(runtime, scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
 		}
 		out, err := runtime.Discover(scopedCtx, core.DiscoverRequest{
 			Intent:   in.Intent,
@@ -114,11 +114,11 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 		started := time.Now()
 		scopedCtx, cleanArgs, scopeErr := opts.prepare(ctx, req, "invoke_tool")
 		if scopeErr != nil {
-			return opts.reject(ctx, "invoke_tool", started, scopeErr)
+			return opts.reject(runtime, ctx, "invoke_tool", started, scopeErr)
 		}
 		var in mcpInvokeInput
 		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
-			return opts.reject(scopedCtx, "invoke_tool", started, invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
+			return opts.reject(runtime, scopedCtx, "invoke_tool", started, invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
 		}
 		out, err := runtime.Invoke(scopedCtx, core.InvokeRequest{
 			ToolID:     in.ToolID,
@@ -137,8 +137,8 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 type Options struct {
 	Implementation mcp.Implementation
 	PrepareCall    func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
-	Rejected       func(context.Context, string, time.Time, error)
-	ErrorPayload   func(error) map[string]any
+
+	ErrorPayload func(error) map[string]any
 }
 
 // Handler serves the stateless MCP transport. Mount it behind the host's HTTP
@@ -162,10 +162,8 @@ func (o Options) prepare(ctx context.Context, r *mcp.CallToolRequest, name strin
 	return ctx, r.Params.Arguments, nil
 }
 func invalid(s string) error { return fault.New(fault.Invalid, s, nil) }
-func (o Options) reject(ctx context.Context, name string, start time.Time, err error) (*mcp.CallToolResult, error) {
-	if o.Rejected != nil {
-		o.Rejected(ctx, name, start, err)
-	}
+func (o Options) reject(runtime *core.Runtime, ctx context.Context, name string, start time.Time, err error) (*mcp.CallToolResult, error) {
+	runtime.RecordRejectedTool(ctx, name, name, start, nil, err)
 	return o.toolError(err)
 }
 func (o Options) toolError(err error) (*mcp.CallToolResult, error) {

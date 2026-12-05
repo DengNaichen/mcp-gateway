@@ -184,6 +184,13 @@ func TestStatelessReplicasShareOnlyHostBackends(t *testing.T) {
 	}
 	first, second := newReplica(), newReplica()
 	alice := connect(first, "alice")
+	bad := call(alice, "invoke_tool", map[string]any{"tool_id": "issues.edit", "arguments": map[string]any{}, "unknown": true}, true)
+	if bad["status"] != float64(http.StatusBadRequest) {
+		t.Fatal(bad)
+	}
+	if len(events) != 1 || events[0].Status != "error" || events[0].Kind != "invoke" || events[0].Subject != "alice" {
+		t.Fatalf("transport rejection audit: %+v", events)
+	}
 	discover := map[string]any{"intent": "edit issue"}
 	if result := call(alice, "discover_tools", discover, false); len(result["tools"].([]any)) != 1 {
 		t.Fatal(result)

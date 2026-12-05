@@ -12,10 +12,9 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
-type registryStore interface {
+type catalogReader interface {
 	Snapshot() registry.Registry
 	Servers() []registry.Server
-	SaveTool(registry.Tool) error
 }
 
 type server struct {
@@ -24,7 +23,7 @@ type server struct {
 	maintenance           *maintenance.Maintainer
 	scope                 *scope.Service
 	market                *market.Service
-	registry              registryStore
+	registry              catalogReader
 	model                 gateway.ModelQueries
 	credentialsPersistent bool
 	dataDir               string

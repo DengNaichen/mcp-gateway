@@ -50,7 +50,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		}
 		if retErr != nil {
 			status = "error"
-			detail["error"] = AuditError(retErr)
+			detail["error"] = auditError(retErr)
 			detail["service_failure"] = serviceFailure
 		}
 		detail["trace"] = span.Finish(status, time.Now())
@@ -330,33 +330,6 @@ func (g *Runtime) retry(ctx context.Context, id string, plan *invocation, audit 
 
 func invalidApproval() error {
 	return fault.WithCode(fault.New(fault.Forbidden, "审批单无效、已过期或与当前调用不匹配", nil), "approval_invalid")
-}
-
-// Invocation errors may contain raw downstream payloads or schema values.
-// The ledger only persists a stable error description.
-func AuditError(err error) string {
-	if errors.Is(err, remote.ErrInvalid) {
-		return "Tool call failed"
-	}
-	var fe *fault.Error
-	if errors.As(err, &fe) {
-		if fe.Code != "" {
-			return fe.Code
-		}
-		switch fe.Kind {
-		case fault.Invalid:
-			return "Invalid tool arguments"
-		case fault.NotFound:
-			return "Tool not found"
-		case fault.Upstream:
-			return "Upstream tool call failed"
-		}
-	}
-	var se interface{ AuditCode() string }
-	if errors.As(err, &se) && se.AuditCode() != "" {
-		return se.AuditCode()
-	}
-	return "Tool call failed"
 }
 
 func validateInvokeArguments(t registry.Tool, req InvokeRequest) error {

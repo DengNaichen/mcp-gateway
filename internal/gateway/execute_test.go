@@ -123,7 +123,7 @@ func TestInvokeAuditPreservesScopeRejectionCodes(t *testing.T) {
 	}
 	// MCP can reject a call at the transport boundary before Invoke is reached.
 	invalid := &scope.Error{Kind: scope.ErrForbidden, Code: "scope_invalid", Message: "internal credential diagnostics"}
-	g.RecordRejectedTool(t.Context(), "invoke_tool", "blocked", time.Now(), request.EventScope{}, fmt.Errorf("MCP scope resolution: %w", invalid))
+	g.Runtime.RecordRejectedTool(t.Context(), "invoke_tool", "blocked", time.Now(), &request.EventScope{}, fmt.Errorf("MCP scope resolution: %w", invalid))
 
 	page, err := svcs.Activity.Query(activity.Filter{Status: "error"})
 	if err != nil || len(page.Items) != 2 {

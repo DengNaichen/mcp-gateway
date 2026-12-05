@@ -99,7 +99,7 @@ sequenceDiagram
 
 ## 3. 当前 Trace 模型与可观测性映射
 
-追踪采集在 [`core/tooltrace/trace.go`](../../core/tooltrace/trace.go)，网关入口装配在 [`internal/gateway/tool_trace.go`](../../internal/gateway/tool_trace.go) 和 [`internal/api/mcp_tracking.go`](../../internal/api/mcp_tracking.go)，路由子 Span 在 [`core/routing/trace.go`](../../core/routing/trace.go)，前端瀑布图聚合分别位于桌面端 [`cmd/gateway-desktop/internal/traces/traces.go`](../../cmd/gateway-desktop/internal/traces/traces.go) 与终端控制台 [`cmd/mgw/tui/vm_traces.go`](../../cmd/mgw/tui/vm_traces.go)。
+追踪采集在 [`core/tooltrace/trace.go`](../../core/tooltrace/trace.go)，网关入口装配在 [`core/audit.go`](../../core/audit.go) 和 [`internal/api/mcp_tracking.go`](../../internal/api/mcp_tracking.go)，路由子 Span 在 [`core/routing/trace.go`](../../core/routing/trace.go)，前端瀑布图聚合分别位于桌面端 [`cmd/gateway-desktop/internal/traces/traces.go`](../../cmd/gateway-desktop/internal/traces/traces.go) 与终端控制台 [`cmd/mgw/tui/vm_traces.go`](../../cmd/mgw/tui/vm_traces.go)。
 
 ### 回合归组与 Span 结构
 

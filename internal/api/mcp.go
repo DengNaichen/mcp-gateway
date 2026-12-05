@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -46,7 +45,5 @@ func (g *server) toolErrorPayload(err error) map[string]any {
 
 func (g *server) mcpOptions() mcpserver.Options {
 	p := buildinfo.Current()
-	return mcpserver.Options{Implementation: mcp.Implementation{Name: p.Slug, Version: p.Version}, PrepareCall: g.ensureMCPCallScope, ErrorPayload: g.toolErrorPayload, Rejected: func(ctx context.Context, name string, start time.Time, err error) {
-		g.gw.RecordRejectedTool(ctx, name, name, start, scope.EventForContext(ctx), err)
-	}}
+	return mcpserver.Options{Implementation: mcp.Implementation{Name: p.Slug, Version: p.Version}, PrepareCall: g.ensureMCPCallScope, ErrorPayload: g.toolErrorPayload}
 }
