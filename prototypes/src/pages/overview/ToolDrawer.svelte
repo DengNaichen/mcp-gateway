@@ -1,5 +1,6 @@
 <script lang="ts">
   // renderOverviewToolDrawer (drawers.go).
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import Icon from '$lib/Icon.svelte'
@@ -40,7 +41,7 @@
 
     <DescriptionDetail raw={tool.description} />
 
-    <CodeBlock title="INPUT SCHEMA" code={JSON.stringify(tool.input_schema ?? {}, null, 2)} onCopied={() => ov.notify(t('overview.tool.schema_copied'))} />
+    <CodeBlock title="INPUT SCHEMA" code={JSON.stringify(tool.input_schema ?? {}, null, 2)} onCopied={() => toast(t('overview.tool.schema_copied'))} />
   {/snippet}
 
   {#snippet actions()}

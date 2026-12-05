@@ -1,9 +1,10 @@
 <script lang="ts">
   // renderServiceDetailSummaryCard + renderServiceDetailMetrics.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { Badge, Button, Card, DescriptionDetail, QuietStatus } from '$lib/sail'
   import { isCLI, isStdio, targetText, toolCounts } from './model'
-  import { notify, type View } from './store.svelte'
+  import { type View } from './store.svelte'
 
   let { v }: { v: View } = $props()
   const s = $derived(v.server)
@@ -15,7 +16,7 @@
 
   function copy(text: string, msg: string) {
     void navigator.clipboard?.writeText(text)
-    notify(msg)
+    toast(msg)
   }
 </script>
 

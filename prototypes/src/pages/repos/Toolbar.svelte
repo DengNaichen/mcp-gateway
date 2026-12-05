@@ -1,7 +1,7 @@
 <script lang="ts">
   // matrix_toolbar.go: "Service columns (n/m)" button + customize-columns popover.
   import { t } from '$lib/i18n'
-  import Checkbox from './Checkbox.svelte'
+  import { Checkbox } from '$lib/sail'
   import ServiceIcon from './ServiceIcon.svelte'
   import { reorderIDs, shiftID } from './order'
   import type { ReposStore } from './store.svelte'

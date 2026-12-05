@@ -1,7 +1,6 @@
 // Pure port of catalog/model.go (filtering, sorting, pagination) and
 // app.ToolMatchesApproveRule / CliCommandSummary.
 import type { Server, Tool } from '$lib/mock/types'
-import type { PolicyRule } from '$lib/mock/catalog'
 
 export const PAGE_SIZE = 40
 
@@ -42,15 +41,6 @@ export function filterAndSort(tools: Tool[], byId: Map<string, Server>, hits: Re
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   })
   return out
-}
-
-export function toolMatchesApproveRule(t: Tool, rules: PolicyRule[]): boolean {
-  return rules.some((r) => {
-    if (!r.enabled || r.effect !== 'approve') return false
-    if (r.service_id !== '*' && r.service_id !== t.server_id) return false
-    if (r.tool_ids?.length && !r.tool_ids.includes(t.id)) return false
-    return r.access === '*' || (r.access === 'ro' && t.read_only) || (r.access === 'rw' && !t.read_only)
-  })
 }
 
 export function cliCommandSummary(serviceId: string, action: string): string {

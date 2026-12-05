@@ -93,9 +93,9 @@ export const clientAgents = [
   { id: 'antigravity', name: 'Antigravity' },
 ] as const
 
-const SLUG = 'mcp-gateway'
-const ENDPOINT = 'http://127.0.0.1:8788/mcp'
-const HOME = '/Users/dev'
+export const SLUG = 'mcp-gateway'
+export const ENDPOINT = 'http://127.0.0.1:8788/mcp'
+export const HOME = '/Users/dev'
 const PLUGIN_VERSION = '0.3.2'
 const NEXT_VERSION = '0.3.3'
 
@@ -342,96 +342,4 @@ export function clientVerificationPrompt(snap: ClientsSnapshot, id: string): str
     '2. Call `discover_tools` with `{"intent": "list available gateway capabilities"}`.\n' +
     '3. Report the discovered tool IDs and whether workspace scope signing succeeded, or stop and report any exact error (`scope_required`, auth, or connection failure).'
   )
-}
-
-const HOOK_BIN = `${HOME}/.${SLUG}/bin/${SLUG}-hook`
-const nativeMatcher = '^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?mcp[-_]gateway__(discover_tools|invoke_tool)$'
-const pretty = (v: unknown) => JSON.stringify(v, null, 2)
-
-/** GET hook snippet (apitypes.ScopeSnippetResponse), see workspace.BuildSnippet. */
-export function clientHookSnippet(_s: ScenarioId, agent: string): Schemas['ScopeSnippetResponse'] {
-  const name = clientAgents.find((a) => a.id === agent)?.name ?? agent
-  const mcp_url = `${ENDPOINT}?agent=${agent}`
-  const native = (sub: string) => ({
-    hooks: { PreToolUse: [{ matcher: nativeMatcher, hooks: [{ type: 'command', command: `${HOOK_BIN} ${sub}` }] }] },
-  })
-  const merge = (path: string) => `确认 ${name} 的 MCP 地址为 ${mcp_url}，并将以下 PreToolUse Hook 合并到 ${path} 后重启会话。`
-  switch (agent) {
-    case 'claude': {
-      const p = `${HOME}/.claude/settings.json`
-      return { agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url, instructions: merge(p), snippet: pretty(native('claude')) }
-    }
-    case 'codex': {
-      const p = `${HOME}/.codex/hooks.json`
-      return { agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url, instructions: merge(p), snippet: pretty(native('codex')) }
-    }
-    case 'cursor': {
-      const p = `${HOME}/.cursor/hooks.json`
-      return {
-        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
-        instructions: `确认 Cursor 的 MCP 地址为 ${mcp_url}，并将以下 preToolUse 配置合并到 ${p}（仅本机 Cursor 会话支持动态目录签名）。`,
-        snippet: pretty({ version: 1, hooks: { preToolUse: [{ matcher: '^MCP:(discover_tools|invoke_tool)$', command: `${HOOK_BIN} cursor` }] } }),
-      }
-    }
-    case 'opencode': {
-      const p = `${HOME}/.codex/plugins/${SLUG}/hooks.json`
-      return {
-        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
-        instructions: `确认 OpenCode v2 的 MCP 地址为 ${mcp_url}，并将以下插件保存至 ${p} 后重启 OpenCode。`,
-        snippet: [
-          'import { spawn } from "node:child_process";',
-          '',
-          `const BIN = ${JSON.stringify(HOOK_BIN)};`,
-          'const EXTRA_ARGS = [];',
-          'const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;',
-          '',
-          'function signToolInput(cwd, op, sessionID, input) {',
-          '  return new Promise((resolve) => {',
-          '    const args = ["sign", "--agent", "opencode", "--cwd", cwd, "--op", op, ...EXTRA_ARGS];',
-          '    // spawn BIN, pipe the tool input through stdin, resolve the signed JSON',
-          '  });',
-          '}',
-          '',
-          'export default {',
-          `  id: ${JSON.stringify(SLUG)},`,
-          '  async setup(ctx) {',
-          '    await ctx.tool.hook("execute.before", async (event) => { /* sign meta-tool input */ });',
-          '  },',
-          '};',
-        ].join('\n'),
-      }
-    }
-    case 'pi': {
-      const p = `${HOME}/.pi/agent/extensions/${SLUG}.ts`
-      return {
-        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
-        instructions: `确认 Pi 的 MCP 地址为 ${mcp_url}，并将以下扩展保存至 ${p} 后执行 /reload。`,
-        snippet: [
-          'import { spawn } from "node:child_process";',
-          '',
-          `const BIN = ${JSON.stringify(HOOK_BIN)};`,
-          'const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;',
-          '',
-          'export default function (pi) {',
-          '  pi.on("tool_call", async (event, ctx) => { /* sign meta-tool input via BIN */ });',
-          '}',
-        ].join('\n'),
-      }
-    }
-    default: {
-      const p = `${HOME}/.gemini/config/hooks.json`
-      return {
-        agent: 'antigravity', config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
-        instructions: `确认 Antigravity（CLI 与桌面端共用 ~/.gemini/config/mcp_config.json）的 MCP 地址为 ${mcp_url}，并将以下 PreToolUse Hook 合并到 ${p} 后重启会话。`,
-        snippet: pretty({
-          [SLUG]: {
-            PreToolUse: [{
-              matcher: '^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?mcp[-_]gateway__|mcp_(?:mcp[-_]gateway_){1,2})(discover_tools|invoke_tool)$|^call_mcp_tool$',
-              hooks: [{ type: 'command', command: `${HOOK_BIN} antigravity`, timeout: 5 }],
-            }],
-          },
-        }),
-      }
-    }
-  }
 }

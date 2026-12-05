@@ -4,7 +4,7 @@ import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import { marketItems, type MarketServer } from '$lib/mock/market'
 import type { Server } from '$lib/mock/types'
 import { addService, isAdded } from '../../list/model.svelte'
-import { notify } from '../../list/notify.svelte'
+import { toast } from '$lib/toast.svelte'
 
 export type MarketFilter = 'all' | 'http' | 'stdio' | 'installed'
 
@@ -93,7 +93,7 @@ export function confirmModal(s: ScenarioId) {
 export async function installFromMarket(s: ScenarioId, item: MarketServer) {
   if (mk.installingId) return
   mk.installingId = item.id
-  if (item.sign_in) notify(t('services.toast.oauth_opened', item.title))
+  if (item.sign_in) toast(t('services.toast.oauth_opened', item.title))
   await sleep(item.sign_in ? 1400 : 900)
   const toolCount = 6
   const server = {
@@ -107,7 +107,7 @@ export async function installFromMarket(s: ScenarioId, item: MarketServer) {
   mk.showModal = false
   mk.modalItem = null
   mk.modalInputs = {}
-  notify(t('market.toast.installed', item.title, toolCount))
+  toast(t('market.toast.installed', item.title, toolCount))
 }
 
 export const isInstalled = (s: ScenarioId, item: MarketServer) => item.installed || isAdded(s, item.server_id)

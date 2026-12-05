@@ -1,15 +1,18 @@
 <script lang="ts">
   // cmd/gateway-desktop/internal/playground/playground.go
+  import { toast } from '$lib/toast.svelte'
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { servers } from '$lib/mock/services'
-  import { discover, eligibleTools, initialArgsForTool, invoke, playgroundRepos } from '$lib/mock/playground'
+  import { discover, eligibleTools, initialArgsForTool, invoke } from '$lib/mock/playground'
+  import { scopes } from '$lib/mock/scopes'
   import type { Schemas } from '$lib/mock/types'
   import {
     AlertBox, Badge, Button, Card, CardTitle, CodeBlock, DescriptionDetail, DescSummary, EmptyState,
     FlushCard, ListCardHeader, QuietStatus, SectionHeader, Segmented, Select,
-  } from '$lib/sail'
+    Spinner,
+} from '$lib/sail'
   import PolicyPanel from './PolicyPanel.svelte'
 
   let { path: _path }: PageProps = $props()
@@ -37,7 +40,6 @@
   let invoking = $state(false)
   let invokeError = $state('')
   let invocation = $state<Schemas['InvokeResult'] | null>(null)
-  let toast = $state('')
 
   // ---- view model (buildPlaygroundViewModel)
   const allLabel = $derived(t('ops.all-enabled-services'))
@@ -57,7 +59,7 @@
       { label: t('ops.admin-all'), key: '' },
       { label: t('ops.unbound-new-repo'), key: '*' },
     ]
-    for (const r of playgroundRepos(s)) {
+    for (const r of (scopes(s).repositories ?? [])) {
       let label = r.name || r.id
       if (r.name && out.some((o) => o.label === label)) label = `${r.name} (${r.id})`
       out.push({ label, key: r.id })
@@ -89,11 +91,6 @@
     fieldsText = ''
     invokeError = ''
     invocation = null
-  }
-
-  function notify(msg: string) {
-    toast = msg
-    setTimeout(() => (toast = ''), 1600)
   }
 
   function useExample(ex: { intent: string }) {
@@ -249,7 +246,7 @@
 
       {#if routing}
         <div class="busy">
-          <span class="spin-row"><span class="spinner"></span><span class="spin-lbl">{t('ops.discovering-tools')}</span></span>
+          <span class="spin-row"><Spinner /><span class="spin-lbl">{t('ops.discovering-tools')}</span></span>
           <span class="busy-sub">{t('ops.evaluating-candidates')}</span>
         </div>
       {:else if !result}
@@ -317,7 +314,7 @@
         </div>
 
         {#if tab === 0}
-          <CodeBlock title="INPUT SCHEMA" code={pretty(selected.input_schema)} onCopied={() => notify(t('ops.copied-schema'))} />
+          <CodeBlock title="INPUT SCHEMA" code={pretty(selected.input_schema)} onCopied={() => toast(t('ops.copied-schema'))} />
           <div><Button variant="primary" onclick={() => (tab = 1)}>{t('ops.try-this-tool')}</Button></div>
         {:else}
           <div class="stack">
@@ -343,7 +340,7 @@
             <CodeBlock
               title={`RESPONSE · ${invocation.protocol} · ${invocation.duration_ms} ms`}
               code={pretty(invocation.data)}
-              onCopied={() => notify(t('ops.copied-invoke-result'))}
+              onCopied={() => toast(t('ops.copied-invoke-result'))}
             />
           {/if}
         {/if}
@@ -352,7 +349,6 @@
   </div>
 </div>
 
-{#if toast}<div class="toast">{toast}</div>{/if}
 
 <style>
   .count { font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; }
@@ -384,10 +380,8 @@
   .pad20 { padding: 20px; }
   .busy { display: flex; flex-direction: column; align-items: center; padding: 32px 20px; gap: 8px; }
   .spin-row { display: inline-flex; align-items: center; gap: 8px; }
-  .spinner { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--sail-border); border-top-color: var(--sail-accent); animation: spin 0.8s linear infinite; }
   .spin-lbl { font-size: 13px; color: var(--sail-ink-body); }
   .busy-sub { font-size: 13px; color: var(--sail-ink-muted); }
-  @keyframes spin { to { transform: rotate(360deg); } }
 
   .banner { display: flex; flex-direction: column; width: 100%; padding: 14px 20px; gap: 4px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
   .sum { font-size: 13px; line-height: 1.48; font-weight: 500; color: var(--sail-ink-strong); }
@@ -416,5 +410,4 @@
   .h { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
   .invoke-row { display: flex; align-items: center; gap: 10px; }
 
-  .toast { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: var(--sail-navy-bg); color: var(--sail-navy-text); font-size: 12.5px; box-shadow: var(--sail-floating-shadow); z-index: 50; }
 </style>

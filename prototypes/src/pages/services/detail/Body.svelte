@@ -1,16 +1,16 @@
 <script lang="ts">
+  import { toast } from '$lib/toast.svelte'
   import { route } from '$lib/router.svelte'
   import { t } from '$lib/i18n'
   import type { ScenarioId } from '$lib/mock/scenario.svelte'
   import { Badge, Button, Modal, QuietStatus, SectionHeader, Segmented, Toggle } from '$lib/sail'
   import { protocolTag, isCLI } from './model'
-  import { actions, buildView, notify } from './store.svelte'
+  import { actions, buildView } from './store.svelte'
   import SummaryCard from './SummaryCard.svelte'
   import Banner from './Banner.svelte'
   import ToolsTab from './ToolsTab.svelte'
   import ConnectionTab from './ConnectionTab.svelte'
   import HealthTab from './HealthTab.svelte'
-  import Toast from './Toast.svelte'
   import type { Busy } from './busy'
 
   let { id, sc, sub }: { id: string; sc: ScenarioId; sub: string[] } = $props()
@@ -37,13 +37,13 @@
   function probe() {
     if (!v || busy.conn) return
     busy.conn = true
-    if (server?.oauth) notify(t('services.toast.oauth_opened', server.name))
+    if (server?.oauth) toast(t('services.toast.oauth_opened', server.name))
     const snapshot = v
     later(server?.oauth ? 1400 : 800, () => {
       const r = actions.probe(snapshot)
       actions.applyProbe(snapshot, r)
       busy.conn = false
-      notify(r.ok ? (r.message || t('services.toast.probe_passed')) : t('services.err.probe_failed', r.message))
+      toast(r.ok ? (r.message || t('services.toast.probe_passed')) : t('services.err.probe_failed', r.message))
     })
   }
 
@@ -53,7 +53,7 @@
     const n = v.tools.length
     later(900, () => {
       busy.syncing = false
-      notify(t('services.toast.synced', n))
+      toast(t('services.toast.synced', n))
     })
   }
 
@@ -64,7 +64,7 @@
     later(350, () => {
       actions.setWhitelist(snapshot, ids)
       busy.toolBatch = false
-      notify(t('services.toast.whitelist_applied', msg, ids.length))
+      toast(t('services.toast.whitelist_applied', msg, ids.length))
     })
   }
 
@@ -74,7 +74,7 @@
     later(250, () => {
       actions.setServerEnabled(v!, on)
       busy.toggle = false
-      notify(t(on ? 'services.toast.server_enabled' : 'services.toast.server_disabled', v!.server.name))
+      toast(t(on ? 'services.toast.server_enabled' : 'services.toast.server_disabled', v!.server.name))
     })
   }
 
@@ -86,7 +86,7 @@
       actions.deactivate(snapshot)
       busy.deactivate = false
       route.go('/app/services')
-      notify(t('services.toast.service_deactivated', snapshot.server.name))
+      toast(t('services.toast.service_deactivated', snapshot.server.name))
     })
   }
 
@@ -108,11 +108,11 @@
     if (!upg) return
     busy.conn = busy.credential = true
     const snapshot = v
-    notify(t('ops.oauth-switch-started', upg.title))
+    toast(t('ops.oauth-switch-started', upg.title))
     later(1400, () => {
       actions.switchToOAuth(snapshot)
       busy.conn = busy.credential = false
-      notify(t('ops.oauth-switch-ok', upg.title))
+      toast(t('ops.oauth-switch-ok', upg.title))
     })
   }
 </script>
@@ -175,7 +175,6 @@
     <HealthTab {v} {busy} onprobe={probe} />
   {/if}
 
-  <Toast />
 {/if}
 
 <style>

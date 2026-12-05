@@ -1,6 +1,7 @@
 <script lang="ts">
   // renderServiceMaintenanceTab (services/services_maintenance.go): health card,
   // auto-maintenance policy card, maintenance runs list.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { maintenance, type MaintenanceRun } from '$lib/mock/maintenance'
@@ -8,7 +9,7 @@
     AlertBox, Badge, Button, Card, CardTitle, EmptyState, FlushCard, ListCardHeader, QuietStatus, Segmented,
   } from '$lib/sail'
   import { formatTime, protocolTag, runStatusLabel } from './model'
-  import { actions, notify, type View } from './store.svelte'
+  import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
   import Input from './Input.svelte'
   import Check from './Check.svelte'
@@ -79,17 +80,17 @@
         })
       }
       maintBusy = false
-      notify(t(runNow ? 'services.toast.maint_saved_run' : 'services.toast.maint_saved'))
+      toast(t(runNow ? 'services.toast.maint_saved_run' : 'services.toast.maint_saved'))
     }, 500)
   }
 
-  function runAction(run: MaintenanceRun, status: string, toast: string) {
+  function runAction(run: MaintenanceRun, status: string, msgKey: string) {
     if (maintBusy) return
     maintBusy = true
     setTimeout(() => {
       actions.setRunStatus(run.id, status)
       maintBusy = false
-      notify(t(toast))
+      toast(t(msgKey))
     }, 450)
   }
 </script>

@@ -1,5 +1,6 @@
 <script lang="ts">
   // renderLogsApprovalQueue: pending approvals above the ledger, with inline approve / deny.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import type { Approval } from '$lib/mock/types'
   import { Button, ListCardHeader, StatusDot, SubtleCard, CodeBlock, KeyValueRow } from '$lib/sail'
@@ -59,7 +60,7 @@
 
       {#if selected.summary}<span class="summary">{selected.summary}</span>{/if}
       {#if selected.args_redacted.trim()}
-        <CodeBlock title={t('approval.args')} code={selected.args_redacted.trim()} onCopied={() => st.notify(t('approval.args-copied'))} />
+        <CodeBlock title={t('approval.args')} code={selected.args_redacted.trim()} onCopied={() => toast(t('approval.args-copied'))} />
       {/if}
 
       <SubtleCard>

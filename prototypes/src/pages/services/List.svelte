@@ -13,7 +13,6 @@
   import DemoCard from './list/DemoCard.svelte'
   import ServiceRow from './list/ServiceRow.svelte'
   import Skills from './list/Skills.svelte'
-  import Toast from './list/Toast.svelte'
   import { bucketLabel } from './readiness'
   import {
     buildListData, emptyTitle, filterLabels, filterRows, ls, probeAll, resetFilters,
@@ -123,7 +122,6 @@
 {/if}
 
 <AddServiceModal />
-<Toast />
 
 <style>
   .header { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 16px; }

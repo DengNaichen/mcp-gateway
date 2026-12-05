@@ -1,10 +1,6 @@
-// Catalog-only mock data: recent hit counts per tool (telemetry.ToolHitCounts)
-// and enabled policy rules (used for the "needs approval" row badge).
+// Catalog-only mock data: recent hit counts per tool (telemetry.ToolHitCounts).
 import type { ScenarioId } from './scenario.svelte'
-import type { Schemas } from './types'
 import { tools } from './services'
-
-export type PolicyRule = Schemas['PolicyRule']
 
 const HITS: Record<string, number> = {
   'github.search_issues': 42,
@@ -35,14 +31,4 @@ export function toolHitCounts(s: ScenarioId): Record<string, number> {
   }
   if (s === 'attention') for (const k of Object.keys(out)) out[k] = Math.max(1, Math.round(out[k] / 3))
   return out
-}
-
-/** Policy rules; only enabled `approve` rules matter to the catalog list. */
-export function approveRules(s: ScenarioId): PolicyRule[] {
-  if (s === 'empty' || s === 'first-run') return []
-  return [
-    { id: 'r1', effect: 'approve', enabled: true, repo_key: '*', service_id: 'github', access: 'rw' },
-    { id: 'r2', effect: 'approve', enabled: true, repo_key: '*', service_id: 'billing-api', tool_ids: ['billing-api.create_refund'], access: '*' },
-    { id: 'r3', effect: 'deny', enabled: true, repo_key: '*', service_id: 'notion', access: 'rw' },
-  ]
 }

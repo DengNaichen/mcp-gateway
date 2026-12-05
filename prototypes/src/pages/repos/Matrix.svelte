@@ -2,8 +2,7 @@
   // matrix_view.go renderReposMatrix: repo × service grant matrix with sticky
   // repo / action columns, drag reorder, per-column hide and per-row menu.
   import { t } from '$lib/i18n'
-  import { Button, FlushCard } from '$lib/sail'
-  import Checkbox from './Checkbox.svelte'
+  import { Button, Checkbox, FlushCard } from '$lib/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import ServiceIcon from './ServiceIcon.svelte'
   import { reorderIDs, shiftID } from './order'

@@ -41,22 +41,9 @@ const live = $state({
   httpTools: {} as Record<string, Tool[]>,
   runStatus: {} as Record<string, string>,
   newRuns: {} as Record<string, MaintenanceRun[]>,
-  toasts: [] as { id: number; msg: string }[],
 })
 
 export const keyOf = (sc: ScenarioId, id: string) => `${sc}|${id}`
-
-// ------------------------------------------------------------------ toast
-
-let toastSeq = 0
-export const toasts = {
-  get list() { return live.toasts },
-}
-export function notify(msg: string) {
-  const id = ++toastSeq
-  live.toasts.push({ id, msg })
-  setTimeout(() => { live.toasts = live.toasts.filter((x) => x.id !== id) }, 2600)
-}
 
 // ------------------------------------------------------------------ view
 

@@ -3,12 +3,14 @@
   // /app/logs                    ledger
   // /app/logs/event/<id>         select an event (trace -> audit jump, Overview blind spots)
   // /app/logs/approval/<id>      Overview approval handoff: decision=approve + queue selection
+  import { toast } from '$lib/toast.svelte'
   import { untrack } from 'svelte'
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
-  import { approvals as approvalsOf, events as eventsOf, mockNow, repositories } from '$lib/mock/events'
+  import { approvals as approvalsOf, events as eventsOf, mockNow } from '$lib/mock/events'
+  import { scopes } from '$lib/mock/scopes'
   import { servers as serversOf, tools as toolsOf } from '$lib/mock/services'
   import type { Approval, Event } from '$lib/mock/types'
   import { Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
@@ -25,7 +27,7 @@
 
   const s = $derived(scenario())
   const events = $derived(eventsOf(s))
-  const repos = $derived(repositories(s))
+  const repos = $derived(scopes(s).repositories ?? [])
   const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
 
   // Approvals with the local approve / deny decisions applied (stand-in for the API).
@@ -118,7 +120,7 @@
   function decide(a: Approval, approve: boolean) {
     st.decided[a.id] = { status: approve ? 'approved' : 'denied', note: (st.notes[a.id] ?? '').trim(), at: new Date(mockNow).toISOString() }
     delete st.notes[a.id]
-    st.notify(t(approve ? 'approval.toast-approved' : 'approval.toast-denied', a.id))
+    toast(t(approve ? 'approval.toast-approved' : 'approval.toast-denied', a.id))
   }
 </script>
 
@@ -183,7 +185,6 @@
   {/if}
 </div>
 
-{#if st.toast}<div class="toast" role="status">{st.toast}</div>{/if}
 
 <style>
   .page { display: flex; flex-direction: column; gap: 24px; width: 100%; }
@@ -206,5 +207,4 @@
   .title.mono { font-size: 12.5px; }
   .title.sel { color: var(--sail-accent); }
   .more { display: flex; justify-content: center; width: 100%; padding: 10px 16px; }
-  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; padding: 9px 16px; border-radius: 8px; background: var(--sail-ink-strong); color: var(--sail-bg-surface); font-size: 12.5px; box-shadow: var(--sail-floating-shadow, var(--sail-modal-shadow)); pointer-events: none; }
 </style>

@@ -1,10 +1,9 @@
 <script lang="ts">
   // detail.go renderReposRightColumn: header card + default services (draft rule editor).
   import { t } from '$lib/i18n'
-  import { Badge, Button, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SubtleCard } from '$lib/sail'
+  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SubtleCard } from '$lib/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import SmallSegmented from './SmallSegmented.svelte'
-  import Checkbox from './Checkbox.svelte'
   import { primaryRepoPath, type ReposStore } from './store.svelte'
 
   let { store }: { store: ReposStore } = $props()

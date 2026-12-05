@@ -29,7 +29,6 @@ class LogsState {
   decided = $state<Record<string, Decided>>({})
   /** Roots bound from the scope card (stand-in for SaveRepository). */
   boundRoots = $state<string[]>([])
-  toast = $state('')
 
   get hasActiveFilters() {
     return this.configOnly || this.query.trim() !== '' || this.protocolIdx !== 0 || this.decisionIdx !== 0
@@ -44,11 +43,6 @@ class LogsState {
     this.repoLabel = t('ops.filter-all')
     this.serviceLabel = t('ops.filter-all')
     this.limit = DEFAULT_LIMIT
-  }
-
-  notify(msg: string) {
-    this.toast = msg
-    setTimeout(() => { if (this.toast === msg) this.toast = '' }, 1800)
   }
 }
 

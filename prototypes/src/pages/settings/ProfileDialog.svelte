@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   // settings/model.go renderProfileDialog: 580px dialog, form rows, ping result, delete confirm.
-  import { Modal, Button, AlertBox, QuietStatus } from '$lib/sail'
+  import { Modal, Button, AlertBox, QuietStatus, Spinner } from '$lib/sail'
   import { t } from '$lib/i18n'
   import type { ModelProfile } from '$lib/mock/types'
   import { pingModel } from '$lib/mock/settings'
@@ -133,7 +133,7 @@
       <Button variant="danger" disabled={busy} onclick={del}>{confirmDelete ? t('settings.profile.confirm_delete') : t('settings.profile.delete')}</Button>
     {/if}
     {#if ping.running}
-      <span class="spin"></span>
+      <Spinner />
     {:else if ping.text}
       <div class="ping"><QuietStatus label={ping.text} dotColor={ping.ok ? 'var(--sail-success-ink)' : 'var(--sail-danger-ink)'} textColor={ping.ok ? 'var(--sail-success-ink)' : 'var(--sail-danger-ink)'} /></div>
     {/if}
@@ -160,6 +160,4 @@
   .grow { flex: 1 1 0; }
   .ping { min-width: 0; flex: 0 1 auto; overflow: hidden; }
   .ping :global(.q) { white-space: normal; }
-  .spin { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--sail-border); border-top-color: var(--sail-accent); animation: spin 0.8s linear infinite; flex-shrink: 0; }
-  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

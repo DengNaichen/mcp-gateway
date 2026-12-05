@@ -1,10 +1,11 @@
 <script lang="ts">
   // renderOverviewLogDrawer (drawers.go).
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import Icon from '$lib/Icon.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
-  import { repositories } from '$lib/mock/events'
+  import { scopes } from '$lib/mock/scopes'
   import type { Event, Tool } from '$lib/mock/types'
   import { AlertBox, Button, FlushCard, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
   import '$lib/sail/sail.css'
@@ -21,7 +22,7 @@
   const title = $derived(ev.title.trim() || ev.id)
   const sc = $derived(parsed.scope)
   const canBind = $derived(
-    !!sc && matchedBoundRepo(repositories(s), sc) === null && (sc.repoId === '' || sc.repoId === '*') &&
+    !!sc && matchedBoundRepo(scopes(s).repositories ?? [], sc) === null && (sc.repoId === '' || sc.repoId === '*') &&
       (sc.root !== '' || sc.gitCommonDir !== '') && !ov.bound.includes(sc.root || sc.gitCommonDir),
   )
   const repoLbl = $derived(sc ? sc.repoName || sc.root : '')
@@ -35,7 +36,7 @@
       ov.bound.push(sc.root || sc.gitCommonDir)
       ov.bindingRepo = false
       ov.drawerOpen = false
-      ov.notify(t('overview.toast.repo_bound', name))
+      toast(t('overview.toast.repo_bound', name))
     }, 600)
   }
   function replay() {

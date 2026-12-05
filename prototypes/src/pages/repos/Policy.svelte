@@ -1,5 +1,6 @@
 <script lang="ts">
   // policy.go renderPolicyRulesSection: extra deny / approve rules above the baseline grants.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { AlertBox, Badge, Button, FlushCard, ListCardHeader, Select, TextInput, Toggle } from '$lib/sail'
   import type { PolicyRule } from '$lib/mock/scopes'
@@ -75,7 +76,7 @@
       store.upsertPolicy(rule)
       saving = false
       adding = false
-      store.notify(t('policy.rule-saved'))
+      toast(t('policy.rule-saved'))
     }, 300)
   }
 

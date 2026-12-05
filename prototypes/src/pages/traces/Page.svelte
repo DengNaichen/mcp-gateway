@@ -10,6 +10,7 @@
   import { events as eventsOf } from '$lib/mock/events'
   import { AlertBox, Badge, Button, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
+  import ClientIcon from '$lib/ClientIcon.svelte'
   import { formatTime } from '../logs/parse'
   import StepCard from './StepCard.svelte'
   import Waterfall from './Waterfall.svelte'
@@ -115,6 +116,7 @@
                 <span class="rtime">{formatTime(new Date(task.start).toISOString())}</span>
               </div>
               <div class="r2">
+                <ClientIcon id={task.agent} />
                 <span class="meta">{[clientName(task.agent), position(task), t('ops.trace-steps-count', task.requests.length), fmtMs(task.end - task.start)].filter(Boolean).join(' · ')}</span>
                 {#if task.errors > 0 && task.state === 'done'}<span class="errs">{t('ops.trace-errors-count', task.errors)}</span>{/if}
                 {#if task.state !== 'done' && task.state !== 'not_run'}<Badge tone={tone.tone} label={stateLabel(task.state)} />{/if}

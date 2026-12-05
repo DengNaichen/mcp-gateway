@@ -11,19 +11,11 @@ class OverviewState {
   bindingRepo = $state(false)
   /** Repo keys (root) bound from the log drawer in this session. */
   bound = $state<string[]>([])
-  toast = $state('')
-  private timer: ReturnType<typeof setTimeout> | undefined
 
   openDrawer(kind: DrawerKind, id: string) {
     this.drawerType = kind
     this.drawerId = id
     this.drawerOpen = true
-  }
-
-  notify(text: string) {
-    this.toast = text
-    clearTimeout(this.timer)
-    this.timer = setTimeout(() => (this.toast = ''), 3200)
   }
 }
 

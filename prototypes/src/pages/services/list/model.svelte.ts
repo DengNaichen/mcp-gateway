@@ -9,7 +9,7 @@ import {
   TRIAGE_BUCKET_COUNT, bucketLabel, presentReadiness, probeable, triageBucket, type PresentedReadiness,
 } from '../readiness'
 import { serverTargetText, serviceProtocolTag } from './format'
-import { notify } from './notify.svelte'
+import { toast } from '$lib/toast.svelte'
 
 /** Page state that survives navigating into a detail page and back (ServicesPageState). */
 export const ls = $state({
@@ -166,16 +166,16 @@ export async function runRowAction(s: ScenarioId, row: ListRow, action: string, 
   }
   if (action === 'oauth_sign_in' || action === 'test_connection') {
     ls.busy = true
-    if (action === 'oauth_sign_in') notify(t('services.toast.oauth_opened', row.server.name))
+    if (action === 'oauth_sign_in') toast(t('services.toast.oauth_opened', row.server.name))
     const ok = await probeOnce(s, row)
     ls.busy = false
-    notify(ok ? t('services.toast.probe_passed') : t('services.err.probe_failed', row.readiness.rowSummary || row.server.name))
+    toast(ok ? t('services.toast.probe_passed') : t('services.err.probe_failed', row.readiness.rowSummary || row.server.name))
   } else if (action === 'open_read_only_tools') {
     ls.busy = true
     await sleep(300)
     patch(s, row.server.id, { readOnlyOpened: true })
     ls.busy = false
-    notify(t('services.toast.opened_read_only'))
+    toast(t('services.toast.opened_read_only'))
   }
 }
 
@@ -185,7 +185,7 @@ export async function probeAll(s: ScenarioId, targets: ListRow[]) {
   let passed = 0
   for (const row of targets) if (await probeOnce(s, row)) passed++
   ls.bulkBusy = false
-  notify(t('services.toast.bulk_test', targets.length, passed, targets.length - passed))
+  toast(t('services.toast.bulk_test', targets.length, passed, targets.length - passed))
 }
 
 export async function toggleEnabled(s: ScenarioId, server: Server, enabled: boolean) {
@@ -193,7 +193,7 @@ export async function toggleEnabled(s: ScenarioId, server: Server, enabled: bool
   await sleep(250)
   patch(s, server.id, { enabled })
   ls.toggleBusyId = ''
-  notify(enabled ? t('services.toast.server_enabled', server.name) : t('services.toast.server_disabled', server.name))
+  toast(enabled ? t('services.toast.server_enabled', server.name) : t('services.toast.server_disabled', server.name))
 }
 
 /** Services added through the add modal or the market this session (local registry overlay). */

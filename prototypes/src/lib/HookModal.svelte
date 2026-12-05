@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Core.RenderHookSnippetModal (app/hook_modal.go): manual Hook configuration.
+  // Core.RenderHookSnippetModal (app/hook_modal.go): manual Hook configuration,
+  // shared by Connected clients and Repositories.
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
-  import { clientAgents, clientHookSnippet } from '$lib/mock/clients'
+  import { clientAgents } from '$lib/mock/clients'
+  import { hookSnippet } from '$lib/mock/scopes'
   import type { Schemas } from '$lib/mock/types'
-  import { AlertBox, Button, CodeBlock, KeyValueRow, Modal, Segmented, SubtleCard } from '$lib/sail'
-  import { notify } from './toast.svelte'
+  import { AlertBox, Button, CodeBlock, KeyValueRow, Modal, Segmented, Spinner, SubtleCard } from '$lib/sail'
+  import { toast } from '$lib/toast.svelte'
 
   let { open = $bindable(false), agentIdx = $bindable(1) }: { open?: boolean; agentIdx?: number } = $props()
 
@@ -16,7 +18,7 @@
 
   const agent = $derived(clientAgents[agentIdx] ?? clientAgents[0])
   const snip = $derived(snippets[agent.id])
-  const hookBin = $derived(snip?.hook_bin_path || clientHookSnippet(scenario(), agent.id).hook_bin_path)
+  const hookBin = $derived(snip?.hook_bin_path || hookSnippet(scenario(), agent.id).hook_bin_path)
 
   // Reset the cache when the scenario changes.
   $effect(() => {
@@ -38,7 +40,7 @@
         errMsg = 'GET /api/scopes/snippet?agent=pi: 503 gateway not ready'
         return
       }
-      snippets[id] = clientHookSnippet(scenario(), id)
+      snippets[id] = hookSnippet(scenario(), id)
     }, 450)
   }
 
@@ -49,7 +51,7 @@
 
   function copy() {
     void navigator.clipboard?.writeText(snip?.snippet ?? '')
-    notify(t('ops.copied-hook-config-for', agent.name))
+    toast(t('ops.copied-hook-config-for', agent.name))
   }
   const code = $derived(snip?.snippet || (snip ? '' : t('ops.no-hook-snippet')))
 </script>
@@ -66,7 +68,7 @@
   <div class="scroll">
     {#if loading === agent.id && !snip}
       <div class="loading">
-        <span class="spin" aria-label={t('ops.loading-snippet')}></span>
+        <Spinner label={t('ops.loading-snippet')} />
         <span class="loading-text">{t('ops.generating-hook-config')}</span>
       </div>
     {:else}
@@ -81,7 +83,7 @@
         {#if snip?.mcp_url}<KeyValueRow key={t('ops.mcp-endpoint')} value={snip.mcp_url} mono />{/if}
       </SubtleCard>
       {#if snip?.instructions?.trim()}<span class="instr">{snip.instructions.trim()}</span>{/if}
-      <CodeBlock title="{agent.id.toUpperCase()} HOOK" {code} onCopied={() => notify(t('ops.copied-hook-config-for', agent.name))} />
+      <CodeBlock title="{agent.id.toUpperCase()} HOOK" {code} onCopied={() => toast(t('ops.copied-hook-config-for', agent.name))} />
     {/if}
   </div>
   <div class="foot">
@@ -99,8 +101,6 @@
   .scroll { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; width: 100%; max-height: 460px; gap: 12px; overflow: auto; }
   .loading { display: flex; align-items: center; justify-content: center; width: 100%; padding: 24px; gap: 8px; }
   .loading-text { font-size: 13px; color: var(--sail-ink-muted); }
-  .spin { width: 16px; height: 16px; border-radius: 999px; border: 2px solid var(--sail-border); border-top-color: var(--sail-accent); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
   .meta { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
   .grow { flex: 1 1 0; min-width: 0; }
   .instr { font-size: 12.5px; line-height: 1.5; color: var(--sail-ink-body); user-select: text; }

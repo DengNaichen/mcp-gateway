@@ -4,6 +4,7 @@
 import type { ScenarioId } from './scenario.svelte'
 import type { Schemas, Skill } from './types'
 import { minutesAgo } from './services'
+import { clientAgents, ENDPOINT, HOME, SLUG } from './clients'
 
 type ScopeOverview = Schemas['ScopeOverview']
 type Repository = Schemas['Repository']
@@ -15,7 +16,6 @@ type ServiceGrant = Schemas['ServiceGrant']
 type ScopeSnippetResponse = Schemas['ScopeSnippetResponse']
 
 export const DIRTY_SERVICE_ID = 'acme-internal-platform-observability-gateway'
-const HOOK_BIN = '/Applications/MCP Gateway.app/Contents/MacOS/mgw-hook'
 
 const day = (d: number) => new Date(Date.parse('2026-12-05T09:30:00Z') - d * 86_400_000).toISOString()
 
@@ -26,7 +26,7 @@ export const repoIds = {
   long: 'repo_5d08b3f1',
 } as const
 
-const repos: Record<keyof typeof repoIds, Repository> = {
+export const repos: Record<keyof typeof repoIds, Repository> = {
   gateway: {
     id: repoIds.gateway, name: 'mcp-gateway', remote_hint: 'git@github.com:acme/mcp-gateway.git',
     git_common_dirs: ['/Users/nd/Developer/mcp-gateway/.git'], root_paths: ['/Users/nd/Developer/mcp-gateway'],
@@ -142,52 +142,95 @@ export function policies(s: ScenarioId): Schemas['PolicyOverview'] {
   return { enforce, baseline_from: 'scope', rules }
 }
 
-export type HookAgentId = 'codex' | 'claude' | 'cursor' | 'opencode' | 'pi' | 'antigravity'
+export const HOOK_BIN = `${HOME}/.${SLUG}/bin/${SLUG}-hook`
+const nativeMatcher = '^mcp__(?:plugin_[A-Za-z0-9_-]+?_)?mcp[-_]gateway__(discover_tools|invoke_tool)$'
+const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 
-const hookMeta: Record<HookAgentId, { config: string; instructions: string; snippet: (bin: string) => string }> = {
-  codex: {
-    config: '~/.codex/config.toml',
-    instructions: '将下面的片段追加到 ~/.codex/config.toml，重启 Codex CLI 后生效。',
-    snippet: (bin) => `[mcp_servers.mcp-gateway]\nurl = "http://127.0.0.1:8765/mcp"\n\n[[hooks.session_start]]\ncommand = "${bin}"\nargs = ["hook", "--agent", "codex"]\n`,
-  },
-  claude: {
-    config: '~/.claude/settings.json',
-    instructions: '将 hooks 配置合并到 ~/.claude/settings.json 的顶层，保存后新开的会话会自动携带仓库信息。',
-    snippet: (bin) => JSON.stringify({
-      hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `${bin} hook --agent claude` }] }],
-        PreToolUse: [{ matcher: 'mcp__mcp-gateway__.*', hooks: [{ type: 'command', command: `${bin} hook --agent claude --event pre-tool-use` }] }] },
-    }, null, 2),
-  },
-  cursor: {
-    config: '~/.cursor/hooks.json',
-    instructions: '在 ~/.cursor/hooks.json 中加入下面的 hook，并在 Cursor 设置中启用 Hooks。',
-    snippet: (bin) => JSON.stringify({ version: 1, hooks: { beforeMCPExecution: [{ command: `${bin} hook --agent cursor` }] } }, null, 2),
-  },
-  opencode: {
-    config: '~/.config/opencode/plugin/mcp-gateway.js',
-    instructions: '保存为 ~/.config/opencode/plugin/mcp-gateway.js，OpenCode 启动时会自动加载。',
-    snippet: (bin) => `export const McpGateway = async ({ $ }) => ({\n  "session.created": async () => {\n    await $\`${bin} hook --agent opencode\`\n  },\n})\n`,
-  },
-  pi: {
-    config: '~/.pi/agent/hooks.json',
-    instructions: '将下面的内容写入 ~/.pi/agent/hooks.json。',
-    snippet: (bin) => JSON.stringify({ onSessionStart: `${bin} hook --agent pi` }, null, 2),
-  },
-  antigravity: {
-    config: '~/.gemini/antigravity/hooks.json',
-    instructions: '将下面的内容写入 ~/.gemini/antigravity/hooks.json。',
-    snippet: (bin) => JSON.stringify({ hooks: [{ event: 'session_start', command: `${bin} hook --agent antigravity` }] }, null, 2),
-  },
-}
-
-/** GET /api/scope/hook-snippet?agent=… */
-export function hookSnippet(s: ScenarioId, agent: string): Schemas['ScopeSnippetResponse'] {
-  const id = (agent in hookMeta ? agent : 'claude') as HookAgentId
-  const m = hookMeta[id]
-  const bin = scopes(s).hook_bin_path
-  return {
-    agent: id, config_path: m.config.replace('~', '/Users/nd'), hook_bin_path: bin,
-    instructions: m.instructions, mcp_url: 'http://127.0.0.1:8765/mcp', snippet: m.snippet(bin),
+/** GET /api/scope/hook-snippet?agent=… (apitypes.ScopeSnippetResponse), see workspace.BuildSnippet. */
+export function hookSnippet(_s: ScenarioId, agent: string): Schemas['ScopeSnippetResponse'] {
+  const name = clientAgents.find((a) => a.id === agent)?.name ?? agent
+  const mcp_url = `${ENDPOINT}?agent=${agent}`
+  const native = (sub: string) => ({
+    hooks: { PreToolUse: [{ matcher: nativeMatcher, hooks: [{ type: 'command', command: `${HOOK_BIN} ${sub}` }] }] },
+  })
+  const merge = (path: string) => `确认 ${name} 的 MCP 地址为 ${mcp_url}，并将以下 PreToolUse Hook 合并到 ${path} 后重启会话。`
+  switch (agent) {
+    case 'claude': {
+      const p = `${HOME}/.claude/settings.json`
+      return { agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url, instructions: merge(p), snippet: pretty(native('claude')) }
+    }
+    case 'codex': {
+      const p = `${HOME}/.codex/hooks.json`
+      return { agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url, instructions: merge(p), snippet: pretty(native('codex')) }
+    }
+    case 'cursor': {
+      const p = `${HOME}/.cursor/hooks.json`
+      return {
+        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
+        instructions: `确认 Cursor 的 MCP 地址为 ${mcp_url}，并将以下 preToolUse 配置合并到 ${p}（仅本机 Cursor 会话支持动态目录签名）。`,
+        snippet: pretty({ version: 1, hooks: { preToolUse: [{ matcher: '^MCP:(discover_tools|invoke_tool)$', command: `${HOOK_BIN} cursor` }] } }),
+      }
+    }
+    case 'opencode': {
+      const p = `${HOME}/.codex/plugins/${SLUG}/hooks.json`
+      return {
+        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
+        instructions: `确认 OpenCode v2 的 MCP 地址为 ${mcp_url}，并将以下插件保存至 ${p} 后重启 OpenCode。`,
+        snippet: [
+          'import { spawn } from "node:child_process";',
+          '',
+          `const BIN = ${JSON.stringify(HOOK_BIN)};`,
+          'const EXTRA_ARGS = [];',
+          'const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;',
+          '',
+          'function signToolInput(cwd, op, sessionID, input) {',
+          '  return new Promise((resolve) => {',
+          '    const args = ["sign", "--agent", "opencode", "--cwd", cwd, "--op", op, ...EXTRA_ARGS];',
+          '    // spawn BIN, pipe the tool input through stdin, resolve the signed JSON',
+          '  });',
+          '}',
+          '',
+          'export default {',
+          `  id: ${JSON.stringify(SLUG)},`,
+          '  async setup(ctx) {',
+          '    await ctx.tool.hook("execute.before", async (event) => { /* sign meta-tool input */ });',
+          '  },',
+          '};',
+        ].join('\n'),
+      }
+    }
+    case 'pi': {
+      const p = `${HOME}/.pi/agent/extensions/${SLUG}.ts`
+      return {
+        agent, config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
+        instructions: `确认 Pi 的 MCP 地址为 ${mcp_url}，并将以下扩展保存至 ${p} 后执行 /reload。`,
+        snippet: [
+          'import { spawn } from "node:child_process";',
+          '',
+          `const BIN = ${JSON.stringify(HOOK_BIN)};`,
+          'const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;',
+          '',
+          'export default function (pi) {',
+          '  pi.on("tool_call", async (event, ctx) => { /* sign meta-tool input via BIN */ });',
+          '}',
+        ].join('\n'),
+      }
+    }
+    default: {
+      const p = `${HOME}/.gemini/config/hooks.json`
+      return {
+        agent: 'antigravity', config_path: p, hook_bin_path: HOOK_BIN, mcp_url,
+        instructions: `确认 Antigravity（CLI 与桌面端共用 ~/.gemini/config/mcp_config.json）的 MCP 地址为 ${mcp_url}，并将以下 PreToolUse Hook 合并到 ${p} 后重启会话。`,
+        snippet: pretty({
+          [SLUG]: {
+            PreToolUse: [{
+              matcher: '^(?:mcp__(?:(?:plugin_)?[A-Za-z0-9_-]+?_)?mcp[-_]gateway__|mcp_(?:mcp[-_]gateway_){1,2})(discover_tools|invoke_tool)$|^call_mcp_tool$',
+              hooks: [{ type: 'command', command: `${HOOK_BIN} antigravity`, timeout: 5 }],
+            }],
+          },
+        }),
+      }
+    }
   }
 }
 

@@ -8,6 +8,7 @@
     size,
     onclick,
     disabled = false,
+    title,
     type = 'button',
     children,
   }: {
@@ -15,6 +16,7 @@
     size?: 'md' | 'sm'
     onclick?: (e: MouseEvent) => void
     disabled?: boolean
+    title?: string
     type?: 'button' | 'submit'
     children?: Snippet
   } = $props()
@@ -26,6 +28,7 @@
   class:sail-elev-control={variant !== 'danger'}
   {type}
   {disabled}
+  {title}
   {onclick}
 >{@render children?.()}</button>
 

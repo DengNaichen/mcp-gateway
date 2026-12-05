@@ -3,6 +3,7 @@
 // OpenAPI types; there is no per-hit score in Selection, so none is invented.
 import type { ScenarioId } from './scenario.svelte'
 import { servers, tools } from './services'
+import { repoIds, repos } from './scopes'
 import type { Schemas, Tool } from './types'
 
 type DiscoverRequest = Schemas['DiscoverRequest']
@@ -13,28 +14,16 @@ type InvokeResult = Schemas['InvokeResult']
 type PolicyEvaluateRequest = Schemas['PolicyEvaluateRequest']
 type PolicyEvaluateResult = Schemas['PolicyEvaluateResult']
 type PolicyTraceStep = Schemas['PolicyTraceStep']
-type Repository = Schemas['Repository']
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 // ---------------------------------------------------------------- repos
 
-const repo = (id: string, name: string): Repository => ({
-  id, name, remote_hint: `git@github.com:acme/${id}.git`, created_at: '2026-10-01T08:00:00Z',
-  root_paths: [`/Users/dev/work/${id}`], git_common_dirs: [`/Users/dev/work/${id}/.git`],
-})
-
-/** Repositories offered by the "仓库" selectors (ids only; first-run / empty have none). */
-export function playgroundRepos(s: ScenarioId): Repository[] {
-  if (s === 'empty' || s === 'first-run') return []
-  return [repo('mcp-gateway', 'mcp-gateway'), repo('billing-web', 'billing-web'), repo('docs-site', 'docs-site')]
-}
-
 // Per-repo baseline: services a repository may use ("" = admin, "*" = unbound).
 const repoServices: Record<string, string[]> = {
-  'mcp-gateway': ['github', 'gh', 'linear', 'notion', 'playwright', 'vercel', 'supabase'],
-  'billing-web': ['billing-api', 'github', 'gh', 'vercel'],
-  'docs-site': ['github', 'notion', 'vercel'],
+  [repoIds.gateway]: ['github', 'gh', 'linear', 'notion', 'playwright', 'vercel', 'supabase'],
+  [repoIds.billing]: ['billing-api', 'github', 'gh', 'vercel'],
+  [repoIds.webApp]: ['github', 'notion', 'vercel'],
 }
 
 function repoAllows(repoKey: string, t: Tool): boolean {
@@ -255,7 +244,7 @@ export async function evaluatePolicy(s: ScenarioId, req: PolicyEvaluateRequest):
   }
   const trace: PolicyTraceStep[] = [pass('availability')]
 
-  if (t.id === 'billing-api.create_refund' || (repoKey === 'billing-web' && /^(github)\.(create|merge)/.test(t.id))) {
+  if (t.id === 'billing-api.create_refund' || (repoKey === repoIds.billing && /^(github)\.(create|merge)/.test(t.id))) {
     return stop(trace, { stage: 'deny', matched: true, effect: 'deny', rule_id: 'rule-deny-money-writes', reason: '资金与发布类写操作被显式禁止' })
   }
   trace.push(pass('deny'))
@@ -264,7 +253,7 @@ export async function evaluatePolicy(s: ScenarioId, req: PolicyEvaluateRequest):
     return stop(trace, { stage: 'baseline', matched: true, effect: 'deny', reason: '未绑定仓库只允许只读工具' })
   }
   if (repoKey && repoKey !== '*' && !(repoServices[repoKey] ?? []).includes(t.server_id)) {
-    return stop(trace, { stage: 'baseline', matched: true, effect: 'deny', reason: `仓库 ${repoKey} 的基线未授权服务 ${t.server_id}` })
+    return stop(trace, { stage: 'baseline', matched: true, effect: 'deny', reason: `仓库 ${Object.values(repos).find((r) => r.id === repoKey)?.name ?? repoKey} 的基线未授权服务 ${t.server_id}` })
   }
   trace.push(pass('baseline'))
 

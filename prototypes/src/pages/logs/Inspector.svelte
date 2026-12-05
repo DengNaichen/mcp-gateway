@@ -1,5 +1,6 @@
 <script lang="ts">
   // renderLogsInspectorPane: header, metrics, audit meta, linked approval, repo scope, payload.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import type { Approval, Event, Repository, Tool } from '$lib/mock/types'
@@ -57,7 +58,7 @@
 
   function copyJson() {
     void navigator.clipboard?.writeText(parsed.fullEventJson)
-    st.notify(t('ops.copied-event-json'))
+    toast(t('ops.copied-event-json'))
   }
   const go = (p: string) => route.go(p)
 </script>
@@ -166,7 +167,7 @@
           {#if bound}
             <Button size="sm" onclick={() => go(`/app/repos/${bound.id}`)}>{t('ops.repo-rule')}</Button>
           {:else if canBind(sc)}
-            <Button size="sm" onclick={() => { st.boundRoots = [...st.boundRoots, sc.root]; st.notify(t('ops.repo-bound-toast', sc.repoName || base(sc.root))) }}>{t('ops.bind-this-repo')}</Button>
+            <Button size="sm" onclick={() => { st.boundRoots = [...st.boundRoots, sc.root]; toast(t('ops.repo-bound-toast', sc.repoName || base(sc.root))) }}>{t('ops.bind-this-repo')}</Button>
           {/if}
         </div>
       </div>
@@ -216,9 +217,9 @@
     <div class="raw">
       <div><Segmented options={[t('ops.raw-event-json'), t('ops.detail-payload')]} bind:value={st.payloadTab} /></div>
       {#if st.payloadTab === 1}
-        <CodeBlock title="DETAIL PAYLOAD" code={parsed.detailJson} onCopied={() => st.notify(t('ops.copied-detail-payload'))} />
+        <CodeBlock title="DETAIL PAYLOAD" code={parsed.detailJson} onCopied={() => toast(t('ops.copied-detail-payload'))} />
       {:else}
-        <CodeBlock title="EVENT TRACE" code={parsed.fullEventJson} onCopied={() => st.notify(t('ops.copied-full-event-json'))} />
+        <CodeBlock title="EVENT TRACE" code={parsed.fullEventJson} onCopied={() => toast(t('ops.copied-full-event-json'))} />
       {/if}
     </div>
   {/if}

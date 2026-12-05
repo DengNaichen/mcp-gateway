@@ -1,9 +1,10 @@
 <script lang="ts">
   // RenderServerCredentials (services/credentials.go).
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { AlertBox, Button, Card, CardTitle, QuietStatus } from '$lib/sail'
   import { credentialEntryStatus, isCLI } from './model'
-  import { actions, notify, type View } from './store.svelte'
+  import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
   import Input from './Input.svelte'
 
@@ -38,14 +39,14 @@
       busy.credential = false
       if (!testAfter) {
         const isClear = Object.keys(vals).length === 1 && Object.values(vals).every((x) => x === '')
-        notify(t(isClear ? 'ops.credentials-cleared' : 'ops.service-credentials-saved'))
+        toast(t(isClear ? 'ops.credentials-cleared' : 'ops.service-credentials-saved'))
         return
       }
       later(800, () => {
         const r = actions.probe(v)
         actions.applyProbe(v, r)
         busy.conn = false
-        if (r.ok) notify(r.message || t('ops.credentials-saved-probe-passed'))
+        if (r.ok) toast(r.message || t('ops.credentials-saved-probe-passed'))
         else error = t('ops.credentials-saved-probe-failed', r.message)
       })
     })
@@ -55,13 +56,13 @@
     if (busy.credential || busy.conn) return
     busy.credential = busy.conn = true
     error = ''
-    notify(t('services.toast.oauth_opened', s.name))
+    toast(t('services.toast.oauth_opened', s.name))
     later(1400, () => {
       actions.clearOAuth(v)
       const r = actions.probe(v)
       actions.applyProbe(v, r)
       busy.credential = busy.conn = false
-      notify(r.ok ? (r.message || t('ops.oauth-reauth-ok')) : t('ops.oauth-incomplete', r.message))
+      toast(r.ok ? (r.message || t('ops.oauth-reauth-ok')) : t('ops.oauth-incomplete', r.message))
     })
   }
 
@@ -71,7 +72,7 @@
     later(500, () => {
       actions.clearOAuth(v)
       busy.credential = false
-      notify(t('ops.oauth-cleared'))
+      toast(t('ops.oauth-cleared'))
     })
   }
 </script>

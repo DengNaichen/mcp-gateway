@@ -1,9 +1,10 @@
 <script lang="ts">
   // renderAddHTTPToolModal.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { AlertBox, Button, Modal, Select } from '$lib/sail'
   import type { Tool } from '$lib/mock/types'
-  import { actions, notify, type View } from './store.svelte'
+  import { actions, type View } from './store.svelte'
   import Input from './Input.svelte'
   import Check from './Check.svelte'
 
@@ -40,7 +41,7 @@
       actions.addHttpTool(v, { id: `${v.server.id}.${n}`, server_id: v.server.id, name: n, description: d, method, path: p, read_only: readOnly, input_schema: parsed, tags: [], enabled: true })
       busy = false
       open = false
-      notify(t('services.toast.http_tool_created'))
+      toast(t('services.toast.http_tool_created'))
     }, 450)
   }
 </script>

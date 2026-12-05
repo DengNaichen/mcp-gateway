@@ -1,6 +1,9 @@
 <script lang="ts">
   // renderServiceToolsTab: toolbar (search, filter, batch), hairline rows, pager.
   import { t } from '$lib/i18n'
+  import { scenario } from '$lib/mock/scenario.svelte'
+  import { policies } from '$lib/mock/scopes'
+  import { toolMatchesApproveRule } from '$lib/policy'
   import { Badge, Button, DescSummary, EmptyState, FlushCard, SearchField, Segmented, Toggle } from '$lib/sail'
   import { filterTools, isCLI, paginate, TOOL_PAGE_SIZE } from './model'
   import { type View } from './store.svelte'
@@ -25,6 +28,7 @@
   let editing = $state<Tool | null>(null)
 
   const s = $derived(v.server)
+  const approveRules = $derived(policies(scenario()).rules ?? [])
   const tools = $derived(v.tools)
   const enabledCount = $derived(tools.filter((x) => x.enabled).length)
   const visible = $derived(filterTools(tools, filter, query))
@@ -75,6 +79,7 @@
           <div class="name">
             <button class="nm" type="button" onclick={() => (editing = tool)}>{tool.name}</button>
             {#if !tool.read_only}<Badge tone="warning" label={t('common.write_operation')} />{/if}
+            {#if toolMatchesApproveRule(tool, approveRules)}<Badge tone="warning" label={t('policy.needs-approval')} />{/if}
           </div>
           <DescSummary raw={tool.description} emptyFallback={t('services.tools.no_description')} maxLines={1} />
         </div>

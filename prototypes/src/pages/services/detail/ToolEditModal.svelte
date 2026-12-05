@@ -1,9 +1,10 @@
 <script lang="ts">
   // renderToolEditModal: properties + schema tab, full JSON tab.
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { Button, CodeBlock, DescriptionDetail, KeyValueRow, Modal, Segmented, SubtleCard, AlertBox, Toggle } from '$lib/sail'
   import type { Tool } from '$lib/mock/types'
-  import { actions, notify, type View } from './store.svelte'
+  import { actions, type View } from './store.svelte'
   import Input from './Input.svelte'
 
   let { v, tool, onclose }: { v: View; tool: Tool; onclose: () => void } = $props()
@@ -49,7 +50,7 @@
       busy = false
       open = false
       onclose()
-      notify(t('services.toast.tool_saved'))
+      toast(t('services.toast.tool_saved'))
     }, 450)
   }
 </script>
@@ -98,7 +99,7 @@
         <Input height={88} bind:value={desc} />
       </div>
 
-      <CodeBlock title="INPUT SCHEMA" code={schema} onCopied={() => notify(t('services.tool.schema_copied'))} />
+      <CodeBlock title="INPUT SCHEMA" code={schema} onCopied={() => toast(t('services.tool.schema_copied'))} />
     {/if}
   </div>
 

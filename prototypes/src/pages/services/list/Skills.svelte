@@ -3,7 +3,7 @@
   import { t } from '$lib/i18n'
   import { AlertBox, Button, FlushCard, ListCardHeader, Modal, TextInput, Toggle } from '$lib/sail'
   import { scenario } from '$lib/mock/scenario.svelte'
-  import { notify } from './notify.svelte'
+  import { toast } from '$lib/toast.svelte'
   import { buildSkill, deleteSkill, newDraft, saveSkill, scopeText, skillsFor } from './skillStore.svelte'
 
   const s = $derived(scenario())
@@ -27,12 +27,12 @@
     }
     saveSkill(s, r.skill)
     adding = false
-    notify(t('skills.saved', r.skill.id))
+    toast(t('skills.saved', r.skill.id))
   }
   function remove() {
     deleteSkill(s, confirmId)
     confirmOpen = false
-    notify(t('skills.deleted', confirmId))
+    toast(t('skills.deleted', confirmId))
   }
 </script>
 

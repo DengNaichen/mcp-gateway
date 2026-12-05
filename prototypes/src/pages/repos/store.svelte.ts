@@ -1,5 +1,6 @@
 // Local page state for the repository bindings page (repos.go reposPageState,
 // ruleDraft, policyRulesState). Mutations mimic the daemon: save → refresh.
+import { toast } from '$lib/toast.svelte'
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import { policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$lib/mock/scopes'
@@ -46,11 +47,9 @@ export class ReposStore {
   columnsOpen = $state(false)
   deleteRepo = $state<{ id: string; name: string } | null>(null)
   hookOpen = $state(false)
-  toast = $state('')
   busy = $state(false)
   drafts = $state<Record<string, Draft>>({})
   private seq = 0
-  private toastTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(s: ScenarioId) {
     this.scopes = clone(scopes(s))
@@ -58,12 +57,6 @@ export class ReposStore {
     this.allServers = servers(s)
     this.allTools = tools(s)
     for (const key of ['*', ...(this.scopes.repositories ?? []).map((r) => r.id)]) this.resetDraft(key)
-  }
-
-  notify(msg: string) {
-    this.toast = msg
-    clearTimeout(this.toastTimer)
-    this.toastTimer = setTimeout(() => (this.toast = ''), 2400)
   }
 
   // ----- derived views
@@ -104,7 +97,7 @@ export class ReposStore {
   setEnforce(v: boolean) {
     this.scopes.enforce = v
     this.policies.enforce = v
-    this.notify(t(v ? 'ops.repo-isolation-enabled' : 'ops.switched-to-compat-mode'))
+    toast(t(v ? 'ops.repo-isolation-enabled' : 'ops.switched-to-compat-mode'))
   }
 
   addRepo(name: string, path: string, remote = '', commonDir = '') {
@@ -116,7 +109,7 @@ export class ReposStore {
     this.scopes.repositories = [...this.repositories, repo]
     this.resetDraft(id)
     this.selectedKey = id
-    this.notify(t('ops.repo-bound-toast', name))
+    toast(t('ops.repo-bound-toast', name))
   }
 
   private nextLocal = 0
@@ -146,7 +139,7 @@ export class ReposStore {
     this.policies.rules = (this.policies.rules ?? []).filter((r) => r.repo_key !== id)
     if (this.selectedKey === id) this.selectedKey = '*'
     delete this.drafts[id]
-    this.notify(t('ops.repo-binding-removed-toast', name))
+    toast(t('ops.repo-binding-removed-toast', name))
   }
 
   // ----- matrix layout
@@ -191,14 +184,14 @@ export class ReposStore {
       this.writeRule(key, d.grants)
       d.saving = false
       d.dirty = false
-      this.notify(t('ops.scope-rules-saved'))
+      toast(t('ops.scope-rules-saved'))
     }, 300)
   }
 
   restoreInherit(key: string) {
     this.scopes.rules = this.rules.filter((r) => r.repo_key !== key)
     this.resetDraft(key)
-    this.notify(t('ops.inherit-restored'))
+    toast(t('ops.inherit-restored'))
   }
 
   reset(key: string) { this.resetDraft(key) }
@@ -212,6 +205,6 @@ export class ReposStore {
   }
   deletePolicy(id: string) {
     this.policies.rules = (this.policies.rules ?? []).filter((r) => r.id !== id)
-    this.notify(t('policy.rule-deleted'))
+    toast(t('policy.rule-deleted'))
   }
 }

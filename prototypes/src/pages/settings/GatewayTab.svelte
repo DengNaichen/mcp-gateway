@@ -1,5 +1,6 @@
 <script lang="ts">
   // settings.go renderGateway: MCP URL, listen address, data dir, CLI.
+  import { toast } from '$lib/toast.svelte'
   import { Button } from '$lib/sail'
   import { t } from '$lib/i18n'
   import type { DesktopInfo } from '$lib/mock/settings'
@@ -7,11 +8,11 @@
   import Row from './Row.svelte'
   import MonoValue from './MonoValue.svelte'
 
-  let { info, notify }: { info: DesktopInfo; notify: (msg: string) => void } = $props()
+  let { info }: { info: DesktopInfo } = $props()
 
   function copyMcp() {
     navigator.clipboard?.writeText(info.mcpUrl).catch(() => {})
-    notify(t('app.toast.mcp_endpoint_copied'))
+    toast(t('app.toast.mcp_endpoint_copied'))
   }
 </script>
 

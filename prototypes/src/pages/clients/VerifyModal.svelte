@@ -2,10 +2,10 @@
   // renderClientVerifyModal: width 560, clipped surface, own header/footer padding.
   import { t } from '$lib/i18n'
   import { Button, CodeBlock, Modal } from '$lib/sail'
-  import { notify } from './toast.svelte'
+  import { toast } from '$lib/toast.svelte'
   let { open = $bindable(false), clientName, prompt }: { open?: boolean; clientName: string; prompt: string } = $props()
 
-  const copied = () => notify(t('ops.copied-verify-prompt-for', clientName))
+  const copied = () => toast(t('ops.copied-verify-prompt-for', clientName))
   function copyAndClose() {
     void navigator.clipboard?.writeText(prompt)
     copied()

@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte'
   import Icon from '$lib/Icon.svelte'
   import { t } from '$lib/i18n'
+  import ToastHost from '$lib/ToastHost.svelte'
   import Sidebar from './Sidebar.svelte'
 
   let {
@@ -49,6 +50,7 @@
       <div class="content">{@render children()}</div>
     </main>
   </div>
+  <ToastHost />
 </div>
 
 <style>

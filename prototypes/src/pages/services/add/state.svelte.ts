@@ -5,7 +5,7 @@ import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import type { Server } from '$lib/mock/types'
 import { addService } from '../list/model.svelte'
 import { cliDigestShort } from '../list/format'
-import { notify } from '../list/notify.svelte'
+import { toast } from '$lib/toast.svelte'
 
 export const TAB_STDIO = 0
 export const TAB_REMOTE = 1
@@ -243,7 +243,7 @@ async function finish(s: ScenarioId, server: Server, toolCount: number, msg: str
   add.busy = false
   add.show = false
   resetForm()
-  notify(msg)
+  toast(msg)
 }
 
 export async function submit(s: ScenarioId) {
@@ -253,7 +253,7 @@ export async function submit(s: ScenarioId) {
     if (add.tab === TAB_STDIO || add.tab === TAB_REMOTE) {
       const server = buildMCP()
       add.busy = true
-      if (server.oauth) notify(t('services.toast.oauth_opened', server.name))
+      if (server.oauth) toast(t('services.toast.oauth_opened', server.name))
       await sleep(server.oauth ? 1400 : 900)
       await finish(s, server, 5, t('services.toast.connected'))
     } else if (add.tab === TAB_OPENAPI) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   // renderCatalogDetailPanel / OverviewTab / EditTab (catalog/detail.go).
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { Badge, Button, CodeBlock, DescriptionDetail, KeyValueRow, QuietStatus, Segmented, SubtleCard, Toggle } from '$lib/sail'
   import '$lib/sail/sail.css'
@@ -7,7 +8,7 @@
   import { cliCommandSummary, splitCSV } from './logic'
 
   let {
-    tool, srv, hits, toggling, ontoggle, onclose, onnotify, onsandbox, onservice, onsave,
+    tool, srv, hits, toggling, ontoggle, onclose, onsandbox, onservice, onsave,
   }: {
     tool: Tool
     srv: Server | undefined
@@ -15,7 +16,6 @@
     toggling: boolean
     ontoggle: () => void
     onclose: () => void
-    onnotify: (msg: string) => void
     onsandbox: () => void
     onservice: () => void
     onsave: (patch: Pick<Tool, 'description' | 'read_only' | 'tags'>) => void
@@ -66,7 +66,7 @@
   }
   function copyId() {
     void navigator.clipboard?.writeText(tool.id)
-    onnotify(t('ops.copied-tool-id', tool.id))
+    toast(t('ops.copied-tool-id', tool.id))
   }
 </script>
 
@@ -131,7 +131,7 @@
       </div>
     {/if}
   {:else if tab === 2}
-    <CodeBlock title="TOOL CONTRACT JSON" code={pretty(tool)} onCopied={() => onnotify(t('ops.copied-contract-json'))} />
+    <CodeBlock title="TOOL CONTRACT JSON" code={pretty(tool)} onCopied={() => toast(t('ops.copied-contract-json'))} />
   {:else}
     <div class="sec">
       <span class="st">{t('ops.description')}</span>
@@ -155,12 +155,12 @@
     </div>
     <div class="sec tight">
       <span class="st">{t('ops.input-schema')}</span>
-      <CodeBlock title="INPUT SCHEMA" code={pretty(schema)} onCopied={() => onnotify(t('ops.copied-input-schema'))} />
+      <CodeBlock title="INPUT SCHEMA" code={pretty(schema)} onCopied={() => toast(t('ops.copied-input-schema'))} />
     </div>
     {#if hasExample}
       <div class="sec tight">
         <span class="st">{t('ops.param-example')}</span>
-        <CodeBlock title="EXAMPLE" code={pretty(tool.example)} onCopied={() => onnotify(t('ops.copied-example-args'))} />
+        <CodeBlock title="EXAMPLE" code={pretty(tool.example)} onCopied={() => toast(t('ops.copied-example-args'))} />
       </div>
     {/if}
   {/if}

@@ -7,36 +7,22 @@
 import type { ScenarioId } from './scenario.svelte'
 import type { Approval, Event, Schemas } from './types'
 import { minutesAgo, servers, tools } from './services'
+import { repos } from './scopes'
 
 /** The mock clock. Approval TTLs and "now" labels are computed against it. */
 export const mockNow = Date.parse(minutesAgo(0))
 
-type Repository = Schemas['Repository']
 type Repo = { id: string; name: string; root: string; gitDir: string }
 
-const mcpgw: Repo = { id: 'repo_mcpgw', name: 'mcp-gateway', root: '/Users/dev/work/mcp-gateway', gitDir: '/Users/dev/work/mcp-gateway/.git' }
-const billingWeb: Repo = { id: 'repo_billing', name: 'billing-web', root: '/Users/dev/work/billing-web', gitDir: '/Users/dev/work/billing-web/.git' }
+/** Event-side view of a repository owned by scopes.ts. */
+const ref = (r: Schemas['Repository']): Repo => ({
+  id: r.id, name: r.name, root: r.root_paths?.[0] ?? '', gitDir: r.git_common_dirs?.[0] ?? '',
+})
+const mcpgw = ref(repos.gateway)
+const billingWeb = ref(repos.billing)
+const dirtyRepo = ref(repos.long)
 /** Not bound to any repository rule (event.repo_id is empty). */
 const scratch: Repo = { id: '', name: 'notes', root: '/Users/dev/scratch/notes', gitDir: '/Users/dev/scratch/notes/.git' }
-const dirtyRepo: Repo = {
-  id: 'repo_acme_mono',
-  name: 'acme-platform-monorepo-with-an-unreasonably-long-repository-name-for-layout-stress-testing',
-  root: '/Users/dev/work/acme/platform/monorepo/packages/observability/incident-response/gateway-integration-tests',
-  gitDir: '/Users/dev/work/acme/platform/monorepo/.git',
-}
-
-/** Bound repositories (Bootstrap.Scopes.Repositories) for the filter options. */
-export function repositories(s: ScenarioId): Repository[] {
-  if (s === 'empty' || s === 'first-run') return []
-  const mk = (r: Repo, created: string): Repository => ({
-    id: r.id, name: r.name, root_paths: [r.root], git_common_dirs: [r.gitDir], remote_hint: '', created_at: created,
-  })
-  const out = [mk(mcpgw, minutesAgo(60 * 24 * 12)), mk(billingWeb, minutesAgo(60 * 24 * 6)), {
-    ...mk({ id: 'repo_infra', name: 'infra-terraform', root: '/Users/dev/work/infra-terraform', gitDir: '/Users/dev/work/infra-terraform/.git' }, minutesAgo(60 * 24 * 3)),
-  }]
-  if (s === 'dirty') out.push(mk(dirtyRepo, minutesAgo(60 * 24)))
-  return out
-}
 
 // ---------------------------------------------------------------- builder
 

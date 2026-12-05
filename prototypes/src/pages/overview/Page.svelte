@@ -91,12 +91,10 @@
   {/if}
 {/if}
 
-{#if ov.toast}<div class="toast sail-modal-surface" role="status">{ov.toast}</div>{/if}
 
 <style>
   .page { display: flex; flex-direction: column; gap: 24px; width: 100%; }
   .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 20px; align-items: stretch; width: 100%; }
   .cell { display: flex; min-width: 0; }
   .cell > :global(div) { flex: 1 1 auto; }
-  .toast { position: fixed; right: 24px; bottom: 56px; z-index: 200; max-width: 420px; padding: 10px 14px; font-size: 12.5px; color: var(--sail-ink-strong); }
 </style>

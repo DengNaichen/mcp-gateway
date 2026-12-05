@@ -9,7 +9,7 @@
   import ConfirmDialog from './ConfirmDialog.svelte'
   import DetailList from './DetailList.svelte'
   import DetailPane from './DetailPane.svelte'
-  import HookModal from './HookModal.svelte'
+  import HookModal from '$lib/HookModal.svelte'
   import Matrix from './Matrix.svelte'
   import Policy from './Policy.svelte'
   import Toolbar from './Toolbar.svelte'
@@ -56,7 +56,7 @@
     {/key}
   {/if}
 
-  <HookModal bind:open={store.hookOpen} {s} hookBinPath={store.scopes.hook_bin_path} onnotify={(m) => store.notify(m)} />
+  <HookModal bind:open={store.hookOpen} />
   <ConfirmDialog
     open={store.deleteRepo !== null}
     title={t('ops.remove-repo-confirm-title', store.deleteRepo?.name ?? '')}
@@ -65,7 +65,6 @@
     confirmLabel={t('ops.remove-binding')}
     onconfirm={() => { const d = store.deleteRepo; if (d) store.removeRepo(d.id, d.name) }}
   />
-  {#if store.toast}<div class="toast">{store.toast}</div>{/if}
 {/snippet}
 
 <style>
@@ -73,5 +72,4 @@
   .elabel { font-size: 12.5px; font-weight: 500; color: var(--sail-ink-strong); white-space: nowrap; }
   .bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
   .split { display: flex; align-items: flex-start; width: 100%; gap: 22px; }
-  .toast { position: fixed; z-index: 200; left: 50%; bottom: 56px; transform: translateX(-50%); padding: 9px 16px; border-radius: 8px; background: var(--sail-navy-bg); color: var(--sail-navy-text); font-size: 12.5px; box-shadow: var(--sail-floating-shadow); }
 </style>

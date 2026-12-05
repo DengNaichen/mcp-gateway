@@ -1,11 +1,12 @@
 <script lang="ts">
   // renderServiceConnectionTab (services/connection.go): connection form / JSON
   // card plus the credentials card (first when the service references any).
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { AlertBox, Button, Card, CardTitle, KeyValueRow, Segmented } from '$lib/sail'
   import type { Server } from '$lib/mock/types'
   import { isCLI, isStdio, targetText } from './model'
-  import { actions, notify, type View } from './store.svelte'
+  import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
   import Credentials from './Credentials.svelte'
   import Input from './Input.svelte'
@@ -105,7 +106,7 @@
     error = ''
     try { build() } catch (e) { error = (e as Error).message; return }
     busy.conn = true
-    if (test && build().oauth) notify(t('services.toast.oauth_opened', name.trim()))
+    if (test && build().oauth) toast(t('services.toast.oauth_opened', name.trim()))
     setTimeout(() => {
       let msg: string
       if (test) {
@@ -117,7 +118,7 @@
         msg = clearedMessage(t('services.toast.conn_saved'))
       }
       busy.conn = false
-      notify(msg)
+      toast(msg)
     }, test ? 1000 : 600)
   }
 
@@ -128,7 +129,7 @@
     busy.conn = true
     setTimeout(() => {
       busy.conn = false
-      notify(clearedMessage(t('services.toast.json_saved')))
+      toast(clearedMessage(t('services.toast.json_saved')))
     }, 600)
   }
 </script>

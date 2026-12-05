@@ -1,20 +1,21 @@
 <script lang="ts">
   // Tool catalog: port of cmd/gateway-desktop/internal/catalog (list.go, model.go, detail.go, kpi.go).
+  import { toast } from '$lib/toast.svelte'
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { servers as serversOf, tools as toolsOf } from '$lib/mock/services'
-  import { approveRules, toolHitCounts } from '$lib/mock/catalog'
+  import { toolHitCounts } from '$lib/mock/catalog'
+  import { policies } from '$lib/mock/scopes'
+  import { toolMatchesApproveRule } from '$lib/policy'
   import type { Tool } from '$lib/mock/types'
-  import { Button, Card, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented } from '$lib/sail'
+  import { Button, Card, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, Select } from '$lib/sail'
   import '$lib/sail/sail.css'
   import DetailPanel from './DetailPanel.svelte'
-  import FilterSelect from './FilterSelect.svelte'
   import KpiCard from './KpiCard.svelte'
-  import Toast from './Toast.svelte'
   import ToolRow from './ToolRow.svelte'
-  import { PAGE_SIZE, filterAndSort, toolMatchesApproveRule, type Filters } from './logic'
+  import { PAGE_SIZE, filterAndSort, type Filters } from './logic'
 
   let { path }: PageProps = $props()
 
@@ -22,7 +23,7 @@
   const servers = $derived(serversOf(s))
   const baseTools = $derived(toolsOf(s))
   const hits = $derived(toolHitCounts(s))
-  const rules = $derived(approveRules(s))
+  const rules = $derived(policies(s).rules ?? [])
 
   // Local overrides stand in for POST /api/servers/{id}/tools and PUT tool.
   let enabledOv = $state<Record<string, boolean>>({})
@@ -39,15 +40,6 @@
   let pageNo = $state(1)
   let selectedId = $state('')
   let panelCollapsed = $state(false)
-  let toast = $state('')
-  let toastTimer: ReturnType<typeof setTimeout> | undefined
-
-  function notify(msg: string) {
-    toast = msg
-    clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => (toast = ''), 2200)
-  }
-
   // Pending intents (focusTool / applyFilterIntent): #/app/catalog/<tool id>?server=&access=ro|rw
   $effect(() => {
     const toolId = path[0] ? decodeURIComponent(path[0]) : ''
@@ -147,12 +139,12 @@
     setTimeout(() => {
       enabledOv[target.id] = want
       delete togglingIDs[target.id]
-      notify(t(want ? 'ops.tool-enabled-toast' : 'ops.tool-disabled-toast', target.name))
+      toast(t(want ? 'ops.tool-enabled-toast' : 'ops.tool-disabled-toast', target.name))
     }, 350)
   }
   function saveTool(target: Tool, patch: Pick<Tool, 'description' | 'read_only' | 'tags'>) {
     patchOv[target.id] = { ...patchOv[target.id], ...patch }
-    notify(t('ops.contract-saved-toast', target.name))
+    toast(t('ops.contract-saved-toast', target.name))
   }
   const flip = (cur: number, to: number) => (cur === to ? 0 : to)
 </script>
@@ -175,7 +167,7 @@
   <div class="bar">
     <div class="grp">
       <div class="search"><SearchField bind:value={query} placeholder={t('ops.search-tools-placeholder')} /></div>
-      <FilterSelect options={serverOptions} bind:value={serverFilter} label={t('ops.all-services')} />
+      <Select surface width={156} options={serverOptions} bind:value={serverFilter} label={t('ops.all-services')} />
       <Segmented options={[t('ops.filter-all'), t('ops.filter-enabled'), t('ops.filter-disabled')]} bind:value={statusIdx} />
       <Segmented options={[t('ops.filter-all'), t('ops.read-only'), t('ops.write-access')]} bind:value={accessIdx} />
     </div>
@@ -239,7 +231,6 @@
         toggling={!!togglingIDs[selected.id]}
         ontoggle={() => toggleTool(selected)}
         onclose={() => (panelCollapsed = true)}
-        onnotify={notify}
         onsandbox={() => route.go('/app/playground')}
         onservice={() => route.go(`/app/services/${selected.server_id}`)}
         onsave={(p) => saveTool(selected, p)}
@@ -248,7 +239,6 @@
   </div>
 {/if}
 
-<Toast message={toast} />
 
 <style>
   .kpis { display: flex; flex-wrap: wrap; align-items: stretch; width: 100%; gap: 16px; }

@@ -12,12 +12,11 @@
   import { AlertBox, Button, FlushCard } from '$lib/sail'
   import type { PageProps } from '../index'
   import CliCard from './CliCard.svelte'
-  import HookModal from './HookModal.svelte'
+  import HookModal from '$lib/HookModal.svelte'
   import LegacyRow from './LegacyRow.svelte'
   import PluginRow from './PluginRow.svelte'
-  import Toasts from './Toasts.svelte'
   import VerifyModal from './VerifyModal.svelte'
-  import { notify } from './toast.svelte'
+  import { toast } from '$lib/toast.svelte'
 
   let { path: _path }: PageProps = $props()
 
@@ -63,7 +62,7 @@
         configError = ''
       } else if (kind === 'plugin') pluginError = err
       else configError = err
-      if (!err && successToast) notify(successToast)
+      if (!err && successToast) toast(successToast)
     }, 650)
   }
 
@@ -96,7 +95,7 @@
   }
   function copyPrompt(id: string, name: string) {
     void navigator.clipboard?.writeText(clientVerificationPrompt(snap, id))
-    notify(t('ops.copied-verify-prompt-for', name))
+    toast(t('ops.copied-verify-prompt-for', name))
   }
 </script>
 
@@ -156,7 +155,6 @@
 
 <VerifyModal bind:open={verifyOpen} clientName={verifyName} prompt={clientVerificationPrompt(snap, verifyId)} />
 <HookModal bind:open={hookOpen} bind:agentIdx={hookIdx} />
-<Toasts />
 
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 16px; }

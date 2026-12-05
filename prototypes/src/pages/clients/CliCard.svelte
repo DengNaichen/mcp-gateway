@@ -3,7 +3,7 @@
   import { t } from '$lib/i18n'
   import type { ClientCli } from '$lib/mock/clients'
   import { Button, FlushCard, ListCardHeader, QuietStatus } from '$lib/sail'
-  import { notify } from './toast.svelte'
+  import { toast } from '$lib/toast.svelte'
 
   let { cli }: { cli: ClientCli } = $props()
   // LocalBinHint
@@ -12,7 +12,7 @@
 
   function copyHint() {
     void navigator.clipboard?.writeText(hint)
-    notify(t('theme.copied'))
+    toast(t('theme.copied'))
   }
 </script>
 
