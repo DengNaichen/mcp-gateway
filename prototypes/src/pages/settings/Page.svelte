@@ -17,6 +17,7 @@
   let tab = $state(0)
   let st = $state<SettingsState>({ profiles: [], credentialsPersistent: true })
   let seeded: ScenarioId | null = null
+  let dlg = $state<{ gen: number; profile: ModelProfile } | null>(null)
   // Re-seed local (editable) state whenever the scenario switches.
   $effect.pre(() => {
     const s = scenario()
@@ -28,7 +29,6 @@
   })
   const info = $derived(desktopInfo(scenario()))
 
-  let dlg = $state<{ gen: number; profile: ModelProfile } | null>(null)
   let gen = 0
   let activating = $state('')
   let toast = $state('')

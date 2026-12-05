@@ -1,0 +1,119 @@
+<script lang="ts">
+  // renderOverviewLogDrawer (drawers.go).
+  import { t } from '$lib/i18n'
+  import { route } from '$lib/router.svelte'
+  import Icon from '$lib/Icon.svelte'
+  import { scenario } from '$lib/mock/scenario.svelte'
+  import { repositories } from '$lib/mock/events'
+  import type { Event, Tool } from '$lib/mock/types'
+  import { AlertBox, Button, FlushCard, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
+  import '$lib/sail/sail.css'
+  import { agentName, formatTime, matchedBoundRepo, parseEventDetail, statusDotColor } from '../logs/parse'
+  import DrawerShell from './DrawerShell.svelte'
+  import { statusAndKind } from './logic'
+  import { ov } from './state.svelte'
+
+  let { ev, toolByID }: { ev: Event; toolByID: Map<string, Tool> } = $props()
+
+  const s = $derived(scenario())
+  const parsed = $derived(parseEventDetail(ev, toolByID))
+  const labels = $derived(statusAndKind(ev))
+  const title = $derived(ev.title.trim() || ev.id)
+  const sc = $derived(parsed.scope)
+  const canBind = $derived(
+    !!sc && matchedBoundRepo(repositories(s), sc) === null && (sc.repoId === '' || sc.repoId === '*') &&
+      (sc.root !== '' || sc.gitCommonDir !== '') && !ov.bound.includes(sc.root || sc.gitCommonDir),
+  )
+  const repoLbl = $derived(sc ? sc.repoName || sc.root : '')
+
+  // bindRepoFromOverviewDrawer: the API call is simulated.
+  function bind() {
+    if (ov.bindingRepo || !sc) return
+    ov.bindingRepo = true
+    const name = sc.repoName.trim() || (sc.root ? (sc.root.replace(/\/+$/, '').split('/').pop() ?? '') : '')
+    setTimeout(() => {
+      ov.bound.push(sc.root || sc.gitCommonDir)
+      ov.bindingRepo = false
+      ov.drawerOpen = false
+      ov.notify(t('overview.toast.repo_bound', name))
+    }, 600)
+  }
+  function replay() {
+    ov.drawerOpen = false
+    route.go('/app/playground')
+  }
+  function openLogs() {
+    ov.drawerOpen = false
+    route.go(`/app/logs/event/${ev.id}`)
+  }
+</script>
+
+<DrawerShell>
+  {#snippet header()}
+    <StatusDot color={statusDotColor(ev.status)} />
+    <span class="h">{t('overview.detail.title')}</span>
+  {/snippet}
+
+  {#snippet body()}
+    <div class="titles">
+      <span class="t">{title}</span>
+      <span class="m">{labels.kindText} · {labels.stText} · {ev.duration_ms} ms · {formatTime(ev.time)}</span>
+    </div>
+
+    <SubtleCard>
+      <KeyValueRow key={t('overview.detail.status')} value={labels.stText} />
+      {#if sc}
+        {#if sc.agent}<KeyValueRow key={t('overview.detail.client')} value={agentName(sc.agent)} />{/if}
+        {#if repoLbl}<KeyValueRow key={t('overview.detail.repo')} value={repoLbl} mono />{/if}
+      {/if}
+      {#if parsed.promptTokens !== undefined || parsed.outputTokens !== undefined}
+        {@const pt = parsed.promptTokens ?? 0}
+        {@const ot = parsed.outputTokens ?? 0}
+        <KeyValueRow key={t('overview.detail.tokens')} value={`${pt + ot} tok (${pt} in · ${ot} out)`} mono />
+      {:else if parsed.model}
+        <KeyValueRow key={t('overview.detail.model')} value={parsed.model} mono />
+      {/if}
+    </SubtleCard>
+
+    {#if parsed.error}<AlertBox tone="danger" detail={parsed.error} />{/if}
+    {#if parsed.summary}<AlertBox tone="info" detail={parsed.summary} />{/if}
+    {#if parsed.question}<AlertBox tone="warning" detail={parsed.question} />{/if}
+
+    {#if parsed.tools.length > 0}
+      <div class="tools">
+        <span class="tl">{t('overview.detail.matched_tools')}</span>
+        <FlushCard>
+          {#each parsed.tools as mt, i (i)}
+            <div class="hit" class:last={i === parsed.tools.length - 1}>
+              <span class="hid mono">{mt.id || mt.name}</span>
+              {#if mt.reason}<span class="hr">{mt.reason}</span>{/if}
+            </div>
+          {/each}
+        </FlushCard>
+      </div>
+    {/if}
+  {/snippet}
+
+  {#snippet actions()}
+    {#if canBind}
+      <Button size="sm" disabled={ov.bindingRepo} onclick={bind}>{ov.bindingRepo ? t('overview.detail.binding') : t('overview.detail.bind_repo')}</Button>
+    {/if}
+    {#if ev.kind === 'discover' && ev.title.trim()}
+      <Button size="sm" onclick={replay}>{t('overview.detail.replay')}</Button>
+    {/if}
+    <Button onclick={openLogs}>{t('overview.detail.log_details')}<Icon name="arrowUpRight" size={12} /></Button>
+  {/snippet}
+</DrawerShell>
+
+<style>
+  .h { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
+  .titles { display: flex; flex-direction: column; width: 100%; gap: 4px; }
+  .t { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .m { font-size: 12px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
+  .tools { display: flex; flex-direction: column; width: 100%; gap: 8px; }
+  .tl { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); }
+  .hit { display: flex; flex-direction: column; width: 100%; padding: 11px 14px; gap: 3px; border-bottom: 1px solid var(--sail-divider); box-sizing: border-box; }
+  .hit.last { border-bottom: 0; }
+  .hid { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hr { font-size: 12px; color: var(--sail-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
