@@ -13,10 +13,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 )
 

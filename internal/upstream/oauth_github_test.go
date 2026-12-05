@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
-
 	"github.com/modelcontextprotocol/go-sdk/auth"
+
+	"gatewaylab/internal/catalog"
 )
 
 type githubTestTransport func(*http.Request) (*http.Response, error)
@@ -41,7 +41,7 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 	originalID := hostedGitHubOAuthClientID
 	hostedGitHubOAuthClientID = "gateway-client"
 	t.Cleanup(func() { hostedGitHubOAuthClientID = originalID })
-	server := Server{ID: "github", Kind: "mcp", Transport: "http", Endpoint: registry.GitHubMCPEndpoint, OAuth: true}
+	server := Server{ID: "github", Kind: "mcp", Transport: "http", Endpoint: catalog.GitHubMCPEndpoint, OAuth: true}
 	var tokenScope string
 	var refreshes int
 	defaultTransport := http.DefaultTransport

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/store"
 	"gatewaylab/internal/workspace"
 )

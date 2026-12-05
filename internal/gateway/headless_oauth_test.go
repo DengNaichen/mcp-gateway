@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/registry"
 )
 
 func TestOAuthDiscoveryReleasesConfigurationLock(t *testing.T) {

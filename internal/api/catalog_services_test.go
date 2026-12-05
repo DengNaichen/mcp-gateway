@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/workspace"
 )

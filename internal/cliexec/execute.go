@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/registry"
 )
 
 const outputLimit = 512 << 10

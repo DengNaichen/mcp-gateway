@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/upstream"
 )
 

@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/input"
 	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/registry"
 )
 
 // limitedOutput keeps draining a child after reaching the capture limit.

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/tooltrace"
+	"gatewaylab/core/tooltrace"
 	"gatewaylab/internal/workspace"
 )
 

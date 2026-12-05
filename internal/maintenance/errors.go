@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 var (

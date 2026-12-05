@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/store"
 )

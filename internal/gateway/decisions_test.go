@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
 )
 
 func decisionFixture(status string, probabilities ...float64) map[string]any {
@@ -64,7 +65,7 @@ func TestDecisionsRouting(t *testing.T) {
 			defer server.Close()
 			// Full endpoints and base URLs must both work.
 			for _, suffix := range []string{"/v1", "/v1/decisions/"} {
-				d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + suffix, Model: "gpt-6-luna", MaxTools: 2, TimeoutSeconds: 5}, "test-key", DiscoverRequest{Intent: "inspect"}, candidates)
+				d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + suffix, Model: "gpt-6-luna", MaxTools: 2, TimeoutSeconds: 5}, "test-key", core.DiscoverRequest{Intent: "inspect"}, candidates)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -98,7 +99,7 @@ func TestDecisionsRejectsInvalidAnswers(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{}, []registry.Tool{{ID: "s.a"}})
+			_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{}, []registry.Tool{{ID: "s.a"}})
 			if err == nil {
 				t.Fatal("invalid answer accepted")
 			}
@@ -121,7 +122,7 @@ func TestRoutingInputPutsIntentBeforeCandidates(t *testing.T) {
 	}))
 	defer server.Close()
 	tools := []registry.Tool{{ID: "s.a", Name: "a", Description: "first"}}
-	if _, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{Intent: "find it", Context: "known"}, tools); err != nil {
+	if _, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{Intent: "find it", Context: "known"}, tools); err != nil {
 		t.Fatal(err)
 	}
 	intentAt, contextAt, candidatesAt := strings.Index(input, `"intent"`), strings.Index(input, `"context"`), strings.Index(input, `"candidates"`)
@@ -143,7 +144,7 @@ func TestRoutingToolLimitIsPerProvider(t *testing.T) {
 		respond(w, 200, decisionFixture("no_match", probabilities...))
 	}))
 	defer openAI.Close()
-	_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: openAI.URL, Model: "gpt-6-luna", MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{Intent: "x"}, tools)
+	_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: openAI.URL, Model: "gpt-6-luna", MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{Intent: "x"}, tools)
 	if err == nil || !strings.Contains(err.Error(), "100") || openAICalls != 0 {
 		t.Fatalf("OpenAI path must reject %d tools before calling the model: err=%v calls=%d", len(tools), err, openAICalls)
 	}
@@ -151,7 +152,7 @@ func TestRoutingToolLimitIsPerProvider(t *testing.T) {
 		respond(w, 200, geminiFixture("no_match", probabilities...))
 	}))
 	defer gemini.Close()
-	if _, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: gemini.URL, Model: "gemini-decision-1", MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{Intent: "x"}, tools); err != nil {
+	if _, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: gemini.URL, Model: "gemini-decision-1", MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{Intent: "x"}, tools); err != nil {
 		t.Fatalf("Gemini path must accept %d tools: %v", len(tools), err)
 	}
 }

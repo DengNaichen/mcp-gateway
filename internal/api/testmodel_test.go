@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/routing"
 )
 
 // useKeywordModel points the gateway at a local Decisions server that rates a

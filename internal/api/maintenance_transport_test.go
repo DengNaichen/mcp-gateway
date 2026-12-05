@@ -5,10 +5,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
 )
 
 func TestMaintenanceDomainErrorHTTPMapping(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"gatewaylab/core/fault"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/fault"
 	"gatewaylab/internal/model"
 )
 

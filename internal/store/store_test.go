@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 func openTestStore(t *testing.T) *Store {

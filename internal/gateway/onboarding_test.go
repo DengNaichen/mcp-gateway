@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/store"
 )
 

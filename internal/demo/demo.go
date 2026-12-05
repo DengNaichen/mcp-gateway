@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 func objectSchema(properties map[string]any, required ...string) map[string]any {

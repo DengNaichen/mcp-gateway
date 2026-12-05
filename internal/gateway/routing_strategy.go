@@ -4,11 +4,11 @@ import (
 	"context"
 	"os"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/routing"
-
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+
+	"gatewaylab/core/routing"
+	"gatewaylab/internal/model"
 )
 
 const routingProtocol = routing.Protocol
@@ -37,7 +37,4 @@ func (m routingModel) Choose(ctx context.Context, input, instructions string, ch
 	}
 	a, usage, err := model.AskChoice(ctx, m.settings, m.key, input, instructions, cs)
 	return routing.ChoiceAnswer{Choice: a.Choice, Probabilities: a.Probabilities}, routing.Usage(usage), err
-}
-func routingRequest(req DiscoverRequest) routing.Request {
-	return routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}
 }

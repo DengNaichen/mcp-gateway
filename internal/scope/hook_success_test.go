@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/store"
 	"gatewaylab/internal/workspace"
 )
@@ -28,7 +29,7 @@ func TestHookSuccessRequiresVerifiedCurrentInstall(t *testing.T) {
 	call := func(agent, id string, valid bool) {
 		t.Helper()
 		args := map[string]any{"intent": "verify"}
-		hash, _ := workspace.CanonicalArgsHash(args, workspace.CurrentContextField())
+		hash, _ := argbind.CanonicalArgsHash(args, workspace.CurrentContextField())
 		now := time.Now()
 		jti, _ := workspace.NewJTI()
 		tok, err := workspace.SignToken(key, workspace.Claims{InstallationID: id, Agent: agent, Cwd: cwd, Op: "discover_tools", ArgsHash: hash, JTI: jti, Channel: buildinfo.Current().Channel, IAT: now.Unix(), EXP: now.Add(time.Minute).Unix()})

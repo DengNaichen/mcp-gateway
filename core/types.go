@@ -1,8 +1,9 @@
-package gateway
+package core
 
 import (
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/scope"
+	"gatewaylab/core/approval"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
 )
 
 type DiscoverRequest struct {
@@ -19,18 +20,18 @@ type Selection struct {
 }
 
 type DiscoverResult struct {
-	ID           string            `json:"id"`
-	Status       string            `json:"status"`
-	Model        string            `json:"model,omitempty"`
-	Summary      string            `json:"summary"`
-	Question     string            `json:"question,omitempty"`
-	Tools        []Selection       `json:"tools"`
-	Servers      []string          `json:"servers,omitempty"` // services chosen by hierarchical routing
-	Eligible     int               `json:"eligible"`
-	DurationMS   int64             `json:"duration_ms"`
-	PromptTokens int               `json:"prompt_tokens"`
-	OutputTokens int               `json:"output_tokens"`
-	Scope        *scope.EventScope `json:"scope,omitempty"`
+	ID           string              `json:"id"`
+	Status       string              `json:"status"`
+	Model        string              `json:"model,omitempty"`
+	Summary      string              `json:"summary"`
+	Question     string              `json:"question,omitempty"`
+	Tools        []Selection         `json:"tools"`
+	Servers      []string            `json:"servers,omitempty"` // services chosen by hierarchical routing
+	Eligible     int                 `json:"eligible"`
+	DurationMS   int64               `json:"duration_ms"`
+	PromptTokens int                 `json:"prompt_tokens"`
+	OutputTokens int                 `json:"output_tokens"`
+	Scope        *request.EventScope `json:"scope,omitempty"`
 }
 
 type InvokeRequest struct {
@@ -43,11 +44,11 @@ type InvokeRequest struct {
 }
 
 type InvokeResult struct {
-	Status     string             `json:"status,omitempty"`
-	Approval   *ApprovalChallenge `json:"approval,omitempty"`
-	ID         string             `json:"id"`
-	ToolID     string             `json:"tool_id"`
-	Protocol   string             `json:"protocol"`
-	Data       any                `json:"data"`
-	DurationMS int64              `json:"duration_ms"`
+	Status     string              `json:"status,omitempty"`
+	Approval   *approval.Challenge `json:"approval,omitempty"`
+	ID         string              `json:"id"`
+	ToolID     string              `json:"tool_id"`
+	Protocol   string              `json:"protocol"`
+	Data       any                 `json:"data"`
+	DurationMS int64               `json:"duration_ms"`
 }

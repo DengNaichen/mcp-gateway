@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/registry"
 )
 
 // Exercises the installed Pi binary, its real tools and RPC events against a

@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
+	"gatewaylab/core"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/gateway"
 )
 
 func (g *server) registerExecute(mux *http.ServeMux) {
@@ -21,7 +21,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		out, err := g.gw.Discover(scopedCtx, domainDiscoverRequest(in))
+		out, err := g.gw.Runtime.Discover(scopedCtx, domainDiscoverRequest(in))
 		if err != nil {
 			fail(w, err)
 			return
@@ -40,7 +40,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		out, err := g.gw.Invoke(scopedCtx, domainInvokeRequest(in))
+		out, err := g.gw.Runtime.Invoke(scopedCtx, domainInvokeRequest(in))
 		if err != nil {
 			fail(w, err)
 			return
@@ -68,7 +68,7 @@ func (g *server) registerExecute(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		out, err := g.gw.Invoke(scopedCtx, gateway.InvokeRequest{
+		out, err := g.gw.Runtime.Invoke(scopedCtx, core.InvokeRequest{
 			ToolID: toolID, Arguments: args, SkillID: in.SkillID, ApprovalID: in.ApprovalID, CLIServiceID: in.ServiceID,
 		})
 		if err != nil {

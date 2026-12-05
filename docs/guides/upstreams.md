@@ -164,7 +164,7 @@ GATEWAY_DIAG_SUPABASE=1 go test ./internal/upstream -run '^TestDiagnosticSupabas
 
 - 文档格式与限制：支持 JSON 和 YAML 格式的 OpenAPI 3.0 与 3.1，文档大小上限 `4 MB`，单次最多生成 `200` 个操作（超出时在 `POST /api/servers/openapi` 请求中通过 `operation_ids` 指定子集）。支持文档内局部 `$ref`（`#/...`），拒绝外部 `$ref`、`TRACE` 方法以及 multipart 等未支持的媒体类型，遇到不支持的写法直接报错，不静默降级。
 - 基地址解析：未显式传入 `endpoint` 时，网关读取文档的 `servers[0].url` 并展开变量默认值。从远程 URL 导入时，相对路径以文档 URL 为基准解析（省略 `servers` 时取站点根路径）；粘贴或本地文件导入必须具备绝对地址，或显式提供基地址。
-- 原生参数映射（[`internal/upstream/http_mapping.go`](../../internal/upstream/http_mapping.go)）：
+- 原生参数映射（[`internal/remote/http_mapping.go`](../../internal/remote/http_mapping.go)）：
   - `path`：替换路径模板参数并执行路径转义，拒绝 `.` 和 `..` 相对片段。
   - `query`：支持 `form`、`spaceDelimited`、`pipeDelimited` 和 `deepObject` 序列化。
   - `header`：支持标量、数组与对象参数，禁止覆盖 `Authorization`、`Proxy-Authorization`、`Host`、`Cookie`、`Connection`、`Content-Length`、`Content-Type`。

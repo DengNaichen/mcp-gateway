@@ -1,0 +1,116 @@
+// Package core executes MCP discovery and invocation against host-supplied
+// identity, configuration, credentials and approval state.
+package core
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"gatewaylab/core/approval"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
+	"gatewaylab/core/routing"
+	"gatewaylab/core/tooltrace"
+)
+
+type Identity struct {
+	Principal policy.Principal
+	Scope     request.EventScope
+	Session   string
+	Trace     tooltrace.Correlation
+}
+
+// Snapshot is an immutable view for one principal and declared skill.
+// The zero scope mode enforces the supplied grants.
+type Snapshot struct {
+	Catalog  registry.Registry
+	Rules    []policy.Rule
+	Mode     policy.ScopeMode
+	RuleKey  string
+	Grants   []policy.BaselineGrant
+	Skill    policy.SkillAdmission
+	Routing  routing.Options
+	Model    string
+	Client   routing.Client
+	MaxTools int
+}
+
+func (s Snapshot) Authorize(id Identity, t registry.Tool, skill string) policy.Decision {
+	return policy.Evaluate(policy.Input{
+		Principal:       id.Principal,
+		Available:       t.Enabled,
+		ScopeMode:       s.Mode,
+		RepoID:          id.Scope.RepoID,
+		BaselineRuleKey: s.RuleKey,
+		BaselineGrants:  s.Grants,
+		ServiceID:       t.ServerID,
+		ToolID:          t.ID,
+		ReadOnly:        t.ReadOnly,
+		SkillID:         skill,
+		Skill:           s.Skill,
+	}, s.Rules)
+}
+
+// SnapshotReader calls use synchronously once and returns its error. The view
+// remains immutable for the request. A host may attach its read transaction to
+// the callback context to order approval claims and configuration publication.
+// Model, credential and upstream calls run after this callback returns.
+type SnapshotReader func(ctx context.Context, id Identity, skill string, use func(context.Context, Snapshot) error) error
+
+// Credentials are scoped to this request's verified identity and service.
+// BearerToken supplies per-user OAuth for remote MCP or HTTP. ExtraSecrets may
+// read refreshed tokens after a managed upstream call for response redaction.
+type Credentials struct {
+	// Transport can provide mTLS, an egress proxy or another per-user transport.
+	Transport    http.RoundTripper
+	Lookup       func(string) string
+	BearerToken  string
+	ExtraSecrets func() []string
+}
+
+type Event struct {
+	Subject             string
+	Kind, Status, Title string
+	Started             time.Time
+	Meta                request.AuditMeta
+	Detail              any
+}
+
+// ManagedTools supplies host-owned CLI, adapter and stateful MCP sessions.
+// Remote HTTP and ordinary remote MCP are dispatched by the runtime.
+type ManagedTools interface {
+	ResolveCommand(command, workDir string) string
+	ValidateCLI(registry.Server, registry.Tool, map[string]any) error
+	Call(context.Context, Identity, registry.Server, registry.Tool, Credentials, map[string]any) (any, error)
+}
+
+type Options struct {
+	ResolveIdentity func(context.Context) (Identity, error)
+	ReadSnapshot    SnapshotReader
+	Credentials     func(context.Context, Identity, registry.Server) (Credentials, error)
+	// A nil backend denies requests that require an approval or present an approval ID.
+	Approvals approval.Backend
+	Audit     func(context.Context, Event)
+	Tracer    *tooltrace.Recorder
+	Managed   ManagedTools
+	// ErrorDetail supplies a host-redacted diagnostic for discovery audit events.
+	ErrorDetail func(error) string
+}
+
+type Runtime struct{ opts Options }
+
+func New(opts Options) (*Runtime, error) {
+	if opts.ResolveIdentity == nil || opts.ReadSnapshot == nil || opts.Credentials == nil || opts.Audit == nil || opts.Tracer == nil {
+		return nil, errors.New("gateway core requires identity, snapshots, credentials, audit and tracing")
+	}
+	if opts.ErrorDetail == nil {
+		opts.ErrorDetail = func(error) string { return "Discovery failed" }
+	}
+	return &Runtime{opts: opts}, nil
+}
+
+func newID() string { return strconv.FormatInt(time.Now().UnixNano(), 16) }

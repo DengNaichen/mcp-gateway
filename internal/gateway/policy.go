@@ -4,10 +4,11 @@ import (
 	"context"
 	"slices"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/governance"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 )
 
@@ -20,37 +21,6 @@ type PolicyOverview struct {
 type PolicyEvalRequest struct {
 	ToolID string
 	RepoID string
-}
-
-func (g *Gateway) authorize(ctx context.Context, t registry.Tool) policy.Decision {
-	return g.authorizeWithSkill(ctx, t, "")
-}
-
-func (g *Gateway) authorizeWithSkill(ctx context.Context, t registry.Tool, skillID string) policy.Decision {
-	resolved := g.scope.ExecutionScope(ctx)
-	in := policy.Input{
-		Available:       t.Enabled,
-		ScopeMode:       policy.ScopeEnforced,
-		RepoID:          resolved.Event.RepoID,
-		BaselineRuleKey: resolved.Rule.RepoKey,
-		ServiceID:       t.ServerID,
-		ToolID:          t.ID,
-		ReadOnly:        t.ReadOnly,
-		SkillID:         skillID,
-	}
-	switch resolved.Mode {
-	case scope.ModeBypass:
-		in.ScopeMode = policy.ScopeBypass
-	case scope.ModeCompatUnscoped:
-		in.ScopeMode = policy.ScopeCompatUnscoped
-	case scope.ModeEnforced:
-		in.BaselineGrants = make([]policy.BaselineGrant, len(resolved.Rule.Grants))
-		for i, grant := range resolved.Rule.Grants {
-			in.BaselineGrants[i] = policy.BaselineGrant(grant)
-		}
-	}
-
-	return g.governance.Evaluate(in)
 }
 
 func (g *Gateway) PolicyOverview() PolicyOverview {
@@ -92,7 +62,28 @@ func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (po
 		tool.Enabled = tool.Enabled && slices.ContainsFunc(reg.Servers, func(s registry.Server) bool {
 			return s.ID == tool.ServerID && s.Enabled
 		})
-		return g.authorize(ctx, tool), nil
+		return g.policySnapshot(ctx, "").Authorize(g.identity(ctx), tool, ""), nil
 	}
 	return policy.Decision{}, fault.New(fault.NotFound, "工具不存在", nil)
+}
+
+func (g *Gateway) policySnapshot(ctx context.Context, skillID string) core.Snapshot {
+	resolved := g.scope.ExecutionScope(ctx)
+	snap := core.Snapshot{Mode: policy.ScopeEnforced, RuleKey: resolved.Rule.RepoKey, Rules: g.governance.Rules()}
+	if skillID != "" {
+		snap.Skill = g.governance.SkillAdmission(skillID)
+	}
+	switch resolved.Mode {
+	case scope.ModeBypass:
+		snap.Mode = policy.ScopeBypass
+	case scope.ModeCompatUnscoped:
+		snap.Mode = policy.ScopeCompatUnscoped
+	case scope.ModeEnforced:
+		snap.Grants = make([]policy.BaselineGrant, len(resolved.Rule.Grants))
+		for i, grant := range resolved.Rule.Grants {
+			snap.Grants[i] = policy.BaselineGrant{ServerID: grant.ServerID, Access: grant.Access, ToolIDs: grant.ToolIDs}
+		}
+	}
+
+	return snap
 }

@@ -18,10 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/catalog"
 	"gatewaylab/internal/i18n"
 	"gatewaylab/internal/input"
-	"gatewaylab/internal/registry"
 )
 
 // OAuthRemoteTarget describes a curated remote MCP server with browser OAuth
@@ -204,7 +205,7 @@ func curatedMarketServers() []MarketServer {
 		curatedServer(curatedServerSpec{ID: "notion", Title: "Notion", Publisher: "Notion", Icon: ghAvatar("makenotion"), Homepage: "https://developers.notion.com/docs/mcp", Endpoint: "https://mcp.notion.com/mcp", Desc: i18n.T("market.catalog.notion.description"), SignIn: true}),
 		curatedServer(curatedServerSpec{ID: "linear", Title: "Linear", Publisher: "Linear", Icon: ghAvatar("linear"), Homepage: "https://linear.app/docs/mcp", Endpoint: "https://mcp.linear.app/mcp", Desc: i18n.T("market.catalog.linear.description"), SignIn: true}),
 		curatedServer(curatedServerSpec{ID: "figma", Title: "Figma", Publisher: "Figma", Icon: ghAvatar("figma"), Homepage: "https://help.figma.com/hc/en-us/articles/32132100833559", Endpoint: "https://mcp.figma.com/mcp", Desc: i18n.T("market.catalog.figma.description"), SignIn: true}),
-		curatedServer(curatedServerSpec{ID: "github", Title: "GitHub", Publisher: "GitHub", Icon: ghAvatar("github"), Homepage: "https://github.com/github/github-mcp-server", Endpoint: registry.GitHubMCPEndpoint, Desc: i18n.T("market.catalog.github.description"), SignIn: true}),
+		curatedServer(curatedServerSpec{ID: "github", Title: "GitHub", Publisher: "GitHub", Icon: ghAvatar("github"), Homepage: "https://github.com/github/github-mcp-server", Endpoint: catalog.GitHubMCPEndpoint, Desc: i18n.T("market.catalog.github.description"), SignIn: true}),
 		curatedServer(curatedServerSpec{ID: "sentry", Title: "Sentry", Publisher: "Sentry", Icon: ghAvatar("getsentry"), Homepage: "https://docs.sentry.io/product/sentry-mcp/", Endpoint: "https://mcp.sentry.dev/mcp", Desc: i18n.T("market.catalog.sentry.description"), SignIn: true}),
 		curatedServer(curatedServerSpec{ID: "atlassian", Title: "Atlassian", Publisher: "Atlassian", Icon: ghAvatar("atlassian"), Homepage: "https://www.atlassian.com/platform/remote-mcp-server", Endpoint: "https://mcp.atlassian.com/v1/mcp", Desc: i18n.T("market.catalog.atlassian.description"), SignIn: true}),
 		curatedServer(curatedServerSpec{ID: "supabase", Title: "Supabase", Publisher: "Supabase", Icon: ghAvatar("supabase"), Homepage: "https://supabase.com/docs/guides/getting-started/mcp", Endpoint: "https://mcp.supabase.com/mcp", Desc: i18n.T("market.catalog.supabase.description"), SignIn: true}),

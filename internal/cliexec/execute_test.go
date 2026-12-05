@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 func TestRunPreservesLiteralCommentBody(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 // Client supplies model answers; routing owns the selection policy and prompts.

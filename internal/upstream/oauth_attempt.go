@@ -18,8 +18,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/catalog"
+	"gatewaylab/internal/remote"
 )
 
 type OAuthStartResult struct {
@@ -75,10 +77,10 @@ func (u *Service) RegisterOAuth(ctx context.Context, s Server) (func() (OAuthSta
 			return nil, fault.New(fault.Invalid, "OAuth 登录与已配置的 Authorization 请求头冲突", nil)
 		}
 	}
-	if err := CheckEnvironment(s, u.serverLookup(s)); err != nil {
+	if err := remote.CheckEnvironment(s, u.serverLookup(s)); err != nil {
 		return nil, fault.New(fault.Invalid, "上游服务缺少所需的环境变量", nil)
 	}
-	if s.IsBuiltinGitHub() {
+	if catalog.IsBuiltinGitHub(s) {
 		if _, err := githubOAuthClientCredentials(); err != nil {
 			return nil, fault.New(fault.Invalid, err.Error(), nil)
 		}
@@ -193,7 +195,7 @@ func (u *Service) runOAuth(ctx context.Context, s Server, cb *oauthCallback, rea
 		return fault.New(fault.Internal, "无法初始化 OAuth", nil)
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}, nil)
-	session, err := u.connectHTTPMCP(ctx, s, client, handler)
+	session, err := remote.ConnectMCP(ctx, nil, s, client, handler, u.serverLookup(s))
 	if session != nil {
 		_ = session.Close()
 	}

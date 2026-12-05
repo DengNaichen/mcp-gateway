@@ -19,6 +19,7 @@ const (
 )
 
 type Rule struct {
+	Claims    *Claims  `json:"claims,omitempty"`
 	ID        string   `json:"id"`
 	Effect    string   `json:"effect"`
 	Enabled   bool     `json:"enabled"`
@@ -30,19 +31,54 @@ type Rule struct {
 	UpdatedAt string   `json:"updated_at"`
 }
 
+// Principal carries claims verified by the host. Subject must be unique across issuers and tenants.
+type Principal struct {
+	Subject    string            `json:"subject"`
+	Roles      []string          `json:"roles"`
+	Attributes map[string]string `json:"attributes"`
+}
+
+// Claims restricts a rule or baseline grant to matching principals. Every
+// attribute must match, and at least one of the listed roles must match.
+type Claims struct {
+	Subject    string            `json:"subject,omitempty"`
+	Roles      []string          `json:"roles,omitempty"`
+	Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+func (c *Claims) matches(p Principal) bool {
+	if c == nil {
+		return true
+	}
+	if c.Subject != "" && c.Subject != p.Subject {
+		return false
+	}
+	if len(c.Roles) > 0 && !slices.ContainsFunc(c.Roles, func(role string) bool { return slices.Contains(p.Roles, role) }) {
+		return false
+	}
+	for key, want := range c.Attributes {
+		if got, ok := p.Attributes[key]; !ok || got != want {
+			return false
+		}
+	}
+	return true
+}
+
 type BaselineGrant struct {
-	ServerID string
-	Access   string
-	ToolIDs  []string
+	Claims   *Claims  `json:"claims"`
+	ServerID string   `json:"server_id"`
+	Access   string   `json:"access"`
+	ToolIDs  []string `json:"tool_ids"`
 }
 
 type SkillAdmission struct {
-	Enabled         bool
-	AllowedRepos    []string
-	AllowedServices []string
+	Enabled         bool     `json:"enabled"`
+	AllowedRepos    []string `json:"allowed_repos"`
+	AllowedServices []string `json:"allowed_services"`
 }
 
 type Input struct {
+	Principal       Principal
 	Available       bool
 	ScopeMode       ScopeMode
 	RepoID          string
@@ -98,7 +134,7 @@ func Evaluate(in Input, rules []Rule) Decision {
 	if in.BaselineRuleKey != "" {
 		ruleID = "scope:" + in.BaselineRuleKey
 	}
-	if in.ScopeMode == ScopeEnforced {
+	if in.ScopeMode != ScopeBypass && in.ScopeMode != ScopeCompatUnscoped {
 		if !baselineAllows(in) {
 			return finish(trace, "baseline", EffectDeny, "scope:"+in.BaselineRuleKey, "Repository grants do not allow this tool")
 		}
@@ -129,6 +165,9 @@ func firstMatch(in Input, rules []Rule, effect string) *Rule {
 }
 
 func matches(r Rule, in Input) bool {
+	if !r.Claims.matches(in.Principal) {
+		return false
+	}
 	if r.RepoKey != "*" && (in.RepoID == "" || in.RepoID == "*" || r.RepoKey != in.RepoID) {
 		return false
 	}
@@ -146,7 +185,7 @@ func matches(r Rule, in Input) bool {
 
 func baselineAllows(in Input) bool {
 	for _, grant := range in.BaselineGrants {
-		if grant.ServerID == in.ServiceID && (grant.Access != "ro" || in.ReadOnly) &&
+		if grant.Claims.matches(in.Principal) && grant.ServerID == in.ServiceID && (grant.Access == "rw" || grant.Access == "ro" && in.ReadOnly) &&
 			(len(grant.ToolIDs) == 0 || slices.Contains(grant.ToolIDs, in.ToolID)) {
 			return true
 		}

@@ -1,7 +1,7 @@
 package routing
 
 import (
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 type Tool = registry.Tool

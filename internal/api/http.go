@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"gatewaylab/core/mcpserver"
+	"gatewaylab/internal/apitypes"
 )
 
 func (g *server) handler() http.Handler {
@@ -28,8 +29,7 @@ func (g *server) handler() http.Handler {
 	g.registerPolicies(mux)
 	g.registerSkills(mux)
 	g.registerApprovals(mux)
-	mcpServer := g.mcpServer()
-	mux.Handle("/mcp", g.trackMCP(mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})))
+	mux.Handle("/mcp", g.trackMCP(mcpserver.Handler(g.gw.Runtime, g.mcpOptions())))
 	demo := g.demoServer()
 	mux.Handle("/demo/mcp", mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return demo }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 	mux.HandleFunc("GET /demo/api/{name}", g.demoHTTP)

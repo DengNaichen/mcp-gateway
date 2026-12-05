@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/fault"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"gatewaylab/core/fault"
 )
 
 type counterResult struct {
@@ -76,7 +76,7 @@ func TestStdioConcurrentHandshake(t *testing.T) {
 			run := func(ctx context.Context, s Server) <-chan error {
 				result := make(chan error, 1)
 				go func() {
-					_, _, err := service.Session(ctx, s)
+					_, _, err := service.Session(ctx, s, service.serverLookup(s))
 					result <- err
 				}()
 				return result
@@ -94,7 +94,7 @@ func TestStdioConcurrentHandshake(t *testing.T) {
 			defer conn.Close()
 			waiter, stopWait := context.WithTimeout(ctx, 100*time.Millisecond)
 			defer stopWait()
-			_, _, err = service.Session(waiter, slow)
+			_, _, err = service.Session(waiter, slow, service.serverLookup(slow))
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("waiter: %v", err)
 			}
@@ -145,7 +145,7 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	tool := Tool{Name: "count"}
 	call := func() counterResult {
 		t.Helper()
-		raw, err := service.CallMCP(context.Background(), server, tool, map[string]any{})
+		raw, err := service.CallMCP(context.Background(), server, tool, service.serverLookup(server), map[string]any{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +165,7 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	}
 	// Ending one caller's context must not end the pooled process.
 	ctx, cancel := context.WithCancel(context.Background())
-	_, release, err := service.Session(ctx, server)
+	_, release, err := service.Session(ctx, server, service.serverLookup(server))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	if reconfigured.Count != 1 || reconfigured.PID == first.PID || reconfigured.Marker != "changed" {
 		t.Fatalf("reconfiguration retained stale process: %+v", reconfigured)
 	}
-	current, release, err := service.Session(context.Background(), server)
+	current, release, err := service.Session(context.Background(), server, service.serverLookup(server))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	if restarted := call(); restarted.Count != 1 || restarted.PID == reconfigured.PID {
 		t.Fatalf("closed session not discarded: %+v", restarted)
 	}
-	current, release, err = service.Session(context.Background(), server)
+	current, release, err = service.Session(context.Background(), server, service.serverLookup(server))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestMCPImportAndResultShapes(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			raw, err := service.CallMCP(context.Background(), source, tool, map[string]any{})
+			raw, err := service.CallMCP(context.Background(), source, tool, service.serverLookup(source), map[string]any{})
 			if tool.Name == "error" {
 				if err == nil || err.Error() != "native mcp tool returned an execution error: failed" {
 					t.Errorf("error=%v", err)
@@ -341,7 +341,7 @@ func TestCallMCPForwardsXMCPHeader(t *testing.T) {
 		},
 	}
 
-	res, err := service.CallMCP(context.Background(), srv, tool, map[string]any{
+	res, err := service.CallMCP(context.Background(), srv, tool, service.serverLookup(srv), map[string]any{
 		"owner": "DengNaichen",
 		"repo":  "mcp-gateway",
 	})

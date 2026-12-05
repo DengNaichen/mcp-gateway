@@ -8,8 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/registry"
+	"gatewaylab/internal/remote"
 	"gatewaylab/internal/store"
 	"gatewaylab/internal/upstream"
 )
@@ -51,7 +52,7 @@ func (g *Gateway) configRows(servers []registry.Server) func(store.ConfigChange)
 			}
 		}
 	}
-	redactor := upstream.NewAuditRedactor(servers, func(s registry.Server) func(string) string {
+	redactor := remote.NewAuditRedactor(servers, func(s registry.Server) func(string) string {
 		if s.Kind == "cli" {
 			return func(string) string { return "" }
 		}
@@ -91,5 +92,7 @@ func (g *Gateway) registryCommit(object, id string) func(registry.Registry) erro
 	}
 }
 func (g *Gateway) SaveTool(t registry.Tool) error {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
 	return g.registry.SaveToolWithCommit(t, g.registryCommit("tool", t.ID))
 }

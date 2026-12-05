@@ -7,58 +7,71 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/governance", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./core/...", "./internal/catalog", "./internal/argbind", "./internal/httpfault", "./internal/remote", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/governance", "./internal/cliexec", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
-    "gatewaylab/internal/registry": set(),
-    "gatewaylab/internal/store": {"gatewaylab/internal/registry"},
-    "gatewaylab/internal/policy": set(),
+    "gatewaylab/core/registry": set(),
+    "gatewaylab/internal/store": {"gatewaylab/core/registry"},
+    "gatewaylab/core/policy": set(),
     "gatewaylab/internal/governance": {
-        "gatewaylab/internal/activity", "gatewaylab/internal/buildinfo", "gatewaylab/internal/fault",
-        "gatewaylab/internal/policy", "gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace",
+        "gatewaylab/core/approval", "gatewaylab/core/request", "gatewaylab/core/fault", "gatewaylab/core/policy",
+        "gatewaylab/core/registry", "gatewaylab/internal/argbind", "gatewaylab/internal/store",
     },
-    "gatewaylab/internal/cliexec": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input"},
-    "gatewaylab/internal/routing": {"gatewaylab/internal/registry"},
-    "gatewaylab/internal/tooltrace": set(),
+    "gatewaylab/internal/cliexec": {"gatewaylab/core/registry", "gatewaylab/internal/procutil", "gatewaylab/core/fault", "gatewaylab/internal/input"},
+    "gatewaylab/core/routing": {"gatewaylab/core/registry"},
+    "gatewaylab/core/tooltrace": set(),
     "gatewaylab/internal/tracetask": set(),
-    "gatewaylab/internal/antigravitytrace": {"gatewaylab/internal/tooltrace", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
-    "gatewaylab/internal/upstream": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/sailpalette"},
+    "gatewaylab/internal/antigravitytrace": {"gatewaylab/internal/argbind", "gatewaylab/core/tooltrace", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
+    "gatewaylab/internal/upstream": {"gatewaylab/internal/catalog", "gatewaylab/internal/remote", "gatewaylab/core/registry", "gatewaylab/internal/procutil", "gatewaylab/core/fault", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/sailpalette"},
 }
+remote_deps = {"gatewaylab/core/registry", "gatewaylab/core/fault", "gatewaylab/internal/input"}
+runtime_deps = remote_deps | {"gatewaylab/core/approval", "gatewaylab/core/policy", "gatewaylab/core/request",
+                             "gatewaylab/core/routing", "gatewaylab/core/tooltrace", "gatewaylab/internal/argbind", "gatewaylab/internal/remote"}
 allowed.update({
-    "gatewaylab/internal/secrets": set(),
-    "gatewaylab/internal/activity": {"gatewaylab/internal/store", "gatewaylab/internal/registry"},
-    "gatewaylab/internal/openapi": {"gatewaylab/internal/registry"},
+    "gatewaylab/core": runtime_deps,
+    "gatewaylab/core/mcpserver": runtime_deps | {"gatewaylab/internal/httpfault", "gatewaylab/core", "gatewaylab/internal/mcputil"},
+    "gatewaylab/core/approval": {"gatewaylab/core/registry", "gatewaylab/internal/argbind"},
+    "gatewaylab/core/request": set(),
+    "gatewaylab/internal/catalog": {"gatewaylab/core/registry"},
+    "gatewaylab/internal/argbind": set(),
+    "gatewaylab/internal/httpfault": {"gatewaylab/core/fault"},
+    "gatewaylab/internal/remote": remote_deps,
 })
 allowed.update({
-    "gatewaylab/internal/model": {"gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/secrets", "gatewaylab/internal/retry"},
-    "gatewaylab/internal/scope": {"gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
+    "gatewaylab/internal/secrets": set(),
+    "gatewaylab/internal/activity": {"gatewaylab/core/request", "gatewaylab/internal/store", "gatewaylab/core/registry"},
+    "gatewaylab/internal/openapi": {"gatewaylab/core/registry"},
+})
+allowed.update({
+    "gatewaylab/internal/model": {"gatewaylab/core/registry", "gatewaylab/internal/store", "gatewaylab/internal/secrets", "gatewaylab/internal/retry"},
+    "gatewaylab/internal/scope": {"gatewaylab/core/request", "gatewaylab/internal/argbind", "gatewaylab/core/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
 })
 allowed.update({
     "gatewaylab/internal/maintenance": {
-        "gatewaylab/internal/maintenance/sandbox", "gatewaylab/internal/registry",
+        "gatewaylab/internal/maintenance/sandbox", "gatewaylab/core/registry",
         "gatewaylab/internal/store", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/mcputil", "gatewaylab/internal/contractmock", "gatewaylab/internal/secrets",
     },
-    "gatewaylab/internal/maintenance/sandbox": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/secrets"},
+    "gatewaylab/internal/maintenance/sandbox": {"gatewaylab/core/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/secrets"},
 })
 allowed.update({
-    "gatewaylab/internal/access": {"gatewaylab/internal/registry", "gatewaylab/internal/input", "gatewaylab/internal/fault", "gatewaylab/internal/secrets"},
-    "gatewaylab/internal/market": {"gatewaylab/internal/registry", "gatewaylab/internal/input", "gatewaylab/internal/fault", "gatewaylab/internal/i18n"},
-    "gatewaylab/internal/demo": {"gatewaylab/internal/registry"},
+    "gatewaylab/internal/access": {"gatewaylab/core/registry", "gatewaylab/internal/input", "gatewaylab/core/fault", "gatewaylab/internal/secrets"},
+    "gatewaylab/internal/market": {"gatewaylab/internal/catalog", "gatewaylab/core/registry", "gatewaylab/internal/input", "gatewaylab/core/fault", "gatewaylab/internal/i18n"},
+    "gatewaylab/internal/demo": {"gatewaylab/core/registry"},
     "gatewaylab/internal/procutil": set(),
     "gatewaylab/internal/input": set(),
     "gatewaylab/internal/jsonutil": set(),
     "gatewaylab/internal/mcputil": set(),
     "gatewaylab/internal/contractmock": {"gatewaylab/internal/input", "gatewaylab/internal/mcputil"},
-    "gatewaylab/internal/fault": set(),
+    "gatewaylab/core/fault": set(),
     "gatewaylab/internal/retry": set(),
     "gatewaylab/internal/apitypes": set(),
     "gatewaylab/internal/apiclient": {"gatewaylab/internal/apitypes"},
     "gatewaylab/internal/buildinfo": set(),
     "gatewaylab/internal/i18n": set(),
-    "gatewaylab/internal/workspace": {"gatewaylab/internal/buildinfo"},
+    "gatewaylab/internal/workspace": {"gatewaylab/internal/argbind", "gatewaylab/internal/buildinfo"},
     "gatewaylab/internal/clientconfig": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/i18n"},
-    "gatewaylab/internal/clientplugin": {"gatewaylab/internal/procutil", "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
+    "gatewaylab/internal/clientplugin": {"gatewaylab/internal/argbind", "gatewaylab/internal/procutil", "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
     "gatewaylab/internal/clientplugin/github": set(),
     "gatewaylab/internal/uitext": set(),
     "gatewaylab/internal/sailpalette": set(),
@@ -72,7 +85,7 @@ while output.strip():
     internal = {p for p in package.get("Deps", []) if p.startswith("gatewaylab/")}
     unexpected = internal - allowed[package["ImportPath"]]
     assert not unexpected, f'{package["ImportPath"]} depends on {sorted(unexpected)}'
-    if package["ImportPath"] in {"gatewaylab/internal/routing", "gatewaylab/internal/policy"}:
+    if package["ImportPath"] in {"gatewaylab/core/routing", "gatewaylab/core/policy"}:
         forbidden = {"database/sql", "net/http", "os", "log/slog", "sync", "sync/atomic"}
         assert not forbidden.intersection(package.get("Imports", [])), f'{package["ImportPath"]} must stay pure'
     if package["ImportPath"] in {"gatewaylab/internal/uitext", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask"}:
@@ -80,14 +93,17 @@ while output.strip():
         assert not external, f'{package["ImportPath"]} imports non-standard packages {sorted(external)}'
     if package["ImportPath"] == "gatewaylab/internal/governance":
         assert "net/http" not in package.get("Imports", []), "governance must stay independent of HTTP transport"
-    if package["ImportPath"] == "gatewaylab/internal/policy":
+    if package["ImportPath"] == "gatewaylab/core/policy":
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f"policy imports non-standard packages {sorted(external)}"
     print(f'{package["ImportPath"]} -> {", ".join(sorted(internal)) or "no internal dependencies"}')
 
 # SQLite ownership stays in store as the remaining domains are extracted.
-for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
-                   for p in (root / "internal" / name).glob("*.go")):
+def domain_dir(name):
+    return root / ("core" if name in {"registry", "policy", "routing", "fault"} else "internal") / name
+
+for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "catalog", "remote")
+                   for p in domain_dir(name).glob("*.go")):
     if path.name.endswith("_test.go"):
         continue
     assert not re.search(r'\b(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE TABLE|ALTER TABLE|PRAGMA)\b', path.read_text()), f"SQL outside store: {path.relative_to(root)}"
@@ -95,7 +111,7 @@ print("PASS: foundation/policy/governance/routing/upstream/maintenance dependenc
 
 # Domain errors carry classifications; only transport adapters choose HTTP status.
 for name in ("gateway", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
-    for path in (root / "internal" / name).glob("*.go"):
+    for path in domain_dir(name).glob("*.go"):
         if path.name.endswith("_test.go"):
             continue
         assert not re.search(r'\b(?:appError|problem)\b|http\.Status[A-Z]', path.read_text()), f"transport error in {path.relative_to(root)}"
@@ -113,7 +129,7 @@ provider_function = re.compile(
     re.MULTILINE,
 )
 for name in ("gateway", "routing"):
-    for path in (root / "internal" / name).glob("*.go"):
+    for path in domain_dir(name).glob("*.go"):
         if not path.name.endswith("_test.go"):
             assert not provider_function.search(path.read_text()), f"provider implementation outside model: {path.relative_to(root)}"
 print("PASS: provider request/parsing implementation stays in model")
@@ -141,6 +157,7 @@ print("PASS: process environment and platform cancellation implementations stay 
 
 # mgw (cmd/mgw/**) may import only these first-party packages.
 mgw_allowed = {
+    "gatewaylab/internal/argbind",
     "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes", "gatewaylab/internal/buildinfo",
     "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin", "gatewaylab/internal/uitext",
     "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask", "gatewaylab/internal/workspace",
@@ -148,7 +165,7 @@ mgw_allowed = {
     "gatewaylab/internal/pluginapitest",
 }
 # Reached only through clientconfig and clientplugin, which manage local MCP clients.
-mgw_transitive = {"gatewaylab/internal/procutil", "gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
+mgw_transitive = {"gatewaylab/internal/argbind", "gatewaylab/internal/procutil", "gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
 mgw_seen = False
 
 # Enforce reverse edges across all buildable production packages, including commands.
@@ -158,6 +175,15 @@ while output.strip():
     output = output.lstrip()[end:]
     name = package["ImportPath"]
     imports = set(package.get("Imports", []))
+    if name == "gatewaylab/core" or name.startswith("gatewaylab/core/") or name == "gatewaylab/cmd/gateway-core":
+        deps = set(package.get("Deps", []))
+        forbidden = {"database/sql", "github.com/gofrs/flock", "modernc.org/sqlite",
+                     "github.com/mattn/go-sqlite3"}
+        unexpected = {p for p in deps if p in forbidden or
+                      (p.startswith("gatewaylab/") and not p.startswith("gatewaylab/core/") and
+                       p not in {"gatewaylab/core", "gatewaylab/internal/httpfault", "gatewaylab/internal/input", "gatewaylab/internal/mcputil",
+                                 "gatewaylab/internal/argbind", "gatewaylab/internal/remote"})}
+        assert not unexpected, f"{name} links a local control-plane dependency: {sorted(unexpected)}"
     if "gatewaylab/internal/api" in imports:
         assert name.startswith("gatewaylab/cmd/"), f"only commands may import api: {name}"
     if "gatewaylab/internal/gateway" in imports:
@@ -176,7 +202,7 @@ while output.strip():
         # The desktop UI reaches the backend over the /api HTTP contract only.
         # depguard additionally limits internal/api to server.go (hosting).
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))
-        internal = {p for p in direct if p.startswith("gatewaylab/internal/")}
+        internal = {p for p in direct if p.startswith(("gatewaylab/internal/", "gatewaylab/core"))}
         desktop_allowed = {
             "gatewaylab/internal/api", "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes",
             "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin",
@@ -198,4 +224,5 @@ while output.strip():
 assert mgw_seen, "mgw-http-contract found no mgw package"
 print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop and mgw use the HTTP contract; sandbox is independent of upstream")
 subprocess.run(["go", "run", "scripts/check-api-boundaries.go"], cwd=root, check=True)
-subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go"], cwd=root, check=True)
+for directory in ("core/mcpserver", "internal/api"):
+    subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go", "-dir", directory], cwd=root, check=True)

@@ -37,13 +37,15 @@ const (
 )
 
 var forbiddenBoundaryPackages = map[string]bool{
-	apitypesPkg:                    true,
-	"gatewaylab/internal/gateway":  true,
-	"gatewaylab/internal/registry": true,
+	"gatewaylab/core":             true,
+	"gatewaylab/core/approval":    true,
+	apitypesPkg:                   true,
+	"gatewaylab/internal/gateway": true,
+	"gatewaylab/core/registry":    true,
 }
 
 func main() {
-	dir := flag.String("dir", "internal/api", "package directory containing MCP source files")
+	dir := flag.String("dir", "core/mcpserver", "package directory containing MCP source files")
 	flag.Parse()
 	if err := checkMCPBoundaries(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)

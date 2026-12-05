@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
 )
 
 const (

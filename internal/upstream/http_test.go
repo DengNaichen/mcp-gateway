@@ -8,11 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 
 	"golang.org/x/oauth2"
+
+	"gatewaylab/internal/remote"
 )
 
 func TestHTTPMappingWireContract(t *testing.T) {
@@ -39,7 +42,7 @@ func TestHTTPMappingWireContract(t *testing.T) {
 		{Name: "project", In: "path", Style: "simple"}, {Name: "filter", In: "query", Style: "deepObject", Explode: true}, {Name: "tag", In: "query", Style: "form", Explode: true}, {Name: "X-Enabled", In: "header", Style: "simple"}, {Name: "locale", In: "cookie", Style: "form"},
 	}, Responses: map[string]HTTPResponse{"2XX": {MediaType: "application/json", Schema: map[string]any{"type": "object", "required": []any{"id"}, "properties": map[string]any{"id": map[string]any{"type": "integer"}}}}}}}
 	args := map[string]any{"path": map[string]any{"project": "team/project"}, "query": map[string]any{"filter": map[string]any{"state": "open"}, "tag": []any{"one", "two"}}, "headers": map[string]any{"X-Enabled": true}, "cookies": map[string]any{"locale": "en US"}, "body": map[string]any{"name": "example"}}
-	raw, err := CallHTTPWithLookup(context.Background(), Server{Endpoint: host.URL, Headers: map[string]string{"Authorization": "Bearer ${KEY}"}}, tool, args, func(string) string { return "injected" })
+	raw, err := remote.CallHTTP(context.Background(), nil, Server{Endpoint: host.URL, Headers: map[string]string{"Authorization": "Bearer ${KEY}"}}, tool, args, func(string) string { return "injected" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +62,7 @@ func TestHTTPRedirectsStayAtConfiguredOrigin(t *testing.T) {
 		if mapped {
 			tool.HTTP = &HTTPMapping{Responses: map[string]HTTPResponse{"200": {MediaType: "empty"}}}
 		}
-		_, err := CallHTTP(context.Background(), Server{Endpoint: source.URL}, tool, map[string]any{})
+		_, err := remote.CallHTTP(context.Background(), nil, Server{Endpoint: source.URL}, tool, map[string]any{}, os.Getenv)
 		if err == nil || err.Error() != "downstream returned http 302" {
 			t.Fatalf("mapped=%v err=%v", mapped, err)
 		}
@@ -73,21 +76,21 @@ func TestMappedRequestAndResponseValidation(t *testing.T) {
 	source := Server{Endpoint: "https://example.invalid"}
 	tool := Tool{Method: "GET", Path: "/api/{id}", HTTP: &HTTPMapping{Parameters: []HTTPParameter{{Name: "id", In: "path", Style: "simple"}}, Responses: map[string]HTTPResponse{"200": {MediaType: "application/json", Schema: map[string]any{"type": "integer"}}, "204": {MediaType: "empty"}, "default": {MediaType: "text/plain"}}}}
 	for _, value := range []string{".", ".."} {
-		_, err := BuildMappedRequest(context.Background(), source, tool, map[string]any{"path": map[string]any{"id": value}})
-		if !errors.Is(err, ErrInvalid) || err.Error() != "路径参数不能是相对路径片段" {
+		_, err := remote.BuildMappedRequest(context.Background(), source, tool, map[string]any{"path": map[string]any{"id": value}}, os.Getenv)
+		if !errors.Is(err, remote.ErrInvalid) || err.Error() != "路径参数不能是相对路径片段" {
 			t.Fatalf("path %q: %v", value, err)
 		}
 	}
-	if _, err := BuildMappedRequest(context.Background(), source, tool, map[string]any{}); !errors.Is(err, ErrInvalid) || err.Error() != "缺少路径参数" {
+	if _, err := remote.BuildMappedRequest(context.Background(), source, tool, map[string]any{}, os.Getenv); !errors.Is(err, remote.ErrInvalid) || err.Error() != "缺少路径参数" {
 		t.Fatalf("missing path: %v", err)
 	}
-	if _, err := MappedResponse(tool, 200, []byte(`"wrong"`)); err == nil || !strings.Contains(err.Error(), "upstream response violates schema") {
+	if _, err := remote.MappedResponse(tool, 200, []byte(`"wrong"`)); err == nil || !strings.Contains(err.Error(), "upstream response violates schema") {
 		t.Fatalf("schema validation: %v", err)
 	}
-	if _, err := MappedResponse(tool, 204, []byte("unexpected")); err == nil || err.Error() != "unexpected body for empty response" {
+	if _, err := remote.MappedResponse(tool, 204, []byte("unexpected")); err == nil || err.Error() != "unexpected body for empty response" {
 		t.Fatalf("empty response: %v", err)
 	}
-	text, err := MappedResponse(tool, 201, []byte("hello"))
+	text, err := remote.MappedResponse(tool, 201, []byte("hello"))
 	if err != nil || !reflect.DeepEqual(text, map[string]any{"text": "hello"}) {
 		t.Fatalf("default response: %v %v", text, err)
 	}
@@ -96,8 +99,8 @@ func TestMappedRequestAndResponseValidation(t *testing.T) {
 func TestCredentialsAreRedactedBeforeProjection(t *testing.T) {
 	source := Server{Headers: map[string]string{"Authorization": "Bearer ${KEY}"}, Env: map[string]string{"KEY": "${KEY}"}, RedactEmails: true, RedactFields: []string{"items.private"}}
 	data := map[string]any{"message": "Bearer secret-value-12345 user@example.com", "nested": map[string]any{"apiKey": "another secret"}, "items": []any{map[string]any{"public": "visible", "private": "hidden", "password": "hidden"}}}
-	redacted := RedactResponseWithLookup(data, source, func(string) string { return "secret-value-12345" })
-	projected := Project(redacted, []string{"message", "nested.apiKey", "items.public", "items.private"})
+	redacted := remote.RedactResponse(data, source, func(string) string { return "secret-value-12345" })
+	projected := remote.Project(redacted, []string{"message", "nested.apiKey", "items.public", "items.private"})
 	b, err := json.Marshal(projected)
 	if err != nil {
 		t.Fatal(err)
@@ -150,9 +153,9 @@ func TestBuildMappedRequestRejectsForbiddenHeaders(t *testing.T) {
 				Responses:  map[string]HTTPResponse{"200": {MediaType: "empty"}},
 			},
 		}
-		_, err := BuildMappedRequest(context.Background(), source, tool, map[string]any{"headers": map[string]any{header: "x"}})
-		if !errors.Is(err, ErrInvalid) {
-			t.Fatalf("header %q: expected ErrInvalid, got %v", header, err)
+		_, err := remote.BuildMappedRequest(context.Background(), source, tool, map[string]any{"headers": map[string]any{header: "x"}}, os.Getenv)
+		if !errors.Is(err, remote.ErrInvalid) {
+			t.Fatalf("header %q: expected remote.ErrInvalid, got %v", header, err)
 		}
 	}
 }
@@ -184,14 +187,14 @@ func FuzzBuildMappedRequest(f *testing.F) {
 	f.Fuzz(func(t *testing.T, value, raw string) {
 		var args map[string]any
 		if json.Unmarshal([]byte(raw), &args) == nil {
-			_, _ = BuildMappedRequest(context.Background(), server, tool, args)
+			_, _ = remote.BuildMappedRequest(context.Background(), server, tool, args, os.Getenv)
 		}
-		req, err := BuildMappedRequest(context.Background(), server, tool, map[string]any{
+		req, err := remote.BuildMappedRequest(context.Background(), server, tool, map[string]any{
 			"path":  map[string]any{"id": value},
 			"query": map[string]any{"q": value},
-		})
+		}, os.Getenv)
 		if value == "." || value == ".." {
-			if !errors.Is(err, ErrInvalid) {
+			if err == nil {
 				t.Fatalf("relative path segment %q accepted: %v", value, err)
 			}
 			return

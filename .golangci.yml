@@ -25,8 +25,30 @@ linters:
       # Mirrors the direct-import allowlists in scripts/check-foundation.py.
       # check-foundation.py additionally checks transitive dependencies.
       rules:
+        gateway-core:
+          files: ["**/core/**", "**/internal/remote/**", "**/internal/argbind/**", "**/cmd/gateway-core/**"]
+          list-mode: lax
+          allow:
+            - gatewaylab/internal/argbind$
+            - gatewaylab/internal/input$
+            - gatewaylab/internal/mcputil$
+            - gatewaylab/internal/httpfault$
+            - gatewaylab/internal/remote$
+          deny:
+            - pkg: gatewaylab/internal
+              desc: "the SDK and the headless host obtain local capabilities through core.Options"
+            - pkg: gatewaylab/cmd
+              desc: "the SDK cannot depend on application entry points"
+            - pkg: database/sql
+              desc: "database ownership belongs to the control plane"
+            - pkg: modernc.org/sqlite
+              desc: "SQLite belongs to the local control plane"
+            - pkg: github.com/mattn/go-sqlite3
+              desc: "SQLite belongs to the local control plane"
+            - pkg: github.com/gofrs/flock
+              desc: "file locking belongs to local hosts"
         leaf-tooltrace:
-          files: ["**/internal/tooltrace/**"]
+          files: ["**/core/tooltrace/**"]
           list-mode: lax
           deny:
             - pkg: gatewaylab/internal
@@ -38,7 +60,7 @@ linters:
             - pkg: gatewaylab/internal
               desc: "tracetask is a pure turn splitter shared by the desktop and terminal trace views; it imports no other internal package"
         leaf-registry:
-          files: ["**/internal/registry/**"]
+          files: ["**/core/registry/**"]
           list-mode: lax
           deny:
             - pkg: gatewaylab/internal
@@ -74,7 +96,7 @@ linters:
             - pkg: gatewaylab/internal
               desc: "mcputil is a leaf package and imports no other internal package"
         leaf-fault:
-          files: ["**/internal/fault/**"]
+          files: ["**/core/fault/**"]
           list-mode: lax
           deny:
             - pkg: gatewaylab/internal
@@ -128,14 +150,15 @@ linters:
           list-mode: lax
           allow:
             - gatewaylab/internal/buildinfo
+            - gatewaylab/internal/argbind$
           deny:
             - pkg: gatewaylab/internal
-              desc: "workspace may only import buildinfo"
+              desc: "workspace uses build identity and canonical argument hashing"
         antigravitytrace-layer:
           files: ["**/internal/antigravitytrace/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/tooltrace$
+            - gatewaylab/core/tooltrace$
             - gatewaylab/internal/workspace$
           deny:
             - pkg: gatewaylab/internal
@@ -164,6 +187,7 @@ linters:
             - gatewaylab/internal/buildinfo
             - gatewaylab/internal/clientconfig
             - gatewaylab/internal/clientplugin/github
+            - gatewaylab/internal/argbind$
             - gatewaylab/internal/i18n
             - gatewaylab/internal/procutil
             - gatewaylab/internal/workspace
@@ -185,7 +209,7 @@ linters:
               desc: "store must not import api; api sits above the domain layers"
             - pkg: gatewaylab/internal/gateway
               desc: "store must not import gateway; gateway is the composition root"
-            - pkg: gatewaylab/internal/routing
+            - pkg: gatewaylab/core/routing
               desc: "store may only import registry"
             - pkg: gatewaylab/internal/upstream
               desc: "store may only import registry"
@@ -199,12 +223,12 @@ linters:
           files: ["**/internal/governance/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/activity$
-            - gatewaylab/internal/fault$
-            - gatewaylab/internal/policy$
-            - gatewaylab/internal/registry$
+            - gatewaylab/core/approval$
+            - gatewaylab/core/request$
+            - gatewaylab/core/fault$
+            - gatewaylab/core/policy$
+            - gatewaylab/core/registry$
             - gatewaylab/internal/store$
-            - gatewaylab/internal/workspace$
           deny:
             - pkg: gatewaylab/internal
               desc: "governance uses injected capabilities for cross-domain coordination"
@@ -214,15 +238,15 @@ linters:
           files: ["**/internal/cliexec/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/registry
+            - gatewaylab/core/registry
             - gatewaylab/internal/procutil
-            - gatewaylab/internal/fault
+            - gatewaylab/core/fault
             - gatewaylab/internal/input
           deny:
             - pkg: gatewaylab/internal
               desc: "cliexec uses injected credentials and must stay independent of gateway and storage"
         policy-pure:
-          files: ["**/internal/policy/**"]
+          files: ["**/core/policy/**"]
           list-mode: strict
           allow:
             - $gostd
@@ -240,7 +264,7 @@ linters:
             - pkg: sync
               desc: "policy must stay pure"
         routing-pure:
-          files: ["**/internal/routing/**"]
+          files: ["**/core/routing/**"]
           list-mode: lax
           deny:
             - pkg: gatewaylab/internal/maintenance
@@ -314,6 +338,7 @@ linters:
           list-mode: strict
           allow:
             - $gostd
+            - gatewaylab/internal/argbind$
             - gatewaylab/internal/apiclient$
             - gatewaylab/internal/apitypes$
             - gatewaylab/internal/buildinfo$
@@ -354,6 +379,8 @@ linters:
             - gatewaylab/internal/tracetask
             - gatewaylab/internal/uitext
           deny:
+            - pkg: gatewaylab/core
+              desc: "the desktop reaches the data plane over its HTTP contract"
             - pkg: gatewaylab/internal
               desc: "the desktop UI reaches the backend only over HTTP: use gatewaylab/internal/apitypes and gatewaylab/internal/apiclient for calls; only server.go may import internal/api to host the backend"
         # server.go hosts the embedded backend; it opens it through api.Open

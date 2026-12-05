@@ -1,23 +1,16 @@
 package api
 
-// Converters between domain types and the apitypes wire contract. Flat structs
-// use Go struct conversion, which stops compiling as soon as the two field sets
-// diverge; nested structs map field by field. Named one-line helpers remain here
-// when passed as callbacks to mapSlice/mapPtr/mapValues, shared across callers,
-// or passed directly to respond(...) so contract_test.go can resolve their
-// apitypes return type; other single-caller conversions are inlined.
-// wire_test.go checks that every domain field reaches the wire, so a new domain
-// field cannot be dropped silently.
-
 import (
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
 )
 
@@ -144,19 +137,19 @@ func wireServiceCatalog(c gateway.ServiceCatalog) apitypes.ServiceCatalog {
 
 // --- discovery and invocation ---
 
-func domainDiscoverRequest(in apitypes.DiscoverRequest) gateway.DiscoverRequest {
-	return gateway.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, IncludeDemo: in.IncludeDemo}
+func domainDiscoverRequest(in apitypes.DiscoverRequest) core.DiscoverRequest {
+	return core.DiscoverRequest{Intent: in.Intent, Context: in.Context, Services: in.Services, IncludeDemo: in.IncludeDemo}
 }
 
-func domainInvokeRequest(in apitypes.InvokeRequest) gateway.InvokeRequest {
-	return gateway.InvokeRequest{SkillID: in.SkillID, ApprovalID: in.ApprovalID, ToolID: in.ToolID, Arguments: in.Arguments, Fields: in.Fields}
+func domainInvokeRequest(in apitypes.InvokeRequest) core.InvokeRequest {
+	return core.InvokeRequest{SkillID: in.SkillID, ApprovalID: in.ApprovalID, ToolID: in.ToolID, Arguments: in.Arguments, Fields: in.Fields}
 }
 
-func wireSelection(s gateway.Selection) apitypes.Selection {
+func wireSelection(s core.Selection) apitypes.Selection {
 	return apitypes.Selection{Tool: wireTool(s.Tool), Reason: s.Reason, NeedsApproval: s.NeedsApproval}
 }
 
-func wireDiscoverResult(r gateway.DiscoverResult) apitypes.DiscoverResult {
+func wireDiscoverResult(r core.DiscoverResult) apitypes.DiscoverResult {
 	return apitypes.DiscoverResult{
 		ID: r.ID, Status: r.Status, Model: r.Model, Summary: r.Summary, Question: r.Question,
 		Tools: mapSlice(r.Tools, wireSelection), Servers: r.Servers, Eligible: r.Eligible,
@@ -165,7 +158,7 @@ func wireDiscoverResult(r gateway.DiscoverResult) apitypes.DiscoverResult {
 	}
 }
 
-func wireInvokeResult(r gateway.InvokeResult) apitypes.InvokeResult {
+func wireInvokeResult(r core.InvokeResult) apitypes.InvokeResult {
 	return apitypes.InvokeResult{ID: r.ID, ToolID: r.ToolID, Protocol: r.Protocol, Data: r.Data, DurationMS: r.DurationMS,
 		Status: r.Status, Approval: (*apitypes.ApprovalChallenge)(r.Approval)}
 }
@@ -198,7 +191,7 @@ func wireRepository(r scope.Repository) apitypes.Repository   { return apitypes.
 func wireObserved(r scope.ObservedRepo) apitypes.ObservedRepo { return apitypes.ObservedRepo(r) }
 func wireGrant(g scope.ServiceGrant) apitypes.ServiceGrant    { return apitypes.ServiceGrant(g) }
 func domainGrant(g apitypes.ServiceGrant) scope.ServiceGrant  { return scope.ServiceGrant(g) }
-func wireEventScope(s scope.EventScope) apitypes.EventScope   { return apitypes.EventScope(s) }
+func wireEventScope(s request.EventScope) apitypes.EventScope { return apitypes.EventScope(s) }
 func domainSimScope(s apitypes.SimScope) scope.SimScope       { return scope.SimScope(s) }
 func wireSnippet(s scope.ScopeSnippetResponse) apitypes.ScopeSnippetResponse {
 	return apitypes.ScopeSnippetResponse(s)

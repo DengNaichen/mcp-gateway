@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/catalog"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/store"
 )
 
@@ -92,7 +94,7 @@ func TestCredentialsSurviveRestartAndRemainIsolated(t *testing.T) {
 		t.Fatal("profile keys mixed")
 	}
 	for _, id := range []string{"one", "two"} {
-		if _, err := g.Invoke(context.Background(), InvokeRequest{ToolID: id + ".read"}); err != nil {
+		if _, err := g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: id + ".read"}); err != nil {
 			t.Fatal(err)
 		}
 		if seen != "Bearer upstream-secret-"+id {
@@ -235,7 +237,7 @@ func TestServerHeadersCannotExpandGatewayProcessSecrets(t *testing.T) {
 	if err := g.registry.SaveTool(tool); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID}); err == nil ||
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID}); err == nil ||
 		!strings.Contains(err.Error(), "gateway process environment is missing") ||
 		strings.Contains(err.Error(), "private-gateway-process-value") {
 		t.Fatalf("expected the invocation to reject unavailable credentials: %v", err)
@@ -261,7 +263,7 @@ func TestServerHeadersCannotExpandGatewayProcessSecrets(t *testing.T) {
 	if err := g.SetServerCredentials(server.ID, saved); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID}); err != nil {
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID}); err != nil {
 		t.Fatal(err)
 	}
 	got := <-headers
@@ -528,7 +530,7 @@ func TestRemovedCredentialReferenceStaysUnsetWhenReAdded(t *testing.T) {
 
 func TestBuiltinGitHubReplacesStoredPATWithOAuth(t *testing.T) {
 	g, _ := newBlockingGateway(t)
-	legacy := registry.Server{ID: "github", Name: "GitHub", Kind: "mcp", Transport: "http", Endpoint: registry.GitHubMCPEndpoint, Enabled: true,
+	legacy := registry.Server{ID: "github", Name: "GitHub", Kind: "mcp", Transport: "http", Endpoint: catalog.GitHubMCPEndpoint, Enabled: true,
 		Headers: map[string]string{"authorization": "Bearer ${GITHUB_TOKEN}", "X-Other": "${OTHER}"}, Env: map[string]string{"GITHUB_TOKEN": "${GITHUB_TOKEN}"}}
 	repo := store.Registry(g.db)
 	old := g.registry.Snapshot()

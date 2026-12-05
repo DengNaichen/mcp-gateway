@@ -1,7 +1,7 @@
 package market
 
 import (
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
 )
 
 func invalid(message string) error { return fault.New(fault.Invalid, message, nil) }

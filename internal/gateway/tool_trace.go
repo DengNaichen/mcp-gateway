@@ -4,8 +4,10 @@ import (
 	"context"
 	"time"
 
+	"gatewaylab/core"
+	"gatewaylab/core/request"
+	"gatewaylab/core/tooltrace"
 	"gatewaylab/internal/scope"
-	"gatewaylab/internal/tooltrace"
 )
 
 func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.Time) (context.Context, *tooltrace.Request) {
@@ -18,7 +20,7 @@ func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.
 // RecordRejectedTool adds the activity event for a meta-tool call rejected at
 // the transport boundary, before the gateway operation that would record it.
 // Invocations keep only the stable audit code, as Invoke does.
-func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, started time.Time, evScope scope.EventScope, err error) {
+func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, started time.Time, evScope request.EventScope, err error) {
 	kind := "discover"
 	if name == "invoke_tool" {
 		kind = "invoke"
@@ -26,7 +28,7 @@ func (g *Gateway) RecordRejectedTool(ctx context.Context, name, title string, st
 	_, request := g.startToolTrace(ctx, name, started)
 	detail := map[string]any{"error": g.ErrorDetail(err), "scope": evScope, "trace": request.Finish("error", time.Now())}
 	if kind == "invoke" {
-		detail["error"] = invokeAuditError(err)
+		detail["error"] = core.AuditError(err)
 		detail["service_failure"] = false
 	}
 	if kind != "discover" && title != name {

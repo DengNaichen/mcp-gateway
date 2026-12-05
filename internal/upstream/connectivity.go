@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
 )
 
 func CheckHTTPConnectivity(ctx context.Context, s Server, lookup func(string) string) (int, error) {

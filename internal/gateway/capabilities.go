@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/scope"
 )
 
@@ -39,13 +39,14 @@ func (g *Gateway) ToolSchema(ctx context.Context, id string) (_ ToolSchema, retE
 		return ToolSchema{}, err
 	}
 	reg := g.registry.Snapshot()
+	snapshot, identity := g.policySnapshot(ctx, ""), g.identity(ctx)
 	i := slices.IndexFunc(reg.Tools, func(t registry.Tool) bool { return t.ID == id })
 	if i < 0 {
 		return ToolSchema{}, fault.New(fault.NotFound, "工具不存在", nil)
 	}
 	tool := reg.Tools[i]
 	server := slices.IndexFunc(reg.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID && s.Enabled })
-	decision := g.authorize(ctx, tool)
+	decision := snapshot.Authorize(identity, tool, "")
 	if server < 0 || decision.Effect == policy.EffectDeny {
 		return ToolSchema{}, fault.WithCode(fault.New(fault.Forbidden, "工具已禁用或没有访问权限", nil), "policy_denied")
 	}
@@ -65,6 +66,7 @@ type Catalog struct {
 
 func (g *Gateway) Catalog(ctx context.Context, includeDemo bool) Catalog {
 	reg := g.registry.Snapshot()
+	snapshot, identity := g.policySnapshot(ctx, ""), g.identity(ctx)
 	out := Catalog{Servers: []CatalogServer{}, Tools: []routing.Capability{}}
 	for _, server := range reg.Servers {
 		if !server.Enabled || server.Demo && !includeDemo {
@@ -75,7 +77,7 @@ func (g *Gateway) Catalog(ctx context.Context, includeDemo bool) Catalog {
 			if tool.ServerID != server.ID {
 				continue
 			}
-			decision := g.authorize(ctx, tool)
+			decision := snapshot.Authorize(identity, tool, "")
 			if decision.Effect != policy.EffectDeny {
 				capability := routing.Summarize(tool)
 				capability.NeedsApproval = decision.Effect == policy.EffectApprove
@@ -112,6 +114,7 @@ type ServiceCatalog struct {
 
 func (g *Gateway) ServiceCatalog(ctx context.Context, includeDemo bool) ServiceCatalog {
 	reg := g.registry.Snapshot()
+	snapshot, identity := g.policySnapshot(ctx, ""), g.identity(ctx)
 	ev := scope.EventForContext(ctx)
 	out := ServiceCatalog{
 		RepoID:      ev.RepoID,
@@ -126,7 +129,7 @@ func (g *Gateway) ServiceCatalog(ctx context.Context, includeDemo bool) ServiceC
 		}
 		count, mode := 0, "ro"
 		for _, tool := range reg.Tools {
-			if tool.ServerID != server.ID || g.authorize(ctx, tool).Effect == policy.EffectDeny {
+			if tool.ServerID != server.ID || snapshot.Authorize(identity, tool, "").Effect == policy.EffectDeny {
 				continue
 			}
 			count++

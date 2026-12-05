@@ -1,6 +1,6 @@
 package maintenance
 
-import "gatewaylab/internal/registry"
+import "gatewaylab/core/registry"
 
 type Server = registry.Server
 type Tool = registry.Tool

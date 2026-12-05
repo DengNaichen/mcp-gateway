@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/workspace"
 )
@@ -414,7 +415,7 @@ func injectSignedToken(req tokenInjection) (map[string]any, error) {
 		updated[k] = v
 	}
 
-	argsHash, err := workspace.CanonicalArgsHash(updated, ctxField)
+	argsHash, err := argbind.CanonicalArgsHash(updated, ctxField)
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-package upstream
+package remote
 
 import (
 	"bytes"
@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/input"
-	"gatewaylab/internal/registry"
 )
 
 var forbiddenHeaders = []string{
@@ -136,11 +136,7 @@ func addQuery(q url.Values, p HTTPParameter, v any) error {
 	q.Add(p.Name, strings.Join(parts, delimiter))
 	return nil
 }
-func BuildMappedRequest(ctx context.Context, s Server, t Tool, args map[string]any) (*http.Request, error) {
-	return BuildMappedRequestWithLookup(ctx, s, t, args, os.Getenv)
-}
-
-func BuildMappedRequestWithLookup(ctx context.Context, s Server, t Tool, args map[string]any, lookup func(string) string) (*http.Request, error) {
+func BuildMappedRequest(ctx context.Context, s Server, t Tool, args map[string]any, lookup func(string) string) (*http.Request, error) {
 	if t.HTTP == nil {
 		return nil, invalid("缺少 HTTP 映射")
 	}
@@ -183,7 +179,7 @@ func BuildMappedRequestWithLookup(ctx context.Context, s Server, t Tool, args ma
 		req.AddCookie(cookie)
 	}
 	if lookup == nil {
-		lookup = os.Getenv
+		lookup = func(string) string { return "" }
 	}
 	for key, value := range s.Headers {
 		req.Header.Set(key, os.Expand(value, lookup))
@@ -316,18 +312,18 @@ func MappedResponse(t Tool, status int, b []byte) (any, error) {
 	}
 	return data, nil
 }
-func callMappedHTTPWithLookup(ctx context.Context, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
+func callMappedHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
 	if lookup == nil {
-		lookup = os.Getenv
+		lookup = func(string) string { return "" }
 	}
 	if err := CheckEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
-	req, err := BuildMappedRequestWithLookup(ctx, s, t, args, lookup)
+	req, err := BuildMappedRequest(ctx, s, t, args, lookup)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := (&http.Client{CheckRedirect: noRedirect}).Do(req)
+	resp, err := (&http.Client{Transport: transport, CheckRedirect: noRedirect}).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("send mapped request: %w", err)
 	}

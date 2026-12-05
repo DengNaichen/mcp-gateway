@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/input"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
-	upstreamclient "gatewaylab/internal/upstream"
+	"gatewaylab/internal/remote"
 )
 
 const openAPIFixture = `openapi: 3.0.3
@@ -101,28 +101,28 @@ func TestOpenAPIWireContract(t *testing.T) {
 		respond(w, 200, map[string]any{"id": 12, "parent": map[string]any{"id": 9}})
 	}))
 	defer upstream.Close()
-	result, err := upstreamclient.CallHTTP(context.Background(), registry.Server{Endpoint: upstream.URL}, tool, args)
+	result, err := remote.CallHTTP(context.Background(), nil, registry.Server{Endpoint: upstream.URL}, tool, args, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if result.(map[string]any)["id"] != float64(12) {
 		t.Fatal(result)
 	}
-	if _, err := upstreamclient.MappedResponse(tool, 200, []byte(`{"id":"wrong"}`)); err == nil {
+	if _, err := remote.MappedResponse(tool, 200, []byte(`{"id":"wrong"}`)); err == nil {
 		t.Fatal("response schema violation accepted")
 	}
-	if _, err := upstreamclient.MappedResponse(tool, 201, []byte(`{"id":12}`)); err == nil {
+	if _, err := remote.MappedResponse(tool, 201, []byte(`{"id":12}`)); err == nil {
 		t.Fatal("undeclared status accepted")
 	}
 	logs := tools[1]
-	request, err := upstreamclient.BuildMappedRequest(context.Background(), registry.Server{Endpoint: upstream.URL}, logs, map[string]any{"query": map[string]any{"filter": map[string]any{"service": "billing"}}})
+	request, err := remote.BuildMappedRequest(context.Background(), registry.Server{Endpoint: upstream.URL}, logs, map[string]any{"query": map[string]any{"filter": map[string]any{"service": "billing"}}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if request.URL.Query().Get("filter[service]") != "billing" {
 		t.Fatal(request.URL)
 	}
-	text, err := upstreamclient.MappedResponse(logs, 200, []byte("hello logs"))
+	text, err := remote.MappedResponse(logs, 200, []byte("hello logs"))
 	if err != nil || text.(map[string]any)["text"] != "hello logs" {
 		t.Fatalf("text response: %v %v", text, err)
 	}
@@ -170,7 +170,7 @@ func TestLiveBackendOpenAPI(t *testing.T) {
 	}
 	for _, tool := range tools {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		result, err := upstreamclient.CallHTTP(ctx, registry.Server{Endpoint: endpoint}, tool, map[string]any{})
+		result, err := remote.CallHTTP(ctx, nil, registry.Server{Endpoint: endpoint}, tool, map[string]any{}, nil)
 		cancel()
 		if err != nil {
 			t.Fatal(err)

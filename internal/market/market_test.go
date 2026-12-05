@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/catalog"
+	"gatewaylab/internal/remote"
 	"gatewaylab/internal/secrets"
 	"gatewaylab/internal/store"
 	"gatewaylab/internal/upstream"
@@ -127,8 +129,8 @@ func TestInstallMarketServerSecretsAndArgs(t *testing.T) {
 	if got := os.Expand(hdr, g.secrets.Lookup); got != "ctx7_secret123" {
 		t.Fatalf("expected in-memory secret expansion, got %q", got)
 	}
-	if err := upstream.CheckEnvironment(res.Server, g.secrets.Lookup); err != nil {
-		t.Fatalf("upstream.CheckEnvironment failed: %v", err)
+	if err := remote.CheckEnvironment(res.Server, g.secrets.Lookup); err != nil {
+		t.Fatalf("remote.CheckEnvironment failed: %v", err)
 	}
 
 	// Installing filesystem appends folder argument.
@@ -248,7 +250,7 @@ func testMarket(t *testing.T) (*testService, error) {
 		return nil, err
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	reg := registry.New(registry.Registry{}, store.Registry(db.DB).Save)
+	reg := catalog.New(registry.Registry{}, store.Registry(db.DB).Save)
 	us := upstream.New(upstream.Config{LookupEnv: func(_ string, key string) string { return runtimeSecrets.Lookup(key) }})
 	t.Cleanup(func() { _ = us.Close() })
 	svc := New(Options{Dir: t.TempDir(), Snapshot: reg.Snapshot, SaveCredentials: func(s registry.Server, values map[string]string) error {

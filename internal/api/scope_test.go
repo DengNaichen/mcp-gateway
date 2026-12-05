@@ -18,12 +18,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"gatewaylab/core"
+	"gatewaylab/core/mcpserver"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
+	"gatewaylab/internal/catalog"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/workspace"
 )
@@ -72,7 +76,7 @@ func signMCPArgs(t *testing.T, dataDir, agent, cwd string, ambiguous bool, op st
 			cloned[k] = v
 		}
 	}
-	hash, err := workspace.CanonicalArgsHash(cloned, ctxField)
+	hash, err := argbind.CanonicalArgsHash(cloned, ctxField)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +99,7 @@ func signMCPArgs(t *testing.T, dataDir, agent, cwd string, ambiguous bool, op st
 	return cloned
 }
 
-func registerMultiServiceUpstream(t *testing.T, reg *registry.Service) {
+func registerMultiServiceUpstream(t *testing.T, reg *catalog.Service) {
 	t.Helper()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"ok": true, "path": r.URL.Path, "method": r.Method})
@@ -290,7 +294,7 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 	}
 
 	// 1e. Expired token -> 403 scope_invalid!
-	expiredHash, _ := workspace.CanonicalArgsHash(map[string]any{"intent": "github"}, ctxField)
+	expiredHash, _ := argbind.CanonicalArgsHash(map[string]any{"intent": "github"}, ctxField)
 	expiredTok, err := workspace.SignToken(scopeKey(t, svcs.DataDir), workspace.Claims{
 		Channel:  buildinfo.Current().Channel,
 		Agent:    "codex",
@@ -416,7 +420,7 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 		t.Fatalf("discover in unconfigured repo returned error instead of 0-tool no_match: %v", err)
 	}
 	evilText := evilRes.Content[0].(*mcp.TextContent).Text
-	var evilOut mcpDiscoverResult
+	var evilOut mcpserver.DiscoverResult
 	if err := json.Unmarshal([]byte(evilText), &evilOut); err != nil {
 		t.Fatalf("decode discover output: %v (%s)", err, evilText)
 	}
@@ -526,7 +530,7 @@ func TestSingleServiceScopeSkipsHierarchicalSelectServices(t *testing.T) {
 	}
 
 	// 1. Unscoped (3 services: github, gitlab, roster) -> must invoke both selectServices (1) and selectTools (1).
-	if _, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "list items"}); err != nil {
+	if _, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "list items"}); err != nil {
 		t.Fatal(err)
 	}
 	if serviceStageCalls.Load() != 1 || toolStageCalls.Load() != 1 {
@@ -556,7 +560,7 @@ func TestSingleServiceScopeSkipsHierarchicalSelectServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := g.Discover(scope.WithRequestScope(context.Background(), simCtx), gateway.DiscoverRequest{Intent: "list items"})
+	res, err := g.Runtime.Discover(scope.WithRequestScope(context.Background(), simCtx), core.DiscoverRequest{Intent: "list items"})
 	if err != nil {
 		t.Fatal(err)
 	}

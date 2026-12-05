@@ -24,7 +24,7 @@ description: "实验性（尚未完全跑通，谨慎使用）：管理 mcp-gate
 
 ## 修改路由代码前必读基线
 
-改动 `internal/routing/`、`internal/gateway/routing_strategy.go`、`internal/gateway/decisions.go`、`internal/gateway/discovery.go` 前，先阅读：
+改动 `core/routing/`、`internal/gateway/routing_strategy.go`、`internal/model/decisions.go`、`core/discovery.go` 前，先阅读：
 - 策略结论与三步流程：[docs/design/routing.md](../../../docs/design/routing.md)
 - 历史实验与踩坑记录：[evals/routing/NOTES.md](../../../evals/routing/NOTES.md)
 

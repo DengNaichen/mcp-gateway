@@ -18,7 +18,7 @@ jobs:
         include:
           - { package: ./internal/openapi, target: FuzzImportOpenAPI }
           - { package: ./internal/upstream, target: FuzzBuildMappedRequest }
-          - { package: ./internal/registry, target: FuzzValidateMapping }
+          - { package: ./core/registry, target: FuzzValidateMapping }
           - { package: ./internal/workspace, target: FuzzVerifyToken }
           - { package: ./internal/workspace, target: FuzzVerifyTokenMutation }
           - { package: ./internal/scope, target: FuzzResolveMCPToolCallScope }

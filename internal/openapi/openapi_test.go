@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 const openAPIFixture = `openapi: 3.0.3

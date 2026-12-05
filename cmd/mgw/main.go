@@ -11,14 +11,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-
-	"gatewaylab/cmd/mgw/internal/redact"
-
 	"path/filepath"
 	"strings"
 
+	"gatewaylab/cmd/mgw/internal/redact"
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/clientplugin"
@@ -199,9 +198,9 @@ func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (st
 	case len(rawBody) > 0:
 		hash, _, _, err = workspace.CanonicalArgsHashJSON(rawBody, ctxField)
 	case op == "get_tool_schema" && toolID != "":
-		hash, err = workspace.CanonicalArgsHash(map[string]any{"tool_id": toolID}, ctxField)
+		hash, err = argbind.CanonicalArgsHash(map[string]any{"tool_id": toolID}, ctxField)
 	default:
-		hash, err = workspace.CanonicalArgsHash(nil, ctxField)
+		hash, err = argbind.CanonicalArgsHash(nil, ctxField)
 	}
 	if err != nil {
 		return "", fmt.Errorf("hash scope payload: %w", err)

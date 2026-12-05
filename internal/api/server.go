@@ -4,11 +4,11 @@ import (
 	"context"
 	"net/http"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/gateway"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 )
 

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"slices"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/apitypes"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
 )
 
 func (g *server) findServer(id string) (registry.Server, error) {

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 )
 
@@ -272,7 +273,7 @@ func TestScopeKeyTokensAndChannelContextFields(t *testing.T) {
 	baseArgs := map[string]any{"intent": "check logs", "services": []string{"github"}}
 
 	// Step 1: Stable hook signs baseArgs (before Dev hook has run) and injects _gw_ctx.
-	stableSignHash, err := CanonicalArgsHash(baseArgs, "_gw_ctx")
+	stableSignHash, err := argbind.CanonicalArgsHash(baseArgs, "_gw_ctx")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +294,7 @@ func TestScopeKeyTokensAndChannelContextFields(t *testing.T) {
 	}
 
 	// Step 2: Dev hook runs second, preserves _gw_ctx, signs, and injects _gw_ctx_mcp_gateway_dev.
-	devSignHash, err := CanonicalArgsHash(afterHook1, "_gw_ctx_mcp_gateway_dev")
+	devSignHash, err := argbind.CanonicalArgsHash(afterHook1, "_gw_ctx_mcp_gateway_dev")
 	if err != nil {
 		t.Fatal(err)
 	}

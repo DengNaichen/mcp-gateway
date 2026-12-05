@@ -2,17 +2,16 @@ package api
 
 import (
 	"context"
-
 	"testing"
 
-	"gatewaylab/internal/gateway"
+	"gatewaylab/core"
 )
 
 func TestDiscoveryAndSchemaReturnInputSchema(t *testing.T) {
 	g, svcs, _ := testGateway(t)
 	svcs.Maintenance.Start(context.Background())
 	approveRun(t, svcs.Maintenance, enqueueTest(t, svcs.Maintenance, false).ID)
-	result, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
+	result, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "logs"})
 	if err != nil {
 		t.Fatal(err)
 	}

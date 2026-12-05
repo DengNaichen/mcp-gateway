@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/model"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"gatewaylab/internal/remote"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/secrets"
 	"gatewaylab/internal/upstream"
@@ -58,7 +59,7 @@ func TestDomainErrorHTTPCompatibility(t *testing.T) {
 		{"routing-invalid", &routing.Error{Kind: routing.ErrInvalid, Message: "任务无效"}, 400, `{"error":"任务无效"}`, ""},
 		{"routing-answer", &routing.Error{Kind: routing.ErrModelResponse, Message: "回答无效"}, 502, `{"error":"回答无效"}`, ""},
 		{"routing-default", &routing.Error{Kind: cause, Message: "路由错误"}, 502, `{"error":"路由错误"}`, ""},
-		{"upstream-invalid", &upstream.Error{Kind: upstream.ErrInvalid, Message: "服务无效"}, 400, `{"error":"服务无效"}`, ""},
+		{"upstream-invalid", &upstream.Error{Kind: remote.ErrInvalid, Message: "服务无效"}, 400, `{"error":"服务无效"}`, ""},
 		{"upstream-failed", &upstream.Error{Kind: upstream.ErrUpstream, Message: "服务不可达"}, 502, `{"error":"服务不可达"}`, ""},
 		{"upstream-default", &upstream.Error{Kind: cause, Message: "服务错误"}, 502, `{"error":"服务错误"}`, ""},
 		{"upstream-fault-cause", &upstream.Error{Kind: upstream.ErrUpstream, Message: "服务错误", Cause: fault.New(fault.Conflict, "内部冲突", nil)}, 409, `{"error":"内部冲突"}`, ""},

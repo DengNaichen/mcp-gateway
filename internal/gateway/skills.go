@@ -1,8 +1,8 @@
 package gateway
 
 import (
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/governance"
-	"gatewaylab/internal/registry"
 )
 
 func (g *Gateway) Skills() ([]registry.Skill, error) {

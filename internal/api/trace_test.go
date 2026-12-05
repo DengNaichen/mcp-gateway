@@ -14,11 +14,12 @@ import (
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
+	"gatewaylab/core/tooltrace"
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/tooltrace"
 	"gatewaylab/internal/workspace"
 )
 
@@ -94,7 +95,7 @@ func TestMCPToolTraces(t *testing.T) {
 		if turn != "" {
 			key := scopeKey(t, dir)
 			field := workspace.CurrentContextField()
-			hash, err := workspace.CanonicalArgsHash(args, field)
+			hash, err := argbind.CanonicalArgsHash(args, field)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/workspace"
 )
@@ -172,9 +173,9 @@ func TestGatewayctlRESTCommandsSignScope(t *testing.T) {
 		case current.hasBody:
 			wantHash, _, _, err = workspace.CanonicalArgsHashJSON(raw, ctxField)
 		case current.toolID != "":
-			wantHash, err = workspace.CanonicalArgsHash(map[string]any{"tool_id": current.toolID}, ctxField)
+			wantHash, err = argbind.CanonicalArgsHash(map[string]any{"tool_id": current.toolID}, ctxField)
 		default:
-			wantHash, err = workspace.CanonicalArgsHash(nil, ctxField)
+			wantHash, err = argbind.CanonicalArgsHash(nil, ctxField)
 		}
 		if err != nil {
 			t.Error(err)

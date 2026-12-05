@@ -3,13 +3,14 @@ package api
 import (
 	"errors"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/model"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"gatewaylab/internal/remote"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/secrets"
 	"gatewaylab/internal/upstream"
@@ -61,7 +62,7 @@ func domainFault(err error) *fault.Error {
 	}
 	if e, ok := errors.AsType[*upstream.Error](err); ok {
 		kind := fault.Upstream
-		if errors.Is(e, upstream.ErrInvalid) {
+		if errors.Is(e, remote.ErrInvalid) {
 			kind = fault.Invalid
 		}
 		return &fault.Error{Kind: kind, Message: e.Message, Cause: e.Cause}

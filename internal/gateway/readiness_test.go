@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/store"
 )
 
@@ -145,26 +146,26 @@ func TestSetupReadinessTracksCredentialAndInvocationLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(ReadinessReady)
-	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID}); err == nil {
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID}); err == nil {
 		t.Fatal("schema validation unexpectedly succeeded")
 	}
 	expect(ReadinessReady)
 
 	fails.Store(true)
-	req := InvokeRequest{ToolID: tool.ID, Arguments: map[string]any{"id": "a"}}
-	if _, err := g.Invoke(t.Context(), req); err == nil {
+	req := core.InvokeRequest{ToolID: tool.ID, Arguments: map[string]any{"id": "a"}}
+	if _, err := g.Runtime.Invoke(t.Context(), req); err == nil {
 		t.Fatal("upstream call unexpectedly succeeded")
 	}
 	failure := expect(ReadinessInvokeFailed).InvokeFailure
 	if failure == nil || failure.ToolID != tool.ID || failure.Detail != "Upstream tool call failed" {
 		t.Fatalf("invoke failure = %+v", failure)
 	}
-	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID}); err == nil {
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID}); err == nil {
 		t.Fatal("schema validation unexpectedly succeeded")
 	}
 	expect(ReadinessInvokeFailed)
 	fails.Store(false)
-	if _, err := g.Invoke(t.Context(), req); err != nil {
+	if _, err := g.Runtime.Invoke(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
 	expect(ReadinessReady)

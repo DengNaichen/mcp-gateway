@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/gateway"
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/registry"
 )
 
 // Explicit opt-in: only GETs. Tokens and log contents are never printed or saved.
@@ -56,7 +56,7 @@ func TestLiveGitLabMaintenanceChangeAndRollback(t *testing.T) {
 	first := approveRun(t, m, run.ID)
 	invoke := func(id string, args map[string]any) any {
 		t.Helper()
-		r, err := g.Invoke(context.Background(), gateway.InvokeRequest{ToolID: "gitlab." + id, Arguments: args})
+		r, err := g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: "gitlab." + id, Arguments: args})
 		if err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
@@ -108,11 +108,11 @@ func TestLiveGitLabMaintenanceChangeAndRollback(t *testing.T) {
 	if updated.Fingerprint == first.Fingerprint || updated.Review.Required {
 		t.Fatal("compatible source change was not detected and automatically released")
 	}
-	route, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "latest CI pipeline status"})
+	route, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "latest CI pipeline status"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(route.Tools, func(s gateway.Selection) bool { return s.ID == "gitlab.pipelines" }) {
+	if !slices.ContainsFunc(route.Tools, func(s core.Selection) bool { return s.ID == "gitlab.pipelines" }) {
 		t.Fatal("updated tool missing from routing candidates")
 	}
 	if err := m.Rollback(next.ID); err != nil {

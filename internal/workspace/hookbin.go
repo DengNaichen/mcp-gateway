@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 )
 
@@ -65,7 +66,7 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 		}
 	}
 	for key := range input {
-		if IsReservedContextField(key) {
+		if argbind.IsReservedContextField(key) {
 			continue
 		}
 		if !slices.Contains(shape.AllowedFields, key) {

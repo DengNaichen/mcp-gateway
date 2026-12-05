@@ -2,7 +2,7 @@
 
 网关默认在进程内执行 BM25F。收到发现请求后，网关先按 `services`、身份、仓库授权与策略规则过滤候选工具。候选数不超过 `max_tools`（新安装默认 6）时全部返回，词法命中排在前面；超过上限时最多返回 `max_tools` 个命中项；零命中返回 `no_match`，调用方可改用简短英文关键词或指定服务后重试。一次发现可同时返回查找和执行工具，相互独立的调用可以并行发起。
 
-显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 方案 A：先按服务限定范围，大候选集先经 BM25F 召回，再由 Decisions 逐工具打分并精选。策略实现在 [`internal/routing/strategy.go`](../../internal/routing/strategy.go) 与 [`internal/routing/discovery.go`](../../internal/routing/discovery.go)（摘要与 `routing.Client` 接口见 [`capabilities.go`](../../internal/routing/capabilities.go) 和 [`types.go`](../../internal/routing/types.go)），OpenAI、Gemini 与 SystemOne 的 Decisions 和 Choice 协议调用在 [`internal/model/`](../../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、授权过滤与适配器在 [`internal/gateway/discovery.go`](../../internal/gateway/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验过程记录在 [`evals/routing/NOTES.md`](../../evals/routing/NOTES.md)，本文只写结论与当前机制。
+显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 方案 A：先按服务限定范围，大候选集先经 BM25F 召回，再由 Decisions 逐工具打分并精选。策略实现在 [`core/routing/strategy.go`](../../core/routing/strategy.go) 与 [`core/routing/discovery.go`](../../core/routing/discovery.go)（摘要与 `routing.Client` 接口见 [`capabilities.go`](../../core/routing/capabilities.go) 和 [`types.go`](../../core/routing/types.go)），OpenAI、Gemini 与 SystemOne 的 Decisions 和 Choice 协议调用在 [`internal/model/`](../../internal/model)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、授权过滤与适配器在 [`core/discovery.go`](../../core/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验过程记录在 [`evals/routing/NOTES.md`](../../evals/routing/NOTES.md)，本文只写结论与当前机制。
 
 ## 1. Decisions 路由的设计背景
 
@@ -29,7 +29,7 @@
 
 ### 服务筛选后的 BM25F 召回（方案 A，`bm25`）
 
-[BM25 召回器](../../internal/routing/bm25.go) 在本地处理已授权且已按服务限定的候选。候选数超过 **30** 时，最多取 **30** 个正分工具送入第二步；30 个及以下直接进入 Decisions，例如 GitHub 的 28 个工具全部保留。
+[BM25 召回器](../../core/routing/bm25.go) 在本地处理已授权且已按服务限定的候选。候选数超过 **30** 时，最多取 **30** 个正分工具送入第二步；30 个及以下直接进入 Decisions，例如 GitHub 的 28 个工具全部保留。
 
 | 匹配字段 | 权重 |
 | --- | ---: |

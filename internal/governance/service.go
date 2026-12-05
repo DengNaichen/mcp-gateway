@@ -6,10 +6,10 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
 	"gatewaylab/internal/store"
 )
 
@@ -19,7 +19,7 @@ type Options struct {
 	HasRepository     func(string) bool
 	Snapshot          func() registry.Registry
 	RedactAuditDetail func(json.RawMessage) (json.RawMessage, error)
-	RecordAudit       func(kind, status, title string, started time.Time, meta activity.AuditMeta, detail any)
+	RecordAudit       func(kind, status, title string, started time.Time, meta request.AuditMeta, detail any)
 }
 
 type Service struct {

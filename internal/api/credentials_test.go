@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/registry"
 )
 
 func TestCredentialAPIIsWriteOnly(t *testing.T) {

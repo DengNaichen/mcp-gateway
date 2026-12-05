@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 func TestSchemaCompatibilityConservative(t *testing.T) {

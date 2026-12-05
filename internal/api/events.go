@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
+	"gatewaylab/core/fault"
 	"gatewaylab/internal/activity"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/fault"
 )
 
 func (g *server) registerEvents(mux *http.ServeMux) {

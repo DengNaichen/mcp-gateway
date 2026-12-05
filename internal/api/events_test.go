@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/activity"
+	"gatewaylab/core/request"
 	"gatewaylab/internal/apitypes"
 )
 
@@ -29,13 +29,13 @@ func queryEvents(t *testing.T, f *gatewayFixture, token string, query url.Values
 
 func TestEventQueryFiltersByKindApprovalAndRule(t *testing.T) {
 	f := newGatewayFixture(t)
-	record := func(kind string, meta activity.AuditMeta) {
+	record := func(kind string, meta request.AuditMeta) {
 		f.svcs.Activity.RecordAudit(kind, "success", kind+" event", time.Now(), meta, nil)
 	}
-	record("discover", activity.AuditMeta{})
-	record("invoke", activity.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
-	record("approval", activity.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
-	record("invoke", activity.AuditMeta{RuleID: "pol-2", ApprovalID: "apv_2"})
+	record("discover", request.AuditMeta{})
+	record("invoke", request.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
+	record("approval", request.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
+	record("invoke", request.AuditMeta{RuleID: "pol-2", ApprovalID: "apv_2"})
 
 	for query, want := range map[string][]string{
 		"kind=invoke":                     {"invoke", "invoke"},
@@ -66,7 +66,7 @@ func TestEventQueryFiltersByKindApprovalAndRule(t *testing.T) {
 func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 	f := newGatewayFixture(t)
 	record := func(title string) {
-		f.svcs.Activity.RecordAudit("invoke", "success", title, time.Now(), activity.AuditMeta{ServiceID: "svc"}, nil)
+		f.svcs.Activity.RecordAudit("invoke", "success", title, time.Now(), request.AuditMeta{ServiceID: "svc"}, nil)
 	}
 	titles := func(page apitypes.EventPage) []string {
 		out := []string{}
@@ -139,7 +139,7 @@ func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 func TestEventByIDReturnsDetail(t *testing.T) {
 	f := newGatewayFixture(t)
 	record := func() string {
-		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
+		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), request.AuditMeta{ServiceID: "svc", RuleID: "pol-1"}, map[string]string{"note": "full detail"})
 		return f.svcs.Activity.Recent()[0].ID
 	}
 	initial := eventIDs(queryEvents(t, f, "", url.Values{}).Items)

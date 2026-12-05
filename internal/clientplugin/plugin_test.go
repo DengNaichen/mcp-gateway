@@ -19,6 +19,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/workspace"
@@ -459,7 +460,7 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	codexInput := codexResp.Output.Input
-	codexHash, _ := workspace.CanonicalArgsHash(codexInput, workspace.CurrentContextField())
+	codexHash, _ := argbind.CanonicalArgsHash(codexInput, workspace.CurrentContextField())
 	codexToken, _ := codexInput[workspace.CurrentContextField()].(string)
 	codexClaims, err := workspace.VerifyToken(key, codexToken, workspace.VerifyParams{Channel: buildinfo.Current().Channel, URLAgent: "codex", AllowedOps: []string{"discover_tools"}, ArgsHash: codexHash}, time.Now())
 	if err != nil || codexClaims.InstallationID != receipt.InstallationID {

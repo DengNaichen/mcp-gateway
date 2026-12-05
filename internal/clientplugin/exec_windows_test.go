@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/procutil"
 	"gatewaylab/internal/workspace"
@@ -85,7 +86,7 @@ func TestWindowsInstalledHookSignsInput(t *testing.T) {
 	}
 	field := workspace.CurrentContextField()
 	token, _ := result.Input[field].(string)
-	hash, err := workspace.CanonicalArgsHash(result.Input, field)
+	hash, err := argbind.CanonicalArgsHash(result.Input, field)
 	if err != nil {
 		t.Fatal(err)
 	}

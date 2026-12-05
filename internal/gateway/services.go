@@ -2,10 +2,10 @@ package gateway
 
 import (
 	"gatewaylab/internal/activity"
+	"gatewaylab/internal/catalog"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/market"
 	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 )
 
@@ -23,7 +23,7 @@ type Services struct {
 	Maintenance           *maintenance.Maintainer
 	Scope                 *scope.Service
 	Market                *market.Service
-	Registry              *registry.Service
+	Registry              *catalog.Service
 	Model                 ModelQueries
 	CredentialsPersistent bool
 	DataDir               string

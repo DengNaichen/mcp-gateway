@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 const fakeWindowsGH = `package main

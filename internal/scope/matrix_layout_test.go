@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/store"
 )
 

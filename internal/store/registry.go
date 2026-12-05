@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 type RegistryRepository struct{ db *sql.DB }

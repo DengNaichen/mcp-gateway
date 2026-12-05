@@ -1,8 +1,8 @@
-package api
+package mcpserver
 
 import (
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
 )
 
 // Agent-facing MCP payloads are intentionally decoupled from /api/* control-plane
@@ -20,7 +20,7 @@ type mcpToolView struct {
 	Example       map[string]any `json:"example,omitempty"`
 }
 
-type mcpDiscoverResult struct {
+type DiscoverResult struct {
 	Status   string        `json:"status"`
 	Message  string        `json:"message,omitempty"`
 	Question string        `json:"question,omitempty"`
@@ -33,11 +33,11 @@ type mcpApprovalChallenge struct {
 	Message    string `json:"message"`
 }
 
-type mcpInvokeResult struct {
+type InvokeResult struct {
 	Data any `json:"data"`
 }
 
-type mcpInvokeApprovalResult struct {
+type InvokeApprovalResult struct {
 	Status   string               `json:"status"`
 	Approval mcpApprovalChallenge `json:"approval"`
 }
@@ -54,12 +54,12 @@ func mcpToolFromRegistry(t registry.Tool, needsApproval bool) mcpToolView {
 	}
 }
 
-func mcpDiscoverPresentation(result gateway.DiscoverResult) mcpDiscoverResult {
+func mcpDiscoverPresentation(result core.DiscoverResult) DiscoverResult {
 	tools := make([]mcpToolView, 0, len(result.Tools))
 	for _, selection := range result.Tools {
 		tools = append(tools, mcpToolFromRegistry(selection.Tool, selection.NeedsApproval))
 	}
-	out := mcpDiscoverResult{
+	out := DiscoverResult{
 		Status:   result.Status,
 		Question: result.Question,
 		Tools:    tools,
@@ -70,9 +70,9 @@ func mcpDiscoverPresentation(result gateway.DiscoverResult) mcpDiscoverResult {
 	return out
 }
 
-func mcpInvokePresentation(result gateway.InvokeResult) any {
+func mcpInvokePresentation(result core.InvokeResult) any {
 	if result.Approval != nil {
-		return mcpInvokeApprovalResult{
+		return InvokeApprovalResult{
 			Status: result.Status,
 			Approval: mcpApprovalChallenge{
 				ApprovalID: result.Approval.ApprovalID,
@@ -81,5 +81,5 @@ func mcpInvokePresentation(result gateway.InvokeResult) any {
 			},
 		}
 	}
-	return mcpInvokeResult{Data: result.Data}
+	return InvokeResult{Data: result.Data}
 }

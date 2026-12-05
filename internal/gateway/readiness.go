@@ -5,7 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/store"
 )
 
@@ -122,7 +123,7 @@ func (d invokeReadinessDetail) failedService() bool {
 	}
 	// Older ledger rows can establish a failure if the upstream span failed.
 	for _, step := range d.Trace.Steps {
-		if step.Name == upstreamCallSpan && step.Error {
+		if step.Name == core.UpstreamCallSpan && step.Error {
 			return true
 		}
 	}

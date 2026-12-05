@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/approval"
+	"gatewaylab/core/fault"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
 	"gatewaylab/internal/store"
 )
 
@@ -60,7 +61,7 @@ func TestPolicyRuleCacheFollowsCommittedChanges(t *testing.T) {
 	}
 	in := policy.Input{Available: true, RepoID: "repo", ServiceID: tool.ServerID, ToolID: tool.ID}
 	s.Rules()[0].ToolIDs[0] = "mutated"
-	if got := s.Evaluate(in); got.Effect != policy.EffectDeny || got.RuleID != "policy:"+rule.ID {
+	if got := testDecision(s, in); got.Effect != policy.EffectDeny || got.RuleID != "policy:"+rule.ID {
 		t.Fatalf("loaded rule decision = %+v", got)
 	}
 
@@ -72,7 +73,7 @@ func TestPolicyRuleCacheFollowsCommittedChanges(t *testing.T) {
 		t.Fatalf("save with failed audit = %v", err)
 	}
 	persisted, err := store.PolicyRules[policy.Rule](storage.DB).Get(rule.ID)
-	if err != nil || persisted.Effect != policy.EffectDeny || s.Evaluate(in).Effect != policy.EffectDeny || publishes != 0 {
+	if err != nil || persisted.Effect != policy.EffectDeny || testDecision(s, in).Effect != policy.EffectDeny || publishes != 0 {
 		t.Fatalf("failed audit affected policy: stored=%+v, err=%v, cache=%+v, publishes=%d", persisted, err, s.Rules(), publishes)
 	}
 
@@ -82,7 +83,7 @@ func TestPolicyRuleCacheFollowsCommittedChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved.ToolIDs[0] = "mutated"
-	if got := s.Evaluate(in); got.Effect != policy.EffectApprove || got.RuleID != "policy:"+rule.ID {
+	if got := testDecision(s, in); got.Effect != policy.EffectApprove || got.RuleID != "policy:"+rule.ID {
 		t.Fatalf("updated rule decision = %+v", got)
 	}
 	if len(changes) != 1 || changes[0].Object != "policy_rule" || changes[0].Operation != "update" ||
@@ -97,7 +98,7 @@ func TestSkillAdmissionTracksSavedAllowlist(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := policy.Input{Available: true, RepoID: "repo", ServiceID: "svc", SkillID: "review"}
-	if got := s.Evaluate(in); got.Effect != policy.EffectDeny || got.RuleID != "skill:review" {
+	if got := testDecision(s, in); got.Effect != policy.EffectDeny || got.RuleID != "skill:review" {
 		t.Fatalf("unregistered Skill decision = %+v", got)
 	}
 	skill := registry.Skill{ID: in.SkillID, Enabled: true, AllowedRepos: []string{"*"}, AllowedServices: []string{"svc"}}
@@ -107,7 +108,7 @@ func TestSkillAdmissionTracksSavedAllowlist(t *testing.T) {
 	if _, err := s.SaveSkill(skill); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Evaluate(in); got.Effect != policy.EffectAllow {
+	if got := testDecision(s, in); got.Effect != policy.EffectAllow {
 		t.Fatalf("admitted Skill decision = %+v", got)
 	}
 
@@ -122,19 +123,19 @@ func TestSkillAdmissionTracksSavedAllowlist(t *testing.T) {
 	if _, err := s.SaveSkill(skill); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Evaluate(in); got.Effect != policy.EffectDeny || got.RuleID != "skill:review" {
+	if got := testDecision(s, in); got.Effect != policy.EffectDeny || got.RuleID != "skill:review" {
 		t.Fatalf("restricted Skill decision = %+v", got)
 	}
 }
 
 func TestApprovalChallengeDecisionAndExecution(t *testing.T) {
-	var recorded activity.AuditMeta
+	var recorded request.AuditMeta
 	s, err := New(Options{
 		Storage: openTestStore(t),
 		RedactAuditDetail: func(raw json.RawMessage) (json.RawMessage, error) {
 			return bytes.ReplaceAll(raw, []byte("secret"), []byte("[redacted]")), nil
 		},
-		RecordAudit: func(kind, status, title string, _ time.Time, meta activity.AuditMeta, detail any) {
+		RecordAudit: func(kind, status, title string, _ time.Time, meta request.AuditMeta, detail any) {
 			if kind != "approval" || status != "approved" || title != "svc.run" || detail != nil {
 				t.Errorf("decision audit = %q, %q, %q, %v", kind, status, title, detail)
 			}
@@ -144,46 +145,50 @@ func TestApprovalChallengeDecisionAndExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	draft := Approval{Agent: "agent", RepoID: "repo", Protocol: "http", ServiceID: "svc", Action: "svc.run", RuleID: "policy:original"}
+	draft := approval.Request{Binding: "request-hash", Arguments: map[string]string{"arg": "secret"}, Agent: "agent", RepoID: "repo", Protocol: "http", ServiceID: "svc", Action: "svc.run", RuleID: "policy:original"}
 	const hash = "request-hash"
-	prompt, err := s.RequestApproval(draft, hash, map[string]string{"arg": "secret"})
-	if err != nil || prompt == nil || prompt.Status != "approval_required" || prompt.Challenge.Summary != `svc.run {"arg":"[redacted]"}` {
+	prompt, err := s.Request(t.Context(), draft)
+	if err != nil || prompt.Status != "approval_required" || prompt.Challenge.Summary != `svc.run {"arg":"[redacted]"}` {
 		t.Fatalf("request approval = %+v, %v", prompt, err)
 	}
 	id := prompt.Challenge.ApprovalID
-	authorize := func(registry.Tool) policy.Decision { return policy.Decision{Effect: policy.EffectAllow} }
-	tool, server := registry.Tool{ID: draft.Action, Enabled: true}, registry.Server{Kind: draft.Protocol}
-	var audit activity.AuditMeta
-	prompt, lease, err := s.RetryApproval(id, hash, tool, server, authorize, &audit)
-	if err != nil || prompt == nil || prompt.Status != "approval_pending" || lease != "" {
-		t.Fatalf("retry pending approval = %+v, %q, %v", prompt, lease, err)
+	pending, err := s.Lookup(t.Context(), id)
+	if err != nil || pending.Binding != hash || pending.Status != "pending" || pending.Challenge.ApprovalID != id {
+		t.Fatalf("pending: %+v, %v", pending, err)
 	}
-
 	approved, err := s.DecideApproval(id, "approved", "secret")
 	if err != nil || approved.Status != "approved" || approved.DecisionNote != "[redacted]" {
 		t.Fatalf("decide approval = %+v, %v", approved, err)
 	}
-	wantAudit := activity.AuditMeta{
+	wantAudit := request.AuditMeta{
 		ApprovalID: id, RepoID: draft.RepoID, Protocol: draft.Protocol, ServiceID: draft.ServiceID,
 		Action: draft.Action, RuleID: draft.RuleID, Decision: policy.EffectApprove,
 	}
 	if recorded != wantAudit {
 		t.Fatalf("decision audit = %+v, want %+v", recorded, wantAudit)
 	}
-	prompt, lease, err = s.RetryApproval(id, hash, tool, server, authorize, &audit)
-	if err != nil || prompt != nil || lease == "" || audit.ApprovalID != id || audit.RuleID != draft.RuleID {
-		t.Fatalf("claim approval = %+v, %q, %v, audit=%+v", prompt, lease, err, audit)
+	lease, err := s.Claim(t.Context(), id, hash)
+	if err != nil || lease == "" {
+		t.Fatalf("lease: %q, %v", lease, err)
 	}
-	_, _, err = s.RetryApproval(id, hash, tool, server, authorize, &audit)
+	_, err = s.Claim(t.Context(), id, hash)
 	var fe *fault.Error
 	if !errors.As(err, &fe) || fe.Code != "approval_already_used" {
 		t.Fatalf("replay approval = %v", err)
 	}
-	if err := s.ConsumeApproval(id, lease); err != nil {
+	if err := s.Consume(t.Context(), id, lease); err != nil {
 		t.Fatal(err)
 	}
 	consumed, err := s.Approval(id)
 	if err != nil || consumed.Status != "consumed" || consumed.ConsumedAt == "" {
 		t.Fatalf("read consumed approval = %+v, %v", consumed, err)
 	}
+}
+
+func testDecision(s *Service, in policy.Input) policy.Decision {
+	in.ScopeMode = policy.ScopeCompatUnscoped
+	if in.SkillID != "" {
+		in.Skill = s.SkillAdmission(in.SkillID)
+	}
+	return policy.Evaluate(in, s.Rules())
 }

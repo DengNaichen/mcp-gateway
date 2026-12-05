@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 func writeJSON(path string, v any) error {

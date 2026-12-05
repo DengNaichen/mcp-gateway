@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"gatewaylab/core/request"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/workspace"
 )
@@ -62,7 +64,7 @@ type ResolvedRequestScope struct {
 	RequesterSession string
 	Mode             EvalMode
 	Rule             ScopeRule
-	Event            EventScope
+	Event            request.EventScope
 }
 
 type requestScopeKey struct{}
@@ -126,7 +128,7 @@ func (g *Service) ResolveMCPToolCallScope(ctx context.Context, urlAgent, toolNam
 		}
 		return WithRequestScope(ctx, ResolvedRequestScope{
 			Mode: ModeCompatUnscoped,
-			Event: EventScope{
+			Event: request.EventScope{
 				Agent:  urlAgent,
 				Status: "unscoped",
 			},
@@ -184,11 +186,11 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 			}
 			allowedHashes = append(allowedHashes, h)
 		} else {
-			emptyHash, _ := workspace.CanonicalArgsHash(nil, ctxField)
+			emptyHash, _ := argbind.CanonicalArgsHash(nil, ctxField)
 			allowedHashes = append(allowedHashes, emptyHash)
 			if op == "get_tool_schema" {
 				if id := r.ToolID; id != "" {
-					if idHash, err := workspace.CanonicalArgsHash(map[string]any{"tool_id": id}, ctxField); err == nil {
+					if idHash, err := argbind.CanonicalArgsHash(map[string]any{"tool_id": id}, ctxField); err == nil {
 						allowedHashes = append(allowedHashes, idHash)
 					}
 				}
@@ -254,13 +256,13 @@ func (g *Service) ResolveRESTScope(ctx context.Context, r RESTRequest, op string
 	if !isAdmin {
 		return WithRequestScope(ctx, ResolvedRequestScope{
 			Mode:  ModeCompatUnscoped,
-			Event: EventScope{Status: "unscoped", Agent: agent},
+			Event: request.EventScope{Status: "unscoped", Agent: agent},
 		}), nil
 	}
 
 	return WithRequestScope(ctx, ResolvedRequestScope{
 		Mode: ModeBypass,
-		Event: EventScope{
+		Event: request.EventScope{
 			Status: "bypass", Agent: agent,
 		},
 	}), nil
@@ -297,7 +299,7 @@ func (g *Service) evaluateVerifiedClaims(ctx context.Context, claims workspace.C
 		}
 		return ResolvedRequestScope{
 			Mode: ModeCompatUnscoped,
-			Event: EventScope{
+			Event: request.EventScope{
 				Agent:  claims.Agent,
 				Status: "ambiguous",
 			},
@@ -330,7 +332,7 @@ func (g *Service) evaluateVerifiedClaims(ctx context.Context, claims workspace.C
 		return ResolvedRequestScope{
 			Mode: mode,
 			Rule: rule,
-			Event: EventScope{
+			Event: request.EventScope{
 				Agent:        claims.Agent,
 				RepoID:       matchedRepo.ID,
 				RepoName:     matchedRepo.Name,
@@ -354,7 +356,7 @@ func (g *Service) evaluateVerifiedClaims(ctx context.Context, claims workspace.C
 	return ResolvedRequestScope{
 		Mode: mode,
 		Rule: rule,
-		Event: EventScope{
+		Event: request.EventScope{
 			Agent:        claims.Agent,
 			RepoID:       "",
 			RepoName:     info.Name,
@@ -374,7 +376,7 @@ func (g *Service) EvaluateSimulatedScope(sim SimScope) (ResolvedRequestScope, er
 		// Admin full view in Playground.
 		return ResolvedRequestScope{
 			Mode: ModeBypass,
-			Event: EventScope{
+			Event: request.EventScope{
 				Status: "bypass",
 			},
 		}, nil
@@ -390,7 +392,7 @@ func (g *Service) EvaluateSimulatedScope(sim SimScope) (ResolvedRequestScope, er
 		return ResolvedRequestScope{
 			Mode: ModeEnforced,
 			Rule: rule,
-			Event: EventScope{
+			Event: request.EventScope{
 				RepoID:      "*",
 				RepoName:    "未绑定新仓库",
 				MatchedRule: rule.RepoKey,
@@ -414,7 +416,7 @@ func (g *Service) EvaluateSimulatedScope(sim SimScope) (ResolvedRequestScope, er
 	return ResolvedRequestScope{
 		Mode: ModeEnforced,
 		Rule: rule,
-		Event: EventScope{
+		Event: request.EventScope{
 			RepoID:      repo.ID,
 			RepoName:    repo.Name,
 			Root:        root,
@@ -446,9 +448,9 @@ func (g *Service) ExecutionScope(ctx context.Context) ResolvedRequestScope {
 	return ResolvedRequestScope{Mode: ModeCompatUnscoped}
 }
 
-func EventForContext(ctx context.Context) EventScope {
+func EventForContext(ctx context.Context) request.EventScope {
 	if sc, ok := RequestScopeFrom(ctx); ok {
 		return sc.Event
 	}
-	return EventScope{Status: "unscoped"}
+	return request.EventScope{Status: "unscoped"}
 }

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"gatewaylab/core/policy"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/routing"
 	"gatewaylab/internal/scope"
 )
 
@@ -57,7 +57,7 @@ func TestPolicyCatalogMatchesAuthorization(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			catalog := g.Catalog(ctx, false)
 			for _, tool := range tools {
-				decision := g.authorize(ctx, tool)
+				decision := g.policySnapshot(ctx, "").Authorize(g.identity(ctx), tool, "")
 				i := slices.IndexFunc(catalog.Tools, func(capability routing.Capability) bool { return capability.ID == tool.ID })
 				if (i >= 0) != (decision.Effect != policy.EffectDeny) {
 					t.Fatalf("%s: catalog %+v, decision %+v", tool.ID, catalog, decision)

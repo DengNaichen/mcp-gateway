@@ -1,6 +1,6 @@
 package gateway
 
-import "gatewaylab/internal/fault"
+import "gatewaylab/core/fault"
 
 // ServerNotFound is the error for a server ID that is not registered.
 func ServerNotFound() error {

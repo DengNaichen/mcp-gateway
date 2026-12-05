@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 )
 
 var ErrInvalid = errors.New("invalid model configuration")

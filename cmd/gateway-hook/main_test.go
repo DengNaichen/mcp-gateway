@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/workspace"
 )
@@ -482,7 +483,7 @@ func TestCodexHookSignsInstallationIdentity(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	hash, _ := workspace.CanonicalArgsHash(response.Output.Input, workspace.CurrentContextField())
+	hash, _ := argbind.CanonicalArgsHash(response.Output.Input, workspace.CurrentContextField())
 	claims, err := workspace.VerifyToken(key, response.Output.Input[workspace.CurrentContextField()].(string), workspace.VerifyParams{Channel: buildinfo.Current().Channel, URLAgent: "codex", AllowedOps: []string{"discover_tools"}, ArgsHash: hash}, time.Now())
 	if err != nil {
 		t.Fatal(err)

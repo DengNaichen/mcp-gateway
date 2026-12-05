@@ -6,12 +6,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
+	"gatewaylab/core/request"
 	"gatewaylab/internal/activity"
+	"gatewaylab/internal/catalog"
 	"gatewaylab/internal/jsonutil"
 	"gatewaylab/internal/maintenance"
 	"gatewaylab/internal/maintenance/sandbox"
 	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
+	"gatewaylab/internal/remote"
 	"gatewaylab/internal/scope"
 	"gatewaylab/internal/upstream"
 )
@@ -44,7 +48,7 @@ func (g *Gateway) routingFingerprintForRegistryLocked(serverID string, reg regis
 // Focused port adapters keep maintenance independent of Gateway and its locks
 // while reusing existing service methods via embedding rather than forwarding.
 type maintenanceCatalog struct {
-	*registry.Service
+	*catalog.Service
 	g *Gateway
 }
 
@@ -87,7 +91,7 @@ func (r maintenanceRouter) RoutingFingerprint(id string) string {
 	return r.g.acceptanceRoutingFingerprint(id)
 }
 func (r maintenanceRouter) Discover(ctx context.Context, c maintenance.RoutingCase, reg registry.Registry) (maintenance.RoutingResult, error) {
-	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: c.Intent, Context: c.Context}, reg, false, r.g.routing)
+	result, err := r.g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: request.EventScope{Status: "internal"}}), core.DiscoverRequest{Intent: c.Intent, Context: c.Context}, reg, false, r.g.routing)
 	out := maintenance.RoutingResult{Status: result.Status}
 	for _, tool := range result.Tools {
 		out.Tools = append(out.Tools, tool.ID)
@@ -95,22 +99,26 @@ func (r maintenanceRouter) Discover(ctx context.Context, c maintenance.RoutingCa
 	return out, err
 }
 func (u maintenanceUpstream) NativeTools(ctx context.Context, s registry.Server) (iter.Seq2[*mcp.Tool, error], func(), error) {
-	session, release, err := u.Session(ctx, s)
+	session, release, err := u.Session(ctx, s, u.g.serverLookup(s))
 	if err != nil {
 		return nil, nil, err
 	}
 	return session.Tools(ctx, nil), release, nil
 }
 func (u maintenanceUpstream) CallHTTP(ctx context.Context, s registry.Server, t registry.Tool, args map[string]any) (any, error) {
-	return upstream.CallHTTPWithLookup(ctx, s, t, args, u.g.serverLookup(s))
+	return remote.CallHTTP(ctx, nil, s, t, args, u.g.serverLookup(s))
 }
-func (g *Gateway) callAdapter(ctx context.Context, s registry.Server, t registry.Tool, args map[string]any) (any, error) {
-	if err := upstream.CheckEnvironment(s, g.serverLookup(s)); err != nil {
+func (g *Gateway) callAdapter(ctx context.Context, s registry.Server, t registry.Tool, lookup func(string) string, args map[string]any) (any, error) {
+	if err := remote.CheckEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
 	p, err := g.maintenance.AdapterPath(t)
 	if err != nil {
 		return nil, err
 	}
-	return sandbox.CallAdapterFileWithLookup(ctx, g.execution, s, t, args, p, g.serverLookup(s))
+	return sandbox.CallAdapterFileWithLookup(ctx, g.execution, s, t, args, p, lookup)
+}
+
+func (u maintenanceUpstream) CallMCP(ctx context.Context, s registry.Server, t registry.Tool, args map[string]any) (any, error) {
+	return u.Service.CallMCP(ctx, s, t, u.g.serverLookup(s), args)
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/store"
 )
 

@@ -11,7 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/workspace"
 )
 

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/contractmock"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
 )
 
 func TestHeadlessOAuthHTTP(t *testing.T) {

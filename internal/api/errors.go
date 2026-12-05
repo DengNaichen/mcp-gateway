@@ -9,8 +9,9 @@ import (
 	"strconv"
 	"time"
 
+	"gatewaylab/core/fault"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/fault"
+	"gatewaylab/internal/httpfault"
 )
 
 type appError struct {
@@ -34,20 +35,6 @@ func problem(status int, message string, cause error) error {
 }
 func invalid(message string) error { return problem(http.StatusBadRequest, message, nil) }
 
-var faultHTTPStatus = map[fault.Kind]int{
-	fault.Invalid:      http.StatusBadRequest,
-	fault.NotFound:     http.StatusNotFound,
-	fault.Forbidden:    http.StatusForbidden,
-	fault.Conflict:     http.StatusConflict,
-	fault.Upstream:     http.StatusBadGateway,
-	fault.Internal:     http.StatusInternalServerError,
-	fault.Unauthorized: http.StatusUnauthorized,
-	fault.RateLimited:  http.StatusTooManyRequests,
-	fault.TooLarge:     http.StatusRequestEntityTooLarge,
-	fault.Timeout:      http.StatusGatewayTimeout,
-	fault.Unavailable:  http.StatusServiceUnavailable,
-}
-
 func httpError(err error) *appError {
 	if app, ok := errors.AsType[*appError](err); ok {
 		return app
@@ -59,11 +46,7 @@ func httpError(err error) *appError {
 			return nil
 		}
 	}
-	status := faultHTTPStatus[classified.Kind]
-	if status == 0 {
-		status = http.StatusInternalServerError
-	}
-	return &appError{status: status, code: classified.Code, message: classified.Message, cause: classified.Cause, retryAfter: classified.RetryAfter}
+	return &appError{status: httpfault.Status(classified.Kind), code: classified.Code, message: classified.Message, cause: classified.Cause, retryAfter: classified.RetryAfter}
 }
 
 // retryAfterSeconds rounds up: waiting less than the provider asked is useless.

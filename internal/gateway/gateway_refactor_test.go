@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/upstream"
+	"gatewaylab/core"
+	"gatewaylab/core/registry"
+	"gatewaylab/internal/remote"
 )
 
 func TestInvokePreservesUpstreamValidationError(t *testing.T) {
@@ -44,12 +45,12 @@ func TestInvokePreservesUpstreamValidationError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = g.Invoke(context.Background(), InvokeRequest{
+	_, err = g.Runtime.Invoke(context.Background(), core.InvokeRequest{
 		ToolID:    "svc.item",
 		Arguments: map[string]any{"path": map[string]any{"id": ".."}},
 	})
-	if !errors.Is(err, upstream.ErrInvalid) {
-		t.Fatalf("expected upstream.ErrInvalid, got %v", err)
+	if !errors.Is(err, remote.ErrInvalid) {
+		t.Fatalf("expected remote.ErrInvalid, got %v", err)
 	}
 }
 
@@ -136,7 +137,7 @@ func TestMaintenanceAdapterHonorsRuntimeSecrets(t *testing.T) {
 		t.Fatalf("maintenance CallHTTP did not expand runtime secret: got %q", gotAuth)
 	}
 
-	_, err = g.callAdapter(context.Background(), server, registry.Tool{ID: "rt.ad", ServerID: "rt", Adapter: "bad"}, nil)
+	_, err = g.callAdapter(context.Background(), server, registry.Tool{ID: "rt.ad", ServerID: "rt", Adapter: "bad"}, g.serverLookup(server), nil)
 	if err == nil || strings.Contains(err.Error(), secretKey) {
 		t.Fatalf("callAdapter should have passed runtime secret CheckEnvironment and failed on adapter path, got: %v", err)
 	}

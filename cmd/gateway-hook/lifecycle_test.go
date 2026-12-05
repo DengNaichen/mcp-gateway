@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/workspace"
 )
@@ -49,7 +50,7 @@ func TestHostLifecycle(t *testing.T) {
 		t.Run(tc.host, func(t *testing.T) {
 			data, key := lifecycleData(t)
 			cwd := t.TempDir()
-			hash, _ := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+			hash, _ := argbind.CanonicalArgsHash(nil, workspace.CurrentContextField())
 			catalog := apitypes.ServiceCatalog{RepoName: "repo", ETag: "first", Services: []apitypes.ServiceSummary{
 				{ID: "logs", Description: "Read\n logs", AccessMode: "ro"},
 			}}

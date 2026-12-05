@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/registry"
 )
 
 func TestSetupAndBootstrapExposeServiceReadiness(t *testing.T) {

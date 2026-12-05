@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/input"
-	"gatewaylab/internal/registry"
 )
 
 // FetchDocument downloads a definition document (such as an OpenAPI spec) of

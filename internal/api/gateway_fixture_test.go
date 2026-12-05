@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
 )
 
 // gatewayFixture serves one HTTP service with read and write tools.

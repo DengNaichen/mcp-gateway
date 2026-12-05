@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"gatewaylab/internal/fault"
+	"gatewaylab/core/fault"
 )
 
 func TestImportFailurePreservesExistingFault(t *testing.T) {

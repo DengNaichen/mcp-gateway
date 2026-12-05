@@ -13,6 +13,7 @@ import (
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/argbind"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/clientconfig"
 	"gatewaylab/internal/workspace"
@@ -159,7 +160,7 @@ func loadServiceContext(ctx context.Context, req contextRequest) serviceContext 
 	if err != nil {
 		return serviceContext{}
 	}
-	hash, err := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+	hash, err := argbind.CanonicalArgsHash(nil, workspace.CurrentContextField())
 	if err != nil {
 		return serviceContext{}
 	}

@@ -10,7 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"gatewaylab/core"
+	"gatewaylab/core/approval"
+	"gatewaylab/core/registry"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -210,13 +212,13 @@ func TestRetargetedHTTPSourceDoesNotSendOldCredential(t *testing.T) {
 	if err := g.registry.SaveTool(registry.Tool{ID: "api.read", ServerID: "api", Name: "read", Description: "read test", Enabled: true, ReadOnly: true, InputSchema: map[string]any{"type": "object"}, Method: "GET", Path: "/"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Invoke(context.Background(), InvokeRequest{ToolID: "api.read"}); err != nil {
+	if _, err := g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: "api.read"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.PatchServer("api", ServerPatch{Endpoint: &newTarget.URL}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = g.Invoke(context.Background(), InvokeRequest{ToolID: "api.read"})
+	_, _ = g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: "api.read"})
 	mu.Lock()
 	defer mu.Unlock()
 	if seen["old"] != "Bearer test-only-token" {
@@ -274,7 +276,9 @@ func TestTargetFingerprintCoversOnlyTransportFields(t *testing.T) {
 	httpSource := registry.Server{ID: "api", Kind: "http", Endpoint: "https://api.example.com"}
 	stdio := registry.Server{ID: "api", Kind: "mcp", Transport: "stdio", Command: "/bin/sh", Args: []string{"a"}, WorkDir: "/tmp"}
 	cli := registry.Server{ID: "gh", Kind: "cli", Command: "/usr/bin/gh", CommandSHA256: "AB"}
-	same := func(a, b registry.Server) bool { return targetFingerprint(a) == targetFingerprint(b) }
+	same := func(a, b registry.Server) bool {
+		return approval.TargetFingerprint(a, resolveCommand) == approval.TargetFingerprint(b, resolveCommand)
+	}
 	with := func(s registry.Server, edit func(*registry.Server)) registry.Server {
 		s.Args = slices.Clone(s.Args)
 		edit(&s)

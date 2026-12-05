@@ -4,7 +4,7 @@
 
 ## 1. 威胁模型与本机回环边界
 
-MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Coding Agent 运行在同一本机操作系统用户下，因此网关的安全目标不是隔离恶意本机 root 或同用户进程，而是提供**本机护栏（Local Guardrail）**：防范 Agent 误操作、提示注入以及经由网关路径发生的越权或凭据泄露。
+默认装配面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Coding Agent 运行在同一本机操作系统用户下，因此网关的安全目标不是隔离恶意本机 root 或同用户进程，而是提供**本机护栏（Local Guardrail）**：防范 Agent 误操作、提示注入以及经由网关路径发生的越权或凭据泄露。
 
 - **强制回环绑定**。[`gateway.NewWithOptions`](../../internal/gateway/store.go) 在启动时解析监听地址，经 [`access.LoopbackHost`](../../internal/access/access.go) 校验主机必须是 `localhost` 或回环 IP（`127.0.0.1`、`::1`），否则拒绝启动。
 - **Host 头校验**。HTTP 层中间件 [`protectAccess`](../../internal/api/access.go) 对每个请求剥离端口后再次校验 `Host` 是否为回环地址，拒绝 DNS Rebinding 等非回环 `Host` 请求（返回 `403`）。
@@ -26,19 +26,19 @@ MCP Gateway 面向单机本地开发场景。桌面端、`mgw` CLI/TUI 与 Codin
 
 ### 3.1 策略评估与审批单绑定
 
-[`internal/policy/policy.go`](../../internal/policy/policy.go) 是零 I/O 纯引擎，按 `availability -> skill -> deny -> baseline -> approve -> allow` 顺序求值并在首个终结阶段返回。[`internal/governance`](../../internal/governance) 提供策略规则与 Skill 准入数据。
+[`core/policy/policy.go`](../../core/policy/policy.go) 是零 I/O 纯引擎，按 `availability -> skill -> deny -> baseline -> approve -> allow` 顺序求值并在首个终结阶段返回。[`internal/governance`](../../internal/governance) 提供策略规则与 Skill 准入数据。
 
-当调用命中 `approve` 规则时，[`internal/governance/approval.go`](../../internal/governance/approval.go) 计算 SHA-256 `request_hash` 并创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
+嵌入宿主提供的主体标识应在租户与签发者之间唯一。静态规则与基线授权均可指定主体、角色集合（任一匹配）和属性（全部匹配）。当调用命中 `approve` 规则时，[Core](../../core/approval/binding.go) 计算 SHA-256 `request_hash`；[本地后端](../../internal/governance/approval.go) 创建或复用 `approvals` 表记录。`request_hash` 绑定以下全部维度，任何一项变更都会使审批单失效（返回 `403 approval_invalid`）：
 
-- 客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
+- 宿主提供的主体标识（如有）、客户端 `agent`、仓库 ID（未绑定仓库时额外绑定已验证的文件系统锚点 `git_common_dir` 或 `root`，防止跨目录重放）
 - 协议 `kind`、服务 ID、工具 ID、工具 `input_schema` 的 SHA-256、剥离 `_gw_ctx*` 后的规范化参数哈希
-- 上游目标指纹（[`targetFingerprint`](../../internal/gateway/target.go)，与凭据清除共用同一定义）：所有服务绑定 `kind` 与原样的 `transport`；HTTP 与远程 MCP 绑定 `endpoint`；stdio MCP 绑定解析为绝对路径的 `command`、`args` 与 `work_dir`；受控 CLI 绑定 `command` 与 `command_sha256`。HTTP 工具另外绑定 `method`、`path`、`adapter` 与 `http` 映射。改指上游目标会使旧审批自动作废
+- 上游目标指纹（[`targetFingerprint`](../../core/approval/target.go)，与凭据清除共用同一定义）：所有服务绑定 `kind` 与原样的 `transport`；HTTP 与远程 MCP 绑定 `endpoint`；stdio MCP 绑定解析为绝对路径的 `command`、`args` 与 `work_dir`；受控 CLI 绑定 `command` 与 `command_sha256`。HTTP 工具另外绑定 `method`、`path`、`adapter` 与 `http` 映射。改指上游目标会使旧审批自动作废
 - 若调用声明了 `skill_id`，一并纳入哈希
 
 审批生命周期不变量：
 
 - **TTL 与上限**：待审批有效期 30 分钟，批准后可执行窗口 5 分钟，单次执行租约 2 分钟（长于上游 45 秒调用超时）；同一 客户端 `agent` 最多同时存在 20 条待审批请求，超出返回 `429 rate_limited`。
-- **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`。治理服务先校验审批哈希与受控 CLI 的二进制指纹，再调用网关的 `authorizeWithSkill` 按当前规则复检。若策略已收紧为 `deny` 或工具已禁用，治理服务撤销已批准的审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
+- **重试前复检与租约互斥**：携带 `approval_id` 重试时，网关持有 `publicationConfigMu.RLock()`。Core 在当前快照内重新计算策略与审批哈希，其中包含受控 CLI 的二进制指纹。若策略已收紧为 `deny` 或工具已禁用，治理服务撤销已批准的审批单并返回 `403 policy_denied`。通过后原子领取单次执行租约（状态变为 `executing`），并发重放返回 `403 approval_already_used`，执行结束后标记 `consumed`。
 - **脱敏存储**：审批单的 `args_redacted` 与人工审批备注 `decision_note` 在落盘前均经过响应与审计脱敏器处理。
 
 ### 3.2 声明式 Skill 的信任定位
@@ -64,5 +64,5 @@ REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调�
 - **密钥库原子回滚**。[`secrets.Store.UpdateKeys`](../../internal/secrets/persistence.go) 在持有写锁时枚举并先向后端持久化凭据变更，再提交配置到 SQLite；配置提交失败时自动恢复旧凭据快照；若恢复写入本身也失败，下一次写入（即使没有变更）会重新持久化当前快照。凭据错误消息永不包含密钥值。删除服务或替换 `headers`/`env` 时自动清理不再被引用的凭据。
 - **目标变更作废凭据**。服务的上游目标指纹（与审批单共用，见 3.1）变化时，[`commitServer`](../../internal/gateway/credentials.go) 在同一次 `UpdateKeys` 中清除该服务未随请求重新提供的全部 `server/<id>/` 凭据与 `oauth/<id>/` 会话，并撤销进行中的 OAuth 授权与内存令牌源。`PUT`/`PATCH /api/servers` 与重新导入 OpenAPI 都经过这一路径；管理接口不区分人与 Agent 调用方，因此这一规则阻止“改指目标后借 allow 工具外发密钥”。
 - **环境变量展开限制**。[`internal/gateway/credentials.go`](../../internal/gateway/credentials.go) 中的 `serverProcessEnv` 拒绝展开任何以 `GATEWAY_` 开头的进程环境变量，防止通过配置占位符探测网关自身运行配置。受控 CLI 服务走 `lookupServerSecretOnly`，只读取网关凭据库中的 `GH_TOKEN`，不回退宿主进程环境变量。
-- **脱敏严格早于字段投影**。[`Gateway.Invoke`](../../internal/gateway/execute.go) 在收到上游响应后，必须先执行 `upstream.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `upstream.Project` 字段裁剪。
-- **审计与错误净化**。审计记录写入前经 `upstream.RedactAuditDetail` 遍历全部已配置服务密钥、模型密钥与 CLI 令牌变体；返回给调用方的错误文本经 `Gateway.ErrorDetail` 替换已知密钥为 `[redacted]` 并截断至 4000 字符；`invoke` 失败写入审计日志时仅保留稳定错误码（`invokeAuditError`），不落盘原始下游错误报文或参数值。
+- **脱敏严格早于字段投影**。[`core.Runtime.Invoke`](../../core/invoke.go) 在收到上游响应后，必须先执行 `remote.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `remote.Project` 字段裁剪。
+- **审计与错误净化**。审计记录写入前经 `upstream.RedactAuditDetail` 遍历全部已配置服务密钥、模型密钥与 CLI 令牌变体；返回给调用方的错误文本经 `Gateway.ErrorDetail` 替换已知密钥为 `[redacted]` 并截断至 4000 字符；`invoke` 失败写入审计日志时仅保留稳定错误码（`core.AuditError`），不落盘原始下游错误报文或参数值。

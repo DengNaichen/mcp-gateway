@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"gatewaylab/core/registry"
 	"gatewaylab/internal/api"
 	"gatewaylab/internal/buildinfo"
 	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
 	"gatewaylab/internal/scope"
 )
 
