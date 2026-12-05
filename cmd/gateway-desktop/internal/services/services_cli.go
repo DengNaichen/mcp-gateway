@@ -171,23 +171,3 @@ func (u *Page) renderServiceConnectionCLIFields(c *ui.Context, server apitypes.S
 	})
 	ui.Text(c, i18n.T("services.cli.pin_note")).FontSize(11.5).LineHeight(1.45).TextColor(theme.SailInkMuted)
 }
-
-// renderServiceCLIDigest renders the 12-character digest prefix with a copy
-// action that copies the full pinned SHA-256.
-func (u *Page) renderServiceCLIDigest(c *ui.Context, server apitypes.Server) {
-	full := strings.ToLower(strings.TrimSpace(server.CommandSHA256))
-	ui.Column(c).Gap(3).Children(func() {
-		ui.Text(c, "SHA-256").FontSize(11.5).TextColor(theme.SailInkMuted)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if full == "" {
-				ui.Text(c, i18n.T("services.cli.unpinned")).FontSize(12.5).TextColor(theme.SailDangerInk).SingleLine()
-				return
-			}
-			ui.Text(c, cliDigestShort(full)).Font("monospace").FontSize(12.5).TextColor(theme.SailInkStrong).SingleLine().Tooltip(full).Selectable()
-			if theme.SailSmallButton(c.Key("detail-copy-sha-"+server.ID), i18n.T("common.copy")).Padding(2, 7).FontSize(11).Clicked() {
-				c.WriteClipboard(full)
-				u.Notify(i18n.T("services.cli.toast_sha_copied"))
-			}
-		})
-	})
-}

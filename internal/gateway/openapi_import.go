@@ -98,6 +98,7 @@ func (g *Gateway) ImportOpenAPI(ctx context.Context, server registry.Server, spe
 				updated.Servers = append(updated.Servers, server)
 			}
 			for _, tool := range tools {
+				tool.Defaults = &registry.ToolDefaults{Description: tool.Description, ReadOnly: tool.ReadOnly}
 				if i := slices.IndexFunc(updated.Tools, func(old registry.Tool) bool { return old.ID == tool.ID }); i >= 0 {
 					updated.Tools[i] = tool
 				} else {

@@ -126,7 +126,7 @@ func (u *Page) renderLogsInspectorHeader(
 				}
 				if regTool, ok := toolByID[targetToolID]; ok {
 					if theme.SailSmallButton(c.Key("logs-jump-cat-"+ev.ID), i18n.T("ops.view-contract")).Clicked() {
-						u.OpenCatalogTool(regTool.ID, regTool.ServerID)
+						u.OpenServiceTool(regTool.ID, regTool.ServerID)
 					}
 				}
 			}
@@ -269,8 +269,8 @@ func (u *Page) renderLogsMatchedToolRow(c *ui.Context, p logsMatchedToolRowProps
 			})
 
 			if p.hasCatalogTool {
-				if theme.SailSmallButton(c.Key(fmt.Sprintf("logs-open-tool-%s-%d", p.evID, p.idx)), i18n.T("ops.catalog-detail")).Clicked() {
-					u.OpenCatalogTool(item.ID, item.ServerID)
+				if theme.SailSmallButton(c.Key(fmt.Sprintf("logs-open-tool-%s-%d", p.evID, p.idx)), i18n.T("services.search.open_tool")).Clicked() {
+					u.OpenServiceTool(item.ID, item.ServerID)
 				}
 			}
 		})

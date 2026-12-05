@@ -339,7 +339,7 @@ func (g *Gateway) PatchTool(id string, p ToolPatch) (registry.Tool, error) {
 		patch(&t.Tags, p.Tags)
 		patch(&t.Enabled, p.Enabled)
 		patch(&t.ReadOnly, p.ReadOnly)
-		if t.Description == "" {
+		if p.Description != nil && t.Description == "" && (t.Defaults == nil || t.Defaults.Description != "") {
 			return registry.Registry{}, invalid("工具需要描述")
 		}
 		current.Tools[i] = t

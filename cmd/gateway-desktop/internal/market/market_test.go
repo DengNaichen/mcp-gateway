@@ -21,17 +21,16 @@ func TestBuildMarketViewModel(t *testing.T) {
 		{ID: "m-reg", ServerID: "demo", Title: "Remote Demo", Transport: "http", Featured: false},
 	}
 
-	vmAll := buildMarketViewModel(state, &MarketPageState{filter: "all", Items: items})
-	if vmAll.installedCount != 1 || len(vmAll.featuredFiltered) != 2 || len(vmAll.registryFiltered) != 1 {
+	vmAll := buildMarketViewModel(state, &MarketPageState{Items: items})
+	if len(vmAll.featuredFiltered) != 2 || len(vmAll.registryFiltered) != 1 {
 		t.Fatalf("unexpected all vm: %+v", vmAll)
 	}
 
-	vmInstalled := buildMarketViewModel(state, &MarketPageState{filter: "installed", Items: items})
-	if len(vmInstalled.featuredFiltered) != 1 || vmInstalled.featuredFiltered[0].ID != "m-gh" || len(vmInstalled.registryFiltered) != 0 {
-		t.Fatalf("unexpected installed vm: %+v", vmInstalled)
+	if !vmAll.featuredFiltered[0].Installed {
+		t.Fatalf("expected installed card to retain its state: %+v", vmAll)
 	}
 
-	vmQuery := buildMarketViewModel(state, &MarketPageState{filter: "stdio", query: "postgres", Items: items})
+	vmQuery := buildMarketViewModel(state, &MarketPageState{filter: 2, query: "postgres", Items: items})
 	if len(vmQuery.featuredFiltered) != 1 || vmQuery.featuredFiltered[0].ID != "m-pg" {
 		t.Fatalf("unexpected query vm: %+v", vmQuery)
 	}

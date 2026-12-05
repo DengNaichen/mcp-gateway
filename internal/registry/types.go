@@ -15,6 +15,7 @@ type Server struct {
 	Enabled       bool              `json:"enabled"`
 	Demo          bool              `json:"demo,omitempty"`
 	Transport     string            `json:"transport,omitempty"`
+	AutoSync      bool              `json:"auto_sync,omitempty"`
 	OAuth         bool              `json:"oauth,omitempty"`
 	Command       string            `json:"command,omitempty"`
 	CommandSHA256 string            `json:"command_sha256,omitempty"`
@@ -71,6 +72,13 @@ type Tool struct {
 	Revision     string         `json:"revision,omitempty"`
 	HTTP         *HTTPMapping   `json:"http,omitempty"`
 	OutputSchema map[string]any `json:"output_schema,omitempty"`
+	Defaults     *ToolDefaults  `json:"defaults,omitempty"`
+}
+
+// ToolDefaults records the upstream description and access hint at import.
+type ToolDefaults struct {
+	Description string `json:"description"`
+	ReadOnly    bool   `json:"read_only"`
 }
 
 // HTTPMapping is the deterministic wire contract imported from OpenAPI.

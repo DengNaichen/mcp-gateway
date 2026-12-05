@@ -117,7 +117,7 @@ func (u *Service) connectMCP(ctx, processContext context.Context, s Server) (*mc
 	var oauthHandler auth.OAuthHandler
 	cleanup := func() {}
 	if s.OAuth && s.Headers["Authorization"] == "" {
-		h, closeCallback, err := u.oauthHandlerForServer(s)
+		h, closeCallback, err := u.oauthHandlerForServer(ctx, s)
 		if err != nil {
 			return nil, nil, fmt.Errorf("setup oauth handler: %w", err)
 		}

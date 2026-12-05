@@ -96,7 +96,14 @@ func (h *oauthHandler) Authorize(ctx context.Context, req *http.Request, resp *h
 	return h.err
 }
 
-func (u *Service) oauthHandlerForServer(server Server) (auth.OAuthHandler, func(), error) {
+type backgroundOAuthKey struct{}
+
+// WithoutInteractiveOAuth allows cached credentials and refresh tokens but prevents browser prompts.
+func WithoutInteractiveOAuth(ctx context.Context) context.Context {
+	return context.WithValue(ctx, backgroundOAuthKey{}, true)
+}
+
+func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (auth.OAuthHandler, func(), error) {
 	serverID := oauthSessionKey(server)
 	existing, err := u.cachedOAuth(serverID, oauthHTTPClient(server))
 	if err != nil {
@@ -108,7 +115,11 @@ func (u *Service) oauthHandlerForServer(server Server) (auth.OAuthHandler, func(
 		}
 		return errOAuthExpired
 	}
-	if existing != nil && !server.IsBuiltinGitHub() {
+	background := ctx.Value(backgroundOAuthKey{}) != nil
+	if existing == nil && background {
+		return nil, nil, errOAuthExpired
+	}
+	if existing != nil && (background || !server.IsBuiltinGitHub()) {
 		h, err := newOAuthHandler(server, "http://127.0.0.1/callback", existing, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 			return nil, expired(existing)
 		}, nil)

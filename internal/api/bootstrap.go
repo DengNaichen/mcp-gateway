@@ -30,11 +30,18 @@ func (g *server) registerBootstrap(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
+		toolDefaults := make(map[string]apitypes.ToolDefaults)
+		for _, tool := range registry.Tools {
+			if tool.Defaults != nil {
+				toolDefaults[tool.ID] = apitypes.ToolDefaults(*tool.Defaults)
+			}
+		}
 		respond(w, 200, apitypes.Bootstrap{
 			Skills:                mapSlice(skills, wireSkill),
 			Approvals:             mapSlice(rows, wireApproval),
 			PendingApprovals:      pending,
 			Registry:              wireRegistry(registry),
+			ToolDefaults:          toolDefaults,
 			Settings:              apitypes.Settings(settings),
 			KeyConfigured:         key,
 			CredentialsPersistent: g.credentialsPersistent,

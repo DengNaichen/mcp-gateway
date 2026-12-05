@@ -184,7 +184,7 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		// Services list.
 		app.Navigate(appstate.ViewServices)
 		tester.Frame()
-		for _, want := range []string{"Services", "Connected", "Market", "Add service", "Billing REST API", "1 ready"} {
+		for _, want := range []string{"Services", "Connected", "Market", "Custom setup", "Billing REST API", "2 connected · 2 / 2 tools open"} {
 			if !tester.HasText(want) {
 				t.Fatalf("expected English services text %q, texts=%v", want, tester.Texts())
 			}
@@ -196,7 +196,7 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		}
 
 		// Add-service modal tabs.
-		if err := tester.Click("Add service"); err != nil {
+		if err := tester.Click("Custom setup"); err != nil {
 			t.Fatalf("open add service modal: %v", err)
 		}
 		for _, tab := range []string{
@@ -220,7 +220,7 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		if err := tester.Click("Billing REST API"); err != nil {
 			t.Fatalf("open service detail: %v", err)
 		}
-		for _, want := range []string{"← Back to services", "Connection & auth", "Health & maintenance"} {
+		for _, want := range []string{"Tools", "Configuration"} {
 			if !tester.HasText(want) {
 				t.Fatalf("expected English service detail text %q, texts=%v", want, tester.Texts())
 			}
@@ -231,9 +231,7 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 
 		// Back to the list, then switch to the market sub-tab with preloaded items
 		// before rendering so renderMarketContent does not start a background fetch.
-		if err := tester.Click("← Back to services"); err != nil {
-			t.Fatalf("back from service detail: %v", err)
-		}
+		app.ClearActiveService()
 		app.services.ServicesState().Subtab = 1
 		mkt := app.market.MarketState()
 		mkt.Loaded = true
@@ -328,7 +326,7 @@ func TestPrimaryCatalogEnglishHasNoCJK(t *testing.T) {
 		"overview.pulse.subtitle",
 		"overview.detail.title",
 		"services.page.title",
-		"services.tabs.connection",
+		"services.tabs.config",
 		"services.err.args_format",
 		"readiness.no_tools.alert_detail",
 		"readiness.cred.detail_missing",
@@ -401,8 +399,7 @@ func TestControlledCLISurfacesRenderEnglish(t *testing.T) {
 			defer app.EnterHeadlessFrame()()
 			app.services.RenderServiceDetail(c, st, server)
 		}, 1400, 1400)
-		assertEnglish(tester, "CLI", "SHA-256", "0123456789ab", "Not stored (host environment ignored)",
-			"Controlled CLIs read credentials only from the gateway store, never from host environment variables")
+		assertEnglish(tester, "SHA-256", "Not stored (host environment ignored)")
 	})
 }
 

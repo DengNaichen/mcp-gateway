@@ -141,3 +141,69 @@ func TestInvokeAuditPreservesScopeRejectionCodes(t *testing.T) {
 		delete(want, detail.Error)
 	}
 }
+
+func TestScheduledToolSyncRefreshesDefaultsAndPreservesOverrides(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "tool-sync-fixture", Version: "1"}, nil)
+	upstreamTool := &mcp.Tool{Name: "record", Description: "Read a record", InputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}
+	addTool := func(tool *mcp.Tool) {
+		server.AddTool(tool, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			t.Error("tool sync must only read definitions")
+			return &mcp.CallToolResult{}, nil
+		})
+	}
+	addTool(upstreamTool)
+	host := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	t.Cleanup(host.Close)
+
+	g, svc, err := New(t.TempDir(), "http://localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = g.Close() })
+	source := registry.Server{ID: "fixture", Name: "Fixture", Kind: "mcp", Endpoint: host.URL, Enabled: true}
+	if err := g.SaveServer(source); err != nil {
+		t.Fatal(err)
+	}
+	const toolID = "fixture.record"
+	findTool := func() (registry.Tool, bool) {
+		for _, tool := range svc.Registry.Snapshot().Tools {
+			if tool.ID == toolID {
+				return tool, true
+			}
+		}
+		return registry.Tool{}, false
+	}
+	g.syncScheduledTools(t.Context())
+	if _, found := findTool(); found {
+		t.Fatal("scheduled sync imported an opted-out service")
+	}
+
+	source.AutoSync = true
+	if err := g.SaveServer(source); err != nil {
+		t.Fatal(err)
+	}
+	g.syncScheduledTools(t.Context())
+	first, found := findTool()
+	if !found || first.Defaults == nil || first.Defaults.Description != upstreamTool.Description || !first.Defaults.ReadOnly || first.Enabled {
+		t.Fatalf("unexpected initial tool: %+v", first)
+	}
+	custom, enabled := "Local description", true
+	if _, err := g.PatchTool(toolID, ToolPatch{Description: &custom, Enabled: &enabled}); err != nil {
+		t.Fatal(err)
+	}
+	g.syncScheduledTools(t.Context())
+	same, _ := findTool()
+	if same.Description != custom || !same.Enabled {
+		t.Fatalf("unchanged upstream tool lost its override or enablement: %+v", same)
+	}
+
+	updated := *upstreamTool
+	updated.Description = "Read a record with metadata"
+	addTool(&updated)
+	g.syncScheduledTools(t.Context())
+	changed, _ := findTool()
+	if changed.Description != custom || changed.Defaults == nil || changed.Defaults.Description != updated.Description || changed.Enabled {
+		t.Fatalf("changed upstream tool must refresh its defaults and require re-enabling: %+v", changed)
+	}
+}

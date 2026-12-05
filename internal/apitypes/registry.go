@@ -11,6 +11,7 @@ type Server struct {
 	Enabled       bool              `json:"enabled"`
 	Demo          bool              `json:"demo,omitempty"`
 	Transport     string            `json:"transport,omitempty"`
+	AutoSync      bool              `json:"auto_sync,omitempty"`
 	OAuth         bool              `json:"oauth,omitempty"`
 	Command       string            `json:"command,omitempty"`
 	CommandSHA256 string            `json:"command_sha256,omitempty"`
@@ -68,6 +69,7 @@ type PatchServerRequest struct {
 	Headers       *map[string]string `json:"headers,omitempty"`
 	Enabled       *bool              `json:"enabled,omitempty"`
 	Transport     *string            `json:"transport,omitempty"`
+	AutoSync      *bool              `json:"auto_sync,omitempty"`
 	OAuth         *bool              `json:"oauth,omitempty"`
 	Command       *string            `json:"command,omitempty"`
 	CommandSHA256 *string            `json:"command_sha256,omitempty"`

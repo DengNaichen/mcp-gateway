@@ -38,10 +38,11 @@ try:
    if index==0:put('/scopes/rules',{'repo_key':repo['id'],'grants':[{'server_id':'github','access':'rw','tool_ids':['github.read','github.write']},{'server_id':'linear','access':'ro'}]})
    if index==2:put('/scopes/rules',{'repo_key':repo['id'],'grants':[]})
   put('/scopes/rules',{'repo_key':'*','grants':[{'server_id':'github','access':'ro'}]})
-  call('/auth/login',{'token':token})
+  # The embedded desktop gateway already has access. Wait for its next bootstrap poll.
+  time.sleep(4.2)
  for mode in ['light','dark']:
   call('/theme',{'source':mode})
-  for view in ['overview','services','market','catalog','repos','playground','traces','logs','settings','clients']:
+  for view in ['overview','services','market','repos','playground','traces','logs','settings','clients']:
    call('/view',{'view':view});time.sleep(1 if view=='repos' else .15)
    subprocess.run(['curl','-fsS','--unix-socket',sock,'http://localhost/screenshot','-o',str(root/(mode+'-'+view+'.png'))],check=True,stdout=subprocess.DEVNULL)
   assert call('/status')['dark']==(mode=='dark')

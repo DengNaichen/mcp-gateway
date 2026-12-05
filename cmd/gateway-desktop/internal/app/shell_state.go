@@ -10,16 +10,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type catalogFilterIntent struct {
-	serverID string
-	access   string // "", "all", "ro", "rw"
-}
-
-type catalogToolIntent struct {
-	toolID   string
-	serverID string
-}
-
 type PlaygroundReplayIntent struct {
 	Intent string
 
@@ -159,15 +149,15 @@ func (h *headlessSync) drainLocked() {
 
 // navIntent holds cross-page navigation handoffs and the thread-safe active ViewID snapshot.
 type navIntent struct {
-	viewAtomic    atomic.Value // stores ViewID
-	ServiceID     string
-	eventID       string
-	approvalID    *string
-	repoKey       string
-	addService    bool
-	catalogFilter *catalogFilterIntent
-	catalogTool   *catalogToolIntent
-	replay        *PlaygroundReplayIntent
+	viewAtomic  atomic.Value // stores ViewID
+	ServiceID   string
+	serviceTool string
+	quickSearch bool
+	eventID     string
+	approvalID  *string
+	repoKey     string
+	addService  bool
+	replay      *PlaygroundReplayIntent
 }
 
 func (n *navIntent) currentView() ViewID {
@@ -182,9 +172,8 @@ func (n *navIntent) setView(view ViewID) {
 }
 
 func (n *navIntent) navigate(view ViewID) {
-	if view != ViewServices {
-		n.ServiceID = ""
-	}
+	n.ServiceID = ""
+	n.serviceTool = ""
 	if view != ViewLogs {
 		n.eventID = ""
 		n.approvalID = nil
@@ -194,6 +183,7 @@ func (n *navIntent) navigate(view ViewID) {
 
 func (n *navIntent) openService(serverID string) {
 	n.ServiceID = serverID
+	n.serviceTool = ""
 	n.setView(ViewServices)
 }
 
@@ -209,24 +199,6 @@ func (n *navIntent) consumeAddService() bool {
 	}
 	n.addService = false
 	return true
-}
-
-func (n *navIntent) openCatalogFilter(serverID, access string) {
-	n.catalogFilter = &catalogFilterIntent{
-		serverID: serverID,
-		access:   access,
-	}
-	n.catalogTool = nil
-	n.setView(ViewCatalog)
-}
-
-func (n *navIntent) openCatalogTool(toolID, serverID string) {
-	n.catalogTool = &catalogToolIntent{
-		toolID:   toolID,
-		serverID: serverID,
-	}
-	n.catalogFilter = nil
-	n.setView(ViewCatalog)
 }
 
 func (n *navIntent) openReplay(intent string, scope ...string) {

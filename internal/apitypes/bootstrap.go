@@ -88,20 +88,27 @@ type PulseBucket struct {
 // Bootstrap is returned by GET /api/bootstrap: everything the control plane
 // needs to render its first screen.
 type Bootstrap struct {
-	Skills                []Skill        `json:"skills"`
-	PendingApprovals      int            `json:"pending_approvals"`
-	Approvals             []Approval     `json:"approvals"`
-	Registry              Registry       `json:"registry"`
-	Settings              Settings       `json:"settings"`
-	KeyConfigured         bool           `json:"key_configured"`
-	CredentialsPersistent bool           `json:"credentials_persistent"`
-	Profiles              []ModelProfile `json:"profiles"`
-	Events                []Event        `json:"events"`
-	Pulse                 []PulseBucket  `json:"pulse,omitempty"`
-	MCPURL                string         `json:"mcp_url"`
-	Setup                 SetupStatus    `json:"setup"`
-	Scopes                ScopeOverview  `json:"scopes"`
-	Policies              PolicyOverview `json:"policies"`
+	Skills                []Skill                 `json:"skills"`
+	PendingApprovals      int                     `json:"pending_approvals"`
+	Approvals             []Approval              `json:"approvals"`
+	Registry              Registry                `json:"registry"`
+	ToolDefaults          map[string]ToolDefaults `json:"tool_defaults,omitempty"`
+	Settings              Settings                `json:"settings"`
+	KeyConfigured         bool                    `json:"key_configured"`
+	CredentialsPersistent bool                    `json:"credentials_persistent"`
+	Profiles              []ModelProfile          `json:"profiles"`
+	Events                []Event                 `json:"events"`
+	Pulse                 []PulseBucket           `json:"pulse,omitempty"`
+	MCPURL                string                  `json:"mcp_url"`
+	Setup                 SetupStatus             `json:"setup"`
+	Scopes                ScopeOverview           `json:"scopes"`
+	Policies              PolicyOverview          `json:"policies"`
+}
+
+// ToolDefaults records the upstream description and access hint at import.
+type ToolDefaults struct {
+	Description string `json:"description"`
+	ReadOnly    bool   `json:"read_only"`
 }
 
 // Error is the body of every non-2xx /api response.

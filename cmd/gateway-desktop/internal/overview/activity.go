@@ -182,8 +182,8 @@ func (u *Page) renderOverviewRightSwitchCard(
 						u.Navigate(appstate.ViewServices)
 					}
 				} else {
-					if ovRenderArrowLinkBtn(c, "ov-top-all-catalog", i18n.T("overview.right.catalog")) {
-						u.OpenCatalogFilter("", "all")
+					if ovRenderArrowLinkBtn(c, "ov-top-search-tools", i18n.T("overview.right.search_tools")) {
+						u.OpenQuickSearch()
 					}
 				}
 			})

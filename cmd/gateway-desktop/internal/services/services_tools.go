@@ -1,10 +1,12 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,42 +21,26 @@ import (
 )
 
 type serviceToolEditState struct {
-	show     bool
-	tab      int // 0=属性与 Schema, 1=完整 JSON
-	tool     *apitypes.Tool
-	desc     string
-	enabled  bool
-	readOnly bool
-	rawJSON  string
-	busy     bool
-	errMsg   string
+	show   bool
+	tool   *apitypes.Tool
+	desc   string
+	write  bool
+	busy   bool
+	errMsg string
 }
 
 func (s *serviceToolEditState) open(t apitypes.Tool) {
-	copyTool := t
-	*s = serviceToolEditState{
-		show:     true,
-		tool:     &copyTool,
-		desc:     t.Description,
-		enabled:  t.Enabled,
-		readOnly: t.ReadOnly,
-		rawJSON:  telemetry.PrettyJSON(t),
+	if s.busy {
+		return
 	}
+	*s = serviceToolEditState{show: true, tool: &t, desc: t.Description, write: !t.ReadOnly}
 }
 
-func (s *serviceToolEditState) buildPayload(orig apitypes.Tool) (apitypes.Tool, error) {
-	if s.tab == 1 {
-		var payload apitypes.Tool
-		if err := json.Unmarshal([]byte(s.rawJSON), &payload); err != nil {
-			return apitypes.Tool{}, errors.New(i18n.T("services.err.json_invalid", err.Error()))
-		}
-		return payload, nil
-	}
-	payload := orig
-	payload.Description = strings.TrimSpace(s.desc)
-	payload.Enabled = s.enabled
-	payload.ReadOnly = s.readOnly
-	return payload, nil
+type whitelistUndo struct {
+	serverID string
+	before   []string
+	after    []string
+	message  string
 }
 
 type serviceHTTPToolState struct {
@@ -107,15 +93,6 @@ func (s *serviceHTTPToolState) buildPayload(serverID string) (apitypes.Tool, err
 	}, nil
 }
 
-type serviceToolsPage struct {
-	items      []apitypes.Tool
-	page       int
-	totalPages int
-	start      int
-	end        int
-	hasFooter  bool
-}
-
 func allToolIDs(srvTools []apitypes.Tool) []string {
 	ids := make([]string, 0, len(srvTools))
 	for _, t := range srvTools {
@@ -145,143 +122,141 @@ func toolMatchesFilter(t apitypes.Tool, filter int) bool {
 		return t.Enabled
 	case 2:
 		return !t.Enabled
-	case 3:
-		return t.ReadOnly
 	default:
 		return true
 	}
 }
 
-func paginateServiceTools(visible []apitypes.Tool, page, pageSize int) serviceToolsPage {
-	if pageSize < 1 {
-		pageSize = servicesToolPageSize
-	}
-	totalPages := (len(visible) + pageSize - 1) / pageSize
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	if page < 1 {
-		page = 1
-	}
-	if page > totalPages {
-		page = totalPages
-	}
-	start := (page - 1) * pageSize
-	if start > len(visible) {
-		start = len(visible)
-	}
-	end := start + pageSize
-	if end > len(visible) {
-		end = len(visible)
-	}
-	return serviceToolsPage{
-		items:      visible[start:end],
-		page:       page,
-		totalPages: totalPages,
-		start:      start,
-		end:        end,
-		hasFooter:  len(visible) > pageSize,
-	}
-}
-
-func buildWhitelistWithToolToggled(srvTools []apitypes.Tool, targetID string, enable bool) []string {
-	ids := make([]string, 0, len(srvTools))
-	for _, t := range srvTools {
-		on := t.Enabled
-		if t.ID == targetID {
-			on = enable
-		}
-		if on {
-			ids = append(ids, t.ID)
-		}
-	}
-	return ids
-}
-
 func (u *Page) renderServiceToolsTab(c *ui.Context, st *ServicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int) {
-	theme.SailFlushCard(c, func() {
-		u.renderServiceToolsToolbar(c, st, server, srvTools, enabledCount)
-
-		visible := filterServiceTools(srvTools, st.toolFilter, st.toolQuery)
-		if len(visible) == 0 {
-			u.renderServiceToolsEmptyState(c, st, server, len(srvTools) > 0)
-			return
+	counts := summarizeServiceTools(srvTools)
+	activeWrites := 0
+	if server.Enabled {
+		activeWrites = counts.writable
+	}
+	u.renderServiceToolsToolbar(c, st, server, srvTools, enabledCount, activeWrites > 0)
+	visible := filterServiceTools(srvTools, st.toolFilter, st.toolQuery)
+	if st.toolKind != 0 {
+		visible = slices.DeleteFunc(visible, func(t apitypes.Tool) bool { return t.ReadOnly != (st.toolKind == 2) })
+	}
+	hits := u.Telemetry.ToolHitCounts
+	slices.SortFunc(visible, func(a, b apitypes.Tool) int {
+		hitOrder := 0
+		if st.toolSort == 0 {
+			hitOrder = cmp.Compare(hits[b.ID], hits[a.ID])
 		}
-
-		pg := paginateServiceTools(visible, st.toolPage, servicesToolPageSize)
-		st.toolPage = pg.page
-
-		// Hairline-divided tool rows (max 3 core anchors)
-		for idx, item := range pg.items {
-			isLast := idx == len(pg.items)-1 && !pg.hasFooter
-			u.renderServiceToolRow(c, st, server, srvTools, item, isLast)
+		if a.ReadOnly != b.ReadOnly {
+			if a.ReadOnly {
+				return 1
+			}
+			return -1
 		}
+		return cmp.Or(hitOrder, compareToolNames(a, b))
+	})
+	if len(visible) == 0 {
+		u.renderServiceToolsEmptyState(c, st, server, len(srvTools) > 0)
+		return
+	}
+	writeEnd := 0
+	for writeEnd < len(visible) && !visible[writeEnd].ReadOnly {
+		writeEnd++
+	}
+	u.renderToolGroup(c, st, server, srvTools, visible[:writeEnd], true, activeWrites > 0)
+	u.renderToolGroup(c, st, server, srvTools, visible[writeEnd:], false, false)
+}
 
-		if pg.hasFooter {
-			renderServiceToolsPagination(c, st, pg, len(visible))
+func (u *Page) renderServiceToolsToolbar(c *ui.Context, st *ServicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int, hasActiveWrites bool) {
+	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		theme.SailSearchField(c.Key("detail-tool-search"), &st.toolQuery).
+			Placeholder(i18n.T("services.tools.search")).Grow(1).MinWidth(140)
+		ui.Row(c).Padding(3).Gap(2).AlignItems(ui.Center).Radius(7).Background(theme.SailBgMuted).Children(func() {
+			for index, label := range []string{i18n.T("common.all"), i18n.T("common.write_operation"), i18n.T("services.tools.filter_read_only")} {
+				button := ui.ButtonBase(c.Key(fmt.Sprintf("tool-kind-%d", index))).Padding(5, 8).Gap(5).Radius(5).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+				if st.toolKind == index {
+					button.Background(theme.SailBgSurface)
+				} else if button.Hovered() {
+					button.Background(theme.SailBgHover)
+				}
+				button.Children(func() {
+					if index == 1 && hasActiveWrites {
+						ui.Box(c).Size(6, 6).Radius(3).Background(theme.SailWarningInk)
+					}
+					ui.Text(c, label).FontSize(12).TextColor(theme.SailInkBody).SingleLine()
+				})
+				if button.Clicked() {
+					st.toolKind = index
+				}
+			}
+		})
+		toolFilterMenu(c.Key("detail-tool-status"), &st.toolFilter,
+			i18n.T("services.tools.status_all"), i18n.T("services.tools.filter_enabled", enabledCount),
+			i18n.T("services.tools.filter_disabled", len(srvTools)-enabledCount))
+		toolFilterMenu(c.Key("detail-tool-sort"), &st.toolSort,
+			i18n.T("services.tools.sort_hits"), i18n.T("services.tools.sort_name"))
+		if !server.Demo && len(srvTools) > 0 {
+			u.renderServiceToolsBatchMenu(c, st, server.ID, srvTools)
+		}
+	})
+	if undo := st.undoWhitelist; undo != nil {
+		st.undoWhitelist = nil
+		c.ToastAction(undo.message, i18n.T("services.tools.undo"), func() {
+			u.undoToolWhitelist(st, undo)
+		})
+	}
+}
+
+func toolFilterMenu(c *ui.Context, selected *int, labels ...string) {
+	theme.SailSmallButton(c, labels[*selected]+" ▾").PopoverMenuButton(func(menu *ui.Menu) {
+		for index, label := range labels {
+			if menu.Item(label).Chosen() {
+				*selected = index
+			}
 		}
 	})
 }
 
-func (u *Page) renderServiceToolsToolbar(
-	c *ui.Context,
-	st *ServicesPageState,
-	server apitypes.Server,
-	srvTools []apitypes.Tool,
-	enabledCount int,
-) {
-	ui.Row(c).
-		FillWidth().
-		Padding(14, 20).
-		Gap(10).
-		BorderWidth(0, 0, 1, 0).
-		BorderColor(theme.SailDivider).
-		AlignItems(ui.Center).
-		Justify(ui.SpaceBetween).
-		Wrap().
-		Children(func() {
-			ui.Row(c).Grow(1).MinWidth(240).Gap(10).AlignItems(ui.Center).Children(func() {
-				if theme.SailSearchField(c.Key("detail-tool-search"), &st.toolQuery).
-					Placeholder(i18n.T("services.tools.search")).
-					Grow(1).
-					MinWidth(0).
-					Changed() {
-					st.toolPage = 1
-				}
-				if theme.SailSegmented(
-					c.Key("detail-tool-filter"),
-					&st.toolFilter,
-					fmt.Sprintf(i18n.T("services.tools.filter_all"), len(srvTools)),
-					fmt.Sprintf(i18n.T("services.tools.filter_enabled"), enabledCount),
-					fmt.Sprintf(i18n.T("services.tools.filter_disabled"), len(srvTools)-enabledCount),
-					i18n.T("services.tools.filter_read_only"),
-				).Changed() {
-					st.toolPage = 1
-				}
-			})
-
-			if !server.Demo && len(srvTools) > 0 {
-				u.renderServiceToolsBatchButtons(c, st, server.ID, srvTools)
+func (u *Page) renderServiceToolsBatchMenu(c *ui.Context, st *ServicesPageState, serverID string, srvTools []apitypes.Tool) {
+	theme.SailSmallButton(c.Key("tool-bulk"), i18n.T("services.tools.bulk")+" ▾").
+		Disabled(st.toolBatchBusy).
+		PopoverMenuButton(func(menu *ui.Menu) {
+			if menu.Item(i18n.T("services.tools.batch_read_only")).Chosen() {
+				u.applyToolBatch(st, serverID, srvTools, readOnlyToolIDs(srvTools), i18n.T("services.toast.opened_read_only"))
+			}
+			if menu.Item(i18n.T("services.tools.batch_open_all")).Chosen() {
+				u.applyToolBatch(st, serverID, srvTools, allToolIDs(srvTools), i18n.T("services.toast.opened_all_tools"))
+			}
+			if menu.Item(i18n.T("services.tools.batch_close_all")).Chosen() {
+				u.applyToolBatch(st, serverID, srvTools, []string{}, i18n.T("services.toast.closed_all_tools"))
 			}
 		})
 }
 
-func (u *Page) renderServiceToolsBatchButtons(c *ui.Context, st *ServicesPageState, serverID string, srvTools []apitypes.Tool) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		if theme.SailSmallButton(c.Key("batch-ro"), i18n.T("services.tools.batch_read_only")).
-			Disabled(st.toolBatchBusy).
-			Clicked() {
-			u.applyServerToolWhitelist(st, serverID, readOnlyToolIDs(srvTools), i18n.T("services.toast.opened_read_only"))
-		}
-		if theme.SailSmallButton(c.Key("batch-all-on"), i18n.T("services.tools.batch_open_all")).
-			Disabled(st.toolBatchBusy).
-			Clicked() {
-			u.applyServerToolWhitelist(st, serverID, allToolIDs(srvTools), i18n.T("services.toast.opened_all_tools"))
-		}
-		if theme.SailSmallButton(c.Key("batch-all-off"), i18n.T("services.tools.batch_close_all")).
-			Disabled(st.toolBatchBusy).
-			Clicked() {
-			u.applyServerToolWhitelist(st, serverID, []string{}, i18n.T("services.toast.closed_all_tools"))
+func (u *Page) renderToolGroup(c *ui.Context, st *ServicesPageState, server apitypes.Server, srvTools, visible []apitypes.Tool, write, active bool) {
+	if len(visible) == 0 {
+		return
+	}
+	border, bg, ink := theme.SailBorder, theme.SailBgSubtle, theme.SailInkBody
+	label := i18n.T("services.tools.filter_read_only")
+	if write {
+		label = i18n.T("common.write_operation")
+	}
+	if active {
+		border, bg, ink = theme.SailWarningBorder, theme.SailWarningBg, theme.SailWarningInk
+	}
+	ui.Column(c).FillWidth().Radius(9).Background(theme.SailBgSurface).Border(1, border).Clip().
+		Transition(ui.ElementTransition{Colors: true}).Children(func() {
+		ui.Row(c).FillWidth().Padding(8, 14).Gap(8).AlignItems(ui.Center).
+			Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(border).
+			Transition(ui.ElementTransition{Colors: true}).Children(func() {
+			ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(ink)
+			ui.Text(c, appstate.CountBadge(len(visible))).Grow(1).FontSize(11.5).TextColor(theme.SailInkMuted)
+			if active && !server.Demo && theme.SailSmallButton(c.Key("tools-close-write"), i18n.T("services.tools.close_write")).
+				Disabled(st.toolBatchBusy).Clicked() {
+				ids := enabledToolIDs(srvTools, true)
+				u.applyToolBatch(st, server.ID, srvTools, ids, i18n.T("services.tools.closed_write"))
+			}
+		})
+		for index, t := range visible {
+			u.renderServiceToolRow(c, st, server, t, index == len(visible)-1)
 		}
 	})
 }
@@ -292,32 +267,23 @@ func (u *Page) renderServiceToolsEmptyState(c *ui.Context, st *ServicesPageState
 			theme.SailEmptyState(c, i18n.T("services.tools.no_match"), "", i18n.T("services.tools.clear_filters"), func() {
 				st.toolQuery = ""
 				st.toolFilter = 0
-				st.toolPage = 1
+				st.toolKind = 0
 			})
 			return
 		}
-		if server.Kind == "http" && !server.Demo {
+		switch {
+		case server.Kind == "http" && !server.Demo:
 			theme.SailEmptyState(c, i18n.T("services.tools.empty"), "", i18n.T("services.detail.add_http_tool"), func() { st.httpTool.open() })
-			return
+		case server.Kind == "mcp" && !server.Demo:
+			theme.SailEmptyState(c, i18n.T("services.tools.not_synced"), "", i18n.T("services.detail.sync_tools"), func() { u.syncServerTools(st, server) })
+		default:
+			theme.SailEmptyState(c, i18n.T("services.tools.empty"), "", "", nil)
 		}
-		theme.SailEmptyState(c, i18n.T("services.tools.not_synced"), "", i18n.T("services.detail.sync_tools"), func() { u.syncServerTools(st, server) })
 	})
 }
 
-func (u *Page) renderServiceToolRow(
-	c *ui.Context,
-	st *ServicesPageState,
-	server apitypes.Server,
-	srvTools []apitypes.Tool,
-	t apitypes.Tool,
-	isLast bool,
-) {
-	row := ui.Row(c.Key("tool-row-"+t.ID)).
-		FillWidth().
-		Padding(13, 20).
-		AlignItems(ui.Center).
-		Justify(ui.SpaceBetween).
-		Gap(16)
+func (u *Page) renderServiceToolRow(c *ui.Context, st *ServicesPageState, server apitypes.Server, t apitypes.Tool, isLast bool) {
+	row := ui.Row(c.Key("tool-row-"+t.ID)).FillWidth().AlignItems(ui.Center).Gap(12).Padding(0, 14, 0, 0)
 	if !isLast {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
@@ -325,168 +291,99 @@ func (u *Page) renderServiceToolRow(
 		row.Background(theme.SailBgHover)
 	}
 	row.Children(func() {
-		// Anchor 1 & 2: Name (+ RW risk badge if write) + Cleaned 1-sentence summary
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				nameBtn := ui.ButtonBase(c.Key("tool-open-" + t.ID)).Cursor(ui.CursorPointer)
-				nameBtn.Children(func() {
-					ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+		btn := ui.ButtonBase(c.Key("tool-open-"+t.ID)).Grow(1).MinWidth(0).Padding(9, 0, 9, 14).AlignItems(ui.Center).Gap(10).Cursor(ui.CursorPointer)
+		btn.Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+				theme.SailDescSummary(c, t.Description, i18n.T("services.tools.no_description"), 1)
+			})
+			renderToolHits(c, u.Telemetry.ToolHitCounts[t.ID])
+		})
+		if btn.Clicked() {
+			st.toolEdit.open(t)
+		}
+		if !server.Demo {
+			enabled := t.Enabled
+			if ui.Switch(c.Key("tool-sw-"+t.ID), &enabled).Label(i18n.T("services.tools.toggle", t.Name)).
+				Disabled(st.toolBatchBusy).Changed() {
+				u.toggleSingleTool(st, t.ID, enabled)
+			}
+		}
+	})
+}
+
+func (u *Page) renderToolInspector(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
+	edit := &st.toolEdit
+	t := *edit.tool
+	defaults, hasDefaults := u.State.ToolDefaults[t.ID]
+	editable := !server.Demo && !appstate.ServerIsCLI(server)
+	ui.DialogBase(c.Key("tool-inspector-"+t.ID), &edit.show, func(backdrop, panel ui.Element) {
+		backdrop.Background(theme.SailDrawerBackdrop).AlignItems(ui.End).Justify(ui.Start)
+		theme.ApplyModalSurface(panel.Width(460).MaxWidthPercent(100).FillHeight()).Clip().
+			Transition(ui.ElementTransition{Enter: &ui.Motion{XPercent: 100, Opacity: 1}})
+		ui.Row(c).FillWidth().Padding(16, 20).Gap(8).AlignItems(ui.Center).
+			BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+				ui.Text(c, t.Name).Font("monospace").FontSize(16).Bold().TextColor(theme.SailInkStrong).SingleLine()
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, t.ID).Grow(1).MinWidth(0).Font("monospace").FontSize(12).
+						TextColor(theme.SailInkMuted).SingleLine().TruncateMiddle().Tooltip(t.ID).Selectable()
+					if theme.SailSmallButton(c.Key("tool-copy-id"), i18n.T("common.copy")).Clicked() {
+						c.WriteClipboard(t.ID)
+						u.Notify(i18n.T("services.detail.id_copied"))
+					}
 				})
-				if nameBtn.Clicked() {
-					st.toolEdit.open(t)
-				}
-				if !t.ReadOnly {
-					theme.SailBadge(c, i18n.T("common.write_operation"), theme.ToneWarning)
-				}
-				if u.State != nil && appstate.ToolMatchesApproveRule(t, u.State.Policies.Rules) {
-					theme.SailBadge(c, i18n.T("policy.needs-approval"), theme.ToneWarning)
+			})
+			if theme.SailSmallButton(c.Key("tool-modal-close"), "×").Label(i18n.T("common.close")).Clicked() {
+				edit.show = false
+			}
+		})
+		ui.Scroll(c.Key("tool-edit-scroll")).Grow(1).FillWidth().Padding(16, 20).Gap(14).Children(func() {
+			if edit.errMsg != "" {
+				theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.tool.error_title"), edit.errMsg)
+			}
+			renderToolHits(c, u.Telemetry.ToolHitCounts[t.ID])
+			ui.Column(c).FillWidth().Gap(5).Children(func() {
+				configLabel(c, i18n.T("services.tool.description"))
+				if editable {
+					ui.TextArea(c.Key("tool-edit-desc"), &edit.desc).Height(96).FillWidth().Disabled(edit.busy)
+				} else {
+					theme.SailDescriptionDetail(c, "tool-description-"+t.ID, t.Description)
 				}
 			})
-			theme.SailDescSummary(c, t.Description, i18n.T("services.tools.no_description"), 1)
-		})
-
-		// Anchor 3: Enable Switch + Edit
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if !server.Demo {
-				swVal := t.Enabled
-				sw := ui.Switch(c.Key("tool-sw-"+t.ID), &swVal).
-					Label(i18n.T("services.tools.toggle", t.Name)).
-					Disabled(st.toolBatchBusy)
-				if sw.Changed() {
-					u.toggleSingleToolWhitelist(st, server.ID, srvTools, t.ID, swVal)
-				}
+			if editable {
+				configSwitch(c.Key("tool-edit-write"), i18n.T("common.write_operation"), &edit.write, edit.busy)
 			}
-			if appstate.ServerIsCLI(server) {
-				return // controlled CLI contracts are gateway-generated; only enablement is editable
+			schema := "{}"
+			if t.InputSchema != nil {
+				schema = telemetry.PrettyJSON(t.InputSchema)
 			}
-			if theme.SailSmallButton(c.Key("tool-edit-"+t.ID), i18n.T("common.edit")).Clicked() {
-				st.toolEdit.open(t)
-			}
-		})
-	})
-}
-
-func renderServiceToolsPagination(c *ui.Context, st *ServicesPageState, pg serviceToolsPage, totalVisible int) {
-	ui.Row(c).FillWidth().Padding(12, 20).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		ui.Text(c, fmt.Sprintf("%d–%d / %d", pg.start+1, pg.end, totalVisible)).
-			FontSize(12).
-			FontFeatures("tnum").
-			TextColor(theme.SailInkMuted)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("services.tools.pager"), st.toolPage, pg.totalPages)).
-				FontSize(12).
-				FontFeatures("tnum").
-				TextColor(theme.SailInkMuted)
-			if theme.SailSmallButton(c.Key("tool-prev"), i18n.T("common.prev_page")).Disabled(st.toolPage <= 1).Clicked() {
-				st.toolPage--
-			}
-			if theme.SailSmallButton(c.Key("tool-next"), i18n.T("common.next_page")).Disabled(st.toolPage >= pg.totalPages).Clicked() {
-				st.toolPage++
-			}
-		})
-	})
-}
-
-func (u *Page) renderToolEditModal(c *ui.Context, st *ServicesPageState) {
-	t := *st.toolEdit.tool
-	ui.DialogBase(c.Key("tool-edit-dialog-"+t.ID), &st.toolEdit.show, func(backdrop, panel ui.Element) {
-		backdrop.Background(theme.SailModalBackdrop)
-		panel.Width(640).
-			MaxWidthPercent(92).
-			MaxHeightPercent(88).
-			Padding(22).
-			Gap(14)
-		theme.ApplyModalSurface(panel)
-
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, t.Name).Font("monospace").FontSize(16).Bold().TextColor(theme.SailInkStrong)
-				ui.Text(c, t.ID).Font("monospace").FontSize(12).TextColor(theme.SailInkMuted)
-			})
-			if theme.SailSmallButton(c.Key("tool-modal-close"), i18n.T("common.close")).Clicked() {
-				st.toolEdit.show = false
-			}
-		})
-
-		if ui.Segmented(c.Key("tool-edit-tabs"), &st.toolEdit.tab, i18n.T("services.tool.tab_props"), i18n.T("services.tool.tab_json")).Changed() && st.toolEdit.tab == 1 {
-			updated := t
-			updated.Description = st.toolEdit.desc
-			updated.Enabled = st.toolEdit.enabled
-			updated.ReadOnly = st.toolEdit.readOnly
-			st.toolEdit.rawJSON = telemetry.PrettyJSON(updated)
-		}
-
-		if st.toolEdit.errMsg != "" {
-			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.tool.error_title"), st.toolEdit.errMsg)
-		}
-
-		ui.Scroll(c.Key("tool-edit-scroll")).Grow(1).FillWidth().MaxHeight(460).Gap(14).Children(func() {
-			if st.toolEdit.tab == 1 {
-				ui.TextArea(c.Key("tool-raw-json"), &st.toolEdit.rawJSON).
-					Font("monospace").
-					FontSize(12).
-					Height(340).
-					FillWidth()
+			theme.SailCodeBlock(c, "Input Schema", schema, func() { u.Notify(i18n.T("services.tool.schema_copied")) })
+			configLabel(c, i18n.T("services.tool.upstream_description"))
+			if hasDefaults {
+				ui.Text(c, defaults.Description).FontSize(12).TextColor(theme.SailInkMuted).Selectable()
 			} else {
-				u.renderToolEditFormFields(c, st, t)
+				ui.Text(c, i18n.T("services.tool.defaults_unavailable")).FontSize(12).TextColor(theme.SailInkMuted)
 			}
 		})
-
-		ui.Row(c).FillWidth().Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailBorder).
-			AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-			if theme.SailButton(c.Key("tool-edit-cancel"), i18n.T("common.cancel")).Disabled(st.toolEdit.busy).Clicked() {
-				st.toolEdit.show = false
+		ui.Row(c).FillWidth().Padding(12, 20).Gap(8).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+			if theme.SailSmallButton(c.Key("tool-sandbox"), i18n.T("overview.tool.sandbox")).Clicked() {
+				edit.show = false
+				u.OpenPlaygroundReplay(i18n.T("overview.tool.replay_with", t.Name))
 			}
-			lbl := i18n.T("services.tool.save")
-			if st.toolEdit.busy {
-				lbl = i18n.T("common.saving")
+			ui.Box(c).Grow(1)
+			if editable {
+				if theme.SailSmallButton(c.Key("tool-reset"), i18n.T("services.tool.restore_default")).
+					Disabled(edit.busy || !hasDefaults).Clicked() {
+					edit.desc, edit.write = defaults.Description, !defaults.ReadOnly
+				}
+				if theme.SailPrimaryButton(c.Key("tool-edit-save"), i18n.T("services.tool.save")).
+					Disabled(edit.busy || st.toolBatchBusy || (edit.desc == t.Description && edit.write == !t.ReadOnly)).Clicked() {
+					u.saveEditedTool(st, t)
+				}
 			}
-			if theme.SailPrimaryButton(c.Key("tool-edit-save"), lbl).Disabled(st.toolEdit.busy).Clicked() {
-				u.saveEditedTool(st, t)
-			}
 		})
-	})
-}
-
-func (u *Page) renderToolEditFormFields(c *ui.Context, st *ServicesPageState, t apitypes.Tool) {
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
-		subtlePanel(c, 160, 1, func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, i18n.T("services.tool.open_section")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-				ui.Switch(c.Key("tool-edit-enabled"), &st.toolEdit.enabled).Label(i18n.T("services.field.open_tools"))
-			})
-		})
-		subtlePanel(c, 160, 1, func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, i18n.T("services.tool.read_only_section")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
-				ui.Switch(c.Key("tool-edit-ro"), &st.toolEdit.readOnly).Label(i18n.T("services.tool.read_only_label"))
-			})
-		})
-	})
-
-	if t.Method != "" && t.Path != "" {
-		theme.SailKeyValueRow(c, i18n.T("services.tool.http_endpoint"), t.Method+" "+t.Path, true)
-	}
-
-	if strings.TrimSpace(st.toolEdit.desc) != "" {
-		theme.SailSubtleCard(c, func() {
-			ui.Text(c, i18n.T("services.tool.preview")).FontSize(11.5).FontWeight(600).TextColor(theme.SailInkMuted)
-			theme.SailDescriptionDetail(c, "modal-desc-"+t.ID, st.toolEdit.desc)
-		})
-	}
-
-	ui.Column(c).FillWidth().Gap(5).Children(func() {
-		ui.Text(c, i18n.T("services.tool.description")).
-			FontSize(12.5).
-			FontWeight(600).
-			TextColor(theme.SailInkBody)
-		ui.TextArea(c.Key("tool-edit-desc"), &st.toolEdit.desc).
-			Height(88).
-			FillWidth()
-	})
-
-	theme.SailCodeBlock(c, "INPUT SCHEMA", telemetry.PrettyJSON(t.InputSchema), func() {
-		u.Notify(i18n.T("services.tool.schema_copied"))
 	})
 }
 
@@ -623,31 +520,81 @@ func (u *Page) applyServerToolWhitelist(st *ServicesPageState, serverID string, 
 	})
 }
 
-func (u *Page) toggleSingleToolWhitelist(st *ServicesPageState, serverID string, srvTools []apitypes.Tool, targetID string, enable bool) {
-	ids := buildWhitelistWithToolToggled(srvTools, targetID, enable)
-	label := i18n.T("services.toast.tools_closed")
-	if enable {
-		label = i18n.T("services.toast.tools_opened")
+func enabledToolIDs(tools []apitypes.Tool, readOnly bool) []string {
+	ids := []string{}
+	for _, t := range tools {
+		if t.Enabled && (!readOnly || t.ReadOnly) {
+			ids = append(ids, t.ID)
+		}
 	}
-	u.applyServerToolWhitelist(st, serverID, ids, label)
+	slices.Sort(ids)
+	return ids
+}
+
+func (u *Page) applyToolBatch(st *ServicesPageState, serverID string, tools []apitypes.Tool, ids []string, message string) {
+	before := enabledToolIDs(tools, false)
+	slices.Sort(ids)
+	if u.Client == nil || st.toolBatchBusy || slices.Equal(before, ids) {
+		return
+	}
+	st.toolBatchBusy = true
+	u.RunAsync(func() error {
+		defer u.UpdateUI(func() { st.toolBatchBusy = false })
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := u.Client.EnableServerTools(ctx, serverID, ids); err != nil {
+			return err
+		}
+		if err := u.RefreshSync(); err != nil {
+			return err
+		}
+		u.UpdateUI(func() {
+			if u.ActiveServiceID() == serverID {
+				st.undoWhitelist = &whitelistUndo{serverID, before, ids, message}
+			}
+		})
+		return nil
+	})
+}
+
+func (u *Page) undoToolWhitelist(st *ServicesPageState, undo *whitelistUndo) {
+	tools, _ := collectServerTools(u.State.Registry.Tools, undo.serverID)
+	if !slices.Equal(enabledToolIDs(tools, false), undo.after) {
+		u.Notify(i18n.T("services.tools.undo_conflict"))
+		return
+	}
+	u.applyServerToolWhitelist(st, undo.serverID, undo.before, i18n.T("services.tools.undo_done"))
+}
+
+func (u *Page) toggleSingleTool(st *ServicesPageState, toolID string, enabled bool) {
+	if u.Client == nil || st.toolBatchBusy {
+		return
+	}
+	st.toolBatchBusy = true
+	u.RunAsync(func() error {
+		defer u.UpdateUI(func() { st.toolBatchBusy = false })
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if _, err := u.Client.PatchTool(ctx, toolID, apitypes.PatchToolRequest{Enabled: &enabled}); err != nil {
+			return err
+		}
+		return u.RefreshSync()
+	})
 }
 
 func (u *Page) saveEditedTool(st *ServicesPageState, orig apitypes.Tool) {
-	if u.Client == nil || st.toolEdit.busy {
+	if u.Client == nil || st.toolEdit.busy || st.toolBatchBusy {
 		return
 	}
 	st.toolEdit.errMsg = ""
-	payload, err := st.toolEdit.buildPayload(orig)
-	if err != nil {
-		st.toolEdit.errMsg = err.Error()
-		return
-	}
+	desc, readOnly := strings.TrimSpace(st.toolEdit.desc), !st.toolEdit.write
+	patch := apitypes.PatchToolRequest{Description: &desc, ReadOnly: &readOnly}
 
 	st.toolEdit.busy = true
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if _, err := u.Client.SaveTool(ctx, payload); err != nil {
+		if _, err := u.Client.PatchTool(ctx, orig.ID, patch); err != nil {
 			if apiclient.IsUnauthorized(err) {
 				u.UpdateUI(func() { st.toolEdit.busy = false })
 				return err

@@ -81,7 +81,7 @@ func TestStartAttachAndPortConflict(t *testing.T) {
 	if !tester.HasText(buildinfo.Current().Name) {
 		t.Fatal("expected native UI sidebar to render MCP Gateway")
 	}
-	for _, navLabel := range []string{"服务", "工具目录", "连接客户端", "审计日志", "路由沙盒", "概览"} {
+	for _, navLabel := range []string{"服务", "仓库绑定", "连接客户端", "审计日志", "路由沙盒", "概览"} {
 		if err := tester.Click(navLabel); err != nil {
 			t.Fatalf("click nav %q: %v", navLabel, err)
 		}
@@ -380,7 +380,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if !tester.HasText("Billing REST API") {
 		t.Fatal("expected services list to render Billing REST API")
 	}
-	if err := tester.Click("添加服务"); err != nil {
+	if err := tester.Click("自定义接入"); err != nil {
 		t.Fatalf("open add service modal: %v", err)
 	}
 	for _, tab := range []string{"MCP 远程 HTTP / SSE", "OpenAPI / Swagger 导入", "粘贴 mcpServers JSON", "MCP Stdio 本地进程"} {
@@ -394,19 +394,45 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if err := tester.Click("Billing REST API"); err != nil {
 		t.Fatalf("open service detail: %v", err)
 	}
-	if !tester.HasText("← 返回服务列表") {
-		t.Fatal("expected service detail back button")
+	if !tester.HasText("工具") || tester.HasText("健康与维护概览") {
+		t.Fatal("expected simplified service detail tabs")
 	}
-	for _, subtab := range []string{"连接与认证配置", "健康与维护概览"} {
-		if err := tester.Click(subtab); err != nil {
-			t.Fatalf("click detail subtab %q: %v", subtab, err)
-		}
+	if err := tester.Click("配置"); err != nil {
+		t.Fatalf("open configuration: %v", err)
 	}
-	// Let any triggered async maintenance fetch settle before leaving detail view.
-	tester.Advance(50 * time.Millisecond)
-	if err := tester.Click("← 返回服务列表"); err != nil {
-		t.Fatalf("back from service detail: %v", err)
+	if !tester.HasText("连接与同步") {
+		t.Fatal("expected the connection and sync card")
 	}
+	if tester.HasText("配置有未保存的更改") {
+		t.Fatal("expected a clean configuration on entry")
+	}
+	uiApp.services.ServicesState().ConnName = "Unsaved name"
+	tester.Frame()
+	if !tester.HasText("配置有未保存的更改") {
+		t.Fatal("expected the sticky save bar after editing configuration")
+	}
+	if err := tester.Click("放弃"); err != nil {
+		t.Fatalf("discard configuration changes: %v", err)
+	}
+	if tester.HasText("配置有未保存的更改") || uiApp.services.ServicesState().ConnName != "Billing REST API" {
+		t.Fatal("expected discard to restore the saved name and hide the save bar")
+	}
+	uiApp.ClearActiveService()
+	uiApp.services.ServicesState().ListQuery = "list_prs"
+	tester.Frame()
+	if !tester.HasText("跨服务匹配的工具（1）") {
+		t.Fatalf("expected the installed search to match a tool, texts=%v", tester.Texts())
+	}
+	if err := tester.Click("list_prs"); err != nil {
+		t.Fatalf("open installed search result: %v", err)
+	}
+	if uiApp.ActiveServiceID() != "github" || !tester.HasText("Input Schema") {
+		t.Fatal("expected installed search result to open its service inspector")
+	}
+	tester.Key(0, ui.KeyEscape)
+	uiApp.ClearActiveService()
+	uiApp.services.ServicesState().ListQuery = ""
+	tester.Frame()
 
 	// 2b. MCP Market.
 	mktState := uiApp.market.MarketState()
@@ -484,19 +510,18 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		t.Fatalf("close market install modal: %v", err)
 	}
 
-	// 3. Catalog & Tool Detail Inspector Panel.
-	if err := tester.Click("工具目录"); err != nil {
-		t.Fatalf("nav catalog: %v", err)
-	}
+	// 3. Quick search and tool inspector.
+	tester.Key(ui.Cmd, ui.KeyK)
 	if !tester.HasText("list_prs") {
-		t.Fatal("expected catalog to render list_prs")
+		t.Fatal("expected global quick search to show list_prs")
 	}
-	if err := tester.Click("详情"); err != nil {
-		t.Fatalf("click tool inspect button: %v", err)
+	if err := tester.Click("list_prs"); err != nil {
+		t.Fatalf("open quick search result: %v", err)
 	}
-	if !tester.HasText("工具完整 ID") || !tester.HasText("功能描述") {
-		t.Fatal("expected catalog tool detail inspector to render")
+	if !tester.HasText("Input Schema") || !tester.HasText("github.list_prs") || uiApp.ActiveServiceID() != "github" {
+		t.Fatalf("expected GitHub service and tool inspector, texts=%v", tester.Texts())
 	}
+	tester.Key(0, ui.KeyEscape)
 
 	// 4. Playground.
 	if err := tester.Click("路由沙盒"); err != nil {

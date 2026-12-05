@@ -60,9 +60,7 @@ func TestBuildAndFilterServiceListData(t *testing.T) {
 	if data.rows[0].server.ID != "attn-1" || data.rows[1].server.ID != "pend-1" || data.rows[2].server.ID != "ready-1" || data.rows[3].server.ID != "off-1" {
 		t.Fatalf("unexpected row order: %s, %s, %s, %s", data.rows[0].server.ID, data.rows[1].server.ID, data.rows[2].server.ID, data.rows[3].server.ID)
 	}
-	if data.enabledCount != 3 {
-		t.Fatalf("enabledCount = %d, want 3", data.enabledCount)
-	}
+
 	if data.bucketCounts[appstate.TriageAttention] != 1 || data.bucketCounts[appstate.TriagePending] != 1 || data.bucketCounts[appstate.TriageReady] != 1 || data.bucketCounts[appstate.TriageDisabled] != 1 {
 		t.Fatalf("unexpected bucketCounts: %+v", data.bucketCounts)
 	}
@@ -169,7 +167,7 @@ func TestCollectServerToolsAndConnFormRoundTrip(t *testing.T) {
 	}
 }
 
-func TestFilterPaginateAndBuildToolPayloads(t *testing.T) {
+func TestFilterAndBuildToolPayloads(t *testing.T) {
 	tools := []apitypes.Tool{
 		{ID: "s.read_a", Name: "read_a", Description: "Read alpha", Enabled: true, ReadOnly: true},
 		{ID: "s.write_b", Name: "write_b", Description: "Write beta", Enabled: true, ReadOnly: false},
@@ -185,43 +183,14 @@ func TestFilterPaginateAndBuildToolPayloads(t *testing.T) {
 	if got := filterServiceTools(tools, 2, ""); len(got) != 1 || got[0].ID != "s.read_c" {
 		t.Fatalf("disabled filter = %+v", got)
 	}
-	if got := filterServiceTools(tools, 3, "gamma"); len(got) != 1 || got[0].ID != "s.read_c" {
-		t.Fatalf("readonly+query filter = %+v", got)
-	}
-
-	pg := paginateServiceTools(tools, 99, 2)
-	if pg.page != 2 || pg.totalPages != 2 || pg.start != 2 || pg.end != 3 || !pg.hasFooter || len(pg.items) != 1 {
-		t.Fatalf("unexpected pagination: %+v", pg)
-	}
-	pgMin := paginateServiceTools(tools, 0, 2)
-	if pgMin.page != 1 || pgMin.start != 0 || pgMin.end != 2 {
-		t.Fatalf("unexpected clamped low page: %+v", pgMin)
-	}
-
-	toggled := buildWhitelistWithToolToggled(tools, "s.read_c", true)
-	if !reflect.DeepEqual(toggled, []string{"s.read_a", "s.write_b", "s.read_c"}) {
-		t.Fatalf("buildWhitelistWithToolToggled(enable) = %v", toggled)
-	}
-	toggledOff := buildWhitelistWithToolToggled(tools, "s.write_b", false)
-	if !reflect.DeepEqual(toggledOff, []string{"s.read_a"}) {
-		t.Fatalf("buildWhitelistWithToolToggled(disable) = %v", toggledOff)
+	if got := filterServiceTools(tools, 2, "gamma"); len(got) != 1 || got[0].ID != "s.read_c" {
+		t.Fatalf("disabled+query filter = %+v", got)
 	}
 
 	var edit serviceToolEditState
 	edit.open(tools[0])
-	edit.desc = " Updated description "
-	edit.readOnly = false
-	builtEdit, err := edit.buildPayload(tools[0])
-	if err != nil {
-		t.Fatalf("edit.buildPayload error: %v", err)
-	}
-	if builtEdit.Description != "Updated description" || builtEdit.ReadOnly {
-		t.Fatalf("unexpected edited tool payload: %+v", builtEdit)
-	}
-	edit.tab = 1
-	edit.rawJSON = "{bad json"
-	if _, err := edit.buildPayload(tools[0]); err == nil {
-		t.Fatal("expected error for invalid tool JSON")
+	if !edit.show || edit.write || edit.desc != tools[0].Description {
+		t.Fatalf("unexpected inspector state: %+v", edit)
 	}
 
 	httpSt := defaultServiceHTTPToolState()
@@ -302,75 +271,5 @@ func TestAddServiceFormParseAndPayloads(t *testing.T) {
 	add.reset()
 	if !add.Show || add.Tab != 2 || add.argsText != "[]" || add.envText != "{}" || add.openAPIBaseURL != "" {
 		t.Fatalf("unexpected reset state: %+v", add)
-	}
-}
-
-func TestMaintenanceHelpersAndStateMapping(t *testing.T) {
-	ov := &apitypes.MaintenanceStatus{
-		Runtime: map[string]any{
-			"available": true,
-			"command":   "pi",
-			"execution": map[string]any{"mode": "sandbox"},
-		},
-		Sources: []apitypes.MaintenanceSource{
-			{
-				ServerID:        "svc-1",
-				Format:          "pi",
-				Files:           []string{"api/spec.yaml"},
-				URLs:            []string{"https://example.com/spec.yaml"},
-				OperationIDs:    []string{"opA", "opB"},
-				Instructions:    "Keep schemas strict.",
-				IntervalMinutes: 15,
-				TimeoutSeconds:  120,
-				Enabled:         true,
-				AutoPublish:     false,
-				Repository:      &apitypes.RepositorySource{URL: "https://github.com/acme/repo", Files: []string{"spec.yaml"}},
-			},
-		},
-		Runs: []apitypes.MaintenanceRun{
-			{ID: "r1", ServerID: "svc-1", Status: "failed", Error: "timeout", Summary: "ignored"},
-			{ID: "r2", ServerID: "svc-2", Status: "published", Summary: "ok"},
-			{ID: "r3", ServerID: "svc-1", Status: "ready", Summary: "2 tools added"},
-		},
-	}
-
-	rt := parseMaintenanceRuntimeInfo(ov)
-	if !rt.ready || !rt.available || rt.command != "pi" || rt.execMode != "sandbox" {
-		t.Fatalf("unexpected runtime info: %+v", rt)
-	}
-	if rtNil := parseMaintenanceRuntimeInfo(nil); rtNil.ready {
-		t.Fatalf("expected non-ready runtime info for nil overview: %+v", rtNil)
-	}
-
-	runs := filterMaintenanceRunsForServer(ov, "svc-1")
-	if len(runs) != 2 || runs[0].ID != "r1" || runs[1].ID != "r3" {
-		t.Fatalf("unexpected filtered runs: %+v", runs)
-	}
-	if maintenanceRunSummary(runs[0]) != "timeout" || maintenanceRunSummary(runs[1]) != "2 tools added" {
-		t.Fatalf("unexpected run summaries: %q, %q", maintenanceRunSummary(runs[0]), maintenanceRunSummary(runs[1]))
-	}
-	if maintenanceStatusLabel("ready") != i18n.T("services.run_status.ready") || maintenanceStatusLabel("custom") != "custom" {
-		t.Fatalf("unexpected status labels")
-	}
-
-	srv := apitypes.Server{ID: "svc-1", Kind: "http"}
-	st := defaultServiceMaintState()
-	st.maintOverview = ov
-	st.hydrateMaintSource(*ov, srv)
-	if st.maintFormatIdx != 1 || st.maintIntervalStr != "15" || st.maintTimeoutStr != "120" || !st.maintEnabled || st.maintAutoPublish {
-		t.Fatalf("unexpected hydrated maint state: %+v", st)
-	}
-
-	// Verify invalid numeric inputs fall back to defaults and repository slice is cloned.
-	st.maintIntervalStr = "0"
-	st.maintTimeoutStr = "10"
-	st.maintFormatIdx = 0
-	built := st.buildMaintenanceSource(srv)
-	if built.Format != "openapi" || built.IntervalMinutes != 60 || built.TimeoutSeconds != 900 {
-		t.Fatalf("unexpected built maint source: %+v", built)
-	}
-	built.Repository.Files[0] = "mutated"
-	if ov.Sources[0].Repository.Files[0] != "spec.yaml" {
-		t.Fatal("expected Repository.Files to be cloned, not aliased")
 	}
 }

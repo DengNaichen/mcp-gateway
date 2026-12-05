@@ -238,6 +238,7 @@ type ServerPatch struct {
 	Headers       *map[string]string
 	Enabled       *bool
 	Transport     *string
+	AutoSync      *bool
 	OAuth         *bool
 	Command       *string
 	CommandSHA256 *string
@@ -264,6 +265,7 @@ func (p ServerPatch) apply(s registry.Server) registry.Server {
 	patch(&s.Headers, p.Headers)
 	patch(&s.Enabled, p.Enabled)
 	patch(&s.Transport, p.Transport)
+	patch(&s.AutoSync, p.AutoSync)
 	patch(&s.OAuth, p.OAuth)
 	patch(&s.Command, p.Command)
 	patch(&s.CommandSHA256, p.CommandSHA256)

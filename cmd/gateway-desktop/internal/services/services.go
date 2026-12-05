@@ -11,7 +11,6 @@ import (
 	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
 	"gatewaylab/cmd/gateway-desktop/internal/market"
 	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
 	"gatewaylab/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
@@ -23,15 +22,12 @@ type Page struct {
 	Market *market.Page
 }
 
-const servicesToolPageSize = 30
-
 var nonServiceIDRe = regexp.MustCompile(`[^a-z0-9._-]+`)
 
 type ServicesPageState struct {
 	serviceListState
 	serviceDetailState
 	ServiceConnFormState
-	serviceMaintState
 
 	Add      serviceAddFormState
 	toolEdit serviceToolEditState
@@ -47,9 +43,8 @@ type ServicesPageState struct {
 func (u *Page) ServicesState() *ServicesPageState {
 	if u.local == nil {
 		u.local = &ServicesPageState{
-			serviceMaintState: defaultServiceMaintState(),
-			Add:               DefaultServiceAddFormState(),
-			httpTool:          defaultServiceHTTPToolState(),
+			Add:      DefaultServiceAddFormState(),
+			httpTool: defaultServiceHTTPToolState(),
 		}
 		u.SelectedCredentials = &u.local.CredentialSelection
 	}
@@ -105,16 +100,28 @@ func (u *Page) RenderServices(c *ui.Context) {
 	}
 
 	if selectedServer != nil {
+		st.EnterDetail(selectedServer.ID)
+		if id := u.ConsumeServiceTool(); id != "" {
+			for _, tool := range u.State.Registry.Tools {
+				if tool.ID == id && tool.ServerID == selectedServer.ID {
+					st.DetailSubtab = 0
+					st.toolEdit.open(tool)
+					break
+				}
+			}
+		}
 		u.RenderServiceDetail(c, st, *selectedServer)
 	} else {
+		st.toolEdit.show = false
+		st.detailServerID = ""
 		u.RenderServiceList(c, st)
 	}
 
 	if st.Add.Show {
 		u.RenderAddServiceModal(c, st)
 	}
-	if st.toolEdit.show && st.toolEdit.tool != nil {
-		u.renderToolEditModal(c, st)
+	if selectedServer != nil && st.toolEdit.show && st.toolEdit.tool != nil {
+		u.renderToolInspector(c, st, *selectedServer)
 	}
 	if st.httpTool.show && selectedServer != nil {
 		u.renderAddHTTPToolModal(c, st, *selectedServer)
@@ -127,12 +134,13 @@ func (st *ServicesPageState) EnterDetail(serverID string) {
 		st.DetailSubtab = 0
 		st.toolQuery = ""
 		st.toolFilter = 0
-		st.toolPage = 1
-		st.confirmDeactivate = false
+		st.confirmDelete = false
+		st.toolEdit.show = false
+		st.toolKind = 0
+		st.toolSort = 0
+		st.undoWhitelist = nil
+		st.connAdvanced = false
 		st.connHydratedID = ""
-		st.maintHydratedServerID = ""
-		st.maintError = ""
-		st.selectedRunID = ""
 	}
 }
 
@@ -177,17 +185,6 @@ func splitCommaList(s string) []string {
 	return out
 }
 
-func splitLines(s string) []string {
-	lines := strings.Split(s, "\n")
-	out := make([]string, 0, len(lines))
-	for _, l := range lines {
-		if v := strings.TrimSpace(l); v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
 func splitCommaOrLineList(s string) []string {
 	s = strings.ReplaceAll(s, "\n", ",")
 	return splitCommaList(s)
@@ -220,15 +217,4 @@ func marshalSliceOrDefault(v any) string {
 		strSlice = append(strSlice, fmt.Sprint(item))
 	}
 	return telemetry.PrettyJSON(strSlice)
-}
-
-func subtlePanel(c *ui.Context, minWidth, grow float32, fn func()) ui.Element {
-	return ui.Column(c).
-		Grow(grow).
-		MinWidth(minWidth).
-		Padding(14, 16).
-		Gap(8).
-		Radius(8).
-		Background(theme.SailBgSubtle).
-		Children(fn)
 }

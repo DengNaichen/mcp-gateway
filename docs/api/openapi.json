@@ -310,6 +310,15 @@
               "array",
               "null"
             ]
+          },
+          "tool_defaults": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolDefaults"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1918,6 +1927,12 @@
               "null"
             ]
           },
+          "auto_sync": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "command": {
             "type": [
               "string",
@@ -2681,6 +2696,9 @@
               "null"
             ]
           },
+          "auto_sync": {
+            "type": "boolean"
+          },
           "cleared_credentials": {
             "items": {
               "type": "string"
@@ -3034,6 +3052,9 @@
               "array",
               "null"
             ]
+          },
+          "auto_sync": {
+            "type": "boolean"
           },
           "command": {
             "type": "string"
@@ -3722,6 +3743,22 @@
           }
         },
         "required": [],
+        "type": "object"
+      },
+      "ToolDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "description",
+          "read_only"
+        ],
         "type": "object"
       },
       "ToolList": {

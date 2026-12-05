@@ -188,7 +188,7 @@ func TestDesktopOAuthStepUpAndTimeout(t *testing.T) {
 	}})
 	defer svc.Close()
 	server := Server{ID: "remote", Kind: "mcp", OAuth: true, Endpoint: peer.URL + "/mcp"}
-	h, cleanup, err := svc.oauthHandlerForServer(server)
+	h, cleanup, err := svc.oauthHandlerForServer(context.Background(), server)
 	if err != nil {
 		t.Fatal(err)
 	}

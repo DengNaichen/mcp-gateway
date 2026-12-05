@@ -97,14 +97,7 @@ func (u *Page) RenderServerCredentials(c *ui.Context, st *ServicesPageState, ser
 		}
 	}
 	theme.SailCard(c, func() {
-		subtitle := i18n.T("ops.credentials-ephemeral-note")
-		switch {
-		case appstate.ServerIsCLI(server):
-			subtitle = i18n.T("ops.credentials-cli-note")
-		case st.CredentialState.Persistent:
-			subtitle = i18n.T("ops.credentials-keychain-note")
-		}
-		theme.SailCardTitle(c, i18n.T("ops.service-credentials"), subtitle, nil)
+		theme.SailCardTitle(c, i18n.T("services.conn.auth_title"), "", nil)
 		if st.credentialError != "" {
 			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.credential-action-failed"), st.credentialError)
 		}
@@ -159,7 +152,7 @@ func (u *Page) renderOAuthCredentialRow(c *ui.Context, st *ServicesPageState, se
 	hasAuthHeader := strings.TrimSpace(server.Headers["Authorization"]) != ""
 	oauthAuthorized := st.CredentialState.OAuth != nil && st.CredentialState.OAuth.Authorized
 	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "OAuth 2.0").Font("monospace").FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).Width(220).SingleLine()
+		ui.Text(c, "OAuth 2.0").Font("monospace").FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 		ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
 			switch {
 			case hasAuthHeader:
@@ -195,7 +188,7 @@ func (u *Page) renderOAuthCredentialRow(c *ui.Context, st *ServicesPageState, se
 func (u *Page) renderCredentialRow(c *ui.Context, st *ServicesPageState, server apitypes.Server, entry apitypes.CredentialStatus) {
 	status, dotCol, txtCol := credentialEntryStatus(entry, st.CredentialState.Persistent, appstate.ServerIsCLI(server))
 	ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, entry.Name).Font("monospace").FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).Width(220).SingleLine()
+		ui.Text(c, entry.Name).Font("monospace").FontSize(12).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
 		value := st.CredentialValues[entry.Name]
 		if theme.SailTextInput(c.Key("credential-"+server.ID+"-"+entry.Name), &value).Password().Disabled(st.credentialBusy).Placeholder(i18n.T("ops.credential-placeholder")).Grow(1).Changed() {
 			st.CredentialValues[entry.Name] = value
@@ -208,13 +201,10 @@ func (u *Page) renderCredentialRow(c *ui.Context, st *ServicesPageState, server 
 }
 
 func (u *Page) renderCredentialActions(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
+	if len(st.CredentialState.Credentials) == 0 {
+		return
+	}
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(8).Children(func() {
-		if theme.SailButton(c.Key("credential-refresh-"+server.ID), i18n.T("ops.refresh")).Disabled(st.credentialBusy).Clicked() {
-			u.loadServerCredentials(st, server.ID)
-		}
-		if len(st.CredentialState.Credentials) == 0 {
-			return
-		}
 		values := collectPendingCredentialValues(st.CredentialValues)
 		if theme.SailButton(c.Key("credential-save-"+server.ID), i18n.T("ops.save-credentials")).Disabled(st.credentialBusy || len(values) == 0).Clicked() {
 			u.saveServerCredentialValues(st, server, values, false)

@@ -58,6 +58,10 @@ func structFields(t reflect.Type, seen map[reflect.Type]bool) map[string]string 
 	out := map[string]string{}
 	for i := range t.NumField() {
 		f := t.Field(i)
+		// Upstream defaults are storage metadata exposed separately on Bootstrap.
+		if t == reflect.TypeFor[registry.Tool]() && f.Name == "Defaults" {
+			continue
+		}
 		tag := f.Tag.Get("json")
 		if tag == "-" || !f.IsExported() {
 			continue
