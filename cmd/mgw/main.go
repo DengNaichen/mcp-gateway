@@ -46,7 +46,7 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	contextText := fs.String("context", "", "Context for discovery")
 	includeDemo := fs.Bool("demo", false, "Include built-in demo tools in discovery")
 	scopeMode := fs.String("scope", "auto", "Sign a scope automatically (auto) or turn signing off (off)")
-	agent := fs.String("agent", "gatewayctl", "Agent identity for scope signing")
+	agent := fs.String("agent", "", "Agent identity for scope signing (default: auto-detected or gatewayctl)")
 	var output string
 	fs.StringVar(&output, "o", "auto", "Output format: auto, table, json")
 	fs.StringVar(&output, "output", "auto", "Output format: auto, table, json")
@@ -82,7 +82,16 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	var runErr error
 	switch group {
 	case "exec", "list", "search", "schema", "call":
-		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{RawJSONArgs: *args, Fields: *fields, ContextText: *contextText, IncludeDemo: *includeDemo, ScopeMode: *scopeMode, Agent: *agent})
+		caller := resolveCallerIdentity(*agent)
+		runErr = c.agentCommand(argsLeft, gatewayCommandOptions{
+			RawJSONArgs: *args,
+			Fields:      *fields,
+			ContextText: *contextText,
+			IncludeDemo: *includeDemo,
+			ScopeMode:   *scopeMode,
+			Agent:       caller.Agent,
+			SID:         caller.SID,
+		})
 	default:
 		runErr = c.manage(argsLeft)
 	}
@@ -93,14 +102,14 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 }
 
 type gatewayCommandOptions struct {
-	RawJSONArgs, Fields, ContextText, ScopeMode, Agent string
-	IncludeDemo                                        bool
+	RawJSONArgs, Fields, ContextText, ScopeMode, Agent, SID string
+	IncludeDemo                                             bool
 }
 
 func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 	var raw json.RawMessage
 	options := func(op, id string) []apiclient.CallOption {
-		sign := func(body []byte) (string, error) { return signGatewayScope(o.ScopeMode, o.Agent, op, body, id) }
+		sign := func(body []byte) (string, error) { return signGatewayScope(o.ScopeMode, o.Agent, o.SID, op, body, id) }
 		return []apiclient.CallOption{apiclient.WithScopeSigner(sign), apiclient.WithAgent(o.Agent), apiclient.WithResponseJSON(&raw)}
 	}
 	var err error
@@ -165,12 +174,16 @@ func (c *command) agentCommand(args []string, o gatewayCommandOptions) error {
 	return writePrettyRawJSON(c.out, raw)
 }
 
-func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (string, error) {
+func signGatewayScope(mode, agent, sid, op string, rawBody []byte, toolID string) (string, error) {
 	if mode == "" {
 		mode = "auto"
 	}
-	if agent == "" {
-		agent = "gatewayctl"
+	if strings.TrimSpace(agent) == "" {
+		caller := resolveCallerIdentity("")
+		agent = caller.Agent
+		if sid == "" {
+			sid = caller.SID
+		}
 	}
 	if !workspace.IsKnownAgent(agent) {
 		return "", fmt.Errorf("unknown scope agent %q", agent)
@@ -206,7 +219,13 @@ func signGatewayScope(mode, agent, op string, rawBody []byte, toolID string) (st
 	if err != nil {
 		return "", fmt.Errorf("hash scope payload: %w", err)
 	}
-	return workspace.SignToken(key, workspace.Claims{Agent: agent, Cwd: cwd, Op: op, ArgsHash: hash})
+	return workspace.SignToken(key, workspace.Claims{
+		Agent:    agent,
+		Cwd:      cwd,
+		Op:       op,
+		ArgsHash: hash,
+		SID:      sanitizeCallerID(sid),
+	})
 }
 
 func runPluginCommand(args []string, defaultURL string, stdout io.Writer) error {

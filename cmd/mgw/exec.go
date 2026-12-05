@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"gatewaylab/internal/apiclient"
 	"gatewaylab/internal/apitypes"
@@ -27,19 +28,32 @@ func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
 		defaultScope = "auto"
 	}
 	defaultAgent := opts.Agent
-	if defaultAgent == "" {
-		defaultAgent = "gatewayctl"
+	defaultSID := opts.SID
+	if strings.TrimSpace(defaultAgent) == "" {
+		caller := resolveCallerIdentity("")
+		defaultAgent = caller.Agent
+		if defaultSID == "" {
+			defaultSID = caller.SID
+		}
 	}
 	scopeMode := fs.String("scope", defaultScope, "Sign a scope automatically or turn signing off")
-	agent := fs.String("agent", defaultAgent, "Agent identity for scope signing")
+	agent := fs.String("agent", "", "Agent identity for scope signing")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() == 0 {
 		return fmt.Errorf("usage: %s [-service gh] [-skill id] [-approval id] [-scope auto|off] [-agent gatewayctl] [--] <gh arguments>", fs.Name())
 	}
-	if !workspace.IsKnownAgent(*agent) {
-		return fmt.Errorf("unknown scope agent %q", *agent)
+	resolvedAgent := defaultAgent
+	resolvedSID := defaultSID
+	if explicit := strings.TrimSpace(*agent); explicit != "" {
+		resolvedAgent = explicit
+		if resolvedAgent != defaultAgent {
+			resolvedSID = ""
+		}
+	}
+	if !workspace.IsKnownAgent(resolvedAgent) {
+		return fmt.Errorf("unknown scope agent %q", resolvedAgent)
 	}
 	var signScope func([]byte) (string, error)
 	switch *scopeMode {
@@ -57,7 +71,13 @@ func (c *command) runExec(args []string, opts gatewayCommandOptions) error {
 			if err != nil {
 				return "", err
 			}
-			return workspace.SignToken(key, workspace.Claims{Agent: *agent, Cwd: cwd, Op: "cli_exec", ArgsHash: hash})
+			return workspace.SignToken(key, workspace.Claims{
+				Agent:    resolvedAgent,
+				Cwd:      cwd,
+				Op:       "cli_exec",
+				ArgsHash: hash,
+				SID:      sanitizeCallerID(resolvedSID),
+			})
 		}
 	case "off":
 	default:
