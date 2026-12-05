@@ -1,9 +1,10 @@
 /* Base mirrors ApplySailTheme in cmd/gateway-desktop/internal/theme/theme.go:
-   radius 6, spacing 4, font 13.5. Colors come only from tokens.css. */
+   radius 6, spacing 4, font 13.5. mygo sets no line height (font metrics,
+   about 1.25), so neither do we. Colors come only from tokens.css. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body {
-  font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  font: 13.5px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
   color: var(--sail-ink-body);
   background: var(--sail-bg-canvas);
   -webkit-font-smoothing: antialiased;

@@ -48,7 +48,8 @@
     width: 228px; flex-shrink: 0; height: 100%; display: flex; flex-direction: column;
     background: var(--sail-bg-sidebar); border-right: 1px solid var(--sail-border);
   }
-  .brand { display: flex; align-items: center; gap: 9px; padding: 16px 16px 14px; }
+  /* topPad = TitleBar.Bottom + 10, clearing the macOS traffic lights. */
+  .brand { display: flex; align-items: center; gap: 9px; padding: 42px 16px 14px; }
   .logo {
     width: 24px; height: 24px; border-radius: 6px; overflow: hidden; flex-shrink: 0;
     border: 1px solid var(--sail-surface-border); display: inline-flex;
@@ -61,11 +62,13 @@
   .footer { padding: 8px 10px 12px; border-top: 1px solid var(--sail-divider); }
   .nav-item {
     width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 6px;
-    border: var(--sail-elevation-border-width) solid transparent; background: none; text-align: left;
+    border: 0; background: none; text-align: left;
   }
   .nav-item:hover:not(.active) { background: var(--sail-bg-muted); }
   .nav-item.active {
-    background: var(--sail-bg-surface); border-color: var(--sail-surface-border); box-shadow: var(--sail-control-shadow);
+    /* mygo borders do not take layout space: draw it as an inset ring. */
+    background: var(--sail-bg-surface);
+    box-shadow: inset 0 0 0 var(--sail-elevation-border-width) var(--sail-surface-border), var(--sail-control-shadow);
   }
   .nav-icon { display: inline-flex; color: var(--sail-ink-muted); }
   .active .nav-icon { color: var(--sail-accent); }
