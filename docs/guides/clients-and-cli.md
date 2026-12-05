@@ -77,6 +77,12 @@ Gateway 请求 Claude Code 和 Antigravity 直接加载 `discover_tools` 与 `in
 
 官方插件在写入 URL 时会自动附加 `?agent=<client_id>` 便于追踪归组。不使用官方插件时，客户端无法自动携带 `gateway-hook` 签名的仓库作用域凭证；若网关开启了 `enforce` 模式，请求会被拒绝。
 
+### 手动连接 Gemini for Mac
+
+在 macOS 版 Gateway 的「连接客户端」里，打开 Gemini for Mac 的「查看教程」。教程提供当前渠道和端口对应的命令。在 Gemini 里打开 **More → Customize → Connectors → + Custom → Local MCP**，填入名称、描述和命令后连接。本机需要 Node.js 22 或更新版本及 `npx`，命令通过 `mcp-remote` 接入本机 Gateway。
+
+此连接通过 `?agent=gemini` 在审计日志标注来源，标识由客户端声明。Gemini 不会发送签名工作区上下文，因此仓库隔离开启时会收到 `scope_required`。仓库隔离开关作用于当前 Gateway 实例的所有客户端。
+
 ## 2. 本地 Agent 使用 `discover_tools` 与 `invoke_tool`
 
 网关在 `/mcp` 上固定只暴露两个元工具：`discover_tools` 和 `invoke_tool`。上游工具定义作为发现结果按需返回，不依赖客户端动态刷新工具列表。

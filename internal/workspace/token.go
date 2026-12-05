@@ -39,6 +39,10 @@ var (
 // HookAgents are clients with an installable gateway scope hook.
 var HookAgents = []string{"codex", "claude", "cursor", "opencode", "pi", "antigravity"}
 
+// GeminiAgent identifies the manually configured Gemini for Mac MCP connection.
+// It carries an audit label only and does not sign workspace scope.
+const GeminiAgent = "gemini"
+
 // KnownAgents also includes clients that sign scope without an installed hook.
 var KnownAgents = append(slices.Clone(HookAgents), "gatewayctl")
 

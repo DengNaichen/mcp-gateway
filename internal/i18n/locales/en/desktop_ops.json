@@ -1,4 +1,12 @@
 {
+  "ops.gemini-setup": "Setup guide",
+  "ops.gemini-setup-title": "Connect Gemini for Mac",
+  "ops.gemini-node-required": "Requires Node.js 22 or later with npx.",
+  "ops.gemini-open-local-mcp": "In Gemini for Mac, open More → Customize → Connectors → + Custom → Local MCP.",
+  "ops.gemini-paste-command": "Use %s as the name and Local Gateway tools as the description. Paste the command below into Command, then choose Next and Connect.",
+  "ops.gemini-command": "Command",
+  "ops.gemini-test-connection": "In a Gemini task, select @%s and ask it to find a read-only tool.",
+  "ops.gemini-scope-note": "This connection requires repository isolation to be off. Gemini does not send signed workspace context. Turning isolation off also affects other clients.",
   "ops.access-filter": "Access filter",
   "ops.access-mode": "Access",
   "ops.access-mode-for": "%s access mode",

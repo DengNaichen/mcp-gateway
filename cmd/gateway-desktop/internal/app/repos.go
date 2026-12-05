@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"gatewaylab/internal/apitypes"
+	"gatewaylab/internal/clientplugin"
 	"gatewaylab/internal/i18n"
 )
 
@@ -31,6 +32,9 @@ var scopeAgentNames = func() []string {
 }()
 
 func AgentDisplayName(id string) string {
+	if id == clientplugin.GeminiAgent {
+		return "Gemini for Mac"
+	}
 	for _, a := range scopeAgents {
 		if a.ID == id {
 			return a.Name
