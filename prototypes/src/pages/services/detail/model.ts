@@ -1,13 +1,9 @@
 // Pure helpers ported from the desktop service detail page:
 //   app/service_readiness.go (PresentServiceReadiness), services/format.go,
-//   services/services.go (ServiceProtocolTag), services/services_list.go
-//   (summarizeServiceTools), services/services_tools.go (filter / paginate),
-//   services/credentials.go (credentialEntryStatus), telemetry.FormatTime.
+// //   services/credentials.go (credentialEntryStatus), telemetry.FormatTime.
 import { t } from '$lib/i18n'
 import type { BadgeTone } from '$lib/sail'
-import type { ConnectionCheck, CredentialStatus, Server, ServiceReadiness, Tool } from '$lib/mock/types'
-
-export const TOOL_PAGE_SIZE = 30
+import type { ConnectionCheck, CredentialStatus, Server, ServiceReadiness } from '$lib/mock/types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -17,16 +13,6 @@ export function formatTime(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
-
-export function protocolTag(s: Server): string {
-  if (s.kind === 'http') return 'HTTP REST'
-  if (s.kind === 'cli') return 'CLI'
-  switch ((s.transport ?? '').trim().toLowerCase()) {
-    case 'stdio': return 'MCP Stdio'
-    case 'sse': return 'MCP SSE'
-    default: return 'MCP Streamable HTTP'
-  }
 }
 
 export function targetText(s: Server): string {
@@ -41,36 +27,6 @@ export function targetText(s: Server): string {
 export const isCLI = (s: Server) => s.kind === 'cli'
 export const isStdio = (s: Server) => s.kind === 'mcp' && s.transport === 'stdio'
 
-// ---------------------------------------------------------------- tools
-
-export function toolCounts(tools: Tool[]) {
-  const enabledTools = tools.filter((x) => x.enabled)
-  const readOnly = enabledTools.filter((x) => x.read_only).length
-  return { total: tools.length, enabled: enabledTools.length, readOnly, writable: enabledTools.length - readOnly }
-}
-
-export function toolMatchesFilter(x: Tool, filter: number): boolean {
-  switch (filter) {
-    case 1: return x.enabled
-    case 2: return !x.enabled
-    case 3: return x.read_only
-    default: return true
-  }
-}
-
-export function filterTools(tools: Tool[], filter: number, query: string): Tool[] {
-  const q = query.trim().toLowerCase()
-  return tools.filter((x) => toolMatchesFilter(x, filter) && (!q || `${x.name} ${x.description} ${x.id}`.toLowerCase().includes(q)))
-}
-
-export function paginate<T>(visible: T[], page: number, size = TOOL_PAGE_SIZE) {
-  const totalPages = Math.max(1, Math.ceil(visible.length / size))
-  const p = Math.min(Math.max(1, page), totalPages)
-  const start = Math.min((p - 1) * size, visible.length)
-  const end = Math.min(start + size, visible.length)
-  return { items: visible.slice(start, end), page: p, totalPages, start, end, hasFooter: visible.length > size }
-}
-
 // ---------------------------------------------------------------- credentials
 
 export interface CredLabel { label: string; dot: string; text: string }
@@ -78,7 +34,6 @@ const C = {
   success: 'var(--sail-success-ink)', warning: 'var(--sail-warning-ink)', danger: 'var(--sail-danger-ink)',
   muted: 'var(--sail-ink-muted)', faint: 'var(--sail-ink-faint)', body: 'var(--sail-ink-body)', strong: 'var(--sail-ink-strong)',
 }
-export const colors = C
 
 /** credentialEntryStatus: controlled CLI sources only read the gateway store. */
 export function credentialEntryStatus(e: CredentialStatus, persistent: boolean, gatewayStoreOnly: boolean): CredLabel {
@@ -268,13 +223,3 @@ export function presentReadiness(s: Server, source: ServiceReadiness | undefined
   r.statusLabel = r.statusLabel || r.badgeLabel
   return r
 }
-
-// ---------------------------------------------------------------- maintenance
-
-const runStatusKeys: Record<string, string> = {
-  queued: 'services.run_status.queued', running: 'services.run_status.running', ready: 'services.run_status.ready',
-  published: 'services.run_status.published', no_change: 'services.run_status.no_change', failed: 'common.failed',
-  cancelled: 'services.run_status.cancelled', dismissed: 'services.run_status.dismissed',
-  interrupted: 'services.run_status.interrupted', rolled_back: 'services.run_status.rolled_back',
-}
-export const runStatusLabel = (status: string) => (runStatusKeys[status] ? t(runStatusKeys[status]) : status)

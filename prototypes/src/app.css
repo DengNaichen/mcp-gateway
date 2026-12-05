@@ -10,7 +10,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
+/* Native ButtonBase draws no face. Sail components add their own treatment. */
+button { appearance: none; border: 0; background: transparent; cursor: pointer; }
 code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
 .tnum { font-variant-numeric: tabular-nums; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

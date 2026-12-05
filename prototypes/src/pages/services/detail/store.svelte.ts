@@ -4,7 +4,6 @@
 // switching scenario starts clean.
 import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import * as reg from '$lib/mock/services'
-import type { MaintenanceRun } from '$lib/mock/maintenance'
 import type {
   ConnectionCheck, CredentialStatus, Server, ServiceReadiness, Tool,
 } from '$lib/mock/types'
@@ -39,11 +38,35 @@ const live = $state({
   creds: {} as Record<string, Record<string, 'saved' | 'cleared'>>,
   oauth: {} as Record<string, boolean>,
   httpTools: {} as Record<string, Tool[]>,
-  runStatus: {} as Record<string, string>,
-  newRuns: {} as Record<string, MaintenanceRun[]>,
+  deleted: {} as Record<string, boolean>,
+  config: {} as Record<string, Server>,
 })
 
 export const keyOf = (sc: ScenarioId, id: string) => `${sc}|${id}`
+
+const added = $state<Record<string, { server: Server; toolCount: number }>>({})
+
+export function addService(sc: ScenarioId, server: Server, toolCount: number) {
+  const key = keyOf(sc, server.id)
+  if (live.deleted[key]) {
+    delete live.deleted[key]
+    delete live.config[key]
+    delete live.servers[key]
+    delete live.creds[key]
+    delete live.oauth[key]
+    delete live.health[key]
+    delete live.httpTools[key]
+    for (const id of Object.keys(live.tools)) if (id.startsWith(`${key}.`)) delete live.tools[id]
+  }
+  added[key] = { server, toolCount }
+}
+
+export function serviceIDs(sc: ScenarioId): string[] {
+  return [...new Set([
+    ...reg.servers(sc).map((server) => server.id),
+    ...Object.keys(added).filter((key) => key.startsWith(`${sc}|`)).map((key) => key.slice(sc.length + 1)),
+  ])]
+}
 
 // ------------------------------------------------------------------ view
 
@@ -52,12 +75,13 @@ const upgradeFor = (s: Server): Upgrade | null =>
   s.id === 'notion' ? { title: 'Notion', endpoint: 'https://mcp.notion.com/mcp', homepage: 'https://www.notion.so' } : null
 
 export function buildView(sc: ScenarioId, id: string): View | null {
-  const base = reg.server(sc, id)
-  if (!base) return null
   const key = keyOf(sc, id)
+  const installed = added[key]
+  const base = installed?.server ?? reg.server(sc, id)
+  if (!base || live.deleted[key]) return null
   const ov = live.servers[key]
   const h = live.health[key]
-  const baseSource = reg.readiness(sc)[id]
+  const baseSource = installed ? { status: 'ready', action: 'none', invoke_failure: null } : reg.readiness(sc)[id]
   const baseCheck = reg.checks(sc)[id]
 
   let server: Server = { ...base, enabled: ov?.enabled ?? base.enabled }
@@ -67,7 +91,12 @@ export function buildView(sc: ScenarioId, id: string): View | null {
     server = { ...server, kind: 'mcp', transport: 'streamable-http', endpoint: u.endpoint, oauth: true, headers: undefined, env: undefined, command: '', args: undefined }
   }
 
-  const tools = [...reg.tools(sc, id), ...(live.httpTools[key] ?? [])].map((x) => ({ ...x, ...live.tools[`${sc}|${x.id}`] }))
+  server = { ...server, ...live.config[key], enabled: ov?.enabled ?? server.enabled }
+  const baseTools: Tool[] = installed ? Array.from({ length: installed.toolCount }, (_, index) => ({
+    id: `${id}.tool_${index + 1}`, server_id: id, name: `tool_${index + 1}`, description: '',
+    enabled: true, read_only: true, tags: [], input_schema: {},
+  })) : reg.tools(sc, id)
+  const tools = [...baseTools, ...(live.httpTools[key] ?? [])].map((x) => ({ ...x, ...live.tools[`${sc}|${x.id}`] }))
   const counts = { enabled: tools.filter((x) => x.enabled).length, ro: tools.some((x) => x.read_only) }
 
   let entries = reg.credentials(sc, id)
@@ -119,9 +148,11 @@ export const actions = {
   setServerEnabled(v: View, enabled: boolean) {
     live.servers[v.key] = { ...live.servers[v.key], enabled }
   },
-  deactivate(v: View) {
-    this.setWhitelist(v, [])
-    live.servers[v.key] = { ...live.servers[v.key], enabled: false }
+  deleteService(v: View) {
+    live.deleted[v.key] = true
+  },
+  saveConfig(v: View, server: Server) {
+    live.config[v.key] = server
   },
   setWhitelist(v: View, ids: string[]) {
     for (const x of v.tools) live.tools[`${v.sc}|${x.id}`] = { ...live.tools[`${v.sc}|${x.id}`], enabled: ids.includes(x.id) }
@@ -170,8 +201,4 @@ export const actions = {
     const now = new Date().toISOString()
     live.health[v.key] = { status: 'ready', action: 'none', oauth: true, check: { status: 'ok', message: `已连接 · ${v.tools.length} 个工具`, tool_count: v.tools.length, checked_at: now, stale: false } }
   },
-  runStatus(runId: string, base: string) { return live.runStatus[runId] ?? base },
-  setRunStatus(runId: string, status: string) { live.runStatus[runId] = status },
-  extraRuns(key: string): MaintenanceRun[] { return live.newRuns[key] ?? [] },
-  addRun(key: string, run: MaintenanceRun) { live.newRuns[key] = [run, ...(live.newRuns[key] ?? [])] },
 }

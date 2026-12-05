@@ -4,11 +4,11 @@
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
   import type { DesktopInfo, SettingsState } from '$lib/mock/settings'
+  import { preferences } from './state.svelte'
   import Group from './Group.svelte'
   import Row from './Row.svelte'
 
   let { info, state: st }: { info: DesktopInfo; state: SettingsState } = $props()
-  let autoUpdate = $state(true)
 
   const channelLabel = $derived(info.channel === 'dev' ? 'Dev' : 'Stable')
 
@@ -38,7 +38,7 @@
     {#snippet right()}
       {#if info.updatesSupported}
         <Button size="sm">{t('settings.about.check_update')}</Button>
-        <Toggle bind:checked={autoUpdate} label={t('settings.about.auto_update')} />
+        <Toggle bind:checked={preferences.autoUpdate} label={t('settings.about.auto_update')} />
       {/if}
     {/snippet}
   </Row>

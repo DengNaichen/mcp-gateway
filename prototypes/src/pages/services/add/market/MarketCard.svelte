@@ -32,7 +32,9 @@
       <div class="meta">
         <span class="title">{item.title}</span>
         <div class="sub">
-          <span class="pub">{item.publisher}</span>
+          {#if item.publisher.trim().toLowerCase() !== item.title.trim().toLowerCase()}
+            <span class="pub ellipsis">{item.publisher}</span>
+          {/if}
           <Chip label={runsLabel(item.runs)} />
           {#if chip}<Chip label={chip} />{/if}
         </div>
@@ -60,7 +62,7 @@
   .meta { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
   .title { font-size: 13.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .pub { font-size: 11.5px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pub { min-width: 0; color: var(--sail-ink-muted); font-size: 11.5px; }
   .desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sail-ink-body); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
   .sid { flex: 1 1 0; min-width: 0; font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

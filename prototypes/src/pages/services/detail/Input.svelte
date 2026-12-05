@@ -1,15 +1,15 @@
 <script lang="ts">
   // ui.TextInput / ui.TextArea stand-in (SailTextInput look); mono = Font("monospace").
   let {
-    value = $bindable(''), placeholder = '', type = 'text', disabled = false, mono = false,
+    value = $bindable(''), placeholder = '', label = '', type = 'text', disabled = false, mono = false,
     rows = 0, height = 0, size = 12.5,
-  }: { value?: string; placeholder?: string; type?: string; disabled?: boolean; mono?: boolean; rows?: number; height?: number; size?: number } = $props()
+  }: { value?: string; placeholder?: string; label?: string; type?: string; disabled?: boolean; mono?: boolean; rows?: number; height?: number; size?: number } = $props()
 </script>
 
 {#if height > 0 || rows > 0}
-  <textarea class="f" class:mono style:font-size="{size}px" style:height="{height}px" {placeholder} {disabled} bind:value spellcheck="false"></textarea>
+  <textarea class="f" class:mono style:font-size="{size}px" style:height="{height}px" {placeholder} aria-label={label || undefined} {disabled} bind:value spellcheck="false"></textarea>
 {:else}
-  <input class="f in" class:mono style:font-size="{size}px" {type} {placeholder} {disabled} bind:value spellcheck="false" />
+  <input class="f in" class:mono style:font-size="{size}px" {type} {placeholder} aria-label={label || undefined} {disabled} bind:value spellcheck="false" />
 {/if}
 
 <style>

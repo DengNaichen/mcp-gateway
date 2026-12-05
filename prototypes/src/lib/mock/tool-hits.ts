@@ -1,4 +1,4 @@
-// Catalog-only mock data: recent hit counts per tool (telemetry.ToolHitCounts).
+// Mock data: recent hit counts per tool (telemetry.ToolHitCounts).
 import type { ScenarioId } from './scenario.svelte'
 import { tools } from './services'
 

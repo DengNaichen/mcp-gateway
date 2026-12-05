@@ -10,7 +10,7 @@
   import { route } from '$lib/router.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { approvals as approvalsOf, events as eventsOf, mockNow } from '$lib/mock/events'
-  import { scopes } from '$lib/mock/scopes'
+  import { reposStore } from '../repos/store.svelte'
   import { servers as serversOf, tools as toolsOf } from '$lib/mock/services'
   import type { Approval, Event } from '$lib/mock/types'
   import { Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
@@ -27,7 +27,7 @@
 
   const s = $derived(scenario())
   const events = $derived(eventsOf(s))
-  const repos = $derived(scopes(s).repositories ?? [])
+  const repos = $derived(reposStore(s).repositories)
   const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
 
   // Approvals with the local approve / deny decisions applied (stand-in for the API).
@@ -89,6 +89,9 @@
   const filtered = $derived(events.filter(matches))
   const errCount = $derived(events.filter((e) => isErrorStatus(e.status)).length)
   const active = $derived(filtered.find((e) => e.id === st.selectedId) ?? filtered[0])
+  $effect(() => {
+    if (active && active.id !== st.selectedId) st.selectedId = active.id
+  })
   const visible = $derived(filtered.slice(0, st.limit))
   const hasMore = $derived(filtered.length > visible.length)
 

@@ -18,7 +18,6 @@ type PageDef = {
 
 import * as overview from './overview/nav'
 import * as services from './services/nav'
-import * as catalog from './catalog/nav'
 import * as repos from './repos/nav'
 import * as clients from './clients/nav'
 import * as traces from './traces/nav'
@@ -29,7 +28,6 @@ import * as settings from './settings/nav'
 export const pages: PageDef[] = [
   { id: 'overview', labelKey: 'nav.overview', icon: 'home', group: 'workspace', load: () => import('./overview/Page.svelte'), badge: overview.badge },
   { id: 'services', labelKey: 'nav.services', icon: 'server', group: 'workspace', load: () => import('./services/Page.svelte'), badge: services.badge },
-  { id: 'catalog', labelKey: 'nav.catalog', icon: 'layers', group: 'workspace', load: () => import('./catalog/Page.svelte'), badge: catalog.badge },
   { id: 'repos', labelKey: 'nav.repos', icon: 'folderGit', group: 'workspace', load: () => import('./repos/Page.svelte'), badge: repos.badge },
   { id: 'clients', labelKey: 'nav.clients', icon: 'server', group: 'workspace', load: () => import('./clients/Page.svelte'), badge: clients.badge },
   { id: 'traces', labelKey: 'nav.traces', icon: 'gantt', group: 'observability', load: () => import('./traces/Page.svelte'), badge: traces.badge },

@@ -1,192 +1,203 @@
 <script lang="ts">
-  import { toast } from '$lib/toast.svelte'
-  import { route } from '$lib/router.svelte'
   import { t } from '$lib/i18n'
+  import { route } from '$lib/router.svelte'
+  import { toast } from '$lib/toast.svelte'
+  import { Badge, Button, Modal, QuietStatus, Toggle } from '$lib/sail'
   import type { ScenarioId } from '$lib/mock/scenario.svelte'
-  import { Badge, Button, Modal, QuietStatus, SectionHeader, Segmented, Toggle } from '$lib/sail'
-  import { protocolTag, isCLI } from './model'
   import { actions, buildView } from './store.svelte'
-  import SummaryCard from './SummaryCard.svelte'
+  import { ls } from '../list/model.svelte'
   import Banner from './Banner.svelte'
   import ToolsTab from './ToolsTab.svelte'
   import ConnectionTab from './ConnectionTab.svelte'
-  import HealthTab from './HealthTab.svelte'
+  import ToolEditModal from './ToolEditModal.svelte'
+  import AddHttpToolModal from './AddHttpToolModal.svelte'
   import type { Busy } from './busy'
 
   let { id, sc, sub }: { id: string; sc: ScenarioId; sub: string[] } = $props()
-
+  const basePath = $derived(`/app/services/${id}`)
   const v = $derived(buildView(sc, id))
-  // svelte-ignore state_referenced_locally
-  const initial = ['tools', 'connection', 'health'].indexOf(sub[0] ?? '')
-  let subtab = $state(Math.max(0, initial))
-  let connMode = $state(0)
-  let confirmDeactivate = $state(false)
-  let addHttpOpen = $state(false)
-
-  const busy: Busy = $state({ conn: false, toolBatch: false, credential: false, syncing: false, toggle: false, deactivate: false })
-
   const server = $derived(v?.server)
-  const demo = $derived(!!server?.demo)
-  const cli = $derived(server ? isCLI(server) : false)
-  // Controlled CLI has no health & maintenance tab; demo services only the tools tab.
-  const effectiveSubtab = $derived(demo ? 0 : cli && subtab > 1 ? 0 : subtab)
-  const tabLabels = $derived(v ? [t('services.tools.whitelist_tab', v.tools.length), t('services.tabs.connection'), ...(cli ? [] : [t('services.tabs.health')])] : [])
-
-  const later = (ms: number, fn: () => void) => setTimeout(fn, ms)
+  const tools = $derived(v?.tools ?? [])
+  const config = $derived(!server?.demo && (sub[0] === 'config' || sub[0] === 'connection'))
+  const selected = $derived(sub[0] === 'tools' && tools.find((tool) => encodeURIComponent(tool.id) === sub[1]))
+  const banner = $derived.by(() => {
+    const readiness = v?.readiness
+    if (!readiness) return null
+    const key = readiness.alertAction === 'oauth_sign_in' ? 'services.detail.reauthorize'
+      : readiness.alertAction === 'test_connection' && readiness.alertTone === 'danger' ? 'services.detail.retry' : ''
+    return key ? { ...readiness, alertActionLabel: t(key) } : readiness
+  })
+  const enabled = $derived(tools.filter((tool) => tool.enabled))
+  const writes = $derived(enabled.filter((tool) => !tool.read_only).length)
+  let confirmDelete = $state(false)
+  let addHttpOpen = $state(false)
+  let menu = $state<HTMLDetailsElement>()
+  const busy: Busy = $state({ conn: false, credential: false, syncing: false })
 
   function probe() {
     if (!v || busy.conn) return
     busy.conn = true
-    if (server?.oauth) toast(t('services.toast.oauth_opened', server.name))
     const snapshot = v
-    later(server?.oauth ? 1400 : 800, () => {
-      const r = actions.probe(snapshot)
-      actions.applyProbe(snapshot, r)
+    if (snapshot.server.oauth) toast(t('services.toast.oauth_opened', snapshot.server.name))
+    setTimeout(() => {
+      const result = actions.probe(snapshot)
+      actions.applyProbe(snapshot, result)
       busy.conn = false
-      toast(r.ok ? (r.message || t('services.toast.probe_passed')) : t('services.err.probe_failed', r.message))
-    })
+      toast(result.ok ? result.message : t('services.err.probe_failed', result.message))
+    }, 700)
   }
 
   function sync() {
     if (!v || busy.syncing) return
     busy.syncing = true
-    const n = v.tools.length
-    later(900, () => {
+    setTimeout(() => {
       busy.syncing = false
-      toast(t('services.toast.synced', n))
-    })
-  }
-
-  function applyWhitelist(ids: string[], msg: string) {
-    if (!v || busy.toolBatch) return
-    busy.toolBatch = true
-    const snapshot = v
-    later(350, () => {
-      actions.setWhitelist(snapshot, ids)
-      busy.toolBatch = false
-      toast(t('services.toast.whitelist_applied', msg, ids.length))
-    })
-  }
-
-  function toggleEnabled(on: boolean) {
-    if (!v) return
-    busy.toggle = true
-    later(250, () => {
-      actions.setServerEnabled(v!, on)
-      busy.toggle = false
-      toast(t(on ? 'services.toast.server_enabled' : 'services.toast.server_disabled', v!.server.name))
-    })
-  }
-
-  function deactivate() {
-    if (!v) return
-    busy.deactivate = true
-    const snapshot = v
-    later(500, () => {
-      actions.deactivate(snapshot)
-      busy.deactivate = false
-      route.go('/app/services')
-      toast(t('services.toast.service_deactivated', snapshot.server.name))
-    })
+      toast(t('services.toast.synced', tools.length))
+    }, 700)
   }
 
   function bannerAction() {
     if (!v) return
     switch (v.readiness.alertAction) {
-      case 'fill_credentials': subtab = 1; connMode = 0; break
+      case 'fill_credentials': route.go(`${basePath}/config`); break
       case 'oauth_sign_in':
       case 'test_connection': probe(); break
       case 'open_read_only_tools':
-        applyWhitelist(v.tools.filter((x) => x.read_only).map((x) => x.id), t('services.toast.opened_read_only'))
+        actions.setWhitelist(v, v.tools.filter((tool) => tool.read_only).map((tool) => tool.id))
+        toast(t('services.toast.opened_read_only'))
         break
     }
   }
 
   function switchToOAuth() {
     if (!v || busy.conn || busy.credential) return
-    const upg = v.creds.oauth_upgrade
-    if (!upg) return
-    busy.conn = busy.credential = true
+    const upgrade = v.creds.oauth_upgrade
+    if (!upgrade) return
     const snapshot = v
-    toast(t('ops.oauth-switch-started', upg.title))
-    later(1400, () => {
+    busy.conn = busy.credential = true
+    toast(t('ops.oauth-switch-started', upgrade.title))
+    setTimeout(() => {
       actions.switchToOAuth(snapshot)
       busy.conn = busy.credential = false
-      toast(t('ops.oauth-switch-ok', upg.title))
-    })
+      toast(t('ops.oauth-switch-ok', upgrade.title))
+    }, 1000)
+  }
+
+  function remove() {
+    if (!v) return
+    actions.deleteService(v)
+    confirmDelete = false
+    ls.subtab = 0
+    route.go('/app/services')
+    toast(t('services.detail.deleted', v.server.name))
+  }
+
+  function choose(action: () => void) {
+    if (menu) menu.open = false
+    action()
+  }
+
+  async function copy(value: string, key: string) {
+    await navigator.clipboard.writeText(value)
+    toast(t(key))
   }
 </script>
 
+<svelte:window onclick={(event) => { if (menu && !menu.contains(event.target as Node)) menu.open = false }} />
+
 {#if v && server}
   {@const r = v.readiness}
-  <div class="top">
-    <button class="back" type="button" onclick={() => route.go('/app/services')}>{t('services.detail.back')}</button>
-    <Button size="sm" onclick={() => route.go('/app/catalog')}>{t('services.detail.open_in_catalog')}</Button>
+  <div class="header">
+    <div class="identity">
+      <h1 class="ellipsis" title={server.name}>{server.name}</h1>
+      <div class="meta">
+        <QuietStatus label={r.statusLabel || r.badgeLabel} dotColor={r.dotColor} textColor="var(--sail-ink-muted)" />
+        {#if r.credSummary}<span>·</span><span>{r.credSummary}</span>{/if}
+        <span>·</span><span>{t('services.detail.open_count', enabled.length, tools.length)}</span>
+        {#if writes}<Badge tone="warning" label={t('common.write_badge', writes)} />
+        {:else}<span>·</span><span>{t('services.tools.filter_read_only')}</span>{/if}
+      </div>
+    </div>
+    {#if server.demo}
+      <span class="meta">{t('common.demo')}</span>
+    {:else}
+      <div class="actions">
+        <span class="meta">{t(server.enabled ? 'common.enabled' : 'common.disabled')}</span>
+        <Toggle checked={server.enabled} label={t('services.detail.enable_label')} disabled={busy.conn}
+          onchange={(checked) => v && actions.setServerEnabled(v, checked)} />
+        {#if server.kind === 'mcp'}
+          <Button size="sm" disabled={busy.syncing || busy.conn} onclick={sync}>{t(busy.syncing ? 'common.syncing' : 'services.detail.sync_tools')}</Button>
+        {:else if server.kind === 'http'}
+          <Button size="sm" onclick={() => (addHttpOpen = true)}>{t('services.detail.add_http_tool')}</Button>
+        {/if}
+        <details bind:this={menu}>
+          <summary aria-label={t('ops.more-actions-for', server.name)}>⋯</summary>
+          <div class="menu sail-modal-surface">
+            <button type="button" disabled={busy.conn || busy.syncing} onclick={() => choose(probe)}>{t('common.test_connection')}</button>
+            <button type="button" disabled={!server.endpoint} onclick={() => choose(() => copy(server?.endpoint ?? '', 'services.toast.endpoint_copied'))}>{t('services.detail.copy_endpoint')}</button>
+            <button type="button" onclick={() => choose(() => copy(id, 'services.detail.id_copied'))}>{t('services.detail.copy_id')}</button>
+            <button type="button" class="danger" disabled={busy.conn || busy.syncing} onclick={() => choose(() => (confirmDelete = true))}>{t('services.detail.delete')}</button>
+          </div>
+        </details>
+      </div>
+    {/if}
   </div>
 
-  <SectionHeader title={server.name}>
-    {#snippet right()}
-      <span class="tag">{protocolTag(server)}</span>
-      {#if demo}
-        <span class="demo">{t('common.demo')}</span>
-      {:else}
-        {#if r.badgeLabel}
-          <Badge dot tone={r.badgeTone} label={r.badgeLabel} />
-        {:else}
-          <QuietStatus label={r.statusLabel} dotColor={r.dotColor} textColor="var(--sail-ink-body)" />
-        {/if}
-        <div class="sw">
-          <span class="tag">{server.enabled ? t('common.enabled') : t('common.disabled')}</span>
-          <Toggle checked={server.enabled} label={t('services.detail.enable_label')} disabled={busy.toggle} onchange={toggleEnabled} />
-        </div>
-        <Button size="sm" disabled={busy.conn || busy.syncing} onclick={probe}>{busy.conn ? t('common.testing') : t('common.test_connection')}</Button>
-        {#if server.kind === 'mcp'}
-          <Button size="sm" disabled={busy.syncing || busy.conn} onclick={sync}>{busy.syncing ? t('common.syncing') : t('services.detail.sync_tools')}</Button>
-        {/if}
-        {#if server.kind === 'http'}
-          <span class="pri"><Button variant="primary" onclick={() => (addHttpOpen = true)}>{t('services.detail.add_http_tool')}</Button></span>
-        {/if}
-        <Button variant="danger" disabled={busy.deactivate} onclick={() => (confirmDeactivate = true)}>{t('common.disable')}</Button>
-      {/if}
-    {/snippet}
-  </SectionHeader>
-
-  <Modal bind:open={confirmDeactivate} width={420}>
-    <h2 class="dlg-title">{t('services.confirm.deactivate_title', server.name)}</h2>
-    <p class="dlg-body">{t('services.confirm.deactivate_body')}</p>
-    <div class="dlg-foot">
-      <Button onclick={() => (confirmDeactivate = false)}>{t('common.cancel')}</Button>
-      <Button variant="primary" onclick={() => { confirmDeactivate = false; deactivate() }}>{t('services.confirm.deactivate_confirm')}</Button>
+  <Modal bind:open={confirmDelete} width={420}>
+    <h2>{t('services.detail.delete_title', server.name)}</h2>
+    <p>{t('services.detail.delete_body')}</p>
+    <div class="actions footer">
+      <Button onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
+      <Button variant="danger" onclick={remove}>{t('services.detail.delete')}</Button>
     </div>
   </Modal>
 
-  <SummaryCard {v} />
-  <Banner readiness={r} busy={busy.conn || busy.toolBatch || busy.credential} onaction={bannerAction} onswitch={switchToOAuth} />
-
-  {#if !demo}
-    <div class="tabs"><Segmented options={tabLabels} bind:value={subtab} /></div>
+  {#if !server.demo}
+    {#if banner}<Banner readiness={banner} busy={busy.conn || busy.credential} onaction={bannerAction} onswitch={switchToOAuth} />{/if}
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected={!config} onclick={() => route.go(basePath)}>{t('services.tabs.tools')} {#if tools.length}<small>{tools.length}</small>{/if}</button>
+      <button type="button" role="tab" aria-selected={config} onclick={() => route.go(`${basePath}/config`)}>{t('services.tabs.config')}</button>
+    </div>
   {/if}
 
-  {#if effectiveSubtab === 0}
-    <ToolsTab {v} {busy} bind:addHttpOpen onwhitelist={applyWhitelist} onsync={sync} />
-  {:else if effectiveSubtab === 1}
-    <ConnectionTab {v} {busy} bind:connMode onprobe={probe} onswitch={switchToOAuth} />
-  {:else}
-    <HealthTab {v} {busy} onprobe={probe} />
+  {#if !server.demo}
+    <div class="tab-content" hidden={!config}>
+      <ConnectionTab {v} {busy} onprobe={probe} onswitch={switchToOAuth} />
+    </div>
   {/if}
-
+  <div class="tab-content" hidden={config}>
+    <ToolsTab {v} onadd={() => (addHttpOpen = true)} onsync={sync} />
+  </div>
+  {#if selected}
+    {#key selected.id}
+      <ToolEditModal {v} tool={selected} onclose={() => route.go(basePath)} />
+    {/key}
+  {/if}
+  {#if addHttpOpen}
+    <AddHttpToolModal {v} bind:open={addHttpOpen} />
+  {/if}
 {/if}
 
 <style>
-  .top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .back { padding: 5px 10px; border: 0; border-radius: 6px; background: var(--sail-bg-subtle); font-size: 12.5px; font-weight: 500; color: var(--sail-ink-body); white-space: nowrap; }
-  .back:hover { background: var(--sail-bg-hover); }
-  .tag { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .demo { font-size: 12px; color: var(--sail-ink-faint); white-space: nowrap; }
-  .sw { display: flex; align-items: center; gap: 6px; }
-  .pri :global(.btn) { height: auto; padding: 5px 11px; font-size: 12.5px; }
-  .tabs { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .dlg-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--sail-ink-strong); }
-  .dlg-body { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--sail-ink-body); }
-  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; }
+  .header { display: flex; align-items: center; gap: 12px; }
+  .identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  h1 { margin: 0; font-size: 23px; color: var(--sail-ink-strong); }
+  .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--sail-ink-muted); }
+  .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  details { position: relative; }
+  summary { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--sail-border); border-radius: 6px; background: var(--sail-bg-control); color: var(--sail-ink-body); cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 170px; display: flex; flex-direction: column; padding: 4px; }
+  .menu button { padding: 7px 10px; border: 0; background: none; border-radius: 5px; color: var(--sail-ink-body); text-align: left; white-space: nowrap; }
+  .menu button:hover { background: var(--sail-bg-hover); }
+  .menu button:disabled { opacity: .45; }
+  .menu .danger { color: var(--sail-danger-ink); }
+  .tab-content:not([hidden]) { display: contents; }
+  .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--sail-divider); }
+  .tabs button { padding: 8px 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sail-ink-muted); font-size: 13px; font-weight: 600; }
+  .tabs button[aria-selected="true"] { color: var(--sail-accent); border-bottom-color: var(--sail-accent); }
+  small { margin-left: 4px; color: var(--sail-ink-muted); font-size: 11.5px; }
+  h2, p { margin: 0; }
+  h2 { font-size: 16px; color: var(--sail-ink-strong); }
+  p { font-size: 12.5px; color: var(--sail-ink-body); }
 </style>

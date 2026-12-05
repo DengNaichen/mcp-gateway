@@ -56,7 +56,13 @@
   // OpenTrace handoff.
   $effect(() => {
     const [group, spanId] = path
-    if (!group || !spanId) return
+    if (!group || !spanId) {
+      if (active && (st.taskId !== active.id || st.spanId !== activeSpan)) {
+        st.taskId = active.id
+        st.spanId = activeSpan
+      }
+      return
+    }
     untrack(() => {
       const i = taskForRequest(tasks, group, spanId)
       if (i >= 0) {

@@ -16,18 +16,12 @@
   const s = $derived(v.server)
   const cs = $derived(v.creds)
   const cli = $derived(isCLI(s))
-  const subtitle = $derived(cli ? t('ops.credentials-cli-note') : cs.persistent ? t('ops.credentials-keychain-note') : t('ops.credentials-ephemeral-note'))
   const isOAuth = $derived(!!cs.oauth?.enabled)
   const pending = $derived(Object.fromEntries(Object.entries(values).filter(([, x]) => x !== '')))
   const pendingCount = $derived(Object.keys(pending).length)
   const hasAuthHeader = $derived((s.headers?.Authorization ?? '').trim() !== '')
   const authorized = $derived(!!cs.oauth?.authorized)
   const later = (ms: number, fn: () => void) => setTimeout(fn, ms)
-
-  function refresh() {
-    busy.credential = true
-    later(400, () => { busy.credential = false })
-  }
 
   function save(vals: Record<string, string>, testAfter: boolean) {
     busy.credential = true
@@ -78,7 +72,7 @@
 </script>
 
 <Card>
-  <CardTitle title={t('ops.service-credentials')} {subtitle} />
+  <CardTitle title={t('services.conn.auth_title')} />
   {#if error}<AlertBox tone="danger" title={t('ops.credential-action-failed')} detail={error} />{/if}
 
   {#if cs.oauth_upgrade}
@@ -130,13 +124,12 @@
     </div>
   {/each}
 
-  <div class="acts">
-    <Button disabled={busy.credential} onclick={refresh}>{t('ops.refresh')}</Button>
-    {#if cs.credentials.length > 0}
+  {#if cs.credentials.length > 0}
+    <div class="acts">
       <Button disabled={busy.credential || pendingCount === 0} onclick={() => save(pending, false)}>{t('ops.save-credentials')}</Button>
       <Button variant="primary" disabled={busy.credential || busy.conn || pendingCount === 0} onclick={() => save(pending, true)}>{busy.credential && busy.conn ? t('ops.verifying-connection') : t('ops.save-and-test')}</Button>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </Card>
 
 <style>

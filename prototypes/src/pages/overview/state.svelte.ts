@@ -9,8 +9,6 @@ class OverviewState {
   drawerType = $state<DrawerKind>('log')
   drawerId = $state('')
   bindingRepo = $state(false)
-  /** Repo keys (root) bound from the log drawer in this session. */
-  bound = $state<string[]>([])
 
   openDrawer(kind: DrawerKind, id: string) {
     this.drawerType = kind

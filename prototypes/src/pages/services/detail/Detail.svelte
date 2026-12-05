@@ -4,12 +4,12 @@
   // (RenderServices clears the active service when it cannot be found).
   import { route } from '$lib/router.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
-  import { server } from '$lib/mock/services'
+  import { buildView } from './store.svelte'
   import Body from './Body.svelte'
 
   let { id, sub }: { id: string; sub: string[] } = $props()
   const sc = $derived(scenario())
-  const found = $derived(server(sc, id) !== undefined)
+  const found = $derived(buildView(sc, id) !== null)
 
   $effect(() => {
     if (!found) {

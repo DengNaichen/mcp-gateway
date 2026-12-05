@@ -34,7 +34,7 @@
   function fix(e: MouseEvent) {
     e.stopPropagation()
     // fill_credentials opens the detail page on its connection tab (DetailSubtab = 1).
-    runRowAction(scenario(), row, act.action, open)
+    runRowAction(scenario(), row, act.action, () => route.go(`/app/services/${s.id}/config`))
   }
   const stop = (e: Event) => e.stopPropagation()
   const unverifiedPrefix = $derived(t('readiness.unverified.row_prefix'))

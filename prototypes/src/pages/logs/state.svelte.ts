@@ -27,8 +27,6 @@ class LogsState {
   notes = $state<Record<string, string>>({})
   /** Stand-in for POST /api/approvals/{id}/approve|deny. */
   decided = $state<Record<string, Decided>>({})
-  /** Roots bound from the scope card (stand-in for SaveRepository). */
-  boundRoots = $state<string[]>([])
 
   get hasActiveFilters() {
     return this.configOnly || this.query.trim() !== '' || this.protocolIdx !== 0 || this.decisionIdx !== 0

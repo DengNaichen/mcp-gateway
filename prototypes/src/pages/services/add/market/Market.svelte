@@ -1,11 +1,11 @@
 <script lang="ts">
   // RenderMarketContent: search bar, filter pills, featured grid, registry results.
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Card, EmptyState, QuietStatus, TextInput } from '$lib/sail'
+  import { AlertBox, Button, Card, EmptyState, QuietStatus, Segmented, TextInput } from '$lib/sail'
   import { scenario } from '$lib/mock/scenario.svelte'
   import InstallModal from './InstallModal.svelte'
   import MarketCard from './MarketCard.svelte'
-  import { fetchMarket, isInstalled, matchesFilter, matchesLocalQuery, mk, type MarketFilter } from './state.svelte'
+  import { fetchMarket, isInstalled, matchesFilter, matchesLocalQuery, mk } from './state.svelte'
 
   $effect(() => {
     const s = scenario()
@@ -17,23 +17,16 @@
     const q = mk.query.trim().toLowerCase()
     const featured = [] as typeof mk.items
     const registry = [] as typeof mk.items
-    let installedCount = 0
     for (const raw of mk.items) {
       const item = { ...raw, installed: isInstalled(s, raw) }
-      if (item.installed) installedCount++
       if (!matchesFilter(item, mk.filter)) continue
       if (q && !matchesLocalQuery(item, q)) continue
       ;(item.featured ? featured : registry).push(item)
     }
-    return { installedCount, featured, registry }
+    return { featured, registry }
   })
 
-  const filters = $derived<[MarketFilter, string][]>([
-    ['all', t('common.all')],
-    ['http', t('market.filter.cloud')],
-    ['stdio', t('market.filter.local')],
-    ['installed', t('market.filter.installed', vm.installedCount)],
-  ])
+  const filters = ['all', 'http', 'stdio'] as const
   const qTrim = $derived(mk.query.trim())
   const registryCta = $derived(qTrim !== '' && qTrim !== mk.registryQuery)
 
@@ -56,9 +49,8 @@
 </div>
 
 <div class="filters">
-  {#each filters as [id, label] (id)}
-    <Button size="sm" variant={mk.filter === id ? 'primary' : 'secondary'} onclick={() => (mk.filter = id)}>{label}</Button>
-  {/each}
+  <Segmented options={[t('common.all'), t('market.filter.cloud'), t('market.filter.local')]}
+    value={filters.indexOf(mk.filter)} onchange={(index) => (mk.filter = filters[index])} />
 </div>
 
 {#if mk.fetchErr}<AlertBox tone="danger" title={t('market.error.load')} detail={mk.fetchErr} />{/if}

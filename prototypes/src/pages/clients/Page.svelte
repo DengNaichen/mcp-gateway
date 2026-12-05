@@ -3,10 +3,11 @@
   // Actions mirror Core.RunClientAction: busy while "running", status rows
   // reloaded afterwards, the error box is set on failure and a toast on success.
   import { untrack } from 'svelte'
+  import { clientSession } from './state.svelte'
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
   import {
-    applyConfigAction, applyPluginAction, clientAgents, clientsSnapshot, clientVerificationPrompt,
+    applyConfigAction, applyPluginAction, clientAgents, clientVerificationPrompt,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$lib/mock/clients'
   import { AlertBox, Button, FlushCard } from '$lib/sail'
@@ -20,28 +21,15 @@
 
   let { path: _path }: PageProps = $props()
 
-  const base = $derived(clientsSnapshot(scenario()))
-  let work = $state<ClientsSnapshot | null>(null)
-  const snap = $derived(work ?? base)
-
-  let busy = $state(false)
-  let pluginError = $state('')
-  let configError = $state('')
+  const st = $derived.by(() => {
+    const sc = scenario()
+    return untrack(() => clientSession(sc))
+  })
+  const snap = $derived(st.snapshot)
   let verifyOpen = $state(false)
   let verifyId = $state('')
   let hookOpen = $state(false)
   let hookIdx = $state(1)
-
-  // A scenario switch is a new machine: drop local edits.
-  $effect.pre(() => {
-    scenario()
-    untrack(() => {
-      work = null
-      busy = false
-      pluginError = ''
-      configError = ''
-    })
-  })
 
   const installedCount = $derived(snap.plugins.filter((p) => p.state === 'client.state.installed').length)
   const legacyMap = $derived(new Map(snap.configs.map((c) => [c.id, c])))
@@ -50,18 +38,19 @@
   type Kind = 'plugin' | 'config' | 'refresh'
   /** RunClientAction: op returns an error message ('' = ok). */
   function run(kind: Kind, op: ((next: ClientsSnapshot) => string) | null, successToast = '') {
-    if (busy) return
-    busy = true
+    const current = st
+    if (current.busy) return
+    current.busy = true
     setTimeout(() => {
-      const next = $state.snapshot(snap) as ClientsSnapshot
+      const next = $state.snapshot(current.snapshot) as ClientsSnapshot
       const err = op ? op(next) : ''
-      work = next
-      busy = false
+      current.snapshot = next
+      current.busy = false
       if (kind === 'refresh') {
-        pluginError = ''
-        configError = ''
-      } else if (kind === 'plugin') pluginError = err
-      else configError = err
+        current.pluginError = ''
+        current.configError = ''
+      } else if (kind === 'plugin') current.pluginError = err
+      else current.configError = err
       if (!err && successToast) toast(successToast)
     }, 650)
   }
@@ -111,15 +100,15 @@
   <div class="right">
     <span class="endpoint mono ellipsis">{snap.slug} · {snap.endpoint}</span>
     {#if snap.pluginsAvailable && snap.supportsReleaseUpdates}
-      <Button size="sm" disabled={busy} onclick={checkUpdates}>{t('ops.check-plugin-updates')}</Button>
+      <Button size="sm" disabled={st.busy} onclick={checkUpdates}>{t('ops.check-plugin-updates')}</Button>
     {:else}
-      <Button size="sm" disabled={busy} onclick={() => run('refresh', null)}>{t('ops.refresh-status')}</Button>
+      <Button size="sm" disabled={st.busy} onclick={() => run('refresh', null)}>{t('ops.refresh-status')}</Button>
     {/if}
   </div>
 </div>
 
-{#if pluginError}<AlertBox tone="danger" title={t('ops.plugin-action-failed')} detail={pluginError} />{/if}
-{#if configError}<AlertBox tone="danger" title={t('ops.config-action-failed')} detail={configError} />{/if}
+{#if st.pluginError}<AlertBox tone="danger" title={t('ops.plugin-action-failed')} detail={st.pluginError} />{/if}
+{#if st.configError}<AlertBox tone="danger" title={t('ops.config-action-failed')} detail={st.configError} />{/if}
 
 <FlushCard>
   {#if snap.pluginsAvailable}
@@ -127,25 +116,25 @@
       <PluginRow
         {row}
         legacy={legacyMap.get(row.id)}
-        {busy}
+        busy={st.busy}
         divider={i > 0}
         onplugin={(a) => runPlugin(row.id, a)}
         onconfig={(a) => runConfig(row.id, a)}
         onverify={() => openVerify(row.id)}
         oncopyprompt={() => copyPrompt(row.id, row.name)}
         onhook={() => openHook(row.id)}
-        oninspect={() => (pluginError = t('ops.client-error-detail', row.name, row.detail ?? ''))}
+        oninspect={() => (st.pluginError = t('ops.client-error-detail', row.name, row.detail ?? ''))}
       />
     {/each}
   {:else}
     {#each snap.configs as row, i (row.id)}
       <LegacyRow
         {row}
-        {busy}
+        busy={st.busy}
         divider={i > 0}
         onconfig={(a) => runConfig(row.id, a)}
         onhook={() => openHook(row.id)}
-        oninspect={() => (configError = t('ops.client-error-detail', row.name, row.detail))}
+        oninspect={() => (st.configError = t('ops.client-error-detail', row.name, row.detail))}
       />
     {/each}
   {/if}

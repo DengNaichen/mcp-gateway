@@ -1,11 +1,13 @@
 <script lang="ts">
   // cmd/gateway-desktop/internal/settings/settings.go RenderSettings: title, tab bar, active tab.
+  import { untrack } from 'svelte'
+  import { preferences, settingsSession } from './state.svelte'
   import { toast } from '$lib/toast.svelte'
   import type { PageProps } from '../index'
   import { SectionHeader, Segmented } from '$lib/sail'
   import { t } from '$lib/i18n'
-  import { scenario, type ScenarioId } from '$lib/mock/scenario.svelte'
-  import { settingsState, desktopInfo, type SettingsState } from '$lib/mock/settings'
+  import { scenario } from '$lib/mock/scenario.svelte'
+  import { desktopInfo } from '$lib/mock/settings'
   import type { ModelProfile } from '$lib/mock/types'
   import ModelTab from './ModelTab.svelte'
   import GeneralTab from './GeneralTab.svelte'
@@ -15,18 +17,14 @@
 
   let { path: _path }: PageProps = $props()
 
-  let tab = $state(0)
-  let st = $state<SettingsState>({ profiles: [], credentialsPersistent: true })
-  let seeded: ScenarioId | null = null
+  const st = $derived.by(() => {
+    const sc = scenario()
+    return untrack(() => settingsSession(sc))
+  })
   let dlg = $state<{ gen: number; profile: ModelProfile } | null>(null)
-  // Re-seed local (editable) state whenever the scenario switches.
   $effect.pre(() => {
-    const s = scenario()
-    if (s !== seeded) {
-      seeded = s
-      st = structuredClone(settingsState(s))
-      dlg = null
-    }
+    scenario()
+    dlg = null
   })
   const info = $derived(desktopInfo(scenario()))
 
@@ -38,9 +36,10 @@
   }
 
   function activate(p: ModelProfile) {
+    const current = st
     activating = p.id
     setTimeout(() => {
-      st.profiles.forEach((x) => (x.active = x.id === p.id))
+      current.profiles.forEach((x) => (x.active = x.id === p.id))
       activating = ''
       toast(t('settings.model.activated', p.model))
     }, 450)
@@ -74,12 +73,12 @@
 
 <div class="page">
   <SectionHeader title={t('settings.title')} />
-  <div class="tabs"><Segmented bind:value={tab} options={[t('settings.tab.model'), t('settings.tab.general'), t('settings.tab.gateway'), t('settings.tab.about')]} /></div>
-  {#if tab === 1}
+  <div class="tabs"><Segmented bind:value={preferences.tab} options={[t('settings.tab.model'), t('settings.tab.general'), t('settings.tab.gateway'), t('settings.tab.about')]} /></div>
+  {#if preferences.tab === 1}
     <GeneralTab />
-  {:else if tab === 2}
+  {:else if preferences.tab === 2}
     <GatewayTab {info} />
-  {:else if tab === 3}
+  {:else if preferences.tab === 3}
     <AboutTab {info} state={st} />
   {:else}
     <ModelTab profiles={st.profiles} credentialsPersistent={st.credentialsPersistent} {activating} onedit={openProfile} onactivate={activate} />

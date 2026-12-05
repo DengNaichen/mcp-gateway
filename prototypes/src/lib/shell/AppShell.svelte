@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Mirrors the desktop window chrome: sidebar + top bar (breadcrumb, refresh) +
+  // Mirrors the desktop window chrome: sidebar + top bar (breadcrumb, quick search) +
   // scrollable page viewport (padding 28/32, max width 1200, gap 24).
   // cmd/gateway-desktop/internal/shell/app.go renderMainWorkspace / renderTopBar.
   import type { Snippet } from 'svelte'
-  import Icon from '$lib/Icon.svelte'
+  import QuickSearch from './QuickSearch.svelte'
   import { t } from '$lib/i18n'
   import ToastHost from '$lib/ToastHost.svelte'
   import Sidebar from './Sidebar.svelte'
@@ -21,11 +21,6 @@
     children: Snippet
   } = $props()
 
-  let refreshing = $state(false)
-  function refresh() {
-    refreshing = true
-    setTimeout(() => (refreshing = false), 900)
-  }
 </script>
 
 <div class="window">
@@ -41,10 +36,7 @@
           <span class="crumb-title">{t(`nav.${active}`)}</span>
         {/if}
       </div>
-      <button class="refresh" disabled={refreshing} onclick={refresh}>
-        <Icon name="refresh" size={12.5} />
-        <span>{refreshing ? t('app.topbar.syncing') : t('app.topbar.refresh')}</span>
-      </button>
+      <QuickSearch />
     </header>
     <main class="viewport">
       <div class="content">{@render children()}</div>
@@ -66,13 +58,6 @@
   .crumb-link:hover { background: var(--sail-bg-hover); }
   .sep { color: var(--sail-ink-faint); }
   .crumb-current { font-weight: 600; color: var(--sail-ink-strong); }
-  .refresh {
-    height: 28px; padding: 0 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12px; color: var(--sail-ink-body); background: var(--sail-bg-control);
-    border: var(--sail-elevation-border-width) solid var(--sail-surface-border); box-shadow: var(--sail-control-shadow);
-  }
-  .refresh :global(.icon) { color: var(--sail-ink-muted); }
-  .refresh:disabled { opacity: 0.6; }
   .viewport { flex: 1; overflow-y: auto; padding: 28px 32px; }
   .content { max-width: 1200px; display: flex; flex-direction: column; gap: 24px; }
 </style>

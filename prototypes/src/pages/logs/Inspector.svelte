@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { openPlayground } from '../playground/state.svelte'
+  import { reposStore } from '../repos/store.svelte'
+  import { scenario } from '$lib/mock/scenario.svelte'
+  import { openServiceTool } from '../services/search'
   // renderLogsInspectorPane: header, metrics, audit meta, linked approval, repo scope, payload.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
@@ -10,7 +14,7 @@
   import PolicyEffect from './PolicyEffect.svelte'
   import {
     agentName, cliCommand, formatDate, formatTime, hasAuditMeta, isErrorStatus, matchedBoundRepo,
-    parseEventDetail, skillTrust, statusDotColor, APPROVAL_PENDING, type ParsedScope,
+    parseEventDetail, replayRepoKey, skillTrust, statusDotColor, APPROVAL_PENDING, type ParsedScope,
   } from './parse'
   import { logsState as st } from './state.svelte'
 
@@ -45,14 +49,13 @@
 
   const scopeErr = (s: string) => ['scope_required', 'scope_invalid', 'ambiguous_workspace', 'denied', 'error'].includes(s)
   const canBind = (sc: ParsedScope) => !boundRepo && (sc.repoId === '' || sc.repoId === '*') && (sc.root !== '' || sc.gitCommonDir !== '')
-  const isBound = (sc: ParsedScope) => st.boundRoots.includes(sc.root)
   const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? p
 
   function scopeRepoDisplay(sc: ParsedScope): string {
     let d = sc.repoName
     if (boundRepo?.name) d = boundRepo.name
     if (!d && sc.root) d = base(sc.root)
-    if (d && !boundRepo && (sc.repoId === '' || sc.repoId === '*') && !isBound(sc)) d += t('ops.unbound-suffix')
+    if (d && !boundRepo && (sc.repoId === '' || sc.repoId === '*')) d += t('ops.unbound-suffix')
     return d
   }
 
@@ -84,10 +87,10 @@
         <Button size="sm" onclick={() => go(`/app/traces/${req.trace.group}/${req.trace.root.span_id}`)}>{t('ops.trace-open')}</Button>
       {/if}
       {#if ev.kind === 'discover' && ev.title.trim()}
-        <Button size="sm" onclick={() => go('/app/playground')}>{t('ops.replay-in-sandbox')}</Button>
+        <Button size="sm" onclick={() => openPlayground(ev.title, replayRepoKey(repos, parsed.scope))}>{t('ops.replay-in-sandbox')}</Button>
       {/if}
       {#if ev.kind === 'invoke' && regTool}
-        <Button size="sm" onclick={() => go(`/app/catalog/${encodeURIComponent(regTool.id)}`)}>{t('ops.view-contract')}</Button>
+        <Button size="sm" onclick={() => openServiceTool(regTool)}>{t('ops.view-contract')}</Button>
       {/if}
       <Button size="sm" onclick={copyJson}>{t('ops.copy-json')}</Button>
     </div>
@@ -150,7 +153,7 @@
 
   {#if parsed.scope}
     {@const sc = parsed.scope}
-    {@const bound = boundRepo ?? (isBound(sc) ? { id: sc.repoId, name: sc.repoName || base(sc.root) } : null)}
+    {@const bound = boundRepo}
     <SubtleCard>
       <div class="arow">
         <div class="al">
@@ -165,9 +168,9 @@
         </div>
         <div class="ar">
           {#if bound}
-            <Button size="sm" onclick={() => go(`/app/repos/${bound.id}`)}>{t('ops.repo-rule')}</Button>
+            <Button size="sm" onclick={() => go(`/app/repos/${encodeURIComponent(bound.id)}`)}>{t('ops.repo-rule')}</Button>
           {:else if canBind(sc)}
-            <Button size="sm" onclick={() => { st.boundRoots = [...st.boundRoots, sc.root]; toast(t('ops.repo-bound-toast', sc.repoName || base(sc.root))) }}>{t('ops.bind-this-repo')}</Button>
+            <Button size="sm" onclick={() => { reposStore(scenario()).addRepo(sc.repoName || base(sc.root || sc.gitCommonDir), sc.root, '', sc.gitCommonDir) }}>{t('ops.bind-this-repo')}</Button>
           {/if}
         </div>
       </div>
@@ -189,14 +192,15 @@
       <span class="sub">{t('ops.matched-tools-count', parsed.tools.length)}</span>
       <div class="hits">
         {#each parsed.tools as mt, i (i)}
+          {@const knownTool = mt.id ? toolById.get(mt.id) : undefined}
           <div class="hit" class:last={i === parsed.tools.length - 1}>
             <div class="hr">
               <div class="hn">
                 <span class="hid mono">{mt.id || mt.name}</span>
                 {#if mt.hasReadOnly && !mt.readOnly}<Badge tone="warning" label={t('ops.write-access')} />{/if}
               </div>
-              {#if mt.id && toolById.has(mt.id)}
-                <Button size="sm" onclick={() => go(`/app/catalog/${encodeURIComponent(mt.id)}`)}>{t('ops.catalog-detail')}</Button>
+              {#if knownTool}
+                <Button size="sm" onclick={() => openServiceTool(knownTool)}>{t('services.search.open_tool')}</Button>
               {/if}
             </div>
             {#if mt.reason}

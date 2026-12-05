@@ -28,7 +28,7 @@
     {#if ov.rightTab === 0}
       <ArrowLink label={t('overview.right.manage')} onclick={() => route.go('/app/services')} />
     {:else}
-      <ArrowLink label={t('overview.right.catalog')} onclick={() => route.go('/app/catalog')} />
+      <ArrowLink label={t('overview.right.search_tools')} onclick={() => window.dispatchEvent(new Event('openquicksearch'))} />
     {/if}
   </div>
 

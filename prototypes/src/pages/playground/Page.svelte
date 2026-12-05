@@ -1,12 +1,14 @@
 <script lang="ts">
   // cmd/gateway-desktop/internal/playground/playground.go
+  import { untrack } from 'svelte'
+  import { playgroundState, replay } from './state.svelte'
   import { toast } from '$lib/toast.svelte'
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { servers } from '$lib/mock/services'
   import { discover, eligibleTools, initialArgsForTool, invoke } from '$lib/mock/playground'
-  import { scopes } from '$lib/mock/scopes'
+  import { reposStore } from '../repos/store.svelte'
   import type { Schemas } from '$lib/mock/types'
   import {
     AlertBox, Badge, Button, Card, CardTitle, CodeBlock, DescriptionDetail, DescSummary, EmptyState,
@@ -15,61 +17,57 @@
 } from '$lib/sail'
   import PolicyPanel from './PolicyPanel.svelte'
 
-  let { path: _path }: PageProps = $props()
+  let {}: PageProps = $props()
 
   type Selection = Schemas['Selection']
   const s = $derived(scenario())
   const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 
-  // ---- state (PlaygroundState)
-  let intent = $state('')
-  let context = $state('')
-  let showContext = $state(false)
-  let includeDemo = $state(false)
-  let rawScope = $state('')
-  let rawRepo = $state('')
+  const st = $derived.by(() => {
+    const sc = s
+    return untrack(() => playgroundState(sc))
+  })
 
-  let routing = $state(false)
-  let routeError = $state('')
-  let result = $state<Schemas['DiscoverResult'] | null>(null)
-
-  let selected = $state<Selection | null>(null)
-  let tab = $state(0)
-  let argsText = $state('{}')
-  let fieldsText = $state('')
-  let invoking = $state(false)
-  let invokeError = $state('')
-  let invocation = $state<Schemas['InvokeResult'] | null>(null)
+  $effect(() => {
+    const pending = replay.pending
+    if (!pending) return
+    replay.pending = null
+    if (pending.intent) st.intent = pending.intent
+    st.includeDemo = false
+    st.serviceId = ''
+    st.repoKey = pending.repoKey
+    clearSelection()
+    st.routeError = ''
+    st.invokeError = ''
+  })
 
   // ---- view model (buildPlaygroundViewModel)
   const allLabel = $derived(t('ops.all-enabled-services'))
   const scopeOptions = $derived.by(() => {
     const out = [{ label: allLabel, id: '' }]
     for (const srv of servers(s)) {
-      if (!srv.enabled || (srv.demo && !includeDemo)) continue
+      if (!srv.enabled || (srv.demo && !st.includeDemo)) continue
       out.push({ label: `${srv.name} (${srv.id})${srv.demo ? t('ops.demo-suffix') : ''}`, id: srv.id })
     }
     return out
   })
-  const scopeLabel = $derived(scopeOptions.some((o) => o.label === rawScope) ? rawScope : allLabel)
-  const selectedServiceId = $derived(scopeOptions.find((o) => o.label === scopeLabel)?.id ?? '')
+  const selectedServiceId = $derived(scopeOptions.some((o) => o.id === st.serviceId) ? st.serviceId : '')
 
   const repoOptions = $derived.by(() => {
     const out: { label: string; key: string }[] = [
       { label: t('ops.admin-all'), key: '' },
       { label: t('ops.unbound-new-repo'), key: '*' },
     ]
-    for (const r of (scopes(s).repositories ?? [])) {
+    for (const r of reposStore(s).repositories) {
       let label = r.name || r.id
       if (r.name && out.some((o) => o.label === label)) label = `${r.name} (${r.id})`
       out.push({ label, key: r.id })
     }
     return out
   })
-  const repoLabel = $derived(repoOptions.some((o) => o.label === rawRepo) ? rawRepo : repoOptions[0].label)
-  const simRepoKey = $derived(repoOptions.find((o) => o.label === repoLabel)?.key ?? '')
+  const simRepoKey = $derived(repoOptions.some((o) => o.key === st.repoKey) ? st.repoKey : '')
   const repoLabelToKey = $derived(Object.fromEntries(repoOptions.map((o) => [o.label, o.key])))
-  const eligibleCount = $derived(eligibleTools(s, { serviceId: selectedServiceId, repoKey: simRepoKey, includeDemo }).length)
+  const eligibleCount = $derived(eligibleTools(s, { serviceId: selectedServiceId, repoKey: simRepoKey, includeDemo: st.includeDemo }).length)
   const serverName = (id: string) => servers(s).find((x) => x.id === id)?.name || id
 
   const demoExamples = $derived([
@@ -79,71 +77,73 @@
   ])
 
   function clearSelection() {
-    result = null
-    selected = null
-    invocation = null
+    st.result = null
+    st.selected = null
+    st.invocation = null
   }
 
-  function selectTool(sel: Selection) {
-    selected = sel
-    tab = 0
-    argsText = initialArgsForTool(sel)
-    fieldsText = ''
-    invokeError = ''
-    invocation = null
+  function selectTool(sel: Selection, st = playgroundState(s)) {
+    st.selected = sel
+    st.tab = 0
+    st.argsText = initialArgsForTool(sel)
+    st.fieldsText = ''
+    st.invokeError = ''
+    st.invocation = null
   }
 
   function useExample(ex: { intent: string }) {
-    intent = ex.intent
-    includeDemo = true
-    rawScope = ''
-    rawRepo = ''
+    st.intent = ex.intent
+    st.includeDemo = true
+    st.serviceId = ''
+    st.repoKey = ''
     clearSelection()
-    routeError = ''
-    invokeError = ''
+    st.routeError = ''
+    st.invokeError = ''
   }
 
   async function runDiscover() {
-    if (!intent.trim() || routing) return
+    const current = st
+    if (!current.intent.trim() || current.routing) return
     const sc = s
-    routing = true
-    routeError = ''
+    current.routing = true
+    current.routeError = ''
     clearSelection()
-    invokeError = ''
+    current.invokeError = ''
     try {
       const res = await discover(sc, {
-        intent, context, include_demo: includeDemo,
+        intent: current.intent, context: current.context, include_demo: current.includeDemo,
         services: selectedServiceId ? [selectedServiceId] : undefined,
         sim_scope: { repo_key: simRepoKey },
       })
-      result = res
-      if (res.tools && res.tools.length > 0) selectTool(res.tools[0])
+      current.result = res
+      if (res.tools && res.tools.length > 0) selectTool(res.tools[0], current)
     } catch (e) {
-      routeError = e instanceof Error ? e.message : String(e)
+      current.routeError = e instanceof Error ? e.message : String(e)
     } finally {
-      routing = false
+      current.routing = false
     }
   }
 
   async function runInvoke() {
-    if (invoking || !selected) return
+    const current = st
+    if (current.invoking || !current.selected) return
     let parsed: Record<string, never>
     try {
-      parsed = JSON.parse(argsText.trim() || '{}') ?? {}
+      parsed = JSON.parse(current.argsText.trim() || '{}') ?? {}
     } catch (e) {
-      invokeError = t('ops.invalid-json-arguments', e instanceof Error ? e.message : String(e))
+      current.invokeError = t('ops.invalid-json-arguments', e instanceof Error ? e.message : String(e))
       return
     }
-    const fields = fieldsText.split(',').map((x) => x.trim()).filter(Boolean)
-    invoking = true
-    invokeError = ''
-    invocation = null
+    const fields = current.fieldsText.split(',').map((x) => x.trim()).filter(Boolean)
+    current.invoking = true
+    current.invokeError = ''
+    current.invocation = null
     try {
-      invocation = await invoke(s, { tool_id: selected.id, arguments: parsed, fields })
+      current.invocation = await invoke(s, { tool_id: current.selected.id, arguments: parsed, fields })
     } catch (e) {
-      invokeError = e instanceof Error ? e.message : String(e)
+      current.invokeError = e instanceof Error ? e.message : String(e)
     } finally {
-      invoking = false
+      current.invoking = false
     }
   }
 
@@ -157,9 +157,9 @@
   const statusLabel = (st: string) =>
     st === 'selected' ? t('ops.routing-matched') : st === 'needs_context' ? t('ops.routing-needs-more') : st === 'no_match' ? t('ops.no-match') : st
   const headerNote = $derived(
-    result
-      ? t('ops.candidates-with-latency', result.eligible, result.duration_ms) +
-        (result.prompt_tokens + result.output_tokens > 0 ? ` · ${result.prompt_tokens + result.output_tokens} tok` : '')
+    st.result
+      ? t('ops.candidates-with-latency', st.result.eligible, st.result.duration_ms) +
+        (st.result.prompt_tokens + st.result.output_tokens > 0 ? ` · ${st.result.prompt_tokens + st.result.output_tokens} tok` : '')
       : '',
   )
 </script>
@@ -176,17 +176,17 @@
         {#snippet right()}<span class="mono kbd">⌘+Enter</span>{/snippet}
       </CardTitle>
 
-      <textarea class="ta" rows="3" placeholder={t('ops.task-intent-placeholder')} bind:value={intent} onkeydown={onIntentKey}></textarea>
+      <textarea class="ta" rows="3" placeholder={t('ops.task-intent-placeholder')} bind:value={st.intent} onkeydown={onIntentKey}></textarea>
 
-      {#if showContext}
+      {#if st.showContext}
         <div class="ctx">
           <span class="ctx-lbl">{t('ops.extra-context')}</span>
-          <textarea class="ta" rows="2" placeholder={t('ops.extra-context-placeholder')} bind:value={context}></textarea>
+          <textarea class="ta" rows="2" placeholder={t('ops.extra-context-placeholder')} bind:value={st.context}></textarea>
         </div>
       {/if}
 
       <div class="demo-row">
-        <Button size="sm" onclick={() => (showContext = !showContext)}>{showContext ? t('ops.context-close') : t('ops.context-open')}</Button>
+        <Button size="sm" onclick={() => (st.showContext = !st.showContext)}>{st.showContext ? t('ops.context-close') : t('ops.context-open')}</Button>
         <div class="demo-btns">
           {#each demoExamples as ex, i (i)}
             <Button size="sm" onclick={() => useExample(ex)}>{ex.short}</Button>
@@ -200,24 +200,24 @@
         <div class="field">
           <span class="lbl">{t('ops.services')}</span>
           <span class="sel" style:min-width="164px">
-            <Select options={scopeOptions.map((o) => o.label)} value={scopeLabel} onchange={(v) => { rawScope = v; clearSelection() }} />
+            <Select options={scopeOptions.map((o) => ({ value: o.id, label: o.label }))} value={selectedServiceId} label={t('ops.services')} onchange={(v) => { st.serviceId = v; clearSelection() }} />
           </span>
         </div>
         <div class="field">
           <span class="lbl">{t('ops.repo-label')}</span>
           <span class="sel" style:min-width="156px">
-            <Select options={repoOptions.map((o) => o.label)} value={repoLabel} onchange={(v) => { rawRepo = v; clearSelection() }} />
+            <Select options={repoOptions.map((o) => ({ value: o.key, label: o.label }))} value={simRepoKey} label={t('ops.repo-label')} onchange={(v) => { st.repoKey = v; clearSelection() }} />
           </span>
         </div>
       </div>
 
       <div class="footer">
         <label class="check">
-          <input type="checkbox" bind:checked={includeDemo} onchange={clearSelection} />
+          <input type="checkbox" bind:checked={st.includeDemo} onchange={clearSelection} />
           <span>{t('ops.demo-tools')}</span>
         </label>
-        <Button variant="primary" disabled={!intent.trim() || routing} onclick={runDiscover}>
-          {routing ? t('ops.routing-in-progress') : t('ops.start-routing')}
+        <Button variant="primary" disabled={!st.intent.trim() || st.routing} onclick={runDiscover}>
+          {st.routing ? t('ops.routing-in-progress') : t('ops.start-routing')}
         </Button>
       </div>
     </Card>
@@ -226,46 +226,46 @@
     <FlushCard>
       <ListCardHeader title={t('ops.routing-result')} note={headerNote}>
         {#snippet right()}
-          {#if result}
-            {#if result.status === 'selected'}
+          {#if st.result}
+            {#if st.result.status === 'selected'}
               <QuietStatus label={t('ops.routing-matched')} dotColor="var(--sail-success-dot)" textColor="var(--sail-ink-strong)" />
-            {:else if result.status === 'needs_context'}
+            {:else if st.result.status === 'needs_context'}
               <Badge tone="warning" label={t('ops.routing-needs-more')} />
-            {:else if result.status === 'error' || result.status === 'failed'}
-              <Badge tone="danger" label={statusLabel(result.status)} />
+            {:else if st.result.status === 'error' || st.result.status === 'failed'}
+              <Badge tone="danger" label={statusLabel(st.result.status)} />
             {:else}
-              <QuietStatus label={statusLabel(result.status)} dotColor="var(--sail-ink-faint)" textColor="var(--sail-ink-muted)" />
+              <QuietStatus label={statusLabel(st.result.status)} dotColor="var(--sail-ink-faint)" textColor="var(--sail-ink-muted)" />
             {/if}
           {/if}
         {/snippet}
       </ListCardHeader>
 
-      {#if routeError}
-        <div class="pad-alert"><AlertBox tone="danger" title={t('ops.routing-failed')} detail={routeError} /></div>
+      {#if st.routeError}
+        <div class="pad-alert"><AlertBox tone="danger" title={t('ops.routing-failed')} detail={st.routeError} /></div>
       {/if}
 
-      {#if routing}
+      {#if st.routing}
         <div class="busy">
           <span class="spin-row"><Spinner /><span class="spin-lbl">{t('ops.discovering-tools')}</span></span>
           <span class="busy-sub">{t('ops.evaluating-candidates')}</span>
         </div>
-      {:else if !result}
-        {#if !routeError}
+      {:else if !st.result}
+        {#if !st.routeError}
           <div class="pad20"><EmptyState title={t('ops.no-routing-yet')} /></div>
         {/if}
       {:else}
-        {#if result.summary || result.question}
+        {#if st.result.summary || st.result.question}
           <div class="banner">
-            {#if result.summary}<span class="sum">{result.summary}</span>{/if}
-            {#if result.question}<span class="follow">{t('ops.suggested-followup', result.question)}</span>{/if}
+            {#if st.result.summary}<span class="sum">{st.result.summary}</span>{/if}
+            {#if st.result.question}<span class="follow">{t('ops.suggested-followup', st.result.question)}</span>{/if}
           </div>
         {/if}
-        {#if !result.tools || result.tools.length === 0}
+        {#if !st.result.tools || st.result.tools.length === 0}
           <div class="pad20"><EmptyState title={t('ops.no-tool-matched')} /></div>
         {:else}
-          {#each result.tools as sel, idx (sel.id)}
-            {@const on = selected?.id === sel.id}
-            <button class="hit" class:on class:last={idx === result.tools.length - 1} type="button" onclick={() => selectTool(sel)}>
+          {#each st.result.tools as sel, idx (sel.id)}
+            {@const on = st.selected?.id === sel.id}
+            <button class="hit" class:on class:last={idx === st.result.tools.length - 1} type="button" onclick={() => selectTool(sel)}>
               <span class="hit-main">
                 <span class="hit-head">
                   <span class="mono idx">#{idx + 1}</span>
@@ -285,7 +285,7 @@
       {/if}
     </FlushCard>
 
-    <PolicyPanel repoOptions={repoOptions.map((o) => o.label)} {repoLabelToKey} />
+    <PolicyPanel repoOptions={repoOptions.map((o) => o.label)} {repoLabelToKey} {st} />
   </div>
 
   <div class="col">
@@ -293,53 +293,53 @@
     <Card>
       <CardTitle title={t('ops.tool-inspector')}>
         {#snippet right()}
-          {#if selected}
-            {#if selected.read_only}<span class="ro">{t('ops.read-only')}</span>
+          {#if st.selected}
+            {#if st.selected.read_only}<span class="ro">{t('ops.read-only')}</span>
             {:else}<Badge tone="warning" label={t('ops.write-access')} />{/if}
           {/if}
         {/snippet}
       </CardTitle>
 
-      {#if !selected}
+      {#if !st.selected}
         <EmptyState title={t('ops.no-tool-selected')} />
       {:else}
         <div class="insp-head">
-          <span class="mono tool-id">{selected.id}</span>
-          {#if selected.reason}<span class="insp-reason">{selected.reason}</span>{/if}
-          {#if selected.description.trim()}<DescriptionDetail raw={selected.description} />{/if}
+          <span class="mono tool-id">{st.selected.id}</span>
+          {#if st.selected.reason}<span class="insp-reason">{st.selected.reason}</span>{/if}
+          {#if st.selected.description.trim()}<DescriptionDetail raw={st.selected.description} />{/if}
         </div>
 
         <div class="seg-wrap" aria-label={t('ops.inspector-mode')}>
-          <Segmented options={['Input Schema', t('ops.start-trial-call')]} bind:value={tab} />
+          <Segmented options={['Input Schema', t('ops.start-trial-call')]} bind:value={st.tab} />
         </div>
 
-        {#if tab === 0}
-          <CodeBlock title="INPUT SCHEMA" code={pretty(selected.input_schema)} onCopied={() => toast(t('ops.copied-schema'))} />
-          <div><Button variant="primary" onclick={() => (tab = 1)}>{t('ops.try-this-tool')}</Button></div>
+        {#if st.tab === 0}
+          <CodeBlock title="INPUT SCHEMA" code={pretty(st.selected.input_schema)} onCopied={() => toast(t('ops.copied-schema'))} />
+          <div><Button variant="primary" onclick={() => (st.tab = 1)}>{t('ops.try-this-tool')}</Button></div>
         {:else}
           <div class="stack">
             <div class="row-between">
               <span class="h">{t('ops.arguments-json')}</span>
-              <Button size="sm" onclick={() => { argsText = initialArgsForTool(selected!); invokeError = '' }}>{t('ops.example-args')}</Button>
+              <Button size="sm" onclick={() => { st.argsText = initialArgsForTool(st.selected!); st.invokeError = '' }}>{t('ops.example-args')}</Button>
             </div>
-            <textarea class="ta mono" rows="6" spellcheck="false" bind:value={argsText}></textarea>
+            <textarea class="ta mono" rows="6" spellcheck="false" bind:value={st.argsText}></textarea>
           </div>
 
           <div class="stack">
             <span class="h">{t('ops.field-trimming')}</span>
-            <input class="inp mono" placeholder={t('ops.field-trimming-placeholder')} bind:value={fieldsText} />
+            <input class="inp mono" placeholder={t('ops.field-trimming-placeholder')} bind:value={st.fieldsText} />
           </div>
 
           <div class="invoke-row">
-            <Button variant="primary" disabled={invoking} onclick={runInvoke}>{invoking ? t('ops.invoking') : t('ops.invoke')}</Button>
+            <Button variant="primary" disabled={st.invoking} onclick={runInvoke}>{st.invoking ? t('ops.invoking') : t('ops.invoke')}</Button>
           </div>
 
-          {#if invokeError}<AlertBox tone="danger" title={t('ops.invoke-failed')} detail={invokeError} />{/if}
+          {#if st.invokeError}<AlertBox tone="danger" title={t('ops.invoke-failed')} detail={st.invokeError} />{/if}
 
-          {#if invocation}
+          {#if st.invocation}
             <CodeBlock
-              title={`RESPONSE · ${invocation.protocol} · ${invocation.duration_ms} ms`}
-              code={pretty(invocation.data)}
+              title={`RESPONSE · ${st.invocation.protocol} · ${st.invocation.duration_ms} ms`}
+              code={pretty(st.invocation.data)}
               onCopied={() => toast(t('ops.copied-invoke-result'))}
             />
           {/if}

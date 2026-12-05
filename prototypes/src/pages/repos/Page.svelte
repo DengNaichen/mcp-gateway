@@ -13,14 +13,23 @@
   import Matrix from './Matrix.svelte'
   import Policy from './Policy.svelte'
   import Toolbar from './Toolbar.svelte'
-  import { ReposStore } from './store.svelte'
+  import { reposStore } from './store.svelte'
+  import { route } from '$lib/router.svelte'
 
-  let {}: PageProps = $props()
+  let { path }: PageProps = $props()
   const s = $derived(scenario())
   // One store per scenario; building it must not subscribe to its own state.
   const store = $derived.by(() => {
     const id = s
-    return untrack(() => new ReposStore(id))
+    return untrack(() => reposStore(id))
+  })
+
+  $effect(() => {
+    const [encoded] = path
+    if (!encoded) return
+    const key = new URLSearchParams('repo=' + encoded).get('repo')
+    if (key) untrack(() => store.select(key))
+    route.go('/app/repos')
   })
 </script>
 

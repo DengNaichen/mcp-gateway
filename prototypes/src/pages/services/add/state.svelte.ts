@@ -3,7 +3,7 @@
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import type { Server } from '$lib/mock/types'
-import { addService } from '../list/model.svelte'
+import { addService } from '../detail/store.svelte'
 import { cliDigestShort } from '../list/format'
 import { toast } from '$lib/toast.svelte'
 

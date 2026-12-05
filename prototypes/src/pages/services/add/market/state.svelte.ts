@@ -3,10 +3,10 @@ import { t } from '$lib/i18n'
 import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import { marketItems, type MarketServer } from '$lib/mock/market'
 import type { Server } from '$lib/mock/types'
-import { addService, isAdded } from '../../list/model.svelte'
+import { addService, buildView } from '../../detail/store.svelte'
 import { toast } from '$lib/toast.svelte'
 
-export type MarketFilter = 'all' | 'http' | 'stdio' | 'installed'
+export type MarketFilter = 'all' | 'http' | 'stdio'
 
 export const mk = $state({
   loaded: false,
@@ -58,7 +58,6 @@ export function matchesFilter(item: MarketServer, filter: MarketFilter): boolean
   switch (filter) {
     case 'http': return item.transport === 'http'
     case 'stdio': return item.transport === 'stdio'
-    case 'installed': return item.installed
     default: return true
   }
 }
@@ -102,7 +101,6 @@ export async function installFromMarket(s: ScenarioId, item: MarketServer) {
     endpoint: item.endpoint ?? '', command: item.command, args: item.args ?? undefined, oauth: item.sign_in || undefined,
   } as Server
   addService(s, server, toolCount)
-  mk.items = mk.items.map((x) => (x.id === item.id || x.server_id === item.server_id ? { ...x, installed: true } : x))
   mk.installingId = ''
   mk.showModal = false
   mk.modalItem = null
@@ -110,4 +108,4 @@ export async function installFromMarket(s: ScenarioId, item: MarketServer) {
   toast(t('market.toast.installed', item.title, toolCount))
 }
 
-export const isInstalled = (s: ScenarioId, item: MarketServer) => item.installed || isAdded(s, item.server_id)
+export const isInstalled = (s: ScenarioId, item: MarketServer) => !!buildView(s, item.server_id)

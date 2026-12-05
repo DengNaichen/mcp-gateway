@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { openServiceTool } from '../services/search'
   // renderOverviewToolDrawer (drawers.go).
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
+  import { openPlayground } from '../playground/state.svelte'
   import Icon from '$lib/Icon.svelte'
   import type { Tool } from '$lib/mock/types'
   import { Badge, Button, CodeBlock, DescriptionDetail } from '$lib/sail'
@@ -15,11 +16,11 @@
 
   function sandbox() {
     ov.drawerOpen = false
-    route.go('/app/playground')
+    openPlayground(t('overview.tool.replay_with', tool.name))
   }
-  function openCatalog() {
+  function openTool() {
     ov.drawerOpen = false
-    route.go(`/app/catalog/${encodeURIComponent(tool.id)}`)
+    openServiceTool(tool)
   }
 </script>
 
@@ -46,7 +47,7 @@
 
   {#snippet actions()}
     <Button size="sm" onclick={sandbox}>{t('overview.tool.sandbox')}</Button>
-    <Button onclick={openCatalog}>{t('overview.tool.open_catalog')}<Icon name="arrowUpRight" size={12} /></Button>
+    <Button onclick={openTool}>{t('services.search.open_tool')}<Icon name="arrowUpRight" size={12} /></Button>
   {/snippet}
 </DrawerShell>
 

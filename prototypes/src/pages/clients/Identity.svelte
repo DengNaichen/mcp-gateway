@@ -20,7 +20,7 @@
 <style>
   .identity { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 0; }
   .name { font-size: 14px; font-weight: 700; color: var(--sail-ink-strong); flex-shrink: 0; }
-  .reveal { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; flex-shrink: 0; }
+  .reveal { display: inline-flex; padding: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; flex-shrink: 0; }
   .reveal:hover { background: var(--sail-bg-muted); }
   .arrow { display: inline-flex; width: 17px; height: 17px; color: var(--sail-ink-muted); }
   .arrow :global(svg) { width: 100%; height: 100%; }

@@ -1,6 +1,6 @@
 <script lang="ts">
   // SailSelect. Options are labels, or {value, label} pairs (value is what binds).
-  // `surface` is the catalog's hand-built trigger: surface fill, hover border.
+  // The surface variant uses a surface fill and hover border.
   type Opt = string | { value: string; label: string }
   let { options, value = $bindable(''), disabled = false, width, label = '', surface = false, onchange }: {
     options: Opt[]; value?: string; disabled?: boolean; width?: number; label?: string; surface?: boolean; onchange?: (v: string) => void

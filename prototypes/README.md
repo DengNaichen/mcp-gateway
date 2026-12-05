@@ -18,7 +18,7 @@ npm run gen        # 重新生成 tokens.css 与 api.d.ts
 | `#/app/<page>/…` | **当前应用**：与桌面端逐页对齐的复刻，是讨论新方案时的基线 |
 | `#/explore/<id>` | **探索**：进行中的方案对比，通常是一个 `<Compare>` |
 
-URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dark`、`scenario=<id>`、`layout=side|stack|single`、`variant=<id>`。页面底部的深色浮条是原型工具，不是产品界面。
+URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dark`、`lang=en`、`scenario=<id>`、`layout=side|stack|single`、`variant=<id>`。页面底部的深色浮条是原型工具，不是产品界面。
 
 ## 单一事实来源
 
@@ -63,6 +63,7 @@ scripts/         生成器
 
 - `pages/` 只复刻桌面端**已经实现**的样子：布局数值（padding、gap、字号、字重、圆角）照抄 Go 代码，颜色只用 `var(--sail-*)`，文案只用 `t()`。
 - 桌面端改了界面，`pages/` 同步改；`pages/` 与桌面端不一致时，以桌面端为准。
+- 走查时按同一个操作顺序打开桌面端和原型，比对默认可见内容、展开后的面板、跨页跳转，以及返回页面后保留的状态。
 - 新想法不直接改 `pages/`，走 `explore/`。
 
 ## 设计规范
@@ -81,6 +82,8 @@ scripts/         生成器
 | [elevation_design.md](design/elevation_design.md) | 控件阴影 |
 | [cli_tui_design.md](design/cli_tui_design.md) | `mgw tui` 终端控制面 |
 
-## 服务与详情重构
+## 服务与详情
 
-[服务与详情 HTML 原型](service-detail/service-detail.html)记录了服务搜索、市场入口，以及工具与配置两栏的详情布局。
+当前应用的[服务页](src/pages/services/Page.svelte)与桌面端共用服务和工具的命名。服务列表与顶部 ⌘K 均可搜索工具，结果打开对应服务的工具检视面板。服务详情分为工具和配置两个标签。
+
+[服务与详情 HTML 原型](service-detail/service-detail.html)记录了这次重构的设计稿。

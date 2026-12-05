@@ -3,23 +3,20 @@
   import { t } from '$lib/i18n'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { evaluatePolicy, policyTools } from '$lib/mock/playground'
-  import type { Schemas } from '$lib/mock/types'
+  import type { PlaygroundState } from './state.svelte'
   import { AlertBox, Badge, Button, Card, CardTitle, QuietStatus, Select, StatusDot, SubtleCard } from '$lib/sail'
 
-  let { repoOptions, repoLabelToKey }: { repoOptions: string[]; repoLabelToKey: Record<string, string> } = $props()
+  let { repoOptions, repoLabelToKey, st }: { repoOptions: string[]; repoLabelToKey: Record<string, string>; st: PlaygroundState } = $props()
 
   const s = $derived(scenario())
   const toolOptions = $derived(policyTools(s))
 
-  let rawTool = $state('')
-  let rawRepo = $state('')
-  let evaluating = $state(false)
-  let err = $state('')
-  let result = $state<Schemas['PolicyEvaluateResult'] | null>(null)
+  const policy = $derived(st.policy)
+  const result = $derived(policy.result)
 
   // The selected tool falls back to the first option when it disappears.
-  const toolId = $derived(toolOptions.includes(rawTool) ? rawTool : (toolOptions[0] ?? ''))
-  const repoLabel = $derived(rawRepo in repoLabelToKey ? rawRepo : (repoOptions[0] ?? ''))
+  const toolId = $derived(toolOptions.includes(policy.tool) ? policy.tool : (toolOptions[0] ?? ''))
+  const repoLabel = $derived(repoOptions.find((label) => repoLabelToKey[label] === policy.repo) ?? repoOptions[0] ?? '')
 
   const stageLabel = (stage: string) =>
     ['availability', 'deny', 'baseline', 'approve', 'allow'].includes(stage) ? t('policy.stage-' + stage) : stage
@@ -27,18 +24,19 @@
     e === 'deny' ? 'var(--sail-danger-ink)' : e === 'approve' ? 'var(--sail-warning-ink)' : 'var(--sail-success-ink)'
 
   async function run() {
-    if (evaluating || !toolId) return
-    evaluating = true
-    err = ''
-    result = null
+    const current = policy
+    if (current.evaluating || !toolId) return
+    current.evaluating = true
+    current.error = ''
+    current.result = null
     const sc = s
     try {
       const res = await evaluatePolicy(sc, { tool_id: toolId, repo_id: repoLabelToKey[repoLabel] })
-      result = res
+      current.result = res
     } catch (e) {
-      err = e instanceof Error ? e.message : String(e)
+      current.error = e instanceof Error ? e.message : String(e)
     } finally {
-      evaluating = false
+      current.evaluating = false
     }
   }
 </script>
@@ -52,20 +50,20 @@
       {#if toolOptions.length === 0}
         <span class="none">{t('policy.sim-no-tools')}</span>
       {:else}
-        <span class="sel" style:min-width="200px"><Select options={toolOptions} value={toolId} onchange={(v) => { rawTool = v; result = null }} /></span>
+        <span class="sel" style:min-width="200px"><Select options={toolOptions} value={toolId} onchange={(v) => { policy.tool = v; policy.result = null }} /></span>
       {/if}
     </div>
     <div class="field">
       <span class="lbl">{t('ops.repo-label')}</span>
-      <span class="sel" style:min-width="156px"><Select options={repoOptions} value={repoLabel} onchange={(v) => { rawRepo = v; result = null }} /></span>
+      <span class="sel" style:min-width="156px"><Select options={repoOptions} value={repoLabel} onchange={(v) => { policy.repo = repoLabelToKey[v]; policy.result = null }} /></span>
     </div>
   </div>
 
   <div class="actions">
-    <Button variant="primary" disabled={evaluating || !toolId} onclick={run}>{evaluating ? t('policy.sim-running') : t('policy.sim-run')}</Button>
+    <Button variant="primary" disabled={policy.evaluating || !toolId} onclick={run}>{policy.evaluating ? t('policy.sim-running') : t('policy.sim-run')}</Button>
   </div>
 
-  {#if err}<AlertBox tone="danger" title={t('policy.sim-failed')} detail={err} />{/if}
+  {#if policy.error}<AlertBox tone="danger" title={t('policy.sim-failed')} detail={policy.error} />{/if}
 
   {#if result}
     {@const trace = result.trace ?? []}

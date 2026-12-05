@@ -1,22 +1,24 @@
 <script lang="ts">
   // Prototype controls (not product UI): where am I, theme, scenario.
   import { route } from '$lib/router.svelte'
-  import { scenario, scenarios, type ScenarioId } from '$lib/mock/scenario.svelte'
+  import { scenario, scenarios } from '$lib/mock/scenario.svelte'
 
-  const theme = $derived(route.param('theme', 'light'))
+  let { theme }: { theme: string } = $props()
+  const query = $derived(route.query.toString())
+  const href = (path: string) => `#${path}${query ? '?' + query : ''}`
   const inApp = $derived(route.segments[0] !== 'explore')
 </script>
 
 <div class="protobar">
-  <a href="#/app/overview" class:on={inApp}>当前应用</a>
-  <a href="#/explore" class:on={!inApp}>探索</a>
+  <a href={href('/app/overview')} class:on={inApp}>当前应用</a>
+  <a href={href('/explore')} class:on={!inApp}>探索</a>
   <span class="sep"></span>
   <select value={scenario()} onchange={(e) => route.setParam('scenario', e.currentTarget.value)} title="场景">
     {#each Object.entries(scenarios) as [id, label] (id)}
       <option value={id}>{id} · {label}</option>
     {/each}
   </select>
-  <button onclick={() => route.setParam('theme', theme === 'dark' ? null : 'dark')}>
+  <button onclick={() => route.setParam('theme', theme === 'dark' ? 'light' : 'dark')}>
     {theme === 'dark' ? '☾ 深色' : '☀ 浅色'}
   </button>
 </div>

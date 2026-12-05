@@ -4,7 +4,7 @@ import { toast } from '$lib/toast.svelte'
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$lib/mock/scenario.svelte'
 import { policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$lib/mock/scopes'
-import { servers, tools } from '$lib/mock/services'
+import { buildView, serviceIDs } from '../services/detail/store.svelte'
 import type { Server, Tool } from '$lib/mock/types'
 
 export type Draft = { grants: ServiceGrant[]; dirty: boolean; saving: boolean; expanded: string }
@@ -40,8 +40,11 @@ const baseName = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? p
 export class ReposStore {
   scopes = $state<ScopeOverview>(undefined as never)
   policies = $state<PolicyOverview>(undefined as never)
-  allServers: Server[]
-  allTools: Tool[]
+  get allServers(): Server[] { return this.services.map((view) => view.server) }
+  get allTools(): Tool[] { return this.services.flatMap((view) => view.tools) }
+  private get services() {
+    return serviceIDs(this.sc).map((id) => buildView(this.sc, id)).filter((view) => view !== null)
+  }
   viewMode = $state(0)
   selectedKey = $state('*')
   columnsOpen = $state(false)
@@ -51,11 +54,9 @@ export class ReposStore {
   drafts = $state<Record<string, Draft>>({})
   private seq = 0
 
-  constructor(s: ScenarioId) {
-    this.scopes = clone(scopes(s))
-    this.policies = clone(policies(s))
-    this.allServers = servers(s)
-    this.allTools = tools(s)
+  constructor(private readonly sc: ScenarioId) {
+    this.scopes = clone(scopes(sc))
+    this.policies = clone(policies(sc))
     for (const key of ['*', ...(this.scopes.repositories ?? []).map((r) => r.id)]) this.resetDraft(key)
   }
 
@@ -91,7 +92,7 @@ export class ReposStore {
   repoOf(key: string) { return this.repositories.find((r) => r.id === key) }
 
   // ----- navigation
-  select(key: string) { this.selectedKey = key; this.viewMode = 1 }
+  select(key: string) { this.selectedKey = this.repoOf(key) ? key : '*'; this.viewMode = 1 }
 
   // ----- scope mode / repos
   setEnforce(v: boolean) {
@@ -207,4 +208,15 @@ export class ReposStore {
     this.policies.rules = (this.policies.rules ?? []).filter((r) => r.id !== id)
     toast(t('policy.rule-deleted'))
   }
+}
+
+const repoSessions = new Map<ScenarioId, ReposStore>()
+
+export function reposStore(sc: ScenarioId) {
+  let store = repoSessions.get(sc)
+  if (!store) {
+    store = new ReposStore(sc)
+    repoSessions.set(sc, store)
+  }
+  return store
 }

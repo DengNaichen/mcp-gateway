@@ -233,3 +233,11 @@ export function approvalBlock(a: Approval, now: number): string {
   if (approvalExpired(a, now)) return t('approval.block-expired')
   return ''
 }
+
+export function replayRepoKey(repos: Repository[], scope: ParsedScope | undefined | null): string {
+  if (!scope) return ''
+  const bound = matchedBoundRepo(repos, scope)
+  if (bound) return bound.id
+  if (scope.repoId && scope.repoId !== '*') return scope.repoId
+  return scope.repoId === '*' || scope.root || scope.agent ? '*' : ''
+}

@@ -3,10 +3,12 @@
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
+  import { openPlayground } from '../playground/state.svelte'
   import Icon from '$lib/Icon.svelte'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { approvals as approvalsOf, events as eventsOf, mockNow, pulse as pulseOf } from '$lib/mock/events'
-  import { settingsState } from '$lib/mock/settings'
+  import { settingsSession } from '../settings/state.svelte'
+  import { untrack } from 'svelte'
   import { Button, SectionHeader } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { APPROVAL_PENDING } from '../logs/parse'
@@ -36,7 +38,11 @@
       .filter((a) => a.status === APPROVAL_PENDING && !logsState.decided[a.id])
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
   )
-  const maxTools = $derived(settingsState(s).profiles.find((p) => p.active)?.max_tools ?? 6)
+  const settings = $derived.by(() => {
+    const sc = s
+    return untrack(() => settingsSession(sc))
+  })
+  const maxTools = $derived(settings.profiles.find((p) => p.active)?.max_tools ?? 6)
   const showBanner = $derived(!ov.bannerDismissed && (!snap.toolsReady || !snap.hasAgentRequest))
 
   // renderOverviewDrawer: resolve the target; a missing one closes the drawer.
@@ -59,7 +65,7 @@
 <div class="page">
   <SectionHeader title={t('overview.header')}>
     {#snippet right()}
-      <Button onclick={() => route.go('/app/playground')}><Icon name="waypoints" size={13.5} />{t('overview.action.sandbox')}</Button>
+      <Button onclick={() => openPlayground()}><Icon name="waypoints" size={13.5} />{t('overview.action.sandbox')}</Button>
       <Button variant="primary" onclick={addService}>
         <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
         {t('overview.action.add_service')}

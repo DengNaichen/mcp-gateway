@@ -71,8 +71,7 @@ export function settingsState(s: ScenarioId): SettingsState {
 }
 
 /** settings.ModelNeedsAttention: no routing model, or a key that will not survive a restart. */
-export function modelNeedsAttention(s: ScenarioId): boolean {
-  const st = settingsState(s)
+export function modelNeedsAttention(st: SettingsState): boolean {
   if (st.profiles.length === 0) return true
   return !st.credentialsPersistent && st.profiles.some((x) => x.key_configured)
 }
