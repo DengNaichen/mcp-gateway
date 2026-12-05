@@ -32,18 +32,20 @@ import (
 
 const (
 	mcpPackage     = "github.com/modelcontextprotocol/go-sdk/mcp"
-	mcputilPackage = "gatewaylab/internal/mcputil"
-	apitypesPkg    = "gatewaylab/internal/apitypes"
+	mcputilPackage = "github.com/DengNaichen/mcp-gateway/internal/mcputil"
+	apitypesPkg    = "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 var forbiddenBoundaryPackages = map[string]bool{
-	apitypesPkg:                    true,
-	"gatewaylab/internal/gateway":  true,
-	"gatewaylab/internal/registry": true,
+	"github.com/DengNaichen/mcp-gateway/core":          true,
+	"github.com/DengNaichen/mcp-gateway/core/approval": true,
+	apitypesPkg: true,
+	"github.com/DengNaichen/mcp-gateway/internal/gateway": true,
+	"github.com/DengNaichen/mcp-gateway/core/registry":    true,
 }
 
 func main() {
-	dir := flag.String("dir", "internal/api", "package directory containing MCP source files")
+	dir := flag.String("dir", "core/mcpserver", "package directory containing MCP source files")
 	flag.Parse()
 	if err := checkMCPBoundaries(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)

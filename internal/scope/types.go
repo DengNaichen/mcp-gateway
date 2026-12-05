@@ -7,10 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/store"
-
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const (
@@ -77,18 +76,6 @@ type ScopeSnippetResponse struct {
 
 type SimScope struct {
 	RepoKey string `json:"repo_key"`
-}
-
-type EventScope struct {
-	Agent        string `json:"agent"`
-	RepoID       string `json:"repo_id"`
-	RepoName     string `json:"repo_name"`
-	Kind         string `json:"kind,omitempty"`
-	Root         string `json:"root"`
-	GitCommonDir string `json:"git_common_dir,omitempty"`
-	RemoteHint   string `json:"remote_hint,omitempty"`
-	MatchedRule  string `json:"matched_rule"`
-	Status       string `json:"status"`
 }
 
 type SaveRepositoryRequest struct {

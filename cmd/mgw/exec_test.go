@@ -16,9 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestGatewayctlExecSubprocess(t *testing.T) {
@@ -172,9 +173,9 @@ func TestGatewayctlRESTCommandsSignScope(t *testing.T) {
 		case current.hasBody:
 			wantHash, _, _, err = workspace.CanonicalArgsHashJSON(raw, ctxField)
 		case current.toolID != "":
-			wantHash, err = workspace.CanonicalArgsHash(map[string]any{"tool_id": current.toolID}, ctxField)
+			wantHash, err = argbind.CanonicalArgsHash(map[string]any{"tool_id": current.toolID}, ctxField)
 		default:
-			wantHash, err = workspace.CanonicalArgsHash(nil, ctxField)
+			wantHash, err = argbind.CanonicalArgsHash(nil, ctxField)
 		}
 		if err != nil {
 			t.Error(err)

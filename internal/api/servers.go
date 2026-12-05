@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"slices"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func (g *server) findServer(id string) (registry.Server, error) {

@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestApprovalClient(t *testing.T) {

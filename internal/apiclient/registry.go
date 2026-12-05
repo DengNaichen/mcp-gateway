@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // ListServers calls GET /api/servers: every registered source.

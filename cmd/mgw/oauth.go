@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *command) oauth(a *action) (any, error) {

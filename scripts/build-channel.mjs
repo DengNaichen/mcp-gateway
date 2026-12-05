@@ -21,9 +21,9 @@ try {
  if (execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()) revision += '.dirty';
 } catch { /* Source archives have no Git metadata. */ }
 const ldflags = [
- `-X gatewaylab/internal/buildinfo.channel=${channel}`,
- `-X gatewaylab/internal/buildinfo.revision=${revision}`,
- ...(githubOAuthClientID ? [`-X gatewaylab/internal/upstream.hostedGitHubOAuthClientID=${githubOAuthClientID}`] : []),
+ `-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=${channel}`,
+ `-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.revision=${revision}`,
+ ...(githubOAuthClientID ? [`-X github.com/DengNaichen/mcp-gateway/internal/upstream.hostedGitHubOAuthClientID=${githubOAuthClientID}`] : []),
 ].join(' ');
 const env = {...process.env, CGO_ENABLED:'0', GATEWAY_BUILD_CHANNEL:channel, MYGO_LDFLAGS:ldflags};
 if (channel === 'dev') { delete env.MYGO_UPDATER_PRIVATE_KEY; delete env.MACOS_SIGNING_IDENTITY; delete env.MACOS_NOTARY_PROFILE; delete env.NOTARY_KEYCHAIN; delete env.WINDOWS_CERTIFICATE_FILE; delete env.MYGO_WINDOWS_CERTIFICATE_PASSWORD; }

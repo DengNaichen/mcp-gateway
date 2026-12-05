@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 const (

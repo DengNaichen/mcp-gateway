@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func mustJSON(t *testing.T, v any) []byte {

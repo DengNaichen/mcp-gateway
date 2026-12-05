@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"strings"
 
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
 )
 
 var branchName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)

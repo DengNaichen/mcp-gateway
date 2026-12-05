@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"os"
 
-	"gatewaylab/cmd/gateway-desktop/internal/desktop"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/desktop"
 )
 
 func main() {

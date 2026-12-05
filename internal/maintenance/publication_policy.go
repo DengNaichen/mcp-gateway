@@ -3,7 +3,7 @@ package maintenance
 import (
 	"slices"
 
-	"gatewaylab/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 )
 
 type ReviewReason struct {

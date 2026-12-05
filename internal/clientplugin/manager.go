@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/i18n"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func validateEndpoint(endpoint string) (string, error) {

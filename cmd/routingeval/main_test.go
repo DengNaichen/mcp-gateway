@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 )
 
 func TestScore(t *testing.T) {

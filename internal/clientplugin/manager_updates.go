@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 // SupportsReleaseUpdates reports whether a release feed is available for this platform.

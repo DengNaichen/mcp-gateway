@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // Pin resolves the configured executable at registration time. A supplied pin

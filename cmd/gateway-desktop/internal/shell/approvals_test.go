@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/instance"
-	"gatewaylab/cmd/gateway-desktop/internal/logs"
-	"gatewaylab/internal/apitypes"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/logs"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
 )

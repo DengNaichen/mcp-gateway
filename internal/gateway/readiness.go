@@ -5,8 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type ReadinessStatus string
@@ -122,7 +123,7 @@ func (d invokeReadinessDetail) failedService() bool {
 	}
 	// Older ledger rows can establish a failure if the upstream span failed.
 	for _, step := range d.Trace.Steps {
-		if step.Name == upstreamCallSpan && step.Error {
+		if step.Name == core.UpstreamCallSpan && step.Error {
 			return true
 		}
 	}

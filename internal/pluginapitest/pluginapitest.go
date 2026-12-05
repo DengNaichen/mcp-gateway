@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 // UpdateEnv records snapshots that do not exist yet for the current level.

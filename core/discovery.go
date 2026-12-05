@@ -1,0 +1,107 @@
+package core
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+)
+
+func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result DiscoverResult, retErr error) {
+	started := time.Now()
+	id, err := g.opts.ResolveIdentity(ctx)
+	scopeEv := id.Scope
+	ctx, request := g.opts.Tracer.Start(ctx, "discover_tools", started, id.Trace)
+	record := func(status string, detail any) {
+		g.opts.Audit(ctx, Event{Subject: id.Principal.Subject, Kind: "discover", Status: status, Title: req.Intent, Started: started, Detail: detail})
+	}
+	defer func() {
+		result.DurationMS = time.Since(started).Milliseconds()
+
+		if retErr != nil {
+			record("error", map[string]any{
+				"error": g.opts.ErrorDetail(retErr), "scope": scopeEv, "trace": request.Finish("error", time.Now()),
+			})
+		} else {
+			selected := make([]string, len(result.Tools))
+			for i, tool := range result.Tools {
+				selected[i] = tool.ID
+			}
+			trace.SpanFromContext(ctx).SetAttributes(attribute.StringSlice("gateway.selected_tools", selected))
+			result.Scope = &scopeEv
+			record(result.Status, struct {
+				DiscoverResult
+				Trace tooltrace.Snapshot `json:"trace"`
+			}{result, request.Finish(result.Status, time.Now())})
+		}
+	}()
+	if err != nil {
+		return result, err
+	}
+	if strings.TrimSpace(req.Intent) == "" {
+		return result, fault.New(fault.Invalid, "请描述你需要完成的任务", nil)
+	}
+	if len(req.Intent)+len(req.Context) > 24000 {
+		return result, fault.New(fault.Invalid, "任务和上下文合计不能超过 24 KB", nil)
+	}
+	var snapshot Snapshot
+	if err := g.opts.ReadSnapshot(ctx, id, "", func(_ context.Context, s Snapshot) error { snapshot = s; return nil }); err != nil {
+		return result, err
+	}
+	servers, eligible, approval := eligibleTools(id, snapshot, req)
+	result = DiscoverResult{ID: newID(), Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
+	if len(eligible) == 0 {
+		result.Summary = "当前身份下没有已启用的可用工具"
+		return result, nil
+	}
+	if !snapshot.Routing.Local && (strings.TrimSpace(snapshot.Model) == "" || snapshot.Client == nil) {
+		return result, fault.New(fault.Conflict, "请先在模型设置中填写模型名称", nil)
+	}
+	matched, err := routing.Discover(ctx, snapshot.Client, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, servers, eligible, snapshot.MaxTools, snapshot.Routing)
+	result.Status, result.Summary, result.Question = matched.Status, matched.Summary, matched.Question
+	result.Servers = matched.Servers
+	result.PromptTokens, result.OutputTokens = matched.Usage.PromptTokens, matched.Usage.CompletionTokens
+	for _, selection := range matched.Tools {
+		result.Tools = append(result.Tools, Selection{Tool: selection.Tool, Reason: selection.Reason, NeedsApproval: approval[selection.ID]})
+	}
+	if matched.Decided {
+		result.Model = snapshot.Model
+	}
+	if err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+func eligibleTools(id Identity, snapshot Snapshot, req DiscoverRequest) (map[string]registry.Server, []registry.Tool, map[string]bool) {
+	servers := map[string]registry.Server{}
+	for _, server := range snapshot.Catalog.Servers {
+		if server.Enabled && (!server.Demo || req.IncludeDemo) {
+			servers[server.ID] = server
+		}
+	}
+	eligible := []registry.Tool{}
+	approval := map[string]bool{}
+	for _, t := range snapshot.Catalog.Tools {
+		if _, ok := servers[t.ServerID]; !ok || len(req.Services) > 0 && !slices.Contains(req.Services, t.ServerID) {
+			continue
+		}
+		decision := snapshot.Authorize(id, t, "")
+		if decision.Effect != policy.EffectDeny {
+			eligible = append(eligible, t)
+			if decision.Effect == policy.EffectApprove {
+				approval[t.ID] = true
+			}
+		}
+	}
+	return servers, eligible, approval
+}

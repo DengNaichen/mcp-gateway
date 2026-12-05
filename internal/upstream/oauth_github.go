@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
 
 const (
@@ -109,7 +111,7 @@ func (t githubOAuthTransport) exchange(r *http.Request) (*http.Response, error) 
 
 func oauthHTTPClient(server Server) *http.Client {
 	client := &http.Client{Timeout: 30 * time.Second}
-	if server.IsBuiltinGitHub() {
+	if catalog.IsBuiltinGitHub(server) {
 		client.Transport = githubOAuthTransport{base: http.DefaultTransport}
 		client.CheckRedirect = noRedirect
 	}

@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"os"
 
-	"gatewaylab/internal/antigravitytrace"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/antigravitytrace"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func backfillAntigravityTraces(storage *store.Store) error {

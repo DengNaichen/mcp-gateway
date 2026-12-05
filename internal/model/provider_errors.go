@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/retry"
+	"github.com/DengNaichen/mcp-gateway/internal/retry"
 )
 
 // decisionsClient bounds retries of one provider HTTP call. The caller's

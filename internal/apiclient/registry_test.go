@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestManagementReadClient(t *testing.T) {

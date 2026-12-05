@@ -1,4 +1,4 @@
-package upstream
+package remote
 
 import (
 	"bytes"
@@ -13,16 +13,12 @@ import (
 	"strings"
 )
 
-func CallHTTP(ctx context.Context, s Server, t Tool, args map[string]any) (any, error) {
-	return CallHTTPWithLookup(ctx, s, t, args, os.Getenv)
-}
-
-func CallHTTPWithLookup(ctx context.Context, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
+func CallHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
 	if lookup == nil {
-		lookup = os.Getenv
+		lookup = func(string) string { return "" }
 	}
 	if t.HTTP != nil {
-		return callMappedHTTPWithLookup(ctx, s, t, args, lookup)
+		return callMappedHTTP(ctx, transport, s, t, args, lookup)
 	}
 	if err := CheckEnvironment(s, lookup); err != nil {
 		return nil, err
@@ -67,7 +63,7 @@ func CallHTTPWithLookup(ctx context.Context, s Server, t Tool, args map[string]a
 	for k, v := range s.Headers {
 		req.Header.Set(k, os.Expand(v, lookup))
 	}
-	resp, err := (&http.Client{CheckRedirect: noRedirect}).Do(req)
+	resp, err := (&http.Client{Transport: transport, CheckRedirect: noRedirect}).Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("send downstream request: %w", err)
 	}

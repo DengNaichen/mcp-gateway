@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func renderWindowsHookJSON(config []byte, host, hook, data, url, installation string) ([]byte, error) {

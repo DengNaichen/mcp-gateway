@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"gatewaylab/internal/access"
+	"github.com/DengNaichen/mcp-gateway/internal/access"
 )
 
 func checkLoopbackHost(rawHost string) bool {

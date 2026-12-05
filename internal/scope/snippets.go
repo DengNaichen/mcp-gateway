@@ -1,6 +1,6 @@
 package scope
 
-import "gatewaylab/internal/workspace"
+import "github.com/DengNaichen/mcp-gateway/internal/workspace"
 
 func (g *Service) ScopeSnippet(agent string) (ScopeSnippetResponse, error) {
 	spec, err := workspace.BuildSnippet(workspace.SnippetOptions{

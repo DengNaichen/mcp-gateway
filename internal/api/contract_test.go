@@ -20,8 +20,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 var updateDoc = flag.Bool("update", false, "rewrite docs/api/openapi.json from apiRoutes")

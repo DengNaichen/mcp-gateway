@@ -7,15 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 // jsonShape renders the JSON encoding shape of t: object keys with omitempty,
@@ -100,10 +101,10 @@ func TestWireTypesMirrorDomain(t *testing.T) {
 		{gateway.Catalog{}, apitypes.Catalog{}, nil},
 		{gateway.ServiceSummary{}, apitypes.ServiceSummary{}, nil},
 		{gateway.ServiceCatalog{}, apitypes.ServiceCatalog{}, nil},
-		{gateway.DiscoverRequest{}, apitypes.DiscoverRequest{}, []string{"sim_scope?"}},
-		{gateway.DiscoverResult{}, apitypes.DiscoverResult{}, nil},
-		{gateway.InvokeRequest{}, apitypes.InvokeRequest{}, []string{"sim_scope?"}},
-		{gateway.InvokeResult{}, apitypes.InvokeResult{}, nil},
+		{core.DiscoverRequest{}, apitypes.DiscoverRequest{}, []string{"sim_scope?"}},
+		{core.DiscoverResult{}, apitypes.DiscoverResult{}, nil},
+		{core.InvokeRequest{}, apitypes.InvokeRequest{}, []string{"sim_scope?"}},
+		{core.InvokeResult{}, apitypes.InvokeResult{}, nil},
 		{gateway.SetupStatus{}, apitypes.SetupStatus{}, nil},
 		{model.Settings{}, apitypes.Settings{}, nil},
 		{model.ModelProfile{}, apitypes.ModelProfile{}, nil},

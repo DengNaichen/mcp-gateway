@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // DocumentEndpoint resolves the first OpenAPI server against the spec URL.
@@ -670,7 +670,7 @@ func objectSchema(properties map[string]any, required ...string) map[string]any 
 	return map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}
 }
 
-// Mirrors internal/upstream/http_mapping.go; openapi and upstream are sibling
+// Mirrors internal/remote/http_mapping.go; openapi and upstream are sibling
 // packages under registry and cannot cross-import.
 var forbiddenHeaders = []string{
 	"authorization",

@@ -11,9 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func systemOneFixture(status string, start int, probabilities ...float64) map[string]any {
@@ -68,7 +69,7 @@ func TestSystemOneRouting(t *testing.T) {
 				respond(w, 200, systemOneFixture(tc.status, 0, tc.probabilities...))
 			}))
 			defer server.Close()
-			d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + tc.suffix, Model: tc.model, MaxTools: 2, TimeoutSeconds: 5}, "test-key", DiscoverRequest{Intent: "inspect"}, candidates)
+			d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + tc.suffix, Model: tc.model, MaxTools: 2, TimeoutSeconds: 5}, "test-key", core.DiscoverRequest{Intent: "inspect"}, candidates)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +124,7 @@ func TestSystemOneBatchesOverQuestionLimit(t *testing.T) {
 	}))
 	defer server.Close()
 
-	d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + "/v1/systemone", Model: "jev", MaxTools: 2, TimeoutSeconds: 5}, "k", DiscoverRequest{Intent: "find"}, tools)
+	d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + "/v1/systemone", Model: "jev", MaxTools: 2, TimeoutSeconds: 5}, "k", core.DiscoverRequest{Intent: "find"}, tools)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,7 @@ func TestSystemOneRefineSelection(t *testing.T) {
 	}))
 	defer server.Close()
 
-	d, usage, err := selectTools(context.Background(), model.Settings{BaseURL: server.URL + "/v1", Model: "jev", MaxTools: 4, TimeoutSeconds: 5}, "k", DiscoverRequest{Intent: "500 errors"}, tools, routing.Options{Refine: true})
+	d, usage, err := selectTools(context.Background(), model.Settings{BaseURL: server.URL + "/v1", Model: "jev", MaxTools: 4, TimeoutSeconds: 5}, "k", core.DiscoverRequest{Intent: "500 errors"}, tools, routing.Options{Refine: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +218,7 @@ func TestLiveSystemOneRouting(t *testing.T) {
 		Model:          modelName,
 		MaxTools:       4,
 		TimeoutSeconds: 30,
-	}, key, DiscoverRequest{Intent: "list open GitHub issues in mcp-gateway"}, tools, routing.Options{Hierarchical: true, Refine: true})
+	}, key, core.DiscoverRequest{Intent: "list open GitHub issues in mcp-gateway"}, tools, routing.Options{Hierarchical: true, Refine: true})
 	if err != nil {
 		t.Fatalf("live SystemOne selectTools failed: %v", err)
 	}

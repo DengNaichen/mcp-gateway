@@ -18,6 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/oauth2"
+
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
 
 // parseBrowserURL only lets OAuth authorization URLs reach the OS opener. The URL
@@ -119,7 +121,7 @@ func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (aut
 	if existing == nil && background {
 		return nil, nil, errOAuthExpired
 	}
-	if existing != nil && (background || !server.IsBuiltinGitHub()) {
+	if existing != nil && (background || !catalog.IsBuiltinGitHub(server)) {
 		h, err := newOAuthHandler(server, "http://127.0.0.1/callback", existing, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 			return nil, expired(existing)
 		}, nil)
@@ -285,7 +287,7 @@ func (cb *oauthCallback) fetch(publish func(string) error) auth.AuthorizationCod
 
 func (u *Service) oauthSaver(server Server) oauthTokenSaver {
 	return func(ctx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
-		if server.IsBuiltinGitHub() {
+		if catalog.IsBuiltinGitHub(server) {
 			// GitHub's token response uses a comma-separated scope string.
 			if scope, ok := tok.Extra("scope").(string); ok {
 				granted := strings.FieldsFunc(scope, func(r rune) bool { return r == ',' || r == ' ' })
@@ -312,7 +314,7 @@ func newOAuthHandler(server Server, redirect string, initial oauth2.TokenSource,
 		NewTokenSource:           save,
 	}
 	handler := &oauthHandler{}
-	if server.IsBuiltinGitHub() {
+	if catalog.IsBuiltinGitHub(server) {
 		client, err := githubOAuthClientCredentials()
 		if err != nil {
 			return nil, err

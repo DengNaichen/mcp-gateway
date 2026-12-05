@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {
@@ -119,11 +120,11 @@ func TestAuditQueryAuthorizationAndPagination(t *testing.T) {
 
 	t.Run("query filters and page cursors", func(t *testing.T) {
 		f := newGatewayFixture(t)
-		meta := activity.AuditMeta{RepoID: "repo", ServiceID: "svc", Protocol: "http", Action: "inspect-cases", Decision: "deny", RuleID: "policy:fixture"}
+		meta := request.AuditMeta{RepoID: "repo", ServiceID: "svc", Protocol: "http", Action: "inspect-cases", Decision: "deny", RuleID: "policy:fixture"}
 		for range 3 {
 			f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), meta, map[string]string{"note": "detail-only"})
 		}
-		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), activity.AuditMeta{RepoID: "elsewhere"}, nil)
+		f.svcs.Activity.RecordAudit("invoke", "error", "Audit event", time.Now(), request.AuditMeta{RepoID: "elsewhere"}, nil)
 		beforeQueries := len(f.svcs.Activity.Recent())
 		base := "/api/events/query?repo_id=repo&service_id=svc&protocol=http&decision=deny&status=error&q=inspect"
 		all := decodeM1Response[apitypes.EventPage](t, f.call(t, "GET", base, "", ""), 200)

@@ -27,3 +27,5 @@ func domainError(kind error, message string, cause error) error {
 	return &Error{Kind: kind, Message: message, Cause: cause}
 }
 func invalid(message string) error { return domainError(ErrInvalid, message, nil) }
+
+func (e *Error) AuditCode() string { return e.Code }

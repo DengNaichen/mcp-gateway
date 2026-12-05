@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"gatewaylab/internal/sailpalette"
+	"github.com/DengNaichen/mcp-gateway/internal/sailpalette"
 )
 
 // Sail palette from internal/sailpalette. Light and dark values resolve

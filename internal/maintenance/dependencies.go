@@ -6,9 +6,9 @@ import (
 	"iter"
 	"time"
 
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 
-	"gatewaylab/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )

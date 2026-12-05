@@ -5,14 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // ImportTools reads and validates definitions. Enabling and persisting them is
 // the caller's responsibility; freshly imported definitions remain disabled.
 func (u *Service) ImportTools(ctx context.Context, server Server) ([]Tool, error) {
 	id := server.ID
-	session, release, err := u.Session(ctx, server)
+	session, release, err := u.Session(ctx, server, u.serverLookup(server))
 	if err != nil {
 		return nil, failure("连接 MCP 服务失败", err)
 	}

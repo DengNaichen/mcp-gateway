@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
-	"gatewaylab/internal/apitypes"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestBuildOverviewSnapshotAndHelpers(t *testing.T) {

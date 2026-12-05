@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func savedCredentials(t *testing.T, f *gatewayFixture, serverID string) []string {

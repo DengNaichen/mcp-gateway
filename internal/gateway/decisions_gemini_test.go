@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func geminiFixture(status string, probabilities ...float64) map[string]any {
@@ -61,7 +62,7 @@ func TestGeminiDecisionsRouting(t *testing.T) {
 			}))
 			defer server.Close()
 			for _, suffix := range []string{"/v1beta", "/v1beta/decisions/"} {
-				d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + suffix, Model: "gemini-decision-1", MaxTools: 2, TimeoutSeconds: 5}, "test-key", DiscoverRequest{Intent: "inspect"}, candidates)
+				d, usage, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL + suffix, Model: "gemini-decision-1", MaxTools: 2, TimeoutSeconds: 5}, "test-key", core.DiscoverRequest{Intent: "inspect"}, candidates)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -94,7 +95,7 @@ func TestGeminiDecisionsRejectsInvalidAnswers(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, Model: "gemini-decision-1", MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{}, []registry.Tool{{ID: "s.a"}})
+			_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: server.URL, Model: "gemini-decision-1", MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{}, []registry.Tool{{ID: "s.a"}})
 			if err == nil {
 				t.Fatal("invalid answer accepted")
 			}

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func TestHeadlessOAuthHTTP(t *testing.T) {

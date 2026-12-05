@@ -13,8 +13,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"gatewaylab/cmd/mgw/tui"
-	"gatewaylab/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/tui"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 )
 
 // errNotTerminal stops `mgw tui` before it touches the terminal when

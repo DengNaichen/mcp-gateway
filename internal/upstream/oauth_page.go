@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"gatewaylab/internal/sailpalette"
+	"github.com/DengNaichen/mcp-gateway/internal/sailpalette"
 )
 
 type oauthCallbackState string

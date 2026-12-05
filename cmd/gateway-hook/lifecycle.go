@@ -11,11 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const lifecycleTimeout = 1200 * time.Millisecond
@@ -159,7 +160,7 @@ func loadServiceContext(ctx context.Context, req contextRequest) serviceContext 
 	if err != nil {
 		return serviceContext{}
 	}
-	hash, err := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+	hash, err := argbind.CanonicalArgsHash(nil, workspace.CurrentContextField())
 	if err != nil {
 		return serviceContext{}
 	}

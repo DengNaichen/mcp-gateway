@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 type bucket uint8

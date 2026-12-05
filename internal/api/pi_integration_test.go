@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 )
 
 // Exercises the installed Pi binary, its real tools and RPC events against a

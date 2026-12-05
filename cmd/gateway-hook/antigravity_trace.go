@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"gatewaylab/internal/antigravitytrace"
+	"github.com/DengNaichen/mcp-gateway/internal/antigravitytrace"
 )
 
 func antigravityTraceTurn(event map[string]any) string {

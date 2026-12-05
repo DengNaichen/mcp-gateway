@@ -4,7 +4,7 @@ import (
 	"errors"
 	"regexp"
 
-	"gatewaylab/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
 )
 
 var refOnly = regexp.MustCompile(`^(Bearer )?\$\{[A-Za-z_][A-Za-z0-9_]*\}$`)

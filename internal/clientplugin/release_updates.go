@@ -17,8 +17,8 @@ import (
 
 	"github.com/gofrs/flock"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientplugin/github"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin/github"
 )
 
 const releaseRepository = "DengNaichen/mcp-gateway"

@@ -41,6 +41,12 @@ go test ./...       # Run unit tests
 
 Local source runs and daily builds use the Dev channel (`127.0.0.1:8789`), while official releases use the Stable channel (`127.0.0.1:8788`). Their app identifiers, data directories, and client config keys are completely isolated so both can be installed and run side by side—see [System Architecture](docs/design/architecture.md).
 
+### Embed the gateway or run a headless data plane
+
+Go hosts import `github.com/DengNaichen/mcp-gateway/core` and mount `mcpserver.Handler` at `/mcp`. The host supplies authentication, a catalog and policy snapshot, credentials, approvals and audit storage. The [SDK integration test](core/mcpserver/runtime_test.go) runs a request across two replicas.
+
+For a single principal and a static catalog, `go run ./cmd/gateway-core -listen 127.0.0.1:8080 < snapshot.json` serves the same tools. Set `GATEWAY_CORE_TOKEN` for bearer authentication. The snapshot format and trust boundaries are described in the [architecture guide](docs/design/architecture.md).
+
 ## Connect Local Agents
 
 The gateway's MCP Streamable HTTP endpoint is `http://127.0.0.1:8789/mcp` (`8788` for Stable releases). Management APIs live under `/api/*`, and the root path `/` returns a 404 JSON pointing to `/mcp` and `/api/health`.

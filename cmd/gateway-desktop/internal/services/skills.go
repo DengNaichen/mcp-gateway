@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

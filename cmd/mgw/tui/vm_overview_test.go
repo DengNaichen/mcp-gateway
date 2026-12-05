@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestComputeKPIs(t *testing.T) {

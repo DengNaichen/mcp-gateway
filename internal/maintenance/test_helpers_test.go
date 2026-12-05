@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 // Unit tests use a registry and the real SQLite repositories, without importing
 // Gateway. Cross-domain HTTP/routing/invocation tests stay beside its adapters.
-type testServices struct{ catalog *registry.Service }
+type testServices struct{ catalog *catalog.Service }
 
 func (s testServices) Snapshot() Registry { return s.catalog.Snapshot() }
 func (s testServices) UpdateCatalog(_ string, _ string, u func(Registry) (Registry, error), c func(Registry) error) error {
@@ -73,7 +73,7 @@ func testMaintainer(t *testing.T) *Maintainer {
 			t.Error(err)
 		}
 	})
-	services := testServices{registry.New(Registry{Servers: []Server{{ID: "service", Name: "Service", Kind: "http", Endpoint: "http://127.0.0.1:1", Enabled: true}}, Tools: []Tool{}}, nil)}
+	services := testServices{catalog.New(Registry{Servers: []Server{{ID: "service", Name: "Service", Kind: "http", Endpoint: "http://127.0.0.1:1", Enabled: true}}, Tools: []Tool{}}, nil)}
 	fixture, err := os.ReadFile("testdata/pi-worker.mjs")
 	if err != nil {
 		t.Fatal(err)

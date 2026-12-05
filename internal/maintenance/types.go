@@ -1,6 +1,6 @@
 package maintenance
 
-import "gatewaylab/internal/registry"
+import "github.com/DengNaichen/mcp-gateway/core/registry"
 
 type Server = registry.Server
 type Tool = registry.Tool

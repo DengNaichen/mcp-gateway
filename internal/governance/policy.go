@@ -2,32 +2,23 @@ package governance
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/google/uuid"
 
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
-
-func (s *Service) Evaluate(in policy.Input) policy.Decision {
-	if in.Available && in.SkillID != "" {
-		in.Skill = s.skillAdmission(in.SkillID)
-	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return policy.Evaluate(in, s.rules)
-}
 
 func (s *Service) Rules() []policy.Rule {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	rules := make([]policy.Rule, len(s.rules))
 	for i, rule := range s.rules {
-		rule.ToolIDs = slices.Clone(rule.ToolIDs)
-		rules[i] = rule
+		rules[i] = cloneRule(rule)
 	}
 	return rules
 }
@@ -88,8 +79,7 @@ func (s *Service) SavePolicyRule(rule policy.Rule) (policy.Rule, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	saved := rule
-	saved.ToolIDs = slices.Clone(rule.ToolIDs)
+	saved := cloneRule(rule)
 	i := slices.IndexFunc(s.rules, func(r policy.Rule) bool { return r.ID == rule.ID })
 	if i < 0 {
 		s.rules = append(s.rules, saved)
@@ -109,4 +99,15 @@ func (s *Service) DeletePolicyRule(id string) error {
 	defer s.mu.Unlock()
 	s.rules = slices.DeleteFunc(s.rules, func(r policy.Rule) bool { return r.ID == id })
 	return nil
+}
+
+func cloneRule(r policy.Rule) policy.Rule {
+	r.ToolIDs = slices.Clone(r.ToolIDs)
+	if r.Claims != nil {
+		c := *r.Claims
+		c.Roles = slices.Clone(c.Roles)
+		c.Attributes = maps.Clone(c.Attributes)
+		r.Claims = &c
+	}
+	return r
 }

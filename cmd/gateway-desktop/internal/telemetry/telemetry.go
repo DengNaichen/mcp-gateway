@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // BlindSpotItem aggregates repeated routing misses, context requests, or errors for the overview panel.

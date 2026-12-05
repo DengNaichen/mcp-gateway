@@ -4,18 +4,17 @@ import (
 	"context"
 	"net/http"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
-type registryStore interface {
+type catalogReader interface {
 	Snapshot() registry.Registry
 	Servers() []registry.Server
-	SaveTool(registry.Tool) error
 }
 
 type server struct {
@@ -24,7 +23,7 @@ type server struct {
 	maintenance           *maintenance.Maintainer
 	scope                 *scope.Service
 	market                *market.Service
-	registry              registryStore
+	registry              catalogReader
 	model                 gateway.ModelQueries
 	credentialsPersistent bool
 	dataDir               string

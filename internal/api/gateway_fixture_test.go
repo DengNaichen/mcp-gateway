@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 // gatewayFixture serves one HTTP service with read and write tools.

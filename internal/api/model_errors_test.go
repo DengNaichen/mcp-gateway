@@ -14,8 +14,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 // useRateLimitedModel points the gateway at a provider that always answers 429

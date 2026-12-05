@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func TestParseDesktopFlagsAndPSNFiltering(t *testing.T) {

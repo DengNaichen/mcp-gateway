@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 )
 
 const outputLimit = 512 << 10

@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/clientplugin/github"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin/github"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 func TestReleasedTemplatesUseTheSameLocalSettingsAsBundledTemplates(t *testing.T) {

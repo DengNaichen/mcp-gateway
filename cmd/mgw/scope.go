@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func (c *command) scope(a *action) (any, error) {

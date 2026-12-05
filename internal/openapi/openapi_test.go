@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 const openAPIFixture = `openapi: 3.0.3

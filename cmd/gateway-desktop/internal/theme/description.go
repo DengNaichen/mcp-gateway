@@ -3,8 +3,8 @@ package theme
 import (
 	"strings"
 
-	"gatewaylab/internal/i18n"
-	"gatewaylab/internal/uitext"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/uitext"
 
 	"github.com/egoist/mygo/ui"
 )

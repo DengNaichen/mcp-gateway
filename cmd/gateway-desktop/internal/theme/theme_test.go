@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"gatewaylab/internal/uitext"
+	"github.com/DengNaichen/mcp-gateway/internal/uitext"
 
 	"github.com/egoist/mygo/ui"
 )

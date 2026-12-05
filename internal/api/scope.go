@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func (g *server) registerScopes(mux *http.ServeMux) {

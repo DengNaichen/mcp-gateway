@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 const adminTestToken = "admin-test-token-0123456789012345678901"

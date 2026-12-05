@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/cmd/gateway-desktop/internal/instance"
-	"gatewaylab/internal/api"
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
+	"github.com/DengNaichen/mcp-gateway/internal/api"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 // portConflictError indicates that the target listen address is already bound

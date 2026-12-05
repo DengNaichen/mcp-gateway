@@ -7,87 +7,103 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 output = subprocess.check_output(
-    ["go", "list", "-json", "./internal/registry", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/policy", "./internal/governance", "./internal/cliexec", "./internal/routing", "./internal/tooltrace", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/fault", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./core/...", "./internal/catalog", "./internal/argbind", "./internal/httpfault", "./internal/remote", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/governance", "./internal/cliexec", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
-    "gatewaylab/internal/registry": set(),
-    "gatewaylab/internal/store": {"gatewaylab/internal/registry"},
-    "gatewaylab/internal/policy": set(),
-    "gatewaylab/internal/governance": {
-        "gatewaylab/internal/activity", "gatewaylab/internal/buildinfo", "gatewaylab/internal/fault",
-        "gatewaylab/internal/policy", "gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace",
+    "github.com/DengNaichen/mcp-gateway/core/registry": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/store": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/core/policy": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/governance": {
+        "github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/request", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/core/policy",
+        "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/store",
     },
-    "gatewaylab/internal/cliexec": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input"},
-    "gatewaylab/internal/routing": {"gatewaylab/internal/registry"},
-    "gatewaylab/internal/tooltrace": set(),
-    "gatewaylab/internal/tracetask": set(),
-    "gatewaylab/internal/antigravitytrace": {"gatewaylab/internal/tooltrace", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
-    "gatewaylab/internal/upstream": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/fault", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/sailpalette"},
+    "github.com/DengNaichen/mcp-gateway/internal/cliexec": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"},
+    "github.com/DengNaichen/mcp-gateway/core/routing": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/core/tooltrace": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/tracetask": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/antigravitytrace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
+    "github.com/DengNaichen/mcp-gateway/internal/upstream": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette"},
 }
+remote_deps = {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"}
+runtime_deps = remote_deps | {"github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/policy", "github.com/DengNaichen/mcp-gateway/core/request",
+                             "github.com/DengNaichen/mcp-gateway/core/routing", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"}
 allowed.update({
-    "gatewaylab/internal/secrets": set(),
-    "gatewaylab/internal/activity": {"gatewaylab/internal/store", "gatewaylab/internal/registry"},
-    "gatewaylab/internal/openapi": {"gatewaylab/internal/registry"},
+    "github.com/DengNaichen/mcp-gateway/core": runtime_deps,
+    "github.com/DengNaichen/mcp-gateway/core/mcpserver": runtime_deps | {"github.com/DengNaichen/mcp-gateway/internal/httpfault", "github.com/DengNaichen/mcp-gateway/core", "github.com/DengNaichen/mcp-gateway/internal/mcputil"},
+    "github.com/DengNaichen/mcp-gateway/core/approval": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/argbind"},
+    "github.com/DengNaichen/mcp-gateway/core/request": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/catalog": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/internal/argbind": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/httpfault": {"github.com/DengNaichen/mcp-gateway/core/fault"},
+    "github.com/DengNaichen/mcp-gateway/internal/remote": remote_deps,
 })
 allowed.update({
-    "gatewaylab/internal/model": {"gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/secrets", "gatewaylab/internal/retry"},
-    "gatewaylab/internal/scope": {"gatewaylab/internal/registry", "gatewaylab/internal/store", "gatewaylab/internal/workspace", "gatewaylab/internal/buildinfo"},
+    "github.com/DengNaichen/mcp-gateway/internal/secrets": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/activity": {"github.com/DengNaichen/mcp-gateway/core/request", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/internal/openapi": {"github.com/DengNaichen/mcp-gateway/core/registry"},
 })
 allowed.update({
-    "gatewaylab/internal/maintenance": {
-        "gatewaylab/internal/maintenance/sandbox", "gatewaylab/internal/registry",
-        "gatewaylab/internal/store", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/jsonutil", "gatewaylab/internal/mcputil", "gatewaylab/internal/contractmock", "gatewaylab/internal/secrets",
+    "github.com/DengNaichen/mcp-gateway/internal/model": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/secrets", "github.com/DengNaichen/mcp-gateway/internal/retry"},
+    "github.com/DengNaichen/mcp-gateway/internal/scope": {"github.com/DengNaichen/mcp-gateway/core/request", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
+})
+allowed.update({
+    "github.com/DengNaichen/mcp-gateway/internal/maintenance": {
+        "github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox", "github.com/DengNaichen/mcp-gateway/core/registry",
+        "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/mcputil", "github.com/DengNaichen/mcp-gateway/internal/contractmock", "github.com/DengNaichen/mcp-gateway/internal/secrets",
     },
-    "gatewaylab/internal/maintenance/sandbox": {"gatewaylab/internal/registry", "gatewaylab/internal/procutil", "gatewaylab/internal/input", "gatewaylab/internal/secrets"},
+    "github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/secrets"},
 })
 allowed.update({
-    "gatewaylab/internal/access": {"gatewaylab/internal/registry", "gatewaylab/internal/input", "gatewaylab/internal/fault", "gatewaylab/internal/secrets"},
-    "gatewaylab/internal/market": {"gatewaylab/internal/registry", "gatewaylab/internal/input", "gatewaylab/internal/fault", "gatewaylab/internal/i18n"},
-    "gatewaylab/internal/demo": {"gatewaylab/internal/registry"},
-    "gatewaylab/internal/procutil": set(),
-    "gatewaylab/internal/input": set(),
-    "gatewaylab/internal/jsonutil": set(),
-    "gatewaylab/internal/mcputil": set(),
-    "gatewaylab/internal/contractmock": {"gatewaylab/internal/input", "gatewaylab/internal/mcputil"},
-    "gatewaylab/internal/fault": set(),
-    "gatewaylab/internal/retry": set(),
-    "gatewaylab/internal/apitypes": set(),
-    "gatewaylab/internal/apiclient": {"gatewaylab/internal/apitypes"},
-    "gatewaylab/internal/buildinfo": set(),
-    "gatewaylab/internal/i18n": set(),
-    "gatewaylab/internal/workspace": {"gatewaylab/internal/buildinfo"},
-    "gatewaylab/internal/clientconfig": {"gatewaylab/internal/buildinfo", "gatewaylab/internal/i18n"},
-    "gatewaylab/internal/clientplugin": {"gatewaylab/internal/procutil", "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/i18n", "gatewaylab/internal/workspace", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"},
-    "gatewaylab/internal/clientplugin/github": set(),
-    "gatewaylab/internal/uitext": set(),
-    "gatewaylab/internal/sailpalette": set(),
-    "gatewaylab/internal/pluginapitest": {"gatewaylab/internal/buildinfo"},
+    "github.com/DengNaichen/mcp-gateway/internal/access": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/secrets"},
+    "github.com/DengNaichen/mcp-gateway/internal/market": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/i18n"},
+    "github.com/DengNaichen/mcp-gateway/internal/demo": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/internal/procutil": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/input": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/jsonutil": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/mcputil": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/contractmock": {"github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/mcputil"},
+    "github.com/DengNaichen/mcp-gateway/core/fault": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/retry": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/apitypes": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/apiclient": {"github.com/DengNaichen/mcp-gateway/internal/apitypes"},
+    "github.com/DengNaichen/mcp-gateway/internal/buildinfo": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/i18n": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/workspace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
+    "github.com/DengNaichen/mcp-gateway/internal/clientconfig": {"github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/i18n"},
+    "github.com/DengNaichen/mcp-gateway/internal/clientplugin": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/clientplugin/github", "github.com/DengNaichen/mcp-gateway/plugins"},
+    "github.com/DengNaichen/mcp-gateway/internal/clientplugin/github": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/uitext": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/sailpalette": set(),
+    "github.com/DengNaichen/mcp-gateway/internal/pluginapitest": {"github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
 })
 stdlib = set(subprocess.check_output(["go", "list", "std"], cwd=root, text=True).splitlines())
 decoder = json.JSONDecoder()
 while output.strip():
     package, end = decoder.raw_decode(output.lstrip())
     output = output.lstrip()[end:]
-    internal = {p for p in package.get("Deps", []) if p.startswith("gatewaylab/")}
+    internal = {p for p in package.get("Deps", []) if p.startswith("github.com/DengNaichen/mcp-gateway/")}
     unexpected = internal - allowed[package["ImportPath"]]
     assert not unexpected, f'{package["ImportPath"]} depends on {sorted(unexpected)}'
-    if package["ImportPath"] in {"gatewaylab/internal/routing", "gatewaylab/internal/policy"}:
+    if package["ImportPath"] in {"github.com/DengNaichen/mcp-gateway/core/routing", "github.com/DengNaichen/mcp-gateway/core/policy"}:
         forbidden = {"database/sql", "net/http", "os", "log/slog", "sync", "sync/atomic"}
         assert not forbidden.intersection(package.get("Imports", [])), f'{package["ImportPath"]} must stay pure'
-    if package["ImportPath"] in {"gatewaylab/internal/uitext", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask"}:
+    if package["ImportPath"] in {"github.com/DengNaichen/mcp-gateway/internal/uitext", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/tracetask"}:
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f'{package["ImportPath"]} imports non-standard packages {sorted(external)}'
-    if package["ImportPath"] == "gatewaylab/internal/governance":
+    if package["ImportPath"] == "github.com/DengNaichen/mcp-gateway/internal/governance":
         assert "net/http" not in package.get("Imports", []), "governance must stay independent of HTTP transport"
-    if package["ImportPath"] == "gatewaylab/internal/policy":
+    if package["ImportPath"] == "github.com/DengNaichen/mcp-gateway/core/policy":
         external = set(package.get("Imports", [])) - stdlib
         assert not external, f"policy imports non-standard packages {sorted(external)}"
     print(f'{package["ImportPath"]} -> {", ".join(sorted(internal)) or "no internal dependencies"}')
 
 # SQLite ownership stays in store as the remaining domains are extracted.
-for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "clientplugin/github")
-                   for p in (root / "internal" / name).glob("*.go")):
+def domain_dir(name):
+    return root / ("core" if name in {"registry", "policy", "routing", "fault"} else "internal") / name
+
+for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "catalog", "remote")
+                   for p in domain_dir(name).glob("*.go")):
     if path.name.endswith("_test.go"):
         continue
     assert not re.search(r'\b(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE TABLE|ALTER TABLE|PRAGMA)\b', path.read_text()), f"SQL outside store: {path.relative_to(root)}"
@@ -95,7 +111,7 @@ print("PASS: foundation/policy/governance/routing/upstream/maintenance dependenc
 
 # Domain errors carry classifications; only transport adapters choose HTTP status.
 for name in ("gateway", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "retry", "buildinfo", "workspace", "clientconfig", "clientplugin"):
-    for path in (root / "internal" / name).glob("*.go"):
+    for path in domain_dir(name).glob("*.go"):
         if path.name.endswith("_test.go"):
             continue
         assert not re.search(r'\b(?:appError|problem)\b|http\.Status[A-Z]', path.read_text()), f"transport error in {path.relative_to(root)}"
@@ -113,7 +129,7 @@ provider_function = re.compile(
     re.MULTILINE,
 )
 for name in ("gateway", "routing"):
-    for path in (root / "internal" / name).glob("*.go"):
+    for path in domain_dir(name).glob("*.go"):
         if not path.name.endswith("_test.go"):
             assert not provider_function.search(path.read_text()), f"provider implementation outside model: {path.relative_to(root)}"
 print("PASS: provider request/parsing implementation stays in model")
@@ -141,14 +157,15 @@ print("PASS: process environment and platform cancellation implementations stay 
 
 # mgw (cmd/mgw/**) may import only these first-party packages.
 mgw_allowed = {
-    "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes", "gatewaylab/internal/buildinfo",
-    "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin", "gatewaylab/internal/uitext",
-    "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask", "gatewaylab/internal/workspace",
+    "github.com/DengNaichen/mcp-gateway/internal/argbind",
+    "github.com/DengNaichen/mcp-gateway/internal/apiclient", "github.com/DengNaichen/mcp-gateway/internal/apitypes", "github.com/DengNaichen/mcp-gateway/internal/buildinfo",
+    "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/clientplugin", "github.com/DengNaichen/mcp-gateway/internal/uitext",
+    "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/tracetask", "github.com/DengNaichen/mcp-gateway/internal/workspace",
     # Test-only plugin contract snapshots; imports only buildinfo.
-    "gatewaylab/internal/pluginapitest",
+    "github.com/DengNaichen/mcp-gateway/internal/pluginapitest",
 }
 # Reached only through clientconfig and clientplugin, which manage local MCP clients.
-mgw_transitive = {"gatewaylab/internal/procutil", "gatewaylab/internal/i18n", "gatewaylab/internal/clientplugin/github", "gatewaylab/plugins"}
+mgw_transitive = {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/clientplugin/github", "github.com/DengNaichen/mcp-gateway/plugins"}
 mgw_seen = False
 
 # Enforce reverse edges across all buildable production packages, including commands.
@@ -158,44 +175,54 @@ while output.strip():
     output = output.lstrip()[end:]
     name = package["ImportPath"]
     imports = set(package.get("Imports", []))
-    if "gatewaylab/internal/api" in imports:
-        assert name.startswith("gatewaylab/cmd/"), f"only commands may import api: {name}"
-    if "gatewaylab/internal/gateway" in imports:
-        assert name == "gatewaylab/internal/api" or name.startswith("gatewaylab/cmd/"), f"gateway imported outside composition boundary: {name}"
-    if "gatewaylab/internal/apitypes" in imports:
-        assert name in {"gatewaylab/internal/api", "gatewaylab/internal/apiclient"} or name.startswith("gatewaylab/cmd/"), f"only api, apiclient, and commands may import the wire types: {name}"
-    if "gatewaylab/internal/apiclient" in imports:
-        assert name.startswith("gatewaylab/cmd/"), f"only commands may import apiclient: {name}"
-    if "gatewaylab/internal/clientconfig" in imports:
-        assert name in {"gatewaylab/internal/clientplugin", "gatewaylab/scripts"} or name.startswith("gatewaylab/cmd/"), f"clientconfig must stay local-only: {name}"
-    if "gatewaylab/internal/clientplugin" in imports:
-        assert name == "gatewaylab/scripts" or name.startswith("gatewaylab/cmd/"), f"clientplugin must stay local-only: {name}"
-    if name == "gatewaylab/internal/maintenance/sandbox":
-        assert "gatewaylab/internal/upstream" not in package.get("Deps", []), "sandbox must not depend on upstream"
-    if name == "gatewaylab/cmd/gateway-desktop" or name.startswith("gatewaylab/cmd/gateway-desktop/"):
+    if name == "github.com/DengNaichen/mcp-gateway/core" or name.startswith("github.com/DengNaichen/mcp-gateway/core/") or name == "github.com/DengNaichen/mcp-gateway/cmd/gateway-core":
+        deps = set(package.get("Deps", []))
+        forbidden = {"database/sql", "github.com/gofrs/flock", "modernc.org/sqlite",
+                     "github.com/mattn/go-sqlite3"}
+        unexpected = {p for p in deps if p in forbidden or
+                      (p.startswith("github.com/DengNaichen/mcp-gateway/") and not p.startswith("github.com/DengNaichen/mcp-gateway/core/") and
+                       p not in {"github.com/DengNaichen/mcp-gateway/core", "github.com/DengNaichen/mcp-gateway/internal/httpfault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/mcputil",
+                                 "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"})}
+        assert not unexpected, f"{name} links a local control-plane dependency: {sorted(unexpected)}"
+    if "github.com/DengNaichen/mcp-gateway/internal/api" in imports:
+        assert name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"only commands may import api: {name}"
+    if "github.com/DengNaichen/mcp-gateway/internal/gateway" in imports:
+        assert name == "github.com/DengNaichen/mcp-gateway/internal/api" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"gateway imported outside composition boundary: {name}"
+    if "github.com/DengNaichen/mcp-gateway/internal/apitypes" in imports:
+        assert name in {"github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/apiclient"} or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"only api, apiclient, and commands may import the wire types: {name}"
+    if "github.com/DengNaichen/mcp-gateway/internal/apiclient" in imports:
+        assert name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"only commands may import apiclient: {name}"
+    if "github.com/DengNaichen/mcp-gateway/internal/clientconfig" in imports:
+        assert name in {"github.com/DengNaichen/mcp-gateway/internal/clientplugin", "github.com/DengNaichen/mcp-gateway/scripts"} or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"clientconfig must stay local-only: {name}"
+    if "github.com/DengNaichen/mcp-gateway/internal/clientplugin" in imports:
+        assert name == "github.com/DengNaichen/mcp-gateway/scripts" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"clientplugin must stay local-only: {name}"
+    if name == "github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox":
+        assert "github.com/DengNaichen/mcp-gateway/internal/upstream" not in package.get("Deps", []), "sandbox must not depend on upstream"
+    if name == "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/"):
         # The desktop UI reaches the backend over the /api HTTP contract only.
         # depguard additionally limits internal/api to server.go (hosting).
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))
-        internal = {p for p in direct if p.startswith("gatewaylab/internal/")}
+        internal = {p for p in direct if p.startswith(("github.com/DengNaichen/mcp-gateway/internal/", "github.com/DengNaichen/mcp-gateway/core"))}
         desktop_allowed = {
-            "gatewaylab/internal/api", "gatewaylab/internal/apiclient", "gatewaylab/internal/apitypes",
-            "gatewaylab/internal/buildinfo", "gatewaylab/internal/clientconfig", "gatewaylab/internal/clientplugin",
-            "gatewaylab/internal/i18n", "gatewaylab/internal/sailpalette", "gatewaylab/internal/tracetask", "gatewaylab/internal/uitext",
+            "github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/apiclient", "github.com/DengNaichen/mcp-gateway/internal/apitypes",
+            "github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/clientplugin",
+            "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/tracetask", "github.com/DengNaichen/mcp-gateway/internal/uitext",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
-    if name == "gatewaylab/cmd/mgw" or name.startswith("gatewaylab/cmd/mgw/"):
+    if name == "github.com/DengNaichen/mcp-gateway/cmd/mgw" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/mgw/"):
         # mgw-http-contract: mgw and its terminal UI are
         # out-of-process HTTP clients. Direct imports (tests included) stay on
         # the allowlist and no backend package is reachable transitively.
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))
-        first_party = {p for p in direct if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/mgw")}
+        first_party = {p for p in direct if p.startswith("github.com/DengNaichen/mcp-gateway/") and not p.startswith("github.com/DengNaichen/mcp-gateway/cmd/mgw")}
         unexpected = first_party - mgw_allowed
         assert not unexpected, f"{name} imports {sorted(unexpected)}; mgw reaches the gateway only through internal/apiclient and internal/apitypes"
-        reachable = {p for p in package.get("Deps", []) if p.startswith("gatewaylab/") and not p.startswith("gatewaylab/cmd/mgw")}
+        reachable = {p for p in package.get("Deps", []) if p.startswith("github.com/DengNaichen/mcp-gateway/") and not p.startswith("github.com/DengNaichen/mcp-gateway/cmd/mgw")}
         unexpected = reachable - mgw_allowed - mgw_transitive
         assert not unexpected, f"{name} depends on {sorted(unexpected)} transitively; mgw must not link backend packages"
         mgw_seen = True
 assert mgw_seen, "mgw-http-contract found no mgw package"
 print("PASS: cmd -> api -> gateway reverse edges; apitypes stays at the HTTP edge; desktop and mgw use the HTTP contract; sandbox is independent of upstream")
 subprocess.run(["go", "run", "scripts/check-api-boundaries.go"], cwd=root, check=True)
-subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go"], cwd=root, check=True)
+for directory in ("core/mcpserver", "internal/api"):
+    subprocess.run(["go", "run", "scripts/check-mcp-boundaries.go", "-dir", directory], cwd=root, check=True)

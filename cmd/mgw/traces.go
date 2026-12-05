@@ -10,8 +10,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // The event detail is open JSON in /api. These fields are the projection used

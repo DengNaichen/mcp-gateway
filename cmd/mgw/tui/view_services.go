@@ -8,9 +8,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gatewaylab/cmd/mgw/internal/redact"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/uitext"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/uitext"
 )
 
 type svcState struct {

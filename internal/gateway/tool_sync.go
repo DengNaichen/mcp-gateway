@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func (g *Gateway) startPeriodicToolSync() func() {

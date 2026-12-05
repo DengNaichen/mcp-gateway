@@ -1,0 +1,344 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+	"golang.org/x/oauth2"
+
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+)
+
+const UpstreamCallSpan = "upstream.call"
+
+func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
+	started := time.Now()
+	id, identityErr := g.opts.ResolveIdentity(ctx)
+	scopeEv := id.Scope
+	audit := request.AuditMeta{RepoID: scopeEv.RepoID, Action: req.ToolID, SkillID: req.SkillID}
+	if req.CLIServiceID != "" {
+		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
+	}
+	serviceFailure := false
+	ctx, span := g.opts.Tracer.Start(ctx, "invoke_tool", started, id.Trace)
+	defer func() {
+		status := "success"
+		detail := map[string]any{"tool_id": req.ToolID, "fields": req.Fields, "scope": scopeEv}
+		if audit.SkillID != "" {
+			detail["skill_trust"] = "declared"
+		}
+		if result.Approval != nil {
+			status = "pending"
+			audit.ApprovalID = result.Approval.ApprovalID
+		}
+		if retErr != nil {
+			status = "error"
+			detail["error"] = auditError(retErr)
+			detail["service_failure"] = serviceFailure
+		}
+		detail["trace"] = span.Finish(status, time.Now())
+		g.opts.Audit(ctx, Event{Subject: id.Principal.Subject, Kind: "invoke", Status: status, Title: req.ToolID, Started: started, Meta: audit, Detail: detail})
+	}()
+
+	if identityErr != nil {
+		return result, identityErr
+	}
+	if req.SkillID != "" && !registry.ValidID(req.SkillID) {
+		return result, fault.New(fault.Invalid, "Invalid skill ID", nil)
+	}
+	if req.Arguments == nil {
+		req.Arguments = map[string]any{}
+	}
+	plan := invocation{}
+	err := g.opts.ReadSnapshot(ctx, id, req.SkillID, func(ctx context.Context, snapshot Snapshot) error {
+		return g.prepare(ctx, id, snapshot, req, &audit, &plan)
+	})
+	serviceFailure = plan.serviceFailure
+	if plan.lease != "" {
+		defer func() {
+			retErr = errors.Join(retErr, g.opts.Approvals.Consume(context.WithoutCancel(ctx), req.ApprovalID, plan.lease))
+		}()
+	}
+	if err != nil {
+		return result, err
+	}
+	if plan.refusal != nil || plan.result.Approval != nil {
+		return plan.result, plan.refusal
+	}
+	if plan.tool.ID == "" {
+		return result, fault.New(fault.Internal, "Snapshot provider did not select a tool", nil)
+	}
+	srv, tool := plan.server, plan.tool
+	req.Arguments = plan.arguments
+	if srv.Kind == "cli" {
+		if g.opts.Managed == nil {
+			return result, missingManaged()
+		}
+		if err := g.opts.Managed.ValidateCLI(srv, tool, req.Arguments); err != nil {
+			return result, err
+		}
+	} else if err := validateInvokeArguments(tool, req); err != nil {
+		var e *fault.Error
+		serviceFailure = errors.As(err, &e) && e.Kind == fault.Internal
+		return result, err
+	}
+	credentials, err := g.opts.Credentials(ctx, id, srv)
+	if err != nil {
+		return result, err
+	}
+	if req.ApprovalID == "" && plan.decision.Effect == policy.EffectApprove {
+		redacted, err := credentials.redact(req.Arguments, srv)
+		if err != nil {
+			return result, err
+		}
+		prompt, err := g.opts.Approvals.Request(ctx, approval.Request{
+			Subject:          id.Principal.Subject,
+			Agent:            scopeEv.Agent,
+			RequesterSession: id.Session,
+			RepoID:           scopeEv.RepoID,
+			RepoName:         scopeEv.RepoName,
+			Protocol:         srv.Kind,
+			ServiceID:        srv.ID,
+			Action:           tool.ID,
+			ReadOnly:         tool.ReadOnly,
+			RuleID:           plan.decision.RuleID,
+			Reason:           plan.decision.Reason,
+			Binding:          plan.hash,
+			Arguments:        redacted,
+		})
+		if err != nil {
+			return result, err
+		}
+		return InvokeResult{ToolID: tool.ID, Protocol: srv.Kind, Status: prompt.Status, Approval: &prompt.Challenge}, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
+	data, err := g.call(callCtx, id, srv, tool, req.Arguments, credentials)
+	if err != nil {
+		upspan.SetStatus(codes.Error, "")
+	}
+	upspan.End()
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			serviceFailure = fe.Kind != fault.Invalid
+			return result, err
+		}
+		serviceFailure = true
+		return result, fault.New(fault.Upstream, "下游工具调用失败", err)
+	}
+	data, err = credentials.redact(data, srv)
+	if err != nil {
+		return result, err
+	}
+	if len(req.Fields) > 0 {
+		data = remote.Project(data, req.Fields)
+	}
+	return InvokeResult{ID: newID(), ToolID: tool.ID, Protocol: srv.Kind, Data: data, DurationMS: time.Since(started).Milliseconds()}, nil
+}
+
+type invocation struct {
+	refusal        error
+	tool           registry.Tool
+	server         registry.Server
+	decision       policy.Decision
+	hash, lease    string
+	result         InvokeResult
+	arguments      map[string]any
+	serviceFailure bool
+}
+
+func (g *Runtime) prepare(ctx context.Context, id Identity, snapshot Snapshot, req InvokeRequest, audit *request.AuditMeta, plan *invocation) error {
+	scopeEv := id.Scope
+	var srv registry.Server
+	r := snapshot.Catalog
+	i := slices.IndexFunc(r.Tools, func(t registry.Tool) bool { return t.ID == req.ToolID })
+	if i < 0 {
+		return fault.New(fault.NotFound, "工具不存在", nil)
+	}
+	tool := r.Tools[i]
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("gateway.tool_id", tool.ID))
+	j := slices.IndexFunc(r.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID })
+	if req.CLIServiceID != "" && (j < 0 || tool.ServerID != req.CLIServiceID || r.Servers[j].Kind != "cli") {
+		return fault.WithCode(fault.New(fault.NotFound, "No matching controlled CLI service", nil), "cli_service_not_found")
+	}
+	audit.ServiceID = tool.ServerID
+	if j >= 0 {
+		srv = r.Servers[j]
+		audit.Protocol = srv.Kind
+	}
+	tool.Enabled = tool.Enabled && j >= 0 && srv.Enabled
+	d := snapshot.Authorize(id, tool, req.SkillID)
+	audit.Decision, audit.RuleID = d.Effect, d.RuleID
+	if j < 0 || (req.ApprovalID == "" && d.Effect == policy.EffectDeny) {
+		return denied()
+	}
+	switch srv.Kind {
+	case "cli", "mcp", "http":
+	default:
+		plan.serviceFailure = true
+		return fault.WithCode(fault.New(fault.Invalid, "Unknown service protocol", nil), "service_kind_invalid")
+	}
+	var hash string
+	var err error
+	if req.ApprovalID != "" || d.Effect == policy.EffectApprove {
+		if g.opts.Approvals == nil {
+			return fault.WithCode(fault.New(fault.Forbidden, "Approval backend is unavailable", nil), "approval_unavailable")
+		}
+		req.Arguments = maps.Clone(req.Arguments)
+		maps.DeleteFunc(req.Arguments, func(k string, _ any) bool { return argbind.IsReservedContextField(k) })
+		var resolve func(string, string) string
+		if g.opts.Managed != nil {
+			resolve = g.opts.Managed.ResolveCommand
+		}
+		target := approval.TargetFingerprint(srv, resolve)
+		hash, err = approval.Hash(approval.Binding{
+			Subject:      id.Principal.Subject,
+			Agent:        scopeEv.Agent,
+			RepoID:       scopeEv.RepoID,
+			GitCommonDir: scopeEv.GitCommonDir,
+			Root:         scopeEv.Root,
+			Protocol:     srv.Kind,
+			SkillID:      req.SkillID,
+			Arguments:    req.Arguments,
+		}, tool, target)
+		if err != nil {
+			return err
+		}
+	}
+	plan.tool, plan.server, plan.arguments, plan.decision, plan.hash = tool, srv, req.Arguments, d, hash
+	if req.ApprovalID != "" {
+		return g.retry(ctx, req.ApprovalID, plan, audit)
+	}
+	return nil
+}
+
+func denied() error {
+	return fault.WithCode(fault.New(fault.Forbidden, "工具已禁用或没有调用权限", nil), "policy_denied")
+}
+func missingManaged() error {
+	return fault.New(fault.Unavailable, "Service requires a host-managed executor", nil)
+}
+
+func (c Credentials) redact(data any, s registry.Server) (any, error) {
+	// The SDK accepts JSON-encodable Go values. Normalize typed containers so
+	// their fields receive the same treatment as decoded wire objects.
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, fmt.Errorf("encode value for redaction: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	secrets := []string{c.BearerToken}
+	if c.ExtraSecrets != nil {
+		secrets = append(secrets, c.ExtraSecrets()...)
+	}
+	return remote.RedactResponse(value, s, c.Lookup, secrets...), nil
+}
+
+func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t registry.Tool, args map[string]any, c Credentials) (any, error) {
+	if s.Kind == "cli" || s.Kind == "http" && t.Adapter != "" || s.Kind == "mcp" && (s.Transport == "stdio" || s.OAuth && c.BearerToken == "" && s.Headers["Authorization"] == "") {
+		if g.opts.Managed == nil {
+			return nil, missingManaged()
+		}
+		return g.opts.Managed.Call(ctx, id, s, t, c, args)
+	}
+	lookup := c.Lookup
+	if lookup == nil {
+		lookup = func(string) string { return "" }
+	}
+	transport := c.Transport
+	if c.BearerToken != "" {
+		s.Headers = maps.Clone(s.Headers)
+		maps.DeleteFunc(s.Headers, func(k, _ string) bool { return strings.EqualFold(k, "Authorization") })
+		transport = &oauth2.Transport{Base: transport, Source: oauth2.StaticTokenSource(&oauth2.Token{AccessToken: c.BearerToken})}
+	}
+	if s.Kind == "http" {
+		return remote.CallHTTP(ctx, transport, s, t, args, lookup)
+	}
+	if err := remote.CheckEnvironment(s, lookup); err != nil {
+		return nil, err
+	}
+	session, err := remote.ConnectMCP(ctx, transport, s, mcp.NewClient(&mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}, nil), nil, lookup)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = session.Close() }()
+	return remote.CallMCP(ctx, session, t, args)
+}
+
+func (g *Runtime) retry(ctx context.Context, id string, plan *invocation, audit *request.AuditMeta) error {
+	a, err := g.opts.Approvals.Lookup(ctx, id)
+	if err != nil {
+		return err
+	}
+	audit.ApprovalID = id
+	if a.Binding != plan.hash {
+		return invalidApproval()
+	}
+	switch a.Status {
+	case "pending", "approved":
+	case "executing":
+		return fault.WithCode(fault.New(fault.Forbidden, "审批单已被领取", nil), "approval_already_used")
+	default:
+		return invalidApproval()
+	}
+	if plan.decision.Effect == policy.EffectDeny {
+		if err := g.opts.Approvals.Revoke(ctx, id, plan.hash); err != nil {
+			return err
+		}
+		// Return the policy outcome after the host commits the revocation.
+		plan.refusal = denied()
+		return nil
+	}
+	audit.Decision, audit.RuleID = policy.EffectApprove, a.RuleID
+	if a.Status == "pending" {
+		plan.result = InvokeResult{ToolID: plan.tool.ID, Protocol: plan.server.Kind, Status: "approval_pending", Approval: &a.Challenge}
+		return nil
+	}
+	lease, err := g.opts.Approvals.Claim(ctx, id, plan.hash)
+	if err == nil && lease == "" {
+		err = invalidApproval()
+	}
+	if err == nil {
+		plan.lease = lease
+	}
+	return err
+}
+
+func invalidApproval() error {
+	return fault.WithCode(fault.New(fault.Forbidden, "审批单无效、已过期或与当前调用不匹配", nil), "approval_invalid")
+}
+
+func validateInvokeArguments(t registry.Tool, req InvokeRequest) error {
+	schema, err := registry.CompileSchema(t.InputSchema)
+	if err != nil {
+		return fault.New(fault.Internal, "工具 schema 无效", err)
+	}
+	if err := schema.Validate(req.Arguments); err != nil {
+		return fault.New(fault.Invalid, fmt.Sprintf("参数不符合工具 schema: %v", err), nil)
+	}
+	return nil
+}

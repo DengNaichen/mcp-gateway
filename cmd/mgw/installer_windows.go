@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"

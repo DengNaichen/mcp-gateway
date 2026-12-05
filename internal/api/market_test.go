@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 func TestOAuthBrowserSignInAndImportMCP(t *testing.T) {

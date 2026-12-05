@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 const profiles = JSON.parse(readFileSync(new URL("./internal/buildinfo/profiles.json", import.meta.url), "utf8"));
 const channel = process.env.GATEWAY_BUILD_CHANNEL || "dev";
 if (channel !== "dev" && channel !== "stable") throw new Error("Unknown build channel");
-if (channel === "stable" && !process.env.MYGO_LDFLAGS?.includes("gatewaylab/internal/buildinfo.channel=stable")) {
+if (channel === "stable" && !process.env.MYGO_LDFLAGS?.includes("github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=stable")) {
   throw new Error("Use scripts/build-channel.mjs to build Stable with matching runtime identity");
 }
 const profile = profiles[channel];

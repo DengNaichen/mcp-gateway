@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func TestImportOpenAPIOverHTTP(t *testing.T) {

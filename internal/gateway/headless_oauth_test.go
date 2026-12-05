@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 func TestOAuthDiscoveryReleasesConfigurationLock(t *testing.T) {

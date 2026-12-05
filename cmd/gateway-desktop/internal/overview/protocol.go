@@ -1,7 +1,7 @@
 package overview
 
 import (
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func serverProtocolLabel(s apitypes.Server) string {

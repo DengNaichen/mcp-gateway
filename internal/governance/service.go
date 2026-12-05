@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type Options struct {
@@ -19,7 +19,7 @@ type Options struct {
 	HasRepository     func(string) bool
 	Snapshot          func() registry.Registry
 	RedactAuditDetail func(json.RawMessage) (json.RawMessage, error)
-	RecordAudit       func(kind, status, title string, started time.Time, meta activity.AuditMeta, detail any)
+	RecordAudit       func(kind, status, title string, started time.Time, meta request.AuditMeta, detail any)
 }
 
 type Service struct {

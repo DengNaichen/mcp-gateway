@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func (g *server) registerSetup(mux *http.ServeMux) {
