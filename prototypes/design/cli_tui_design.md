@@ -4,7 +4,7 @@
 
 网关跑在远程 Linux 主机上时，运维人员通过 SSH 操作，没有桌面端。`mgw tui` 是桌面端在终端里的对应物：同一套 `/api` HTTP 契约、同一套就绪度分诊和观测模型，按终端的约束重新排版。脚本和管道继续用 `mgw list | search | schema | call` 的 JSON 输出。
 
-沿用的设计：[control_plane_design.md](../control-plane/control_plane_design.md)（就绪度三层解耦、仓库矩阵、零信任审批）、[observability_split_design.md](../observability-split/observability_split_design.md)（调用追踪与审计日志拆分、30% 间隙压缩）、[credentials_design.md](../credentials/credentials_design.md)（凭据不回显、易失存储提示）。
+沿用的设计：[control_plane_design.md](control_plane_design.md)（就绪度三层解耦、仓库矩阵、零信任审批）、[observability_split_design.md](observability_split_design.md)（调用追踪与审计日志拆分、30% 间隙压缩）、[credentials_design.md](credentials_design.md)（凭据不回显、易失存储提示）。
 
 ## 1. 信息架构
 

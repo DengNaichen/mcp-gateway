@@ -12,7 +12,7 @@ export function t(key: string, ...args: unknown[]): string {
   const tmpl = catalog[key]
   if (tmpl === undefined) return key
   let i = 0
-  return tmpl.replace(/%(\.\d+)?[sdvfq%]/g, (verb) => {
+  return tmpl.replace(/%(\.\d+)?[sdvwfq%]/g, (verb) => {
     if (verb === '%%') return '%'
     const v = args[i++]
     if (verb.endsWith('q')) return `"${String(v)}"`

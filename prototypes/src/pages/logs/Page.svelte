@@ -1,7 +1,210 @@
 <script lang="ts">
+  // Audit log: port of cmd/gateway-desktop/internal/logs (logs.go, logs_audit.go, inspector.go, approvals.go).
+  // /app/logs                    ledger
+  // /app/logs/event/<id>         select an event (trace -> audit jump, Overview blind spots)
+  // /app/logs/approval/<id>      Overview approval handoff: decision=approve + queue selection
+  import { untrack } from 'svelte'
   import type { PageProps } from '../index'
+  import { t } from '$lib/i18n'
+  import { route } from '$lib/router.svelte'
+  import { scenario } from '$lib/mock/scenario.svelte'
+  import { approvals as approvalsOf, events as eventsOf, mockNow, repositories } from '$lib/mock/events'
+  import { servers as serversOf, tools as toolsOf } from '$lib/mock/services'
+  import type { Approval, Event } from '$lib/mock/types'
+  import { Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
+  import '$lib/sail/sail.css'
+  import { traceVerb } from '../traces/model'
+  import ApprovalQueue from './ApprovalQueue.svelte'
+  import FilterBar from './FilterBar.svelte'
+  import Inspector from './Inspector.svelte'
+  import PolicyEffect from './PolicyEffect.svelte'
+  import { APPROVAL_PENDING, formatTime, isErrorStatus, rowDotColor } from './parse'
+  import { DECISIONS, DECISION_APPROVE_IDX, DEFAULT_LIMIT, PROTOCOLS, REPO_UNBOUND, logsState as st } from './state.svelte'
 
   let { path }: PageProps = $props()
+
+  const s = $derived(scenario())
+  const events = $derived(eventsOf(s))
+  const repos = $derived(repositories(s))
+  const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
+
+  // Approvals with the local approve / deny decisions applied (stand-in for the API).
+  const approvals = $derived<Approval[]>(approvalsOf(s).map((a) => {
+    const d = st.decided[a.id]
+    return d ? { ...a, status: d.status, decided_by: 'desktop-admin', decided_at: d.at, decision_note: d.note } : a
+  }))
+  const pending = $derived(approvals.filter((a) => a.status === APPROVAL_PENDING))
+
+  // buildLogsFilterOptions: label -> key maps, duplicates get "(id)".
+  const repoOpts = $derived.by(() => {
+    const all = t('ops.filter-all')
+    const unbound = t('policy.repo-unbound')
+    const map = new Map<string, string>([[all, ''], [unbound, REPO_UNBOUND]])
+    for (const r of repos) {
+      let lbl = r.name || r.id
+      if (map.has(lbl)) lbl = `${lbl} (${r.id})`
+      map.set(lbl, r.id)
+    }
+    return map
+  })
+  const serviceOpts = $derived.by(() => {
+    const map = new Map<string, string>([[t('ops.filter-all'), '']])
+    for (const v of serversOf(s)) {
+      let lbl = v.name || v.id
+      if (map.has(lbl)) lbl = `${lbl} (${v.id})`
+      map.set(lbl, v.id)
+    }
+    return map
+  })
+  const repoLabels = $derived([...repoOpts.keys()])
+  const serviceLabels = $derived([...serviceOpts.keys()])
+
+  // syncLabels: drop a selection whose repo or service no longer exists.
+  $effect(() => {
+    if (!repoOpts.has(st.repoLabel)) st.repoLabel = repoLabels[0]
+    if (!serviceOpts.has(st.serviceLabel)) st.serviceLabel = serviceLabels[0]
+  })
+
+  function matches(ev: Event): boolean {
+    if (st.configOnly && ev.kind !== 'config') return false
+    if (ev.kind === 'agent' && !st.showHandshakes) return false
+    const p = PROTOCOLS[st.protocolIdx]
+    if (p && ev.protocol !== p) return false
+    const d = DECISIONS[st.decisionIdx]
+    if (d && ev.decision !== d) return false
+    const repoKey = repoOpts.get(st.repoLabel) ?? ''
+    if (repoKey === REPO_UNBOUND) { if (ev.repo_id) return false }
+    else if (repoKey && ev.repo_id !== repoKey) return false
+    const svc = serviceOpts.get(st.serviceLabel) ?? ''
+    if (svc && ev.service_id !== svc) return false
+    const q = st.query.trim().toLowerCase()
+    if (!q) return true
+    const hay = [ev.id, ev.title, ev.kind, ev.status, ev.protocol, ev.decision, ev.action, ev.rule_id, ev.approval_id, ev.service_id, ev.repo_id, ev.skill_id,
+      ev.detail === undefined ? '' : JSON.stringify(ev.detail)].join(' ').toLowerCase()
+    return hay.includes(q)
+  }
+
+  const filtered = $derived(events.filter(matches))
+  const errCount = $derived(events.filter((e) => isErrorStatus(e.status)).length)
+  const active = $derived(filtered.find((e) => e.id === st.selectedId) ?? filtered[0])
+  const visible = $derived(filtered.slice(0, st.limit))
+  const hasMore = $derived(filtered.length > visible.length)
+
+  // Cross-page handoff arrives as path segments; apply once, then clean the URL.
+  $effect(() => {
+    const [kind, raw] = path
+    if (!kind || !raw) return
+    const id = decodeURIComponent(raw)
+    untrack(() => {
+      if (kind === 'event') {
+        st.selectedId = id
+        const idx = events.findIndex((e) => e.id === id)
+        if (idx >= 0) {
+          if (!matches(events[idx])) st.resetFilters()
+          if (events[idx].kind === 'agent') st.showHandshakes = true
+          if (idx >= st.limit) st.limit = idx + 50
+        }
+      } else if (kind === 'approval') {
+        st.resetFilters()
+        st.decisionIdx = DECISION_APPROVE_IDX
+        st.approvalSelected = id
+        const ev = events.find((e) => e.approval_id === id)
+        if (ev) st.selectedId = ev.id
+      }
+    })
+    route.go('/app/logs')
+  })
+
+  function decide(a: Approval, approve: boolean) {
+    st.decided[a.id] = { status: approve ? 'approved' : 'denied', note: (st.notes[a.id] ?? '').trim(), at: new Date(mockNow).toISOString() }
+    delete st.notes[a.id]
+    st.notify(t(approve ? 'approval.toast-approved' : 'approval.toast-denied', a.id))
+  }
 </script>
 
-<p>TODO: port <code>cmd/gateway-desktop/internal/logs</code> ({path.join('/')})</p>
+<div class="page">
+  <SectionHeader title={t('ops.logs-title')}>
+    {#snippet right()}
+      <div class="hright">
+        <QuietStatus label={t('ops.auto-sync')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
+        {#if errCount > 0}<Badge tone="danger" label={t('ops.error-count', errCount)} />{/if}
+        <Button size="sm">{t('ops.refresh')}</Button>
+      </div>
+    {/snippet}
+  </SectionHeader>
+
+  <ApprovalQueue {pending} now={mockNow} onDecide={decide} />
+
+  <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
+
+  {#if filtered.length === 0}
+    {#if events.length === 0}
+      <EmptyState title={t('ops.no-requests')} actionLabel={t('ops.goto-playground')} onaction={() => route.go('/app/playground')} />
+    {:else}
+      <EmptyState title={t('ops.no-matching-logs')} actionLabel={st.hasActiveFilters ? t('ops.clear-filters') : ''} onaction={() => st.resetFilters()} />
+    {/if}
+  {:else}
+    <div class="split">
+      <div class="timeline sail-elev-card">
+        <ListCardHeader title={t('ops.timeline')} note={t('ops.entries-count', filtered.length)} />
+        <div class="scroll">
+          {#each visible as ev, i (ev.id)}
+            {@const sel = active?.id === ev.id}
+            {@const last = i === visible.length - 1 && !hasMore}
+            <button class="row" class:sel class:last type="button" onclick={() => (st.selectedId = ev.id)}>
+              <div class="top">
+                <div class="tl">
+                  <StatusDot color={rowDotColor(ev)} />
+                  <span class="verb">{traceVerb(ev.kind)}</span>
+                  {#if ev.skill_id}<span class="skill mono">skill:{ev.skill_id}</span>{/if}
+                  {#if ev.decision === 'deny' || ev.decision === 'approve'}
+                    <PolicyEffect effect={ev.decision} />
+                  {:else if isErrorStatus(ev.status)}
+                    <Badge tone="danger" label={t('ops.status-error')} />
+                  {/if}
+                </div>
+                <div class="tr">
+                  <span class="dur mono">{ev.duration_ms} ms</span>
+                  <span class="time">{formatTime(ev.time)}</span>
+                </div>
+              </div>
+              <span class="title" class:sel class:mono={ev.kind !== 'discover'}>{ev.title.trim() || ev.id}</span>
+            </button>
+          {/each}
+          {#if hasMore}
+            <div class="more"><Button size="sm" onclick={() => (st.limit += DEFAULT_LIMIT)}>{t('ops.load-more', filtered.length - visible.length)}</Button></div>
+          {/if}
+        </div>
+      </div>
+      {#if active}
+        <Inspector ev={active} {toolById} {repos} {approvals} {events} />
+      {/if}
+    </div>
+  {/if}
+</div>
+
+{#if st.toast}<div class="toast" role="status">{st.toast}</div>{/if}
+
+<style>
+  .page { display: flex; flex-direction: column; gap: 24px; width: 100%; }
+  .hright { display: flex; align-items: center; gap: 10px; }
+  .split { display: flex; align-items: flex-start; width: 100%; gap: 22px; }
+  .timeline { display: flex; flex-direction: column; width: 376px; flex-shrink: 0; border-radius: 10px; background: var(--sail-bg-surface); overflow: hidden; }
+  .scroll { width: 100%; max-height: 660px; overflow-y: auto; }
+  .row { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 12px 18px; gap: 5px; border: 0; border-bottom: 1px solid var(--sail-divider); background: var(--sail-bg-surface); text-align: left; cursor: pointer; }
+  .row.last { border-bottom: 0; }
+  .row.sel { background: var(--sail-accent-soft); }
+  .row:hover:not(.sel) { background: var(--sail-bg-hover); }
+  .top { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+  .tl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .tr { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .verb { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .skill { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dur { font-size: 11px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time { font-size: 11px; color: var(--sail-ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .title { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title.mono { font-size: 12.5px; }
+  .title.sel { color: var(--sail-accent); }
+  .more { display: flex; justify-content: center; width: 100%; padding: 10px 16px; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; padding: 9px 16px; border-radius: 8px; background: var(--sail-ink-strong); color: var(--sail-bg-surface); font-size: 12.5px; box-shadow: var(--sail-floating-shadow, var(--sail-modal-shadow)); pointer-events: none; }
+</style>

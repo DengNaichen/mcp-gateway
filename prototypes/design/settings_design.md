@@ -1,6 +1,6 @@
 # 设置页
 
-沿用 [控制面规范](../control-plane/control_plane_design.md) 与 [桌面凭据持久化](../credentials/credentials_design.md)。设计预览：[settings.html](settings.html)。
+沿用 [控制面规范](control_plane_design.md) 与 [桌面凭据持久化](credentials_design.md)。
 
 ## 收录原则
 

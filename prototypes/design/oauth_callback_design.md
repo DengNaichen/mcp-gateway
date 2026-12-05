@@ -1,6 +1,6 @@
 # OAuth 浏览器回调页设计
 
-严格沿用 [控制面规范](../control-plane/control_plane_design.md)、[控件阴影规范](../control-elevation/elevation_design.md) 与 `cmd/gateway-desktop/internal/theme/theme.go` 的原生视觉语言，替换 `internal/upstream/oauth.go` 当前的无样式纯文本回调页。
+严格沿用 [控制面规范](control_plane_design.md)、[控件阴影规范](elevation_design.md) 与 `cmd/gateway-desktop/internal/theme/theme.go` 的原生视觉语言，替换 `internal/upstream/oauth.go` 当前的无样式纯文本回调页。
 
 - **视觉一致性**：
   - 纯净画布（浅色 `#ffffff` / 深色 `#1a1a1e`），不使用装饰性背景渐变。
@@ -12,4 +12,3 @@
     - **授权未完成**（`error != ""`）：状态 `未完成`，正文「请返回 MCP Gateway 重新发起授权，可关闭此标签页。」（附等宽原始原因与一键复制）
     - **授权链接无效**（缺少 `code` 与 `error`）：状态 `链接无效`，正文「请返回 MCP Gateway 重新发起授权，可关闭此标签页。」
 - **浏览器标签页与离线自包含**：内联 MCP SVG Favicon 与清晰 `<title>`，全部样式与交互零外链，落地代码通过 `@media (prefers-color-scheme: dark)` 自动跟随系统外观。
-- **设计预览**：[oauth-callback.html](oauth-callback.html)。

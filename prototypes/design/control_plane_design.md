@@ -1,6 +1,5 @@
 # MCP Gateway Control Plane 极简重构设计规范
 
-配套交互原型：[control-plane-prototype.html](control-plane-prototype.html)  
 原生主题底座：[theme.go](../../cmd/gateway-desktop/internal/theme/theme.go) · 应用外壳：[app.go](../../cmd/gateway-desktop/internal/shell/app.go)
 
 ---
@@ -30,7 +29,7 @@
 
 ### 1.1 表面与阴影层级
 
-采用已确认的[控件阴影规范](../control-elevation/elevation_design.md)：选中导航和操作按钮弱化边框，用轻微向下的外阴影表达浮起；普通内容卡片更淡，列表行继续使用分割线；下拉浮层、弹窗和悬浮抽屉有独立的阴影层级。浅深色分别设置阴影透明度，按钮按住时撤去投影。对比见[阴影原型](../control-elevation/elevation.html)。
+采用已确认的[控件阴影规范](elevation_design.md)：选中导航和操作按钮弱化边框，用轻微向下的外阴影表达浮起；普通内容卡片更淡，列表行继续使用分割线；下拉浮层、弹窗和悬浮抽屉有独立的阴影层级。浅深色分别设置阴影透明度，按钮按住时撤去投影。对比见阴影原型。
 
 ### 1.2 控件尺寸 Token 与对齐规范
 
@@ -159,7 +158,7 @@ macOS 更新等原生辅助窗口沿用内容区背景：标题栏透明，不�
 
 ## 7. 零信任能力控制平面增量（M1–M3 原型基线）
 
-在既有 9 页内增量演进，**不新增一级侧栏菜单**。（后续修订：「调用追踪」拆为独立一级入口，「请求日志」改名「审计日志」，见 [observability_split_design.md](../observability-split/observability_split_design.md)。）裁决顺序固定为 `启用状态 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
+在既有 9 页内增量演进，**不新增一级侧栏菜单**。（后续修订：「调用追踪」拆为独立一级入口，「请求日志」改名「审计日志」，见 [observability_split_design.md](observability_split_design.md)。）裁决顺序固定为 `启用状态 → 显式 Deny → 仓库基线（Allow） → 显式 Approve`；未命中任何 Deny / Approve 且基线放行即 `allow`。色彩降噪：`allow` / 只读 / 在线只用状态点 + 柔和灰字，暖色与红色仅留给 `RW`、`approve`（待审批）、`deny`（已拦截）与错误。
 
 | 交互面 | 页面 | 要点 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # 工具更新设计规范
 
-原型：[tool-updates.html](tool-updates.html)。状态：探索中。
+状态：探索中。
 
 把后端的「自动维护」（`internal/maintenance`）包装成用户能看懂的「工具更新」。思路参考 Uber MCP Gateway：工具默认不对 Agent 开放，由负责人读过机器生成的定义后再启用；之后每次变化都生成差异，由负责人确认，并且可以回退。
 

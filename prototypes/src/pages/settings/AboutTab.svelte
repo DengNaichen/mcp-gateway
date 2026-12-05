@@ -1,0 +1,47 @@
+<script lang="ts">
+  // settings.go renderAbout: version + channel badge, auto update, diagnostics.
+  import { Badge, Button, Toggle } from '$lib/sail'
+  import { t } from '$lib/i18n'
+  import type { DesktopInfo, SettingsState } from '$lib/mock/settings'
+  import Group from './Group.svelte'
+  import Row from './Row.svelte'
+
+  let { info, state: st, notify }: { info: DesktopInfo; state: SettingsState; notify: (msg: string) => void } = $props()
+  let autoUpdate = $state(true)
+
+  const channelLabel = $derived(info.channel === 'dev' ? 'Dev' : 'Stable')
+
+  // Plain-text support summary; never carries credentials, model endpoints or upstream URLs.
+  function diagnostics(): string {
+    return [
+      `${info.name} ${info.version} (${channelLabel})`,
+      `plugin ${info.pluginVersion}`,
+      'os darwin/arm64',
+      `mcp ${info.mcpUrl}`,
+      `listen ${info.listenAddr}`,
+      `model profiles ${st.profiles.length}, configured ${st.profiles.length > 0}, ready ${st.profiles.some((p) => p.active)}`,
+      `credentials persistent ${st.credentialsPersistent}`,
+    ].join('\n')
+  }
+  function copyDiag() {
+    navigator.clipboard?.writeText(diagnostics()).catch(() => {})
+    notify(t('settings.about.diagnostics_copied'))
+  }
+</script>
+
+<Group>
+  <Row first label={info.name} hint={t('settings.about.version', info.version, info.pluginVersion)}>
+    {#snippet right()}<Badge tone={info.channel === 'dev' ? 'info' : 'neutral'} label={channelLabel} />{/snippet}
+  </Row>
+  <Row label={t('settings.about.auto_update')} hint={info.updatesSupported ? '' : t('settings.about.auto_update_dev')}>
+    {#snippet right()}
+      {#if info.updatesSupported}
+        <Button size="sm">{t('settings.about.check_update')}</Button>
+        <Toggle bind:checked={autoUpdate} label={t('settings.about.auto_update')} />
+      {/if}
+    {/snippet}
+  </Row>
+  <Row label={t('settings.about.diagnostics')} hint={t('settings.about.diagnostics_hint')}>
+    {#snippet right()}<Button size="sm" onclick={copyDiag}>{t('settings.about.copy')}</Button>{/snippet}
+  </Row>
+</Group>

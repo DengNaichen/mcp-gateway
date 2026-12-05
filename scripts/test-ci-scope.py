@@ -70,6 +70,13 @@ class JobSelectionTest(unittest.TestCase):
                 self.assertEqual(checks["go"], "none")
                 self.assertFalse(checks["extended"])
 
+    def test_prototype_sources_also_check_prototypes(self):
+        for path in ("docs/api/openapi.json", "internal/sailpalette/palette.go", "internal/i18n/locales/zh-CN/core.json"):
+            with self.subTest(path=path):
+                checks, _ = classify([path], "pull_request")
+                self.assertTrue(checks["prototypes"])
+                self.assertNotEqual(checks["go"], "none")
+
     def test_contracts_select_their_consumer_packages(self):
         contract = "docs/api/openapi.json"
         checks, paths = classify([contract], "pull_request")

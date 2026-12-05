@@ -1,0 +1,188 @@
+<script lang="ts">
+  // detail.go renderReposRightColumn: header card + default services (draft rule editor).
+  import { t } from '$lib/i18n'
+  import { Badge, Button, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SubtleCard } from '$lib/sail'
+  import Menu, { type MenuItem } from './Menu.svelte'
+  import SmallSegmented from './SmallSegmented.svelte'
+  import Checkbox from './Checkbox.svelte'
+  import { primaryRepoPath, type ReposStore } from './store.svelte'
+
+  let { store }: { store: ReposStore } = $props()
+
+  const key = $derived(store.selectedKey)
+  const repo = $derived(store.repoOf(key))
+  const draft = $derived(store.draft(key))
+  const saved = $derived(store.rule(key))
+  const note = $derived(
+    draft.grants.length > 0 ? t('ops.services-count', draft.grants.length)
+      : key !== '*' && !saved && !draft.dirty ? t('ops.not-set-inherits-global')
+      : t('ops.no-default-service'),
+  )
+  const canSave = $derived(draft.dirty || (key !== '*' && !saved))
+  const available = $derived(store.enabledRealServers.filter((s) => !draft.grants.some((g) => g.server_id === s.id)))
+  const serverById = $derived(new Map(store.allServers.map((s) => [s.id, s])))
+
+  let menu = $state<{ pos: { x: number; y: number }; items: MenuItem[] } | null>(null)
+  function addMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    menu = {
+      pos: { x: r.left, y: r.bottom + 4 },
+      items: available.map((s) => ({
+        label: `${s.name} (${s.id})`,
+        onchoose: () => { draft.grants.push({ server_id: s.id, access: 'ro', tool_ids: null }); draft.dirty = true },
+      })),
+    }
+  }
+
+  function remove(i: number) {
+    if (draft.expanded === draft.grants[i].server_id) draft.expanded = ''
+    draft.grants.splice(i, 1)
+    draft.dirty = true
+  }
+  function toggleTool(gi: number, toolId: string, on: boolean) {
+    const g = draft.grants[gi]
+    const all = store.toolsOf(g.server_id)
+    if (!g.tool_ids || g.tool_ids.length === 0) g.tool_ids = all.filter((x) => x.id !== toolId).map((x) => x.id)
+    else if (on) { if (!g.tool_ids.includes(toolId)) g.tool_ids.push(toolId) }
+    else g.tool_ids = g.tool_ids.filter((id) => id !== toolId)
+    draft.dirty = true
+  }
+</script>
+
+<div class="right">
+  <Card>
+    {#if !repo}
+      <CardTitle title={t('ops.global-default')} subtitle={t('ops.global-default-detail')}>
+        {#snippet right()}
+          {#if store.scopes.enforce}
+            <QuietStatus label={t('ops.isolation-enforced')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-strong)" />
+          {:else}
+            <QuietStatus label={t('ops.compat-mode')} dotColor="var(--sail-ink-faint)" textColor="var(--sail-ink-muted)" />
+          {/if}
+        {/snippet}
+      </CardTitle>
+    {:else}
+      <CardTitle title={repo.name} subtitle={repo.remote_hint}>
+        {#snippet right()}
+          {#if primaryRepoPath(repo)}<Button size="sm">{t('ops.reveal-in-finder-arrow')}</Button>{/if}
+          <Button variant="danger" onclick={() => (store.deleteRepo = { id: repo.id, name: repo.name })}>{t('ops.remove-binding')}</Button>
+        {/snippet}
+      </CardTitle>
+      {#if (repo.git_common_dirs?.length ?? 0) > 0 || (repo.root_paths?.length ?? 0) > 0}
+        <SubtleCard>
+          {#if (repo.git_common_dirs?.length ?? 0) > 0}<KeyValueRow key="CommonDir" value={repo.git_common_dirs!.join('\n')} mono />{/if}
+          {#if (repo.root_paths?.length ?? 0) > 0}<KeyValueRow key={t('ops.workdir')} value={repo.root_paths!.join('\n')} mono />{/if}
+        </SubtleCard>
+      {/if}
+    {/if}
+  </Card>
+
+  <FlushCard>
+    <ListCardHeader title={key === '*' ? t('ops.global-default-services') : t('ops.repo-default-services')} {note}>
+      {#snippet right()}
+        <Button size="sm" disabled={available.length === 0 || draft.saving} onclick={addMenu}>{t('ops.add-service')}</Button>
+        {#if key !== '*' && saved && !draft.dirty}
+          <Button size="sm" disabled={draft.saving} onclick={() => store.restoreInherit(key)}>{t('ops.restore-inherit-global')}</Button>
+        {/if}
+        {#if draft.dirty}
+          <Button size="sm" disabled={draft.saving} onclick={() => store.reset(key)}>{t('ops.reset')}</Button>
+        {/if}
+        <Button variant="primary" size="sm" disabled={!canSave || draft.saving} onclick={() => store.saveDraft(key)}>{draft.saving ? t('ops.saving') : t('ops.save')}</Button>
+      {/snippet}
+    </ListCardHeader>
+
+    {#if draft.grants.length === 0}
+      <div class="nogrant"><span>{t('ops.no-services-granted')}</span></div>
+    {:else}
+      {#each draft.grants as g, i (g.server_id)}
+        {@const srv = serverById.get(g.server_id)}
+        {@const name = srv?.name || g.server_id}
+        {@const srvTools = store.toolsOf(g.server_id)}
+        {@const expanded = draft.expanded === g.server_id}
+        {@const rw = g.access.toLowerCase() === 'rw'}
+        <div class="grant" class:line={!(i === draft.grants.length - 1 && !expanded)}>
+          <div class="gl">
+            <div class="gname">
+              <span class="sname">{name}</span>
+              <span class="sid mono">{g.server_id}</span>
+              {#if rw}<Badge tone="warning" label="RW" />{/if}
+            </div>
+            {#if srv && srv.description.trim()}<DescSummary raw={srv.description} />{/if}
+          </div>
+          <div class="gr">
+            <Button size="sm" onclick={() => (draft.expanded = expanded ? '' : g.server_id)}>
+              {(g.tool_ids?.length ?? 0) > 0 ? t('ops.tool-subset-count', g.tool_ids!.length, srvTools.length) : t('ops.all-tools-count', srvTools.length)}
+            </Button>
+            <SmallSegmented
+              options={[t('ops.read-only'), t('ops.read-write')]}
+              value={rw ? 1 : 0}
+              label={t('ops.access-mode-for', name)}
+              onchange={(v) => { g.access = v === 1 ? 'rw' : 'ro'; draft.dirty = true }}
+            />
+            <Button size="sm" disabled={draft.saving} onclick={() => remove(i)}>{t('ops.remove')}</Button>
+          </div>
+        </div>
+
+        {#if expanded}
+          <div class="drawer" class:line={i !== draft.grants.length - 1}>
+            <div class="dtop">
+              <span class="mode">{(g.tool_ids?.length ?? 0) > 0 ? t('ops.only-selected-tools-open', g.tool_ids!.length) : t('ops.service-all-tools-open')}</span>
+              <div class="dact">
+                {#if (g.tool_ids?.length ?? 0) > 0}
+                  <Button size="sm" onclick={() => { g.tool_ids = null; draft.dirty = true }}>{t('ops.restore-all-tools')}</Button>
+                {/if}
+                {#if srvTools.length > 0}
+                  <Button size="sm" onclick={() => { g.tool_ids = srvTools.filter((x) => x.read_only).map((x) => x.id); draft.dirty = true }}>{t('ops.select-read-only-tools')}</Button>
+                {/if}
+              </div>
+            </div>
+            {#if srvTools.length === 0}
+              <span class="notools">{t('ops.service-has-no-tools')}</span>
+            {:else}
+              {#each srvTools as tool, ti (tool.id)}
+                <div class="tool" class:line={ti < srvTools.length - 1}>
+                  <div class="tl">
+                    <Checkbox checked={!g.tool_ids?.length || g.tool_ids.includes(tool.id)} label={tool.name} onchange={(v) => toggleTool(i, tool.id, v)} />
+                    <span class="tname mono">{tool.name}</span>
+                    <DescSummary raw={tool.description} />
+                  </div>
+                  {#if !tool.read_only}
+                    <div class="tr">
+                      {#if !rw}<span class="blocked">{t('ops.read-only-blocked')}</span>{/if}
+                      <Badge tone="warning" label="RW" />
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+            {/if}
+          </div>
+        {/if}
+      {/each}
+    {/if}
+  </FlushCard>
+</div>
+<Menu pos={menu?.pos ?? null} items={menu?.items ?? []} onclose={() => (menu = null)} />
+
+<style>
+  .right { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 20px; }
+  .nogrant { display: flex; width: 100%; padding: 18px 20px; font-size: 12.5px; color: var(--sail-ink-muted); }
+  .grant { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 20px; gap: 14px; }
+  .grant.line, .drawer.line { border-bottom: 1px solid var(--sail-divider); }
+  .gl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
+  .gname { display: flex; align-items: center; gap: 8px; }
+  .sname { font-size: 13.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
+  .sid { font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; }
+  .gr { display: flex; align-items: center; flex-shrink: 0; gap: 8px; }
+
+  .drawer { display: flex; flex-direction: column; width: 100%; padding: 12px 20px; gap: 10px; background: var(--sail-bg-subtle); }
+  .dtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+  .mode { font-size: 12px; font-weight: 500; color: var(--sail-ink-muted); }
+  .dact { display: flex; align-items: center; gap: 6px; }
+  .notools { font-size: 12px; color: var(--sail-ink-faint); }
+  .tool { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 0; gap: 10px; }
+  .tool.line { border-bottom: 1px solid var(--sail-divider); }
+  .tl { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 8px; }
+  .tname { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
+  .tr { display: flex; align-items: center; flex-shrink: 0; gap: 6px; }
+  .blocked { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; }
+</style>

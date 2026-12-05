@@ -1,0 +1,251 @@
+<script lang="ts">
+  // matrix_view.go renderReposMatrix: repo × service grant matrix with sticky
+  // repo / action columns, drag reorder, per-column hide and per-row menu.
+  import { t } from '$lib/i18n'
+  import { Button, FlushCard } from '$lib/sail'
+  import Checkbox from './Checkbox.svelte'
+  import Menu, { type MenuItem } from './Menu.svelte'
+  import ServiceIcon from './ServiceIcon.svelte'
+  import { reorderIDs, shiftID } from './order'
+  import { primaryRepoPath, shortRemoteHint, type ReposStore } from './store.svelte'
+
+  let { store, dragSvc = $bindable('') }: { store: ReposStore; dragSvc?: string } = $props()
+
+  const REPO_W = 216, MIN_SVC_W = 88, ADD_W = 38, ACTION_W = 104
+  const ordered = $derived(store.orderedServers)
+  const servers = $derived(ordered.visible)
+  const hiddenCount = $derived(ordered.all.length - servers.length)
+  const minWidth = $derived(REPO_W + servers.length * MIN_SVC_W + (ordered.all.length > 0 ? ADD_W : 0) + ACTION_W)
+  let viewport = $state(0)
+  const overflow = $derived(viewport > 0 && minWidth > viewport + 1)
+
+  type Row = { key: string; name: string; hint: string; repoIdx: number }
+  const rows = $derived<Row[]>([
+    { key: '*', name: t('ops.global-default-star'), hint: t('ops.unbound-fallback'), repoIdx: -1 },
+    ...store.repositories.map((r, i) => ({
+      key: r.id, name: r.name, repoIdx: i,
+      hint: shortRemoteHint(r.remote_hint) + (store.rule(r.id) ? '' : t('ops.inherits-global-default')),
+    })),
+  ])
+
+  let overRow = $state('')
+  let overSvc = $state('')
+  let dragRepo = $state('')
+  let menu = $state<{ pos: { x: number; y: number }; items: MenuItem[]; align: 'left' | 'right' } | null>(null)
+
+  const svcIds = () => ordered.all.map((x) => x.id)
+  const repoIds = () => store.repositories.map((r) => r.id)
+  const setSvcOrder = (n: string[] | null) => n && store.setMatrix({ service_order: n })
+  const setRepoOrder = (n: string[] | null) => n && store.setMatrix({ repo_order: n })
+  const hide = (id: string) => store.setMatrix({ service_order: svcIds(), hidden: [...new Set([...store.hidden, id])] })
+
+  function headerMenu(e: MouseEvent, idx: number, id: string, name: string) {
+    e.preventDefault()
+    const items: MenuItem[] = []
+    if (idx > 0) items.push({ label: t('ops.matrix-move-left'), onchoose: () => setSvcOrder(shiftID(svcIds(), id, -1)) })
+    if (idx < servers.length - 1) items.push({ label: t('ops.matrix-move-right'), onchoose: () => setSvcOrder(shiftID(svcIds(), id, 1)) })
+    items.push({ label: t('ops.matrix-hide-col', name), onchoose: () => hide(id) })
+    menu = { pos: { x: e.clientX, y: e.clientY }, items, align: 'left' }
+  }
+
+  function moreMenu(e: MouseEvent, repoIdx: number) {
+    const repo = store.repositories[repoIdx]
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const items: MenuItem[] = []
+    if (repoIdx > 0) items.push({ label: t('ops.matrix-move-up'), onchoose: () => setRepoOrder(shiftID(repoIds(), repo.id, -1)) })
+    if (repoIdx < store.repositories.length - 1) items.push({ label: t('ops.matrix-move-down'), onchoose: () => setRepoOrder(shiftID(repoIds(), repo.id, 1)) })
+    if (primaryRepoPath(repo)) items.push({ label: t('ops.reveal-in-finder'), onchoose: () => {} })
+    items.push({ label: t('ops.remove-repo-binding'), onchoose: () => (store.deleteRepo = { id: repo.id, name: repo.name }) })
+    menu = { pos: { x: r.right, y: r.bottom + 4 }, items, align: 'right' }
+  }
+
+  const note = $derived(
+    (hiddenCount > 0 ? t('ops.matrix-hidden-cols-note', hiddenCount) + ' · ' : '') + t('ops.matrix-drag-order-hint'),
+  )
+</script>
+
+{#each store.observed as obs, i (obs.fingerprint || i)}
+  <div class="observed">
+    <span class="obs-label">{t('ops.recent-request-unbound')}</span>
+    <span class="obs-name ellipsis" title={obs.root}>{obs.name}</span>
+    <Button size="sm" disabled={store.busy} onclick={() => store.bindObserved(i)}>{t('ops.bind-and-add')}</Button>
+  </div>
+{/each}
+
+{#if ordered.all.length === 0}
+  <span class="none">{t('ops.no-mcp-services')}</span>
+{/if}
+
+<FlushCard>
+  <div class="scroll" bind:clientWidth={viewport}>
+    <div class="grid" style:min-width="{minWidth}px">
+      <div class="hrow">
+        <div class="repo-h sticky-l" class:edge-r={overflow}>
+          <span class="h-text">{t('ops.repo-label')}</span>
+        </div>
+        {#each servers as sv, ci (sv.id)}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="svc-h" class:over={overSvc === sv.id && dragSvc !== sv.id}
+            draggable="true"
+            ondragstart={(e) => { dragSvc = sv.id; e.dataTransfer?.setData('text/plain', sv.id) }}
+            ondragend={() => { dragSvc = ''; overSvc = '' }}
+            ondragover={(e) => { if (dragSvc) { e.preventDefault(); overSvc = sv.id } }}
+            ondragleave={() => (overSvc = '')}
+            ondrop={(e) => { e.preventDefault(); setSvcOrder(reorderIDs(svcIds(), dragSvc, sv.id)); dragSvc = ''; overSvc = '' }}
+            oncontextmenu={(e) => headerMenu(e, ci, sv.id, sv.name)}
+          >
+            <ServiceIcon />
+            <span class="svc-name ellipsis" title={sv.name}>{sv.name}</span>
+            <button class="hide" type="button" aria-label={t('ops.matrix-hide-col', sv.name)} title={t('ops.matrix-hide-col', sv.name)} onclick={() => hide(sv.id)}>×</button>
+          </div>
+        {/each}
+        {#if ordered.all.length > 0}
+          <div class="add-col">
+            <button class="add-btn" type="button" aria-label={t('ops.matrix-add-col')} title={t('ops.matrix-add-col')} onclick={() => (store.columnsOpen = !store.columnsOpen)}>+</button>
+          </div>
+        {/if}
+        <div class="act-h sticky-r" class:edge-l={overflow} class:grow={servers.length === 0}>
+          <span class="act-text">{t('ops.matrix-actions')}</span>
+          <span class="slot"></span>
+        </div>
+      </div>
+
+      {#if ordered.all.length > 0 && servers.length === 0}
+        <div class="all-hidden"><span>{t('ops.matrix-all-hidden')}</span></div>
+      {/if}
+
+      {#each rows as row, ri (row.key)}
+        {@const pinned = row.key === '*'}
+        {@const grants = store.effective(row.key)}
+        {@const d = store.draft(row.key)}
+        {@const last = ri === rows.length - 1}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="row" class:last class:drop={overRow === row.key && dragRepo !== row.key}
+          draggable={!pinned}
+          ondragstart={(e) => { if (pinned) return; dragRepo = row.key; e.dataTransfer?.setData('text/plain', row.key) }}
+          ondragend={() => { dragRepo = ''; overRow = '' }}
+          ondragover={(e) => { if (!pinned && dragRepo) { e.preventDefault(); overRow = row.key } }}
+          ondragleave={() => (overRow = '')}
+          ondrop={(e) => { if (pinned) return; e.preventDefault(); setRepoOrder(reorderIDs(repoIds(), dragRepo, row.key)); dragRepo = ''; overRow = '' }}
+        >
+          <div class="repo-c sticky-l" class:edge-r={overflow}>
+            <span class="lead">
+              {#if pinned}
+                <span class="star">★</span>
+              {:else}
+                <svg class="grip" viewBox="0 0 12 12" width="11" height="11" fill="currentColor"><circle cx="4" cy="2.5" r="1" /><circle cx="8" cy="2.5" r="1" /><circle cx="4" cy="6" r="1" /><circle cx="8" cy="6" r="1" /><circle cx="4" cy="9.5" r="1" /><circle cx="8" cy="9.5" r="1" /></svg>
+              {/if}
+            </span>
+            <div class="rtext">
+              <div class="rline">
+                <span class="rname ellipsis" title={row.name}>{row.name}</span>
+                {#if grants.length > 0}<span class="rcount tnum">{grants.length}</span>{/if}
+              </div>
+              <span class="rhint ellipsis" title={row.hint}>{row.hint}</span>
+            </div>
+          </div>
+
+          {#each servers as sv (sv.id)}
+            <div class="cell">
+              <Checkbox
+                checked={grants.some((g) => g.server_id === sv.id)}
+                label="{row.name} · {sv.name}"
+                title={d.dirty ? t('ops.save-or-reset-pending') : ''}
+                disabled={d.saving || d.dirty}
+                onchange={(v) => store.toggleCell(row.key, sv.id, v)}
+              />
+            </div>
+          {/each}
+
+          {#if ordered.all.length > 0}<div class="add-col"></div>{/if}
+
+          <div class="act-c sticky-r" class:edge-l={overflow} class:grow={servers.length === 0}>
+            <button class="details" type="button" aria-label={t('ops.details-for', row.name)} onclick={() => store.select(row.key)}>{t('ops.details')}</button>
+            {#if pinned}
+              <span class="slot"></span>
+            {:else}
+              <button class="more" type="button" aria-label={t('ops.more-actions-for', row.name)} onclick={(e) => moreMenu(e, row.repoIdx)}>⋯</button>
+            {/if}
+          </div>
+        </div>
+      {/each}
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="add-repo" type="button" disabled={store.busy} onclick={() => store.pickAndBindLocalRepo()}>
+      {store.busy ? t('ops.adding') : t('ops.matrix-add-repo-inline')}
+    </button>
+    <span class="note ellipsis">{note}</span>
+  </div>
+</FlushCard>
+
+<Menu pos={menu?.pos ?? null} items={menu?.items ?? []} align={menu?.align} onclose={() => (menu = null)} />
+
+<style>
+  .observed { display: flex; align-items: center; width: 100%; padding: 10px 16px; gap: 12px; border-bottom: 1px solid var(--sail-divider); }
+  .obs-label { font-size: 12px; color: var(--sail-ink-muted); flex-shrink: 0; }
+  .obs-name { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--sail-ink-strong); }
+  .none { font-size: 13px; color: var(--sail-ink-muted); }
+
+  .scroll { width: 100%; overflow-x: auto; }
+  .grid { display: flex; flex-direction: column; width: 100%; flex-shrink: 0; }
+
+  .hrow { display: flex; align-items: center; width: 100%; height: 40px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
+  .row { display: flex; align-items: center; width: 100%; height: 48px; background: var(--sail-bg-surface); border-bottom: 1px solid var(--sail-divider); }
+  .row.last { border-bottom-color: transparent; }
+  .row:hover { background: var(--sail-bg-hover); }
+  .row.drop { box-shadow: inset 0 2px 0 var(--sail-accent); }
+
+  .sticky-l { position: sticky; left: 0; z-index: 2; }
+  .sticky-r { position: sticky; right: 0; z-index: 2; }
+  .edge-r { border-right: 1px solid var(--sail-divider); }
+  .edge-l { border-left: 1px solid var(--sail-divider); }
+
+  .repo-h { width: 216px; height: 100%; flex-shrink: 0; display: flex; align-items: center; padding: 0 10px 0 28px; background: var(--sail-bg-subtle); }
+  .h-text, .act-text { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); white-space: nowrap; }
+  .svc-h { position: relative; flex: 1 1 88px; min-width: 88px; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 6px; gap: 5px; }
+  .svc-h:hover { background: var(--sail-bg-hover); }
+  .svc-h.over { box-shadow: inset 2px 0 0 var(--sail-accent); }
+  .svc-name { font-size: 12px; font-weight: 600; color: var(--sail-ink-strong); flex-shrink: 1; }
+  .hide { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; padding: 0; display: none; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; font-size: 12px; line-height: 1; color: var(--sail-ink-muted); }
+  .svc-h:hover .hide { display: inline-flex; }
+  .hide:hover { background: var(--sail-bg-muted); }
+  .add-col { width: 38px; height: 100%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .add-btn { width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--sail-border-strong); background: transparent; font-size: 13px; font-weight: 500; color: var(--sail-ink-muted); }
+  .add-btn:hover { background: var(--sail-accent-soft); border-color: var(--sail-accent); }
+
+  .act-h, .act-c { flex: 0 0 104px; min-width: 104px; height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px 0 8px; gap: 4px; }
+  .act-h.grow, .act-c.grow { flex: 1 0 104px; }
+  .act-h { background: var(--sail-bg-subtle); }
+  .act-c { background: inherit; }
+  .act-h .act-text { width: 54px; text-align: center; flex-shrink: 0; }
+  .slot { width: 24px; height: 24px; flex-shrink: 0; }
+
+  .all-hidden { display: flex; width: 100%; padding: 16px; background: var(--sail-bg-surface); font-size: 12.5px; color: var(--sail-ink-muted); }
+
+  .repo-c { width: 216px; height: 100%; flex-shrink: 0; display: flex; align-items: center; padding: 0 10px 0 8px; gap: 4px; background: inherit; }
+  .lead { width: 16px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .star { font-size: 10px; color: var(--sail-ink-faint); }
+  .grip { color: var(--sail-ink-faint); cursor: grab; }
+  .row:hover .grip { color: var(--sail-ink-muted); }
+  .rtext { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 1px; }
+  .rline { display: flex; align-items: center; width: 100%; gap: 5px; }
+  .rname { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); flex-shrink: 1; }
+  .rcount { font-size: 10.5px; color: var(--sail-ink-faint); flex-shrink: 0; }
+  .rhint { font-size: 11px; color: var(--sail-ink-muted); }
+  .cell { flex: 1 1 88px; min-width: 88px; display: flex; align-items: center; justify-content: center; }
+
+  .details { width: 54px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 500; color: var(--sail-ink-body); flex-shrink: 0; }
+  .details:hover { background: var(--sail-bg-muted); }
+  .more { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; font-size: 15px; color: var(--sail-ink-muted); flex-shrink: 0; }
+  .more:hover { background: var(--sail-bg-muted); }
+
+  .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 12px; gap: 12px; background: var(--sail-bg-subtle); border-top: 1px solid var(--sail-divider); }
+  .add-repo { padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; font-weight: 500; color: var(--sail-ink-body); white-space: nowrap; }
+  .add-repo:hover:not(:disabled) { background: var(--sail-bg-hover); color: var(--sail-accent); }
+  .add-repo:disabled { opacity: 0.5; cursor: default; }
+  .note { font-size: 11.5px; color: var(--sail-ink-faint); }
+</style>

@@ -1,6 +1,6 @@
 # Stripe 新版配色对比
 
-交互原型：[stripe-refresh.html](stripe-refresh.html)。当前列复现 [theme.go](../../cmd/gateway-desktop/internal/theme/theme.go) 的 `setSailPalette`；新版列取自 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 中 `design-md/stripe/DESIGN.md` 的颜色与阴影。
+当前列复现 [theme.go](../../cmd/gateway-desktop/internal/theme/theme.go) 的 `setSailPalette`；新版列取自 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 中 `design-md/stripe/DESIGN.md` 的颜色与阴影。
 
 ## 范围
 
@@ -39,4 +39,4 @@ DESIGN.md 没有深色规范。新版深色沿用当前 Zinc 中性阶梯与状�
 - 终端控制面 [cmd/mgw/tui/theme.go](../../cmd/mgw/tui/theme.go) 直接引用其字段，只有深色分割线与深色成功描边是终端独有取值。
 - OAuth 回调页 [internal/upstream/oauth_page.go](../../internal/upstream/oauth_page.go) 在模板解析前由它生成 CSS 自定义属性。
 
-`prototypes/` 下的 HTML 原型是定稿时的设计快照，不随之同步。
+`prototypes/` 的颜色由 [gen-tokens](../scripts/gen-tokens/main.go) 从同一份调色板生成 `tokens.css`，与桌面端自动同步。

@@ -209,6 +209,9 @@ function entries(s: ScenarioId): Entry[] {
     { server: billingApi, tools: billingTools, health: ready(3, 20), credentials: [cred('BILLING_API_KEY', true)] },
     { server: sentry, tools: sentryTools, health: { status: 'disabled', action: 'none' } },
   ]
+  // The gateway seeds the demo services on first start (internal/gateway/store.go)
+  // and they stay until removed, so most installs still list them.
+  base.push(...demo)
   if (s === 'healthy') return base.filter((e) => e.server.enabled)
 
   const patch = (id: string, p: Partial<Entry>) => {

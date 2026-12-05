@@ -22,3 +22,9 @@ export type ReadinessStatus =
   | 'invoke_failed' | 'unverified' | 'no_open_tools' | 'ready'
 export type ReadinessAction =
   | 'none' | 'fill_credentials' | 'oauth_sign_in' | 'test_connection' | 'open_read_only_tools' | 'open_tools'
+
+export type Repository = Schemas['Repository']
+export type ScopeOverview = Schemas['ScopeOverview']
+export type PolicyRule = Schemas['PolicyRule']
+export type Settings = Schemas['Settings']
+export type Health = Schemas['Health']

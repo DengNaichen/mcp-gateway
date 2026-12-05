@@ -1,6 +1,6 @@
 # 调用追踪与审计日志拆分
 
-状态：已实现（`cmd/gateway-desktop/internal/traces/traces.go`、`internal/logs/logs.go`）。原型见 [observability-split.html](observability-split.html)。
+状态：已实现（`cmd/gateway-desktop/internal/traces/traces.go`、`internal/logs/logs.go`）。
 
 ## 要解决的问题
 
@@ -22,7 +22,7 @@
 | 筛选 | 客户端、搜索 | 决策（已放行 / 需审批 / 已拦截）、搜索 |
 | 侧栏徽标 | 无 | 仅待审批数 |
 
-修订 [control_plane_design.md](../control-plane/control_plane_design.md) §7「不新增一级侧栏菜单」：该约束适用于零信任 M1–M3，本次新增「调用追踪」一个一级入口。
+修订 [control_plane_design.md](control_plane_design.md) §7「不新增一级侧栏菜单」：该约束适用于零信任 M1–M3，本次新增「调用追踪」一个一级入口。
 
 ### 共同规则
 
@@ -59,7 +59,7 @@
 - 同一轮：间隔不到 300 ms 的连续请求视为 Agent 同一轮发出，左侧用括号连起来，不再另写数量。网关只看得到到达顺序，Agent 并行发出的调用若被客户端串行发送，仍画成首尾相接。
 - 执行条按颜色拆开：上游调用为深绿，网关自身时间为浅绿；网关自身超过 300 ms 时这段变橙，并在行内标出（如 `网关 2.56 s`）。正常情况下网关自身只有几十毫秒，看起来就是整条深绿。参数校验失败没有上游调用，整条为红。
 - 颜色按动作区分：找工具紫、查看参数灰、执行绿；出错红、未命中或待审批橙。顶部图例另含网关自身、网关自身 ≥ 300 ms 与同一轮括号。
-- 对比原型见 [trace-gap-compare.html](../trace-gap-compare/trace-gap-compare.html)：A 为旧版（「网关外」单独成行、子 span 成行、可压缩），B 为当前实现。
+- 对比时 A 为旧版（「网关外」单独成行、子 span 成行、可压缩），B 为当前实现。
 - 点击一行在瀑布图下方打开详情（Sentry 用侧面板；这里右栏已是详情区，所以放在下方）：结果、路由过程、参数、调用 ID，以及跳到审计日志的链接。
 - 耗时标签放在条后；放不下时放在条前；仍放不下时放进条尾。
 
