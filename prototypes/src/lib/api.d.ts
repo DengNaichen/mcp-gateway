@@ -1339,6 +1339,9 @@ export interface components {
             settings: components["schemas"]["Settings"];
             setup: components["schemas"]["SetupStatus"];
             skills: components["schemas"]["Skill"][] | null;
+            tool_defaults?: {
+                [key: string]: components["schemas"]["ToolDefaults"];
+            } | null;
         };
         CLIExecRequest: {
             approval_id?: string;
@@ -1712,6 +1715,7 @@ export interface components {
         };
         PatchServerRequest: {
             args?: string[] | null;
+            auto_sync?: boolean | null;
             command?: string | null;
             command_sha256?: string | null;
             credentials?: {
@@ -1886,6 +1890,7 @@ export interface components {
         };
         SavedServer: {
             args?: string[] | null;
+            auto_sync?: boolean;
             cleared_credentials?: string[] | null;
             command?: string;
             command_sha256?: string;
@@ -1960,6 +1965,7 @@ export interface components {
         };
         Server: {
             args?: string[] | null;
+            auto_sync?: boolean;
             command?: string;
             command_sha256?: string;
             demo?: boolean;
@@ -2112,6 +2118,10 @@ export interface components {
         ToolDecision: {
             description?: string | null;
             enabled?: boolean | null;
+        };
+        ToolDefaults: {
+            description: string;
+            read_only: boolean;
         };
         ToolList: {
             items: components["schemas"]["Tool"][] | null;
