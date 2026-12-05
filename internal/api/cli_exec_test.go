@@ -19,11 +19,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 const cliExecPath = "/api/cli/exec"

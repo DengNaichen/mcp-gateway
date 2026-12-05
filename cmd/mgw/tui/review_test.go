@@ -11,7 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // ---- scope edits carry the intended end state ----

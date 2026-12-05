@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *command) maintenance(a *action) (any, error) {

@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 func TestHTTPMappingWireContract(t *testing.T) {

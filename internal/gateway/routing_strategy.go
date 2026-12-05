@@ -7,8 +7,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 const routingProtocol = routing.Protocol

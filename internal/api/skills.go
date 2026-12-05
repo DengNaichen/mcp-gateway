@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (g *server) registerSkills(mux *http.ServeMux) {

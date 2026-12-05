@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/i18n"
-	"gatewaylab/internal/tracetask"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/tracetask"
 
 	"github.com/egoist/mygo/ui"
 )

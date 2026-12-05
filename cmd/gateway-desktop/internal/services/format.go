@@ -4,8 +4,8 @@ import (
 	"errors"
 	"strings"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func ServerTargetText(s apitypes.Server) string {

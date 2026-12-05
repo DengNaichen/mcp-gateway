@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func wireApproval(a gateway.Approval) apitypes.Approval { return apitypes.Approval(a) }

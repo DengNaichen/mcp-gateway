@@ -12,7 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
-	"gatewaylab/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
 
 const (

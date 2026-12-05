@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"gatewaylab/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 func CheckHTTPConnectivity(ctx context.Context, s Server, lookup func(string) string) (int, error) {

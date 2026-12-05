@@ -33,7 +33,7 @@ def temp_outputs(base):
             continue
         if time.time() - path.stat().st_mtime < 3600:
             continue
-        if any('packagefile gatewaylab/' in cfg.read_text(errors='replace')
+        if any('packagefile github.com/DengNaichen/mcp-gateway/' in cfg.read_text(errors='replace')
                for cfg in path.glob('*/importcfg')):
             yield path, None
 
@@ -102,7 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[4])
     parser.add_argument('--all-worktrees', action='store_true', help='include the primary checkout and registered worktrees')
-    parser.add_argument('--temp-builds', action='store_true', help='include idle gatewaylab go-build directories older than one hour')
+    parser.add_argument('--temp-builds', action='store_true', help='include idle github.com/DengNaichen/mcp-gateway go-build directories older than one hour')
     parser.add_argument('--go-cache', action='store_true', help='also clear the shared Go build/test cache (not module downloads)')
     parser.add_argument('--apply', action='store_true', help='delete; without this flag only preview')
     args = parser.parse_args()

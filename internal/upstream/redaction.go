@@ -3,7 +3,7 @@ package upstream
 import (
 	"encoding/json"
 
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 func (u *Service) RedactResponse(data any, s Server) any {

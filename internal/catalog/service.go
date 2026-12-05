@@ -9,7 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // Service publishes immutable snapshots only after persistence succeeds. Writers

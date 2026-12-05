@@ -7,9 +7,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core/mcpserver"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func (g *server) ensureMCPCallScope(ctx context.Context, req *mcp.CallToolRequest, toolName string) (context.Context, []byte, error) {

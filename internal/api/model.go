@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func (g *server) verifyModelConnection(ctx context.Context, w http.ResponseWriter, p model.ModelProfile, apiKey string, clearKey bool) bool {

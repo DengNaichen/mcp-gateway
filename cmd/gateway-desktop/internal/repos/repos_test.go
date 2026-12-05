@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestScopeAPIClientContract(t *testing.T) {

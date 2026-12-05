@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/i18n"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

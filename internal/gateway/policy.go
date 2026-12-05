@@ -4,12 +4,12 @@ import (
 	"context"
 	"slices"
 
-	"gatewaylab/core"
-	"gatewaylab/core/fault"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/governance"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/governance"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 type PolicyOverview struct {

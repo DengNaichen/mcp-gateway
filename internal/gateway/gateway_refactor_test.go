@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 func TestInvokePreservesUpstreamValidationError(t *testing.T) {

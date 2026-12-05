@@ -18,18 +18,18 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core"
-	"gatewaylab/core/mcpserver"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func initGitRepoForScopeTest(t *testing.T, dir, remoteURL string, withCommit bool) string {
@@ -619,7 +619,7 @@ func TestEndToEndGatewayHookBinaryToGatewayMCP(t *testing.T) {
 	}
 
 	hookBin := filepath.Join(t.TempDir(), "gateway-hook")
-	buildCmd := exec.Command("go", "build", "-ldflags=-X gatewaylab/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
+	buildCmd := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
 	if out, err := buildCmd.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway-hook: %v\n%s", err, out)
 	}

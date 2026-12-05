@@ -9,8 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core/mcpserver"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (g *server) handler() http.Handler {

@@ -13,8 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 var MetaToolNames = []string{"discover_tools", "invoke_tool"}

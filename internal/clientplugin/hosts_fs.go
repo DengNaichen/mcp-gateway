@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 func (m *Manager) cursorPluginDir() string {

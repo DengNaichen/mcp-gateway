@@ -14,11 +14,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {

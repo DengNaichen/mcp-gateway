@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (u *Page) hideMatrixService(st *reposPageState, state *apitypes.Bootstrap, allServers []apitypes.Server, serverID string) {

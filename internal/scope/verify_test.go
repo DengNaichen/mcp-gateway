@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestReplayCacheConcurrentConsumeExpiryAndCapacity(t *testing.T) {

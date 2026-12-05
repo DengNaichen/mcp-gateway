@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func decisionFixture(status string, probabilities ...float64) map[string]any {

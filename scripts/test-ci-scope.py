@@ -18,7 +18,7 @@ ROOT = Path.cwd()
 
 
 def package(path, **imports):
-    return {"Dir": str(ROOT / path), "ImportPath": "gatewaylab/" + path, **imports}
+    return {"Dir": str(ROOT / path), "ImportPath": "github.com/DengNaichen/mcp-gateway/" + path, **imports}
 
 
 class JobSelectionTest(unittest.TestCase):
@@ -83,7 +83,7 @@ class JobSelectionTest(unittest.TestCase):
         self.assertEqual(checks["go"], "changed")
         packages = [package("internal/api"), package("internal/apiclient"), package("internal/unrelated")]
         self.assertEqual(affected_packages(paths, packages, ROOT), [
-            "gatewaylab/internal/api", "gatewaylab/internal/apiclient",
+            "github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/apiclient",
         ])
 
 
@@ -91,19 +91,19 @@ class PackageSelectionTest(unittest.TestCase):
     def test_source_change_reaches_production_and_test_consumers(self):
         packages = [
             package("internal/core"),
-            package("internal/helper", Deps=["gatewaylab/internal/core"]),
-            package("internal/service", Deps=["gatewaylab/internal/core", "gatewaylab/internal/helper"]),
-            package("internal/consumer", XTestImports=["gatewaylab/internal/helper"]),
+            package("internal/helper", Deps=["github.com/DengNaichen/mcp-gateway/internal/core"]),
+            package("internal/service", Deps=["github.com/DengNaichen/mcp-gateway/internal/core", "github.com/DengNaichen/mcp-gateway/internal/helper"]),
+            package("internal/consumer", XTestImports=["github.com/DengNaichen/mcp-gateway/internal/helper"]),
             package("internal/unrelated"),
         ]
         self.assertEqual(affected_packages(["internal/core/core.go"], packages, ROOT), [
-            "gatewaylab/internal/consumer",
-            "gatewaylab/internal/core",
-            "gatewaylab/internal/helper",
-            "gatewaylab/internal/service",
+            "github.com/DengNaichen/mcp-gateway/internal/consumer",
+            "github.com/DengNaichen/mcp-gateway/internal/core",
+            "github.com/DengNaichen/mcp-gateway/internal/helper",
+            "github.com/DengNaichen/mcp-gateway/internal/service",
         ])
         self.assertEqual(affected_packages(["internal/core/core_test.go"], packages, ROOT), [
-            "gatewaylab/internal/core",
+            "github.com/DengNaichen/mcp-gateway/internal/core",
         ])
 
     def test_hook_binary_change_reaches_tests_that_build_it(self):
@@ -113,9 +113,9 @@ class PackageSelectionTest(unittest.TestCase):
             package("internal/clientplugin"),
         ]
         self.assertEqual(affected_packages(["cmd/gateway-hook/main.go"], packages, ROOT), [
-            "gatewaylab/cmd/gateway-hook",
-            "gatewaylab/internal/api",
-            "gatewaylab/internal/clientplugin",
+            "github.com/DengNaichen/mcp-gateway/cmd/gateway-hook",
+            "github.com/DengNaichen/mcp-gateway/internal/api",
+            "github.com/DengNaichen/mcp-gateway/internal/clientplugin",
         ])
 
     def test_removed_package_falls_back_to_full_suite(self):

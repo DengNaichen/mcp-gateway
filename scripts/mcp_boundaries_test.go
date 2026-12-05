@@ -26,7 +26,7 @@ func TestMCPBoundaries(t *testing.T) {
 	t.Run("idiomatic decoupled code passes without rigid naming", func(t *testing.T) {
 		dir := writeFixturePackage(t, modRoot, "pass_idiomatic", map[string]string{
 			"helpers.go": `package api
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func wireTool() apitypes.Tool { return apitypes.Tool{} }
 func wireUpLocalIndex() string { return "ok" }
 func discoveryPresentation() any { return nil }
@@ -52,8 +52,8 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/core"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 
 const packDesc = "Pack identifier"
@@ -147,7 +147,7 @@ func registerExtra(s *mcp.Server) {
 			source: `import (
 	"context"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/core"
+	"github.com/DengNaichen/mcp-gateway/core"
 )
 func register(s *mcp.Server) {
 	mcp.AddTool[core.DiscoverRequest, core.InvokeResult](s, &mcp.Tool{Name: "t"}, func(_ context.Context, _ *mcp.CallToolRequest, _ core.DiscoverRequest) (*mcp.CallToolResult, core.InvokeResult, error) {
@@ -159,8 +159,8 @@ func register(s *mcp.Server) {
 		{
 			name: "raw domain value in mcputil.Result",
 			source: `import (
-	"gatewaylab/core"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 func run(gw *core.Runtime) {
 	out := gw.Invoke()
@@ -171,8 +171,8 @@ func run(gw *core.Runtime) {
 		{
 			name: "nested domain field inside local struct passed to mcputil.Result",
 			source: `import (
-	"gatewaylab/internal/mcputil"
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 type wrapper struct { Tool registry.Tool }
 func run(t registry.Tool) {
@@ -184,7 +184,7 @@ func run(t registry.Tool) {
 			name: "inferred domain return value in StructuredContent",
 			source: `import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/core"
+	"github.com/DengNaichen/mcp-gateway/core"
 )
 func run(gw *core.Runtime) *mcp.CallToolResult {
 	out := gw.Invoke()
@@ -196,7 +196,7 @@ func run(gw *core.Runtime) *mcp.CallToolResult {
 			name: "aliased apitypes in StructuredContent",
 			source: `import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	dto "gatewaylab/internal/apitypes"
+	dto "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 func run(t *dto.Tool) *sdk.CallToolResult {
 	return &sdk.CallToolResult{StructuredContent: t}
@@ -220,13 +220,13 @@ func run() *mcp.CallToolResult {
 		},
 		{
 			name: "struct embedding domain type regardless of struct name",
-			source: `import "gatewaylab/core/registry"
+			source: `import "github.com/DengNaichen/mcp-gateway/core/registry"
 type toolResponse struct { *registry.Tool }`,
 			want: "toolResponse must not embed domain or HTTP wire type registry.Tool",
 		},
 		{
 			name: "decodeMCPArgs into gateway struct",
-			source: `import "gatewaylab/core"
+			source: `import "github.com/DengNaichen/mcp-gateway/core"
 func run(raw []byte) error {
 	var in core.DiscoverRequest
 	return decodeMCPArgs(raw, &in)
@@ -235,7 +235,7 @@ func run(raw []byte) error {
 		},
 		{
 			name: "decodeMCPArgs into apitypes struct",
-			source: `import "gatewaylab/internal/apitypes"
+			source: `import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func run(raw []byte) error {
 	var in apitypes.Tool
 	return decodeMCPArgs(raw, &in)
@@ -308,7 +308,7 @@ func register(s *mcp.Server) { s.AddTool(&mcp.Tool{Name: "t"}, makeHandler()) }`
 			pkgName := "fail_" + string(rune('a'+i))
 			dir := writeFixturePackage(t, modRoot, pkgName, map[string]string{
 				"helpers.go": `package api
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func wireTool() apitypes.Tool { return apitypes.Tool{} }
 func discoveryPresentation() any { return nil }
 func metaToolSchema(props map[string]any, req ...string) map[string]any { return props }
@@ -339,7 +339,7 @@ func createStubModule(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
-		"go.mod": `module gatewaylab
+		"go.mod": `module github.com/DengNaichen/mcp-gateway
 
 go 1.24
 

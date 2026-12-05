@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/i18n"
-	"gatewaylab/internal/input"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 // OAuthRemoteTarget describes a curated remote MCP server with browser OAuth

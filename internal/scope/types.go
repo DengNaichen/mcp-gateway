@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const (

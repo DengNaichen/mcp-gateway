@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // upstreamTarget is where a server's calls, and the credentials they carry,

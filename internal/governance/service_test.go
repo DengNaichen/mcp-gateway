@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/approval"
-	"gatewaylab/core/fault"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func openTestStore(t *testing.T) *store.Store {

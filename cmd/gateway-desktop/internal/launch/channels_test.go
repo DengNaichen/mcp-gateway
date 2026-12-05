@@ -3,7 +3,7 @@ package launch
 import (
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func TestDevDoesNotInheritStableDataOverride(t *testing.T) {

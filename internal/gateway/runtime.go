@@ -6,15 +6,15 @@ import (
 	"maps"
 	"strings"
 
-	"gatewaylab/core"
-	"gatewaylab/core/approval"
-	"gatewaylab/core/fault"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/core/tooltrace"
-	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func (g *Gateway) identity(ctx context.Context) core.Identity {

@@ -1,8 +1,8 @@
 package mcpserver
 
 import (
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // Agent-facing MCP payloads are intentionally decoupled from /api/* control-plane

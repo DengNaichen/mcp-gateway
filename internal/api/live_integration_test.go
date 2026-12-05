@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
 )
 
 // Explicit opt-in: only GETs. Tokens and log contents are never printed or saved.

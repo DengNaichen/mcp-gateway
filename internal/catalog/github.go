@@ -4,7 +4,7 @@ import (
 	"maps"
 	"strings"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 const GitHubMCPEndpoint = "https://api.githubcopilot.com/mcp/"

@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"time"
 
-	"gatewaylab/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )

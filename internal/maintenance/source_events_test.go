@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func signedEvent(t *testing.T, body []byte) string {

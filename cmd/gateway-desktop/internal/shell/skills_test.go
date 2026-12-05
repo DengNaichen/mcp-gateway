@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/instance"
-	"gatewaylab/cmd/gateway-desktop/internal/services"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/i18n"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/services"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

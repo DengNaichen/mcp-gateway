@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 var (

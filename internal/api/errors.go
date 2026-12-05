@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/httpfault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/httpfault"
 )
 
 type appError struct {

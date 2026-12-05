@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/core"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
 )
 
 func (g *server) registerExecute(mux *http.ServeMux) {

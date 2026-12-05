@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 type decisionQuestion = model.Question

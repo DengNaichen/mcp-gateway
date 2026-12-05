@@ -1,17 +1,17 @@
 package api
 
 import (
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 // mapSlice preserves nil so JSON keeps emitting null where the domain did.

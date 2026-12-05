@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"gatewaylab/core"
+	"github.com/DengNaichen/mcp-gateway/core"
 )
 
 func TestDiscoveryAndSchemaReturnInputSchema(t *testing.T) {

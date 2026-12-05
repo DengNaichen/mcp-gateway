@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // DocumentEndpoint resolves the first OpenAPI server against the spec URL.

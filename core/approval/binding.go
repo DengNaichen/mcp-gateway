@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
 )
 
 type Binding struct {

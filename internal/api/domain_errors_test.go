@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/remote"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/openapi"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func TestDomainErrorHTTPCompatibility(t *testing.T) {

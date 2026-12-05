@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 const fakeWindowsGH = `package main

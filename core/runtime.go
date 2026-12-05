@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"time"
 
-	"gatewaylab/core/approval"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/core/routing"
-	"gatewaylab/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
 )
 
 type Identity struct {

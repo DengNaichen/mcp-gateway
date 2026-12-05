@@ -7,9 +7,9 @@ import (
 	"io"
 	"os"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const approvalExitCode = 75

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/remote"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func TestMarketServersCuratedAndRegistrySearch(t *testing.T) {

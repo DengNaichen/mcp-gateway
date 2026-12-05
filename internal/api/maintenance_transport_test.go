@@ -5,10 +5,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/openapi"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/openapi"
 )
 
 func TestMaintenanceDomainErrorHTTPMapping(t *testing.T) {

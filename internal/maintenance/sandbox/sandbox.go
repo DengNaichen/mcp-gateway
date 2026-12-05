@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 
-	"gatewaylab/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
 
 	_ "embed"
 	"encoding/json"
@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 )
 
 //go:embed runtime/pi-sandbox.ts

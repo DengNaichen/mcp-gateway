@@ -14,11 +14,11 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
-	"gatewaylab/core"
-	"gatewaylab/core/fault"
-	"gatewaylab/internal/httpfault"
-	"gatewaylab/internal/input"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/httpfault"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 
 type mcpDiscoverInput struct {

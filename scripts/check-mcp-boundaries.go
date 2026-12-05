@@ -32,16 +32,16 @@ import (
 
 const (
 	mcpPackage     = "github.com/modelcontextprotocol/go-sdk/mcp"
-	mcputilPackage = "gatewaylab/internal/mcputil"
-	apitypesPkg    = "gatewaylab/internal/apitypes"
+	mcputilPackage = "github.com/DengNaichen/mcp-gateway/internal/mcputil"
+	apitypesPkg    = "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 var forbiddenBoundaryPackages = map[string]bool{
-	"gatewaylab/core":             true,
-	"gatewaylab/core/approval":    true,
-	apitypesPkg:                   true,
-	"gatewaylab/internal/gateway": true,
-	"gatewaylab/core/registry":    true,
+	"github.com/DengNaichen/mcp-gateway/core":          true,
+	"github.com/DengNaichen/mcp-gateway/core/approval": true,
+	apitypesPkg: true,
+	"github.com/DengNaichen/mcp-gateway/internal/gateway": true,
+	"github.com/DengNaichen/mcp-gateway/core/registry":    true,
 }
 
 func main() {

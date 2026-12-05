@@ -8,11 +8,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/remote"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func (g *Gateway) redactActivityDetail(detail json.RawMessage) (json.RawMessage, error) {

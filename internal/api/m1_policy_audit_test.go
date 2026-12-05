@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/request"
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestPolicyVisibilityInvokeAndDryRun(t *testing.T) {

@@ -1,7 +1,7 @@
 package theme
 
 import (
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

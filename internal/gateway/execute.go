@@ -10,9 +10,9 @@ import (
 	"slices"
 	"time"
 
-	"gatewaylab/core/approval"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {

@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/core/request"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type Event struct {

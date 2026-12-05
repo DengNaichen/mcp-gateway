@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"os"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 )
 
 type Server = registry.Server

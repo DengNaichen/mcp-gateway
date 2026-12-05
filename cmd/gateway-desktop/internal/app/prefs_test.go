@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"gatewaylab/cmd/gateway-desktop/internal/instance"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 func TestDesktopPrefsRoundTrip(t *testing.T) {

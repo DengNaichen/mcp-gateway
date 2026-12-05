@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 func assertListenerClosed(t *testing.T, redirect string) {

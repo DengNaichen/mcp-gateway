@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // TestManagementClientAgainstRealBackend drives the management surface a CLI

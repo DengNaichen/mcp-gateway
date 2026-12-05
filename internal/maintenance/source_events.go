@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 var deliveryName = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,200}$`)

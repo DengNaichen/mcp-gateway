@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/approval"
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func ptr[T any](v T) *T { return &v }

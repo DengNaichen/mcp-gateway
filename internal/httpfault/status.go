@@ -3,7 +3,7 @@ package httpfault
 import (
 	"net/http"
 
-	"gatewaylab/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 var faultHTTPStatus = map[fault.Kind]int{

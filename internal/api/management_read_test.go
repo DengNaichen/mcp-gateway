@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func itemIDs[T any](items []T, id func(T) string) []string {

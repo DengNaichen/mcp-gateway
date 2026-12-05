@@ -1,6 +1,6 @@
 package api
 
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 
 // apiRoutes documents every /api route registered by handler(): its request
 // body and its success responses, as apitypes values. docs/api/openapi.json is

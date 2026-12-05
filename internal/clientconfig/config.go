@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/gofrs/flock"
 	"github.com/pelletier/go-toml/v2"

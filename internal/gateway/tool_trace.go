@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"gatewaylab/core"
-	"gatewaylab/core/request"
-	"gatewaylab/core/tooltrace"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func (g *Gateway) startToolTrace(ctx context.Context, name string, started time.Time) (context.Context, *tooltrace.Request) {

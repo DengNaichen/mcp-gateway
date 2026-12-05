@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 
-	inpututil "gatewaylab/internal/input"
-	"gatewaylab/internal/maintenance/sandbox"
+	inpututil "github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 )
 
 type sourceDocument struct {

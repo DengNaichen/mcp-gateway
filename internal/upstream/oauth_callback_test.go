@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 // A failed OAuth exchange must survive the SDK's discover -> initialize fallback.

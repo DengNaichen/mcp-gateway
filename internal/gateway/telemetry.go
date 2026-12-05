@@ -11,7 +11,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
-	"gatewaylab/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
 )
 
 func newLocalTracer(instanceID, dir string) *tooltrace.Recorder {

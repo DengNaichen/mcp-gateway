@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
 )
 
 func logsAcceptance(version, mode string) maintenance.AcceptanceSuite {

@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func TestRoutingModelReceivesSummariesOnly(t *testing.T) {

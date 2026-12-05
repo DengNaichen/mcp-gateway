@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/pluginapitest"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/pluginapitest"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // TestPluginContractRelease snapshots how this app reads a plugin release:

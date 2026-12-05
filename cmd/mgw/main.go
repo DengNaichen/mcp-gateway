@@ -14,14 +14,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/cmd/mgw/internal/redact"
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/clientplugin"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func run() error {

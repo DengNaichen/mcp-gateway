@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 func (g *server) registerSourceEvents(mux *http.ServeMux) {

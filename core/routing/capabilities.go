@@ -1,7 +1,7 @@
 package routing
 
 import (
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 type Tool = registry.Tool

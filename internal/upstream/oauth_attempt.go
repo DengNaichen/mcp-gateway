@@ -18,10 +18,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 type OAuthStartResult struct {

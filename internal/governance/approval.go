@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/core/approval"
-	"gatewaylab/core/fault"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/request"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type Approval = store.Approval

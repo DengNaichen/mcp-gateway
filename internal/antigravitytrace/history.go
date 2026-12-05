@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/core/tooltrace"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // HistoricalCall contains the event fields available before the hook signed turns.

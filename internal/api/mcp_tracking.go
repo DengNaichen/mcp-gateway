@@ -13,9 +13,9 @@ import (
 
 	"go.opentelemetry.io/otel/propagation"
 
-	"gatewaylab/core/request"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 type trackingWriter struct {

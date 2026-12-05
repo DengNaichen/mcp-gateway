@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/request"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func eventIDs(events []apitypes.Event) []string {

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func TestRunPreservesLiteralCommentBody(t *testing.T) {

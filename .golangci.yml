@@ -10,7 +10,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - gatewaylab
+        - github.com/DengNaichen/mcp-gateway
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -29,15 +29,15 @@ linters:
           files: ["**/core/**", "**/internal/remote/**", "**/internal/argbind/**", "**/cmd/gateway-core/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/argbind$
-            - gatewaylab/internal/input$
-            - gatewaylab/internal/mcputil$
-            - gatewaylab/internal/httpfault$
-            - gatewaylab/internal/remote$
+            - github.com/DengNaichen/mcp-gateway/internal/argbind$
+            - github.com/DengNaichen/mcp-gateway/internal/input$
+            - github.com/DengNaichen/mcp-gateway/internal/mcputil$
+            - github.com/DengNaichen/mcp-gateway/internal/httpfault$
+            - github.com/DengNaichen/mcp-gateway/internal/remote$
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "the SDK and the headless host obtain local capabilities through core.Options"
-            - pkg: gatewaylab/cmd
+            - pkg: github.com/DengNaichen/mcp-gateway/cmd
               desc: "the SDK cannot depend on application entry points"
             - pkg: database/sql
               desc: "database ownership belongs to the control plane"
@@ -51,186 +51,186 @@ linters:
           files: ["**/core/tooltrace/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "tooltrace collects spans without dependencies on the application domains"
         leaf-tracetask:
           files: ["**/internal/tracetask/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "tracetask is a pure turn splitter shared by the desktop and terminal trace views; it imports no other internal package"
         leaf-registry:
           files: ["**/core/registry/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "registry is the foundation layer and imports no other internal package; move shared types into registry instead of importing upwards"
         leaf-secrets:
           files: ["**/internal/secrets/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "secrets is a leaf package and imports no other internal package; pass needed values in as parameters"
         leaf-procutil:
           files: ["**/internal/procutil/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "procutil is a leaf package and imports no other internal package"
         leaf-input:
           files: ["**/internal/input/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "input is a leaf package and imports no other internal package"
         leaf-jsonutil:
           files: ["**/internal/jsonutil/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "jsonutil is a leaf package and imports no other internal package"
         leaf-mcputil:
           files: ["**/internal/mcputil/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "mcputil is a leaf package and imports no other internal package"
         leaf-fault:
           files: ["**/core/fault/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "fault is a leaf package and imports no other internal package"
         leaf-retry:
           files: ["**/internal/retry/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "retry is a leaf package and imports no other internal package"
         leaf-apitypes:
           files: ["**/internal/apitypes/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "apitypes is the HTTP wire contract and imports no other internal package; convert domain values in internal/api"
         leaf-buildinfo:
           files: ["**/internal/buildinfo/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "buildinfo is a leaf package and imports no other internal package"
         leaf-i18n:
           files: ["**/internal/i18n/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "i18n is a leaf package and imports no other internal package"
         leaf-sailpalette:
           files: ["**/internal/sailpalette/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "sailpalette holds the Sail colors shared by the desktop UI, terminal UI and OAuth callback page; it imports no other internal package"
         leaf-uitext:
           files: ["**/internal/uitext/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "uitext is a pure description-cleaning leaf shared by the desktop and terminal UIs; it imports no other internal package"
         apiclient-layer:
           files: ["**/internal/apiclient/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/apitypes
+            - github.com/DengNaichen/mcp-gateway/internal/apitypes
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "apiclient is a leaf HTTP client over apitypes and must not import backend packages"
         workspace-layer:
           files: ["**/internal/workspace/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/buildinfo
-            - gatewaylab/internal/argbind$
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/argbind$
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "workspace uses build identity and canonical argument hashing"
         antigravitytrace-layer:
           files: ["**/internal/antigravitytrace/**"]
           list-mode: lax
           allow:
-            - gatewaylab/core/tooltrace$
-            - gatewaylab/internal/workspace$
+            - github.com/DengNaichen/mcp-gateway/core/tooltrace$
+            - github.com/DengNaichen/mcp-gateway/internal/workspace$
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "antigravitytrace may only import tooltrace and workspace"
         clientconfig-layer:
           files: ["**/internal/clientconfig/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/buildinfo
-            - gatewaylab/internal/i18n
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/i18n
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "clientconfig may only import buildinfo and i18n"
         pluginapitest-layer:
           files: ["**/internal/pluginapitest/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "pluginapitest is a test helper that may only import buildinfo; the contract tests in each package collect their own surfaces"
         clientplugin-layer:
           files: ["**/internal/clientplugin/**"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/buildinfo
-            - gatewaylab/internal/clientconfig
-            - gatewaylab/internal/clientplugin/github
-            - gatewaylab/internal/argbind$
-            - gatewaylab/internal/i18n
-            - gatewaylab/internal/procutil
-            - gatewaylab/internal/workspace
-            - gatewaylab/internal/pluginapitest
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/clientconfig
+            - github.com/DengNaichen/mcp-gateway/internal/clientplugin/github
+            - github.com/DengNaichen/mcp-gateway/internal/argbind$
+            - github.com/DengNaichen/mcp-gateway/internal/i18n
+            - github.com/DengNaichen/mcp-gateway/internal/procutil
+            - github.com/DengNaichen/mcp-gateway/internal/workspace
+            - github.com/DengNaichen/mcp-gateway/internal/pluginapitest
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "clientplugin may only import local configuration, identity, i18n, workspace, process helpers, and its GitHub transport (plus pluginapitest in contract tests)"
         clientplugin-github-layer:
           files: ["**/internal/clientplugin/github/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "plugin release GitHub transport has no domain dependencies"
         store-layer:
           files: ["**/internal/store/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/api
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/api
               desc: "store must not import api; api sits above the domain layers"
-            - pkg: gatewaylab/internal/gateway
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/gateway
               desc: "store must not import gateway; gateway is the composition root"
-            - pkg: gatewaylab/core/routing
+            - pkg: github.com/DengNaichen/mcp-gateway/core/routing
               desc: "store may only import registry"
-            - pkg: gatewaylab/internal/upstream
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/upstream
               desc: "store may only import registry"
-            - pkg: gatewaylab/internal/maintenance
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/maintenance
               desc: "store may only import registry"
-            - pkg: gatewaylab/internal/model
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/model
               desc: "store may only import registry"
-            - pkg: gatewaylab/internal/governance
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/governance
               desc: "store may only import registry"
         governance-layer:
           files: ["**/internal/governance/**"]
           list-mode: lax
           allow:
-            - gatewaylab/core/approval$
-            - gatewaylab/core/request$
-            - gatewaylab/core/fault$
-            - gatewaylab/core/policy$
-            - gatewaylab/core/registry$
-            - gatewaylab/internal/store$
+            - github.com/DengNaichen/mcp-gateway/core/approval$
+            - github.com/DengNaichen/mcp-gateway/core/request$
+            - github.com/DengNaichen/mcp-gateway/core/fault$
+            - github.com/DengNaichen/mcp-gateway/core/policy$
+            - github.com/DengNaichen/mcp-gateway/core/registry$
+            - github.com/DengNaichen/mcp-gateway/internal/store$
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "governance uses injected capabilities for cross-domain coordination"
             - pkg: net/http
               desc: "governance must stay independent of HTTP transport"
@@ -238,12 +238,12 @@ linters:
           files: ["**/internal/cliexec/**"]
           list-mode: lax
           allow:
-            - gatewaylab/core/registry
-            - gatewaylab/internal/procutil
-            - gatewaylab/core/fault
-            - gatewaylab/internal/input
+            - github.com/DengNaichen/mcp-gateway/core/registry
+            - github.com/DengNaichen/mcp-gateway/internal/procutil
+            - github.com/DengNaichen/mcp-gateway/core/fault
+            - github.com/DengNaichen/mcp-gateway/internal/input
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "cliexec uses injected credentials and must stay independent of gateway and storage"
         policy-pure:
           files: ["**/core/policy/**"]
@@ -251,7 +251,7 @@ linters:
           allow:
             - $gostd
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "policy accepts domain inputs and imports no other internal package"
             - pkg: database/sql
               desc: "policy must stay pure"
@@ -267,27 +267,27 @@ linters:
           files: ["**/core/routing/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/maintenance
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/maintenance
               desc: "routing must stay pure: depend on routing.Client instead of importing maintenance"
-            - pkg: gatewaylab/internal/upstream
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/upstream
               desc: "routing must stay pure: depend on routing.Client instead of importing upstream"
-            - pkg: gatewaylab/internal/store
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/store
               desc: "routing must stay pure: take data through routing interfaces instead of importing store"
-            - pkg: gatewaylab/internal/model
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/model
               desc: "routing must stay pure: depend on routing.Client instead of importing model"
-            - pkg: gatewaylab/internal/api
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/api
               desc: "routing must not import api"
-            - pkg: gatewaylab/internal/gateway
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/gateway
               desc: "routing must not import gateway"
         sandbox-isolated:
           files: ["**/internal/maintenance/sandbox/**"]
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/upstream
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/upstream
               desc: "sandbox must not depend on upstream; inject the needed capability from maintenance or gateway"
-            - pkg: gatewaylab/internal/store
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/store
               desc: "sandbox may only import registry, procutil, input, secrets"
-            - pkg: gatewaylab/internal/maintenance
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/maintenance
               desc: "sandbox must not import its parent maintenance package; maintenance imports sandbox"
         only-cmd-imports-api:
           files:
@@ -297,7 +297,7 @@ linters:
             - "!**/internal/apiclient/**"
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/api
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/api
               desc: "only cmd/* may import api; internal packages must depend downwards"
         only-api-cmd-import-gateway:
           files:
@@ -307,7 +307,7 @@ linters:
             - "!**/internal/gateway/**"
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/gateway
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/gateway
               desc: "only api and cmd/* may import gateway; define an interface in your own package and let gateway implement it"
         apiclient-cmd-only:
           files:
@@ -316,7 +316,7 @@ linters:
             - "!**/internal/apiclient/**"
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/apiclient
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/apiclient
               desc: "only cmd/* may import apiclient; backend packages must not depend on the HTTP client"
         clientconfig-local-only:
           files:
@@ -326,9 +326,9 @@ linters:
             - "!**/internal/clientplugin/**"
           list-mode: lax
           deny:
-            - pkg: gatewaylab/internal/clientconfig
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/clientconfig
               desc: "clientconfig edits MCP client files on the user's own machine; backend packages and /api must not reach it"
-            - pkg: gatewaylab/internal/clientplugin
+            - pkg: github.com/DengNaichen/mcp-gateway/internal/clientplugin
               desc: "clientplugin installs plugins into MCP clients on the user's own machine; backend packages and /api must not reach it"
         # mgw, including its terminal UI, is an out-of-process client:
         # it reaches the gateway only through the /api HTTP contract and never
@@ -338,19 +338,19 @@ linters:
           list-mode: strict
           allow:
             - $gostd
-            - gatewaylab/internal/argbind$
-            - gatewaylab/internal/apiclient$
-            - gatewaylab/internal/apitypes$
-            - gatewaylab/internal/buildinfo$
-            - gatewaylab/internal/clientconfig$
-            - gatewaylab/internal/clientplugin$
-            - gatewaylab/internal/sailpalette$
-            - gatewaylab/internal/tracetask$
-            - gatewaylab/internal/uitext$
-            - gatewaylab/internal/workspace$
-            - gatewaylab/internal/pluginapitest$
-            - gatewaylab/cmd/mgw/internal/redact$
-            - gatewaylab/cmd/mgw/tui
+            - github.com/DengNaichen/mcp-gateway/internal/argbind$
+            - github.com/DengNaichen/mcp-gateway/internal/apiclient$
+            - github.com/DengNaichen/mcp-gateway/internal/apitypes$
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo$
+            - github.com/DengNaichen/mcp-gateway/internal/clientconfig$
+            - github.com/DengNaichen/mcp-gateway/internal/clientplugin$
+            - github.com/DengNaichen/mcp-gateway/internal/sailpalette$
+            - github.com/DengNaichen/mcp-gateway/internal/tracetask$
+            - github.com/DengNaichen/mcp-gateway/internal/uitext$
+            - github.com/DengNaichen/mcp-gateway/internal/workspace$
+            - github.com/DengNaichen/mcp-gateway/internal/pluginapitest$
+            - github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact$
+            - github.com/DengNaichen/mcp-gateway/cmd/mgw/tui
             - github.com/charmbracelet/bubbles/
             - github.com/charmbracelet/bubbletea$
             - github.com/charmbracelet/lipgloss$
@@ -369,30 +369,30 @@ linters:
             - "!**/cmd/gateway-desktop/internal/backend/server.go"
           list-mode: lax
           allow:
-            - gatewaylab/internal/apiclient
-            - gatewaylab/internal/apitypes
-            - gatewaylab/internal/buildinfo
-            - gatewaylab/internal/clientconfig
-            - gatewaylab/internal/clientplugin
-            - gatewaylab/internal/i18n
-            - gatewaylab/internal/sailpalette
-            - gatewaylab/internal/tracetask
-            - gatewaylab/internal/uitext
+            - github.com/DengNaichen/mcp-gateway/internal/apiclient
+            - github.com/DengNaichen/mcp-gateway/internal/apitypes
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/clientconfig
+            - github.com/DengNaichen/mcp-gateway/internal/clientplugin
+            - github.com/DengNaichen/mcp-gateway/internal/i18n
+            - github.com/DengNaichen/mcp-gateway/internal/sailpalette
+            - github.com/DengNaichen/mcp-gateway/internal/tracetask
+            - github.com/DengNaichen/mcp-gateway/internal/uitext
           deny:
-            - pkg: gatewaylab/core
+            - pkg: github.com/DengNaichen/mcp-gateway/core
               desc: "the desktop reaches the data plane over its HTTP contract"
-            - pkg: gatewaylab/internal
-              desc: "the desktop UI reaches the backend only over HTTP: use gatewaylab/internal/apitypes and gatewaylab/internal/apiclient for calls; only server.go may import internal/api to host the backend"
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
+              desc: "the desktop UI reaches the backend only over HTTP: use github.com/DengNaichen/mcp-gateway/internal/apitypes and github.com/DengNaichen/mcp-gateway/internal/apiclient for calls; only server.go may import internal/api to host the backend"
         # server.go hosts the embedded backend; it opens it through api.Open
         # and never touches domain packages directly.
         desktop-host:
           files: ["**/cmd/gateway-desktop/internal/backend/server.go"]
           list-mode: lax
           allow:
-            - gatewaylab/internal/api
-            - gatewaylab/internal/buildinfo
+            - github.com/DengNaichen/mcp-gateway/internal/api
+            - github.com/DengNaichen/mcp-gateway/internal/buildinfo
           deny:
-            - pkg: gatewaylab/internal
+            - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "server.go hosts the backend through api.Open and api.Instance; it must not import domain packages"
   exclusions:
     rules:

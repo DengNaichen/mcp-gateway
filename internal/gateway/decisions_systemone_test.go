@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func systemOneFixture(status string, start int, probabilities ...float64) map[string]any {

@@ -64,9 +64,9 @@ class CleanupTests(unittest.TestCase):
         self.assertTrue(binary.exists())
 
     def test_only_old_project_temporary_builds_are_selected(self):
-        for name, text in [('go-build1', 'packagefile gatewaylab/internal/api=/tmp/a.a'),
+        for name, text in [('go-build1', 'packagefile github.com/DengNaichen/mcp-gateway/internal/api=/tmp/a.a'),
                            ('go-build2', 'packagefile unrelated/module=/tmp/b.a'),
-                           ('go-build3', 'packagefile gatewaylab/internal/api=/tmp/c.a')]:
+                           ('go-build3', 'packagefile github.com/DengNaichen/mcp-gateway/internal/api=/tmp/c.a')]:
             self.file(f'{name}/b001/importcfg', text)
         old = time.time() - 7200
         for name in ['go-build1', 'go-build2']:

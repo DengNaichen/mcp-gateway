@@ -1,4 +1,4 @@
-module gatewaylab/tools
+module github.com/DengNaichen/mcp-gateway/tools
 
 go 1.27.4
 

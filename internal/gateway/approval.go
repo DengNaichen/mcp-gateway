@@ -3,7 +3,7 @@ package gateway
 import (
 	"context"
 
-	"gatewaylab/internal/governance"
+	"github.com/DengNaichen/mcp-gateway/internal/governance"
 )
 
 type Approval = governance.Approval

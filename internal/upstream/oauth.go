@@ -19,7 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/oauth2"
 
-	"gatewaylab/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
 
 // parseBrowserURL only lets OAuth authorization URLs reach the OS opener. The URL

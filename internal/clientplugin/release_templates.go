@@ -5,8 +5,8 @@ import (
 	"path"
 	"strings"
 
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const (

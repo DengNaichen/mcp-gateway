@@ -1,7 +1,7 @@
 package app
 
 import (
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 // serviceTriageBucket groups the readiness kinds into the four buckets the

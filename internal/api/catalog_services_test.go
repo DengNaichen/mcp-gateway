@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // catalogServices calls GET /api/catalog/services. cwd, when set, adds a scope

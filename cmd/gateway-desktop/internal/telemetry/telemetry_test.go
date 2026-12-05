@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestComputeGatewayTelemetryTableDriven(t *testing.T) {

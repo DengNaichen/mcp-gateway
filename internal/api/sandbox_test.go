@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 )
 
 func TestDockerExecutionIsolation(t *testing.T) {

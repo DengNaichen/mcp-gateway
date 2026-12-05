@@ -14,7 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 
-	"gatewaylab/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
 
 type githubTestTransport func(*http.Request) (*http.Response, error)

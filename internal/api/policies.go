@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/core/policy"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func (g *server) registerPolicies(mux *http.ServeMux) {

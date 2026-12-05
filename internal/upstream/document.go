@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/input"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 // FetchDocument downloads a definition document (such as an OpenAPI spec) of

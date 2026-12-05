@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 const (

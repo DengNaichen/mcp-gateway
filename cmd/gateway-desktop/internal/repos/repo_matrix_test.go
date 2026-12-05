@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/market"
-	"gatewaylab/internal/apitypes"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 
 	"github.com/egoist/mygo/ui"
 )

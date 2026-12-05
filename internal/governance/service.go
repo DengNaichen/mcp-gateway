@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type Options struct {

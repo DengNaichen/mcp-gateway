@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"gatewaylab/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
 )
 
 func run() error {

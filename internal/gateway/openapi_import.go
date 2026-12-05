@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/openapi"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 // maxOpenAPIDocument bounds both pasted and downloaded specs.

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 )
 
 func (m *Maintainer) AdapterPath(t Tool) (string, error) {

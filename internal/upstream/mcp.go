@@ -12,8 +12,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 func (u *Service) connectMCP(ctx, processContext context.Context, s Server, lookup func(string) string) (*mcp.ClientSession, func(), error) {

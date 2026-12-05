@@ -3,7 +3,7 @@ package market
 import (
 	"errors"
 
-	"gatewaylab/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 )
 
 func splitAPIError(err error) (string, string) {

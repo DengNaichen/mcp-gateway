@@ -35,7 +35,7 @@ jobs:
       - name: Test plugin rendering, installation and Hook signing
         run: |
           CGO_ENABLED=0 go test -count=1 ./internal/clientplugin ./cmd/gateway-hook ./internal/api
-          CGO_ENABLED=0 go test -count=1 -ldflags '-X gatewaylab/internal/buildinfo.channel=stable' ./internal/clientplugin ./cmd/gateway-hook ./internal/api
+          CGO_ENABLED=0 go test -count=1 -ldflags '-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=stable' ./internal/clientplugin ./cmd/gateway-hook ./internal/api
       - name: Build and sign plugin assets
         env:
           TAG: ${{ github.ref_name }}
@@ -45,7 +45,7 @@ jobs:
           version="${TAG#plugin-v}"
           mkdir -p dist
           for channel in stable dev; do
-            flags="-X gatewaylab/internal/buildinfo.channel=$channel -X gatewaylab/internal/buildinfo.revision=${GITHUB_SHA:0:8}"
+            flags="-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=$channel -X github.com/DengNaichen/mcp-gateway/internal/buildinfo.revision=${GITHUB_SHA:0:8}"
             for os in darwin windows; do
               ext=""
               if [[ "$os" == windows ]]; then ext=".exe"; fi

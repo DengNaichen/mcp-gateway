@@ -1,7 +1,7 @@
 package repos
 
 import (
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
 
 	"github.com/egoist/mygo/ui"
 )

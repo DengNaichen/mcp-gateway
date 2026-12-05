@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 type pluginReceipt struct {

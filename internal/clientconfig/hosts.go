@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 // Client ID constants identify the six supported coding-agent hosts.

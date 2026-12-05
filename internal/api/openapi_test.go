@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/input"
-	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/openapi"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 const openAPIFixture = `openapi: 3.0.3

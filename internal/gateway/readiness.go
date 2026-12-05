@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type ReadinessStatus string

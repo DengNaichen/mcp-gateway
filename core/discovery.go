@@ -9,11 +9,11 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
 )
 
 func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result DiscoverResult, retErr error) {

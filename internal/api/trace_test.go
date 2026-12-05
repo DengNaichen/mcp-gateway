@@ -14,13 +14,13 @@ import (
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/core/routing"
-	"gatewaylab/core/tooltrace"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestMCPToolTraces(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"gatewaylab/core/fault"
-	"gatewaylab/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 var ErrUpstream = errors.New("upstream failure")

@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/core/policy"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func (s *Service) Rules() []policy.Rule {

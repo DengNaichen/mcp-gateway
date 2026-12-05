@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 type scopeAgentMeta struct {

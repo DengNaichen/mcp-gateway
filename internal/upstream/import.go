@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // ImportTools reads and validates definitions. Enabling and persisting them is

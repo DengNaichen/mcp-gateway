@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func objectSchema(properties map[string]any, required ...string) map[string]any {

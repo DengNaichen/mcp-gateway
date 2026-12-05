@@ -7,15 +7,15 @@ import (
 	"sort"
 	"strings"
 
-	"gatewaylab/core/approval"
-	"gatewaylab/core/fault"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func credentialPrefix(id string) string { return "server/" + id + "/" }

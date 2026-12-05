@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // Client supplies model answers; routing owns the selection policy and prompts.

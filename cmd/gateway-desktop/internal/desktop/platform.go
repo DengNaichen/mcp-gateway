@@ -1,8 +1,8 @@
 package desktop
 
 import (
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/internal/buildinfo"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"

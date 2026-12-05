@@ -41,6 +41,12 @@ go test ./...       # 运行单元测试
 
 本地源码与日常打包默认走 Dev 渠道（`127.0.0.1:8789`），正式发布走 Stable 渠道（`127.0.0.1:8788`）。两者应用标识、数据目录与客户端配置键完全隔离，可同时安装运行，详见 [系统架构](docs/design/architecture.md)。
 
+### 嵌入 Go 应用或独立运行数据面
+
+Go 宿主导入 `github.com/DengNaichen/mcp-gateway/core`，将 `mcpserver.Handler` 挂载到 `/mcp`，注入身份验证、目录与策略快照、凭据、审批及审计服务。[SDK 集成测试](core/mcpserver/runtime_test.go) 展示跨两个实例申请和消费审批。
+
+静态目录可通过 `go run ./cmd/gateway-core -listen 127.0.0.1:8080 < snapshot.json` 启动。设置 `GATEWAY_CORE_TOKEN` 用于 Bearer 认证。配置示例与信任边界见[系统架构](docs/design/architecture.md)。
+
 ## 接入本地 Agent
 
 网关的 MCP Streamable HTTP 入口为 `http://127.0.0.1:8789/mcp`（Stable 正式版为 `8788`），管理 API 位于 `/api/*`，根路径 `/` 仅返回指向 `/mcp` 与 `/api/health` 的 404 JSON。

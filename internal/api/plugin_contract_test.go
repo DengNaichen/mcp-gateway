@@ -11,10 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core/mcpserver"
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/pluginapitest"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/pluginapitest"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // TestPluginContractMCPTools snapshots the MCP meta tools plugins call: their

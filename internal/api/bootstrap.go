@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func (g *server) registerBootstrap(mux *http.ServeMux) {

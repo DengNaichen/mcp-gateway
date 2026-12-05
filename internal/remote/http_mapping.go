@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/input"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 var forbiddenHeaders = []string{

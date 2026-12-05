@@ -1,9 +1,9 @@
 package core
 
 import (
-	"gatewaylab/core/approval"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
 )
 
 type DiscoverRequest struct {

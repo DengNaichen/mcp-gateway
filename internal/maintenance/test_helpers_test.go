@@ -15,9 +15,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 // Unit tests use a registry and the real SQLite repositories, without importing

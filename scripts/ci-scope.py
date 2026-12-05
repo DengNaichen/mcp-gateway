@@ -133,9 +133,9 @@ def affected_packages(paths, packages, root):
         for package in packages
         if sources.intersection(package.get("Deps", ()))
     }
-    if "gatewaylab/cmd/gateway-hook" in affected:
+    if "github.com/DengNaichen/mcp-gateway/cmd/gateway-hook" in affected:
         # These tests build the Hook through a subprocess, outside the import graph.
-        changed.update(("gatewaylab/internal/api", "gatewaylab/internal/clientplugin"))
+        changed.update(("github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/clientplugin"))
     for package in packages:
         test_imports = package.get("TestImports", []) + package.get("XTestImports", [])
         if affected.intersection(test_imports):

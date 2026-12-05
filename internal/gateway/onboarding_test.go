@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func TestModelVerificationPersistenceAndReset(t *testing.T) {

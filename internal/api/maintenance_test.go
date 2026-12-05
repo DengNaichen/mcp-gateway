@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 )
 
 func testGateway(t *testing.T) (*gateway.Gateway, gateway.Services, string) {

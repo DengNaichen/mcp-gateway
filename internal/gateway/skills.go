@@ -1,8 +1,8 @@
 package gateway
 
 import (
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/governance"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/governance"
 )
 
 func (g *Gateway) Skills() ([]registry.Skill, error) {

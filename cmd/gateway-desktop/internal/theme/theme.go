@@ -3,7 +3,7 @@ package theme
 import (
 	_ "embed"
 
-	"gatewaylab/internal/sailpalette"
+	"github.com/DengNaichen/mcp-gateway/internal/sailpalette"
 
 	"github.com/egoist/mygo/ui"
 )

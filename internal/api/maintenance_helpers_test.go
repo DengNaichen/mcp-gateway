@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func writeJSON(path string, v any) error {

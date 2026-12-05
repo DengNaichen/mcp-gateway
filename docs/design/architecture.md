@@ -16,6 +16,20 @@ MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向
 | [cmd/gateway-core](../../cmd/gateway-core) | 从标准输入读取静态 JSON，按 `GATEWAY_CORE_TOKEN` 验证单个主体，在 `-listen` 地址提供 `/mcp`。支持远程 HTTP、远程 MCP 和服务专属的凭据环境变量映射。需要审批的调用返回 `approval_unavailable`。 |
 | 外部 Go 宿主 | 将 [mcpserver.Handler](../../core/mcpserver/mcp.go) 挂到自己的认证中间件后。IAM 注入主体、角色及属性，宿主可提供用户 OAuth、事务型审批存储及自定义审计。两个独立 Runtime 共享同一审批后端的示例见 [跨实例集成测试](../../core/mcpserver/runtime_test.go)。 |
 
+以下静态快照允许 `support` 角色读取指定 HTTP 服务。启动命令见[源码运行说明](../../README.zh-CN.md)。请求头模板中的 `TOKEN` 仅从该服务映射的 `ISSUES_TOKEN` 环境变量解析。通过反向代理接入时由宿主终止 TLS。
+
+```json
+{
+  "principal": {"subject": "support-reader", "roles": ["support"]},
+  "grants": [{"server_id": "issues", "access": "ro", "claims": {"roles": ["support"]}}],
+  "catalog": {
+    "servers": [{"id": "issues", "kind": "http", "endpoint": "https://issues.example", "enabled": true, "headers": {"Authorization": "Bearer ${TOKEN}"}}],
+    "tools": [{"id": "issues.list", "server_id": "issues", "name": "list", "description": "List issues", "read_only": true, "enabled": true, "method": "GET", "path": "/issues", "input_schema": {"type": "object"}}]
+  },
+  "credential_env": {"issues": {"TOKEN": "ISSUES_TOKEN"}}
+}
+```
+
 默认本地装配按职责划分为三个运行面：
 
 1. **控制面（Control Plane）**。围绕 `/api/*` REST 接口、[`internal/apitypes`](../../internal/apitypes) 线缆契约与 OpenAPI 3.1 文档 [`docs/api/openapi.json`](../api/openapi.json) 构建。MyGo 原生桌面端（[`cmd/gateway-desktop`](../../cmd/gateway-desktop)，9 个顶层页面：`Overview`、`Services`［含市场、受控 CLI 与 Skill 准入］、`Catalog`、`Repos`［含仓库作用域与策略规则］、`Clients`、`Settings`、`Traces`、`Logs`［含审批队列］、`Playground`）、命令行工具与 7 视图终端控制台（[`cmd/mgw`](../../cmd/mgw) 及 [`cmd/mgw/tui`](../../cmd/mgw/tui)）以及路由评测（[`cmd/routingeval`](../../cmd/routingeval)）全部通过类型化 HTTP 客户端 [`internal/apiclient`](../../internal/apiclient) 访问后端。桌面端内嵌宿主仅在 `server.go` 中经 `api.Open` 和 `api.Instance` 托管 listener，禁止绕过 HTTP 契约直接调用领域层。`mgw` 与其 TUI 为独立进程客户端，不链接任何后端包。

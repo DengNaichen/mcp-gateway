@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // overviewKPIs are the four Overview counters.

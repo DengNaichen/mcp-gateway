@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func fixture() registry.Registry {

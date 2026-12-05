@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/argbind"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestWindowsCommandShim(t *testing.T) {
@@ -46,7 +46,7 @@ func TestWindowsInstalledHookSignsInput(t *testing.T) {
 	}
 	hook := filepath.Join(home, "gateway-hook.exe")
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", hook,
-		"-ldflags=-X gatewaylab/internal/buildinfo.channel="+buildinfo.Current().Channel, "../../cmd/gateway-hook")
+		"-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "../../cmd/gateway-hook")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build Hook: %v\n%s", err, out)
 	}

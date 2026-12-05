@@ -21,7 +21,7 @@ import (
 
 	"github.com/mattn/go-isatty"
 
-	"gatewaylab/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 )
 
 type command struct {

@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/core"
-	"gatewaylab/core/registry"
-	"gatewaylab/internal/catalog"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type credentialBackend struct {

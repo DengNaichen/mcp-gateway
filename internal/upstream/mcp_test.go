@@ -18,7 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 type counterResult struct {

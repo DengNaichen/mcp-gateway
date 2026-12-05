@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestPolicyAndAuditRequests(t *testing.T) {

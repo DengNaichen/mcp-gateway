@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func DefaultHookBinPath(homeDir string) string {

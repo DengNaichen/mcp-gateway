@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"gatewaylab/core"
-	"gatewaylab/core/approval"
-	"gatewaylab/core/registry"
-	"gatewaylab/core/request"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
 )
 
 func objectSchema(properties map[string]any, required ...string) map[string]any {

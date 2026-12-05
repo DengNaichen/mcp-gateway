@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func TestWindowsPluginHooks(t *testing.T) {
