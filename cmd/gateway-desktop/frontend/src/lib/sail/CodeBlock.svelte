@@ -29,5 +29,9 @@
   .copy { padding: 3px 9px; border-radius: 5px; background: var(--sail-navy-control); border: 1px solid var(--sail-navy-border); font-size: 11px; font-weight: 500; color: var(--sail-navy-text); white-space: nowrap; }
   .copy:hover { background: var(--sail-navy-control-hover); }
   .scroll { max-height: 300px; overflow: auto; padding: 12px 14px; }
+  .scroll::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--sail-navy-muted) 26%, transparent); }
+  .scroll:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--sail-navy-muted) 42%, transparent); }
+  .scroll::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--sail-navy-muted) 58%, transparent); }
+  .scroll::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--sail-navy-muted) 74%, transparent); }
   pre { margin: 0; font-size: 12px; line-height: 18px; color: var(--sail-navy-text); user-select: text; white-space: pre; }
 </style>

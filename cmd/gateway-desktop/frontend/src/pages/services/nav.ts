@@ -2,9 +2,8 @@ import type { NavBadge } from '../index'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { navCounts } from './list/model.svelte'
 
-// servicesNavItem: count needing action (danger) when any, else enabled real services.
+// Surface actionable service issues as a quiet dot; omit passive counts.
 export function badge(s: ScenarioId): NavBadge {
-  const { attention, enabled } = navCounts(s)
-  if (attention > 0) return { text: String(attention), tone: 'danger' }
-  return enabled ? { text: String(enabled) } : null
+  const { attention } = navCounts(s)
+  return attention > 0 ? { kind: 'dot', tone: 'danger' } : null
 }

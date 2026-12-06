@@ -23,8 +23,10 @@
   <button class="nav-item" class:active={active === p.id} onclick={() => onnavigate(p.id)}>
     <span class="nav-icon"><Icon name={p.icon} /></span>
     <span class="label ellipsis">{t(p.labelKey)}</span>
-    {#if badge}
-      <span class="badge tnum {badge.tone ?? ''}">{badge.text}</span>
+    {#if badge?.kind === 'dot'}
+      <span class="badge-dot {badge.tone}" aria-hidden="true"></span>
+    {:else if badge?.kind === 'shortcut'}
+      <span class="badge">{badge.text}</span>
     {/if}
   </button>
 {/snippet}
@@ -113,6 +115,7 @@
   .active .label { font-weight: 600; color: var(--sail-ink-strong); }
   .badge { font-size: 11.5px; font-weight: 500; color: var(--sail-ink-faint); white-space: nowrap; }
   .active .badge { color: var(--sail-accent); }
-  .badge.danger { color: var(--sail-danger-ink); font-weight: 600; }
-  .badge.warning { color: var(--sail-warning-ink); font-weight: 600; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; }
+  .badge-dot.danger { background: var(--sail-danger-ink); }
+  .badge-dot.warning { background: var(--sail-warning-ink); }
 </style>

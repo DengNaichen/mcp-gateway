@@ -5,7 +5,10 @@ import type { Component } from 'svelte'
 import type { IconName } from '$lib/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
 
-export type NavBadge = { text: string; tone?: 'danger' | 'warning' } | null
+export type NavBadge =
+  | { kind: 'dot'; tone: 'danger' | 'warning' }
+  | { kind: 'shortcut'; text: string }
+  | null
 export type PageProps = { path: string[] }
 type PageDef = {
   id: string
