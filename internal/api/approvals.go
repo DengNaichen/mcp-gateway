@@ -27,7 +27,7 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+		noStore(w)
 		respond(w, 200, mapSlice(out, wireApproval))
 	})
 	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +36,7 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+		noStore(w)
 		respond(w, 200, wireApproval(out))
 	})
 	mux.HandleFunc("POST /api/approvals/{id}/approve", func(w http.ResponseWriter, r *http.Request) { g.decideApproval(w, r, "approved") })

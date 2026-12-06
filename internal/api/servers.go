@@ -105,19 +105,13 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		var out apitypes.ServerCredentials
-		out.Persistent = g.credentialsPersistent
-		out.Credentials = []apitypes.CredentialStatus{}
-		for _, status := range statuses {
-			out.Credentials = append(out.Credentials, apitypes.CredentialStatus{Name: status.Name, Configured: status.Configured, Saved: status.Saved, Environment: status.Environment})
-		}
-		if oauth != nil {
-			out.OAuth = &apitypes.OAuthStatus{Enabled: oauth.Enabled, Authorized: oauth.Authorized}
-		}
+		var upgradeInfo *gateway.OAuthUpgradeInfo
 		if upgrade != nil {
-			out.OAuthUpgrade = &apitypes.OAuthUpgradeInfo{Title: upgrade.Title, Endpoint: upgrade.Endpoint, Homepage: upgrade.Homepage}
+			upgradeInfo = &gateway.OAuthUpgradeInfo{Title: upgrade.Title, Endpoint: upgrade.Endpoint, Homepage: upgrade.Homepage}
 		}
-		respond(w, 200, out)
+		respond(w, 200, wireServerCredentials(gateway.ServerCredentialInfo{
+			Persistent: g.credentialsPersistent, Credentials: statuses, OAuth: oauth, OAuthUpgrade: upgradeInfo,
+		}))
 	})
 	mux.HandleFunc("PUT /api/servers/{id}/credentials", func(w http.ResponseWriter, r *http.Request) {
 		var in apitypes.SaveCredentialsRequest
@@ -142,7 +136,7 @@ func (g *server) registerServers(mux *http.ServeMux) {
 			failOAuth(w, err)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+		noStore(w)
 		respond(w, 200, wireOAuthStart(result))
 	})
 	mux.HandleFunc("POST /api/servers/{id}/oauth/complete", func(w http.ResponseWriter, r *http.Request) {

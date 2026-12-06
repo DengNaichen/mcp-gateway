@@ -21,16 +21,12 @@ func (c *Client) Approvals(ctx context.Context, status string, limit int) ([]api
 	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}
-	var out []apitypes.Approval
-	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
-	return out, err
+	return doJSONValue[[]apitypes.Approval](c, ctx, http.MethodGet, path, nil)
 }
 
 // GetApproval calls GET /api/approvals/{id}.
 func (c *Client) GetApproval(ctx context.Context, id string) (apitypes.Approval, error) {
-	var out apitypes.Approval
-	err := c.doJSON(ctx, http.MethodGet, "/approvals/"+pathSegment(id), nil, &out)
-	return out, err
+	return doJSONValue[apitypes.Approval](c, ctx, http.MethodGet, "/approvals/"+pathSegment(id), nil)
 }
 
 func (c *Client) Approve(ctx context.Context, id string, req apitypes.ApprovalDecisionRequest) (apitypes.Approval, error) {
@@ -42,7 +38,5 @@ func (c *Client) Deny(ctx context.Context, id string, req apitypes.ApprovalDecis
 }
 
 func (c *Client) decideApproval(ctx context.Context, id, action string, req apitypes.ApprovalDecisionRequest) (apitypes.Approval, error) {
-	var out apitypes.Approval
-	err := c.doJSON(ctx, http.MethodPost, "/approvals/"+pathSegment(id)+"/"+action, req, &out)
-	return out, err
+	return doJSONValue[apitypes.Approval](c, ctx, http.MethodPost, "/approvals/"+pathSegment(id)+"/"+action, req)
 }

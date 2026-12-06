@@ -206,19 +206,11 @@ func domainRule(r apitypes.ScopeRule) scope.ScopeRule {
 }
 
 func wireMatrixLayout(m scope.ScopeMatrixLayout) apitypes.ScopeMatrixLayout {
-	return apitypes.ScopeMatrixLayout{
-		RepoOrder:        m.RepoOrder,
-		ServiceOrder:     m.ServiceOrder,
-		HiddenServiceIDs: m.HiddenServiceIDs,
-	}
+	return apitypes.ScopeMatrixLayout(m)
 }
 
 func domainMatrixLayout(m apitypes.ScopeMatrixLayout) scope.ScopeMatrixLayout {
-	return scope.ScopeMatrixLayout{
-		RepoOrder:        m.RepoOrder,
-		ServiceOrder:     m.ServiceOrder,
-		HiddenServiceIDs: m.HiddenServiceIDs,
-	}
+	return scope.ScopeMatrixLayout(m)
 }
 
 func wireScopeOverview(o scope.ScopeOverview) apitypes.ScopeOverview {
@@ -382,17 +374,25 @@ func wireSetup(s gateway.SetupStatus) apitypes.SetupStatus {
 	}
 }
 
+func wireServerCredentials(c gateway.ServerCredentialInfo) apitypes.ServerCredentials {
+	creds := mapSlice(c.Credentials, func(s gateway.CredentialStatus) apitypes.CredentialStatus {
+		return apitypes.CredentialStatus(s)
+	})
+	if creds == nil {
+		creds = []apitypes.CredentialStatus{}
+	}
+	return apitypes.ServerCredentials{
+		Persistent:   c.Persistent,
+		Credentials:  creds,
+		OAuth:        mapPtr(c.OAuth, func(o gateway.OAuthStatus) apitypes.OAuthStatus { return apitypes.OAuthStatus(o) }),
+		OAuthUpgrade: mapPtr(c.OAuthUpgrade, func(u gateway.OAuthUpgradeInfo) apitypes.OAuthUpgradeInfo { return apitypes.OAuthUpgradeInfo(u) }),
+	}
+}
+
 func wireReadiness(r gateway.ServiceReadiness) apitypes.ServiceReadiness {
 	return apitypes.ServiceReadiness{
 		Status: apitypes.ReadinessStatus(r.Status), Action: apitypes.ReadinessAction(r.Action),
-		Credentials: apitypes.ServerCredentials{
-			Persistent: r.Credentials.Persistent,
-			Credentials: mapSlice(r.Credentials.Credentials, func(c gateway.CredentialStatus) apitypes.CredentialStatus {
-				return apitypes.CredentialStatus(c)
-			}),
-			OAuth:        mapPtr(r.Credentials.OAuth, func(o gateway.OAuthStatus) apitypes.OAuthStatus { return apitypes.OAuthStatus(o) }),
-			OAuthUpgrade: mapPtr(r.Credentials.OAuthUpgrade, func(u gateway.OAuthUpgradeInfo) apitypes.OAuthUpgradeInfo { return apitypes.OAuthUpgradeInfo(u) }),
-		},
+		Credentials: wireServerCredentials(r.Credentials),
 		MissingVars: r.MissingVars, ToolCount: r.ToolCount, EnabledTools: r.EnabledTools,
 		InvokeFailure: mapPtr(r.InvokeFailure, func(f gateway.ServiceInvokeFailure) apitypes.ServiceInvokeFailure {
 			return apitypes.ServiceInvokeFailure(f)
@@ -401,11 +401,7 @@ func wireReadiness(r gateway.ServiceReadiness) apitypes.ServiceReadiness {
 }
 
 func wireOAuthStart(result gateway.OAuthStartResult) apitypes.OAuthStartResponse {
-	return apitypes.OAuthStartResponse{
-		SessionID: result.SessionID, ServerID: result.ServerID,
-		AuthorizationURL: result.AuthorizationURL, RedirectURL: result.RedirectURL,
-		ExpiresAt: result.ExpiresAt, ExpiresIn: result.ExpiresIn,
-	}
+	return apitypes.OAuthStartResponse(result)
 }
 
 func domainDecisions(in map[string]apitypes.ToolDecision) map[string]maintenance.ToolDecision {
