@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"golang.org/x/sync/singleflight"
 )
 
 type Kind string
@@ -50,19 +52,19 @@ var (
 	identifyCacheMu sync.Mutex
 	identifyCache   = make(map[string]cacheEntry)
 	identifyNow     = time.Now
+	identifyFlights = new(singleflight.Group)
 )
 
 // ClearCache clears the workspace identification TTL cache.
 func ClearCache() {
 	identifyCacheMu.Lock()
 	clear(identifyCache)
+	identifyFlights = new(singleflight.Group)
 	identifyCacheMu.Unlock()
 }
 
-// Identify resolves symlinks for cwd and probes Git safely without locks or hooks,
-// executing --git-common-dir and --show-toplevel separately so linked worktrees,
-// subdirectories, empty git-init repositories, and bare repositories all resolve
-// to a canonical CommonDir. Non-Git directories return Kind="dir".
+// Identify resolves cwd and discovers its Git workspace. Linked worktrees
+// share a canonical CommonDir. Non-Git directories return KindDir.
 func Identify(ctx context.Context, cwd string) (Info, error) {
 	trimmed := strings.TrimSpace(cwd)
 	if trimmed == "" || strings.ContainsRune(trimmed, '\x00') {
@@ -85,25 +87,53 @@ func Identify(ctx context.Context, cwd string) (Info, error) {
 		return Info{}, errors.New("workspace cwd is not a directory")
 	}
 
-	now := identifyNow()
 	identifyCacheMu.Lock()
+	now := identifyNow()
 	if cached, ok := identifyCache[resolved]; ok && now.Before(cached.expiresAt) {
 		identifyCacheMu.Unlock()
 		return cached.info, nil
 	}
+	flights := identifyFlights
 	identifyCacheMu.Unlock()
 
-	info := probeWorkspace(ctx, resolved)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return Info{}, err
+	}
+	result := flights.DoChan(resolved, func() (any, error) {
+		// A refresh belongs to all callers for this cwd, even if the first
+		// caller disconnects. The fallback Git commands have their own timeout.
+		return refreshWorkspace(context.Background(), resolved, flights), nil
+	})
+	select {
+	case <-ctx.Done():
+		return Info{}, ctx.Err()
+	case refreshed := <-result:
+		return refreshed.Val.(Info), nil
+	}
+}
 
+func refreshWorkspace(ctx context.Context, cwd string, flights *singleflight.Group) Info {
 	identifyCacheMu.Lock()
-	evictIdentifyCacheLocked(now)
-	identifyCache[resolved] = cacheEntry{
-		info:      info,
-		expiresAt: now.Add(identifyCacheTTL),
+	now := identifyNow()
+	if cached, ok := identifyCache[cwd]; ok && now.Before(cached.expiresAt) {
+		identifyCacheMu.Unlock()
+		return cached.info
 	}
 	identifyCacheMu.Unlock()
 
-	return info, nil
+	info := probeWorkspace(ctx, cwd)
+
+	identifyCacheMu.Lock()
+	defer identifyCacheMu.Unlock()
+	if identifyFlights == flights {
+		now = identifyNow()
+		evictIdentifyCacheLocked(now)
+		identifyCache[cwd] = cacheEntry{info: info, expiresAt: now.Add(identifyCacheTTL)}
+	}
+	return info
 }
 
 func evictIdentifyCacheLocked(now time.Time) {
@@ -131,15 +161,37 @@ func evictIdentifyCacheLocked(now time.Time) {
 	}
 }
 
-func probeWorkspace(ctx context.Context, resolvedCwd string) Info {
+func probeWorkspace(ctx context.Context, cwd string) Info {
+	if info, ok := probeGitFiles(cwd); ok {
+		return info
+	}
+	return probeWorkspaceWithGit(ctx, cwd)
+}
+
+func directoryInfo(cwd string) Info {
+	return Info{
+		Kind:        KindDir,
+		Root:        cwd,
+		Name:        friendlyDirName(cwd),
+		Fingerprint: makeFingerprint(KindDir, cwd),
+	}
+}
+
+func gitInfo(root, commonDir, remoteHint string) Info {
+	return Info{
+		Kind:        KindGit,
+		Root:        root,
+		CommonDir:   commonDir,
+		RemoteHint:  remoteHint,
+		Name:        friendlyGitName(commonDir, root),
+		Fingerprint: makeFingerprint(KindGit, commonDir),
+	}
+}
+
+func probeWorkspaceWithGit(ctx context.Context, resolvedCwd string) Info {
 	commonDir, ok := probeGitCommonDir(ctx, resolvedCwd)
 	if !ok {
-		return Info{
-			Kind:        KindDir,
-			Root:        resolvedCwd,
-			Name:        friendlyDirName(resolvedCwd),
-			Fingerprint: makeFingerprint(KindDir, resolvedCwd),
-		}
+		return directoryInfo(resolvedCwd)
 	}
 
 	// Execute --show-toplevel separately so bare repos (and .git subdirs) succeed
@@ -169,16 +221,7 @@ func probeWorkspace(ctx context.Context, resolvedCwd string) Info {
 	if _, err := os.Stat(remoteTarget); err != nil {
 		remoteTarget = commonDir
 	}
-	remoteHint := probeRemoteHint(ctx, remoteTarget, commonDir)
-
-	return Info{
-		Kind:        KindGit,
-		Root:        root,
-		CommonDir:   commonDir,
-		RemoteHint:  remoteHint,
-		Name:        friendlyGitName(commonDir, root),
-		Fingerprint: makeFingerprint(KindGit, commonDir),
-	}
+	return gitInfo(root, commonDir, probeRemoteHint(ctx, remoteTarget, commonDir))
 }
 
 func probeGitCommonDir(ctx context.Context, cwd string) (string, bool) {
@@ -281,6 +324,9 @@ func cleanGitEnv(environ []string) []string {
 	cleaned := make([]string, 0, len(environ)+3)
 	for _, entry := range environ {
 		key, _, _ := strings.Cut(entry, "=")
+		if runtime.GOOS == "windows" {
+			key = strings.ToUpper(key)
+		}
 		if strings.HasPrefix(key, "GIT_") && key != "GIT_EXEC_PATH" {
 			// Scrub GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_INDEX_FILE, etc.
 			continue
