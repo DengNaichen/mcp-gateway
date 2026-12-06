@@ -69,14 +69,23 @@ func alwaysLoadMeta() mcp.Meta {
 	}
 }
 
+// New constructs an MCP server with the two gateway tools.
 func New(runtime *core.Runtime, opts Options) *mcp.Server {
+	s := mcp.NewServer(&opts.Implementation, nil)
+	RegisterTools(s, runtime, opts)
+	return s
+}
+
+// RegisterTools installs discover_tools and invoke_tool on a host server, replacing
+// any tools with those names. The host supplies the implementation identity
+// when constructing the server.
+func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 	discoverAnnotations := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
 	var invokeAnnotations *mcp.ToolAnnotations
 	if opts.NonDestructiveHint {
 		discoverAnnotations.DestructiveHint = new(false)
 		invokeAnnotations = &mcp.ToolAnnotations{DestructiveHint: new(false)}
 	}
-	s := mcp.NewServer(&opts.Implementation, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
 		Meta:        alwaysLoadMeta(),
@@ -138,7 +147,6 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 		}
 		return mcputil.Result(mcpInvokePresentation(out))
 	})
-	return s
 }
 
 type Options struct {
@@ -166,7 +174,21 @@ func Handler(runtime *core.Runtime, opts Options) http.Handler {
 		}
 		return defaultServer
 	}
-	handler := mcp.NewStreamableHTTPHandler(getServer, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	return httpHandler(getServer, nil)
+}
+
+// HTTPHandler serves a configured MCP server with W3C trace-context propagation.
+// Nil opts selects the gateway defaults of stateless sessions and JSON responses.
+// Mount the handler behind the host's authentication middleware.
+func HTTPHandler(server *mcp.Server, opts *mcp.StreamableHTTPOptions) http.Handler {
+	return httpHandler(func(*http.Request) *mcp.Server { return server }, opts)
+}
+
+func httpHandler(getServer func(*http.Request) *mcp.Server, opts *mcp.StreamableHTTPOptions) http.Handler {
+	if opts == nil {
+		opts = &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}
+	}
+	handler := mcp.NewStreamableHTTPHandler(getServer, opts)
 	propagator := propagation.TraceContext{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()

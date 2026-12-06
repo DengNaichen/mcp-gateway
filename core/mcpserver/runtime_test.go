@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/DengNaichen/mcp-gateway/core"
 	"github.com/DengNaichen/mcp-gateway/core/approval"
@@ -253,6 +254,9 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 	schema := map[string]any{"type": "object", "properties": map[string]any{"repo": map[string]any{"type": "string", "x-mcp-header": "repo"}}}
 	peer := mcp.NewServer(&mcp.Implementation{Name: "issues", Version: "1"}, nil)
 	peer.AddTool(&mcp.Tool{Name: "list", InputSchema: schema}, func(_ context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if info := r.ClientInfo(); info == nil || info.Name != "test-host" || info.Version != "2" {
+			t.Errorf("upstream client identity: %+v", info)
+		}
 		if r.Extra.Header.Get("Mcp-Param-repo") != "docs" {
 			t.Error("missing MCP parameter header")
 		}
@@ -260,6 +264,9 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 	})
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return peer }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	upstream := serve(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) > 5*time.Second {
+			t.Error("upstream request lacks the configured timeout")
+		}
 		if r.Header.Get("Authorization") != "Bearer alice-token" {
 			t.Fatal("wrong upstream bearer token")
 		}
@@ -272,6 +279,8 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 		Tools:   []registry.Tool{{ID: "svc.list", Name: "list", Enabled: true, ReadOnly: true, ServerID: "svc", InputSchema: schema}},
 	}, Grants: []policy.BaselineGrant{{ServerID: "svc", Access: "ro"}}}
 	runtime, err := core.New(core.Options{
+		UpstreamTimeout:        5 * time.Second,
+		UpstreamImplementation: mcp.Implementation{Name: "test-host", Version: "2"},
 		ResolveIdentity: func(context.Context) (core.Identity, error) {
 			return core.Identity{Principal: policy.Principal{Subject: "alice"}}, nil
 		},
@@ -293,5 +302,120 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 	raw, err := json.Marshal(out.Data)
 	if err != nil || string(raw) != `{"items":[{"owner":"[redacted]","private":"[redacted]"}]}` {
 		t.Fatalf("response %s, %v", raw, err)
+	}
+}
+
+func TestHostServer(t *testing.T) {
+	ctx := t.Context()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/read" || r.Header.Get("Authorization") != "Bearer upstream-secret" {
+			t.Errorf("unexpected upstream request: %s", r.URL.Path)
+		}
+		_, _ = fmt.Fprint(w, `{"value":"upstream-secret"}`)
+	}))
+	t.Cleanup(upstream.Close)
+
+	schema := map[string]any{"type": "object"}
+	snapshot := core.Snapshot{
+		Catalog: registry.Registry{
+			Servers: []registry.Server{{ID: "docs", Kind: "http", Endpoint: upstream.URL, Enabled: true}},
+			Tools: []registry.Tool{
+				{ID: "docs.read", ServerID: "docs", Path: "/read", Enabled: true, ReadOnly: true, InputSchema: schema},
+				{ID: "docs.write", ServerID: "docs", Path: "/write", Enabled: true, InputSchema: schema},
+			},
+		},
+		Routing: routing.Options{Local: true}, MaxTools: 2,
+		Grants: []policy.BaselineGrant{{ServerID: "docs", Access: "ro", Claims: &policy.Claims{Subject: "reader"}}},
+	}
+	tracer := tooltrace.New()
+	t.Cleanup(func() { _ = tracer.Close() })
+	runtime, err := core.New(core.Options{
+		ResolveIdentity: func(ctx context.Context) (core.Identity, error) {
+			p, ok := ctx.Value(subjectKey{}).(policy.Principal)
+			if !ok {
+				return core.Identity{}, fault.New(fault.Unauthorized, "missing principal", nil)
+			}
+			return core.Identity{Principal: p}, nil
+		},
+		ReadSnapshot: func(ctx context.Context, _ core.Identity, _ string, use func(context.Context, core.Snapshot) error) error {
+			return use(ctx, snapshot)
+		},
+		Credentials: func(context.Context, core.Identity, registry.Server) (core.Credentials, error) {
+			return core.Credentials{BearerToken: "upstream-secret"}, nil
+		},
+		Audit: func(context.Context, core.Event) {}, Tracer: tracer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	caps := &mcp.ServerCapabilities{}
+	caps.AddExtension("example.com/docs", nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "docs-host", Version: "1"}, &mcp.ServerOptions{Capabilities: caps})
+	mcpserver.RegisterTools(server, runtime, mcpserver.Options{})
+	const uri = "docs://host/guide"
+	server.AddResource(&mcp.Resource{URI: uri, Name: "guide"}, func(ctx context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		if trace.SpanContextFromContext(ctx).TraceID().String() != "00112233445566778899aabbccddeeff" {
+			return nil, errors.New("missing host trace")
+		}
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, Text: "reader guide"}}}, nil
+	})
+	handler := mcpserver.HTTPHandler(server, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer host-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		handler.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), subjectKey{}, policy.Principal{Subject: "reader"})))
+	}))
+	t.Cleanup(host.Close)
+	httpClient := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.Header.Set("Authorization", "Bearer host-token")
+		r.Header.Set("traceparent", "00-00112233445566778899aabbccddeeff-0011223344556677-01")
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	client := mcp.NewClient(&mcp.Implementation{Name: "reader", Version: "1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: host.URL, HTTPClient: httpClient}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	if _, ok := session.InitializeResult().Capabilities.Extensions["example.com/docs"]; !ok {
+		t.Fatal("host extension missing from capabilities")
+	}
+	resources, err := session.ListResources(ctx, nil)
+	if err != nil || len(resources.Resources) != 1 || resources.Resources[0].URI != uri {
+		t.Fatalf("list resources: %v, %v", resources, err)
+	}
+	resource, err := session.ReadResource(ctx, &mcp.ReadResourceParams{URI: uri})
+	if err != nil || len(resource.Contents) != 1 || resource.Contents[0].Text != "reader guide" {
+		t.Fatalf("read resource: %v, %v", resource, err)
+	}
+
+	call := func(name string, args map[string]any, wantError bool, dst any) {
+		t.Helper()
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil || result.IsError != wantError {
+			t.Fatalf("%s: %v, %v", name, result, err)
+		}
+		if err := json.Unmarshal([]byte(result.Content[0].(*mcp.TextContent).Text), dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var discovered mcpserver.DiscoverResult
+	call("discover_tools", map[string]any{"intent": "read docs"}, false, &discovered)
+	if len(discovered.Tools) != 1 || discovered.Tools[0].ToolID != "docs.read" {
+		t.Fatal(discovered)
+	}
+	var output mcpserver.InvokeResult
+	call("invoke_tool", map[string]any{"tool_id": "docs.read", "arguments": map[string]any{}}, false, &output)
+	if data, ok := output.Data.(map[string]any); !ok || data["value"] != "[redacted]" {
+		t.Fatal(output)
+	}
+	var denied struct{ Code string }
+	call("invoke_tool", map[string]any{"tool_id": "docs.write", "arguments": map[string]any{}}, true, &denied)
+	if denied.Code != "policy_denied" {
+		t.Fatal(denied)
 	}
 }

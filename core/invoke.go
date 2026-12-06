@@ -128,7 +128,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		}
 		return InvokeResult{ToolID: tool.ID, Protocol: srv.Kind, Status: prompt.Status, Approval: &prompt.Challenge}, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, g.opts.UpstreamTimeout)
 	defer cancel()
 	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
 	data, err := g.call(callCtx, id, srv, tool, req.Arguments, credentials)
@@ -281,7 +281,7 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 	if err := remote.CheckEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
-	session, err := remote.ConnectMCP(ctx, transport, s, mcp.NewClient(&mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}, nil), nil, lookup)
+	session, err := remote.ConnectMCP(ctx, transport, s, mcp.NewClient(&g.opts.UpstreamImplementation, nil), nil, lookup)
 	if err != nil {
 		return nil, err
 	}
