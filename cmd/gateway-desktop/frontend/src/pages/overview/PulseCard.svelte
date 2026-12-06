@@ -4,9 +4,11 @@
   import type { Schemas } from '$data/types'
   import '$lib/sail/sail.css'
   import { formatPulseBucket } from './logic'
-  import { ov } from './state.svelte'
 
   let { buckets }: { buckets: Schemas['PulseBucket'][] } = $props()
+
+  // Local hover index only drives the top readout; bar highlights are pure CSS.
+  let hoveredIdx = $state(-1)
 
   // ovPulseStats: max bucket, peak index (last bucket on ties) and the readout line.
   const stats = $derived.by(() => {
@@ -18,7 +20,7 @@
     return { max, peakIdx }
   })
   const readout = $derived.by(() => {
-    const h = ov.hoveredPulseIdx
+    const h = hoveredIdx
     if (h >= 0 && h < buckets.length) return formatPulseBucket(buckets[h])
     if (stats.peakIdx >= 0) return t('overview.pulse.peak', formatPulseBucket(buckets[stats.peakIdx]))
     return t('overview.pulse.no_requests')
@@ -42,13 +44,13 @@
     <span class="readout">{readout}</span>
   </div>
 
-  <div class="bars" role="presentation" onmouseleave={() => (ov.hoveredPulseIdx = -1)}>
+  <div class="bars" role="presentation" onmouseleave={() => (hoveredIdx = -1)}>
     {#each buckets as b, i (i)}
       {@const h = barH(b.total)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="slot" title={formatPulseBucket(b)} onmouseenter={() => (ov.hoveredPulseIdx = i)} role="presentation">
+      <div class="slot" title={formatPulseBucket(b)} onmouseenter={() => (hoveredIdx = i)} role="presentation">
         {#if b.total === 0}
-          <div class="zero" class:hot={ov.hoveredPulseIdx === i}></div>
+          <div class="zero"></div>
         {:else if b.error === 0}
           <div class="bar ok" style:height="{h}px"></div>
         {:else if b.total - b.error <= 0}
@@ -85,12 +87,12 @@
   .title { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); white-space: nowrap; }
   .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .readout { font-family: var(--sail-font-mono); font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bars { display: flex; align-items: flex-end; width: 100%; height: 48px; padding-top: var(--sail-space-1); gap: var(--sail-space-1); }
-  .slot { display: flex; flex-direction: column; justify-content: flex-end; flex: 1 1 0; min-width: 0; height: 100%; cursor: pointer; }
-  .zero { width: 100%; height: 3px; border-radius: var(--sail-radius-pill); background: var(--sail-bg-muted); transition: background-color var(--sail-duration-fast) var(--sail-ease); }
-  .zero.hot { background: var(--sail-border-strong); }
-  .bar { width: 100%; border-radius: var(--sail-radius-xs); transition: opacity var(--sail-duration-fast) var(--sail-ease); }
-  .slot:hover .bar { opacity: 0.85; }
+  .bars { display: flex; align-items: flex-end; width: 100%; height: 48px; padding-top: var(--sail-space-1); gap: 0; }
+  .slot { display: flex; flex-direction: column; justify-content: flex-end; flex: 1 1 0; min-width: 0; height: 100%; padding: 0 2px; cursor: pointer; }
+  .zero { width: 100%; height: 3px; border-radius: var(--sail-radius-pill); background: var(--sail-bg-muted); transition: background-color var(--sail-duration-hover-out) var(--sail-ease); }
+  .slot:hover .zero { background: var(--sail-border-strong); transition-duration: 0ms; }
+  .bar { width: 100%; border-radius: var(--sail-radius-xs); transition: opacity var(--sail-duration-hover-out) var(--sail-ease); }
+  .slot:hover .bar { opacity: 0.85; transition-duration: 0ms; }
   .bar.ok { background: var(--sail-success-ink); }
   .bar.err { background: var(--sail-danger-ink); }
   .bar.stack { display: flex; flex-direction: column; overflow: hidden; }

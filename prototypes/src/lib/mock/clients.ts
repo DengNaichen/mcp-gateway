@@ -66,6 +66,7 @@ export type ClientCli = {
 }
 
 export type ClientsSnapshot = {
+  loaded?: boolean
   /** buildinfo.Current().Slug and Core.ClientEndpoint(). */
   slug: string
   endpoint: string

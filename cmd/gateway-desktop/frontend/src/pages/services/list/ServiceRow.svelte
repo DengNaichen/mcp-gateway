@@ -23,7 +23,7 @@
   })
   const live = $derived(r.kind === 'ready' || r.kind === 'no_open_tools')
   const act = $derived(rowAction(r))
-  const busy = $derived(ls.busy || ls.bulkBusy)
+  const rowBusy = $derived(ls.busyKey === `row:${s.id}`)
   const target = $derived(serverTargetText(s))
   const countText = $derived(t('services.row.tools_open', counts.enabled, counts.total))
 
@@ -95,7 +95,7 @@
 
   <div class="trail">
     {#if act.action !== 'none'}
-      <Button size="sm" disabled={busy} onclick={fix}>{act.label}</Button>
+      <Button size="sm" loading={rowBusy} onclick={fix}>{act.label}</Button>
     {/if}
     <span class="count tnum" class:stale={!live} title={live ? t('services.row.count_tooltip_open') : t('services.row.count_tooltip_stale')}>{countText}</span>
     <span class="access">
@@ -121,10 +121,11 @@
     gap: var(--sail-space-4);
     cursor: pointer;
     outline: none;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    contain: layout style paint;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
   .row.divider { border-bottom: 1px solid var(--sail-divider); }
-  .row:hover { background: var(--sail-bg-hover); }
+  .row:hover { background: var(--sail-bg-hover); transition-duration: 0ms; }
   .row:focus-visible { box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .lead { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: var(--sail-space-3); }
   .id { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
@@ -153,6 +154,6 @@
   .count { min-width: 84px; text-align: right; flex-shrink: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .count.stale { color: var(--sail-ink-faint); }
   .access { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 64px; flex-shrink: 0; }
-  .chev { display: inline-flex; color: var(--sail-ink-faint); flex-shrink: 0; transition: color var(--sail-duration-fast) var(--sail-ease); }
+  .chev { display: inline-flex; color: var(--sail-ink-faint); flex-shrink: 0; }
   .row:hover .chev { color: var(--sail-ink-muted); }
 </style>

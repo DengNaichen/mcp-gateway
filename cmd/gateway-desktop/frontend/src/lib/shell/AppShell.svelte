@@ -69,7 +69,7 @@
             {/if}
           </div>
         </header>
-        <main class="viewport">
+        <main class="viewport sail-scroll">
           <div class="content">{@render children()}</div>
         </main>
       </div>
@@ -117,12 +117,13 @@
     align-items: center;
     justify-content: center;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
   .chrome-btn:hover:not(:disabled) {
     background: var(--sail-bg-muted);
     color: var(--sail-ink-strong);
+    transition-duration: 0ms;
   }
   .chrome-btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .chrome-btn:disabled { opacity: 0.35; cursor: default; }
@@ -175,10 +176,10 @@
     background: none;
     color: var(--sail-ink-muted);
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .crumb-link:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .crumb-link:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .crumb-link:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .sep { color: var(--sail-ink-faint); }
   .crumb-current { font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }

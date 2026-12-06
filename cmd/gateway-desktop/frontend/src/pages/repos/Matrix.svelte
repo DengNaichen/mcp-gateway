@@ -2,7 +2,7 @@
   // matrix_view.go renderReposMatrix: repo × service grant matrix with sticky
   // repo / action columns, drag reorder, per-column hide and per-row menu.
   import { t } from '$lib/i18n'
-  import { Button, Checkbox, FlushCard } from '$lib/sail'
+  import { Button, FlushCard } from '$lib/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import ServiceIcon from './ServiceIcon.svelte'
   import { reorderIDs, shiftID } from './order'
@@ -76,7 +76,7 @@
 {/if}
 
 <FlushCard>
-  <div class="scroll" bind:clientWidth={viewport}>
+  <div class="scroll sail-scroll" bind:clientWidth={viewport}>
     <div class="grid" style:min-width="{minWidth}px">
       <div class="hrow">
         <div class="repo-h sticky-l" class:edge-r={overflow}>
@@ -147,15 +147,23 @@
           </div>
 
           {#each servers as sv (sv.id)}
-            <div class="cell">
-              <Checkbox
-                checked={grants.some((g) => g.server_id === sv.id)}
-                label="{row.name} · {sv.name}"
-                title={d.dirty ? t('ops.save-or-reset-pending') : ''}
-                disabled={d.dirty}
-                onchange={(v) => store.toggleCell(row.key, sv.id, v)}
-              />
-            </div>
+            {@const checked = grants.some((g) => g.server_id === sv.id)}
+            <button
+              type="button"
+              class="cell"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label="{row.name} · {sv.name}"
+              title={d.dirty ? t('ops.save-or-reset-pending') : undefined}
+              disabled={d.dirty}
+              onclick={() => store.toggleCell(row.key, sv.id, !checked)}
+            >
+              <span class="cb" class:on={checked} aria-hidden="true">
+                {#if checked}
+                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7" /></svg>
+                {/if}
+              </span>
+            </button>
           {/each}
 
           {#if ordered.all.length > 0}<div class="add-col"></div>{/if}
@@ -200,10 +208,10 @@
     height: 48px;
     background: var(--sail-bg-surface);
     border-bottom: 1px solid var(--sail-divider);
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
   .row.last { border-bottom-color: transparent; }
-  .row:hover { background: var(--sail-bg-hover); }
+  .row:hover { background: var(--sail-bg-hover); transition-duration: 0ms; }
   .row.drop { box-shadow: inset 0 2px 0 var(--sail-accent); }
 
   .sticky-l { position: sticky; left: 0; z-index: var(--sail-z-sticky); }
@@ -223,17 +231,17 @@
     justify-content: center;
     padding: 0 var(--sail-space-1_5);
     gap: var(--sail-space-1);
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .svc-h:hover { background: var(--sail-bg-hover); }
+  .svc-h:hover { background: var(--sail-bg-hover); transition-duration: 0ms; }
   .svc-h.over { box-shadow: inset 2px 0 0 var(--sail-accent); }
   .svc-name { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); flex-shrink: 1; }
   .hide {
     position: absolute;
     top: 2px;
     right: 2px;
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     padding: 0;
     display: inline-flex;
     opacity: 0;
@@ -245,10 +253,11 @@
     font-size: var(--sail-text-xs);
     line-height: var(--sail-leading-none);
     color: var(--sail-ink-muted);
-    transition: opacity var(--sail-duration-fast) var(--sail-ease), background-color var(--sail-duration-fast) var(--sail-ease);
+    transition: opacity var(--sail-duration-hover-out) var(--sail-ease) 0ms, background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .svc-h:hover .hide, .svc-h:focus-within .hide { opacity: 1; }
-  .hide:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .svc-h:hover .hide { opacity: 1; transition-delay: 150ms, 0ms; }
+  .svc-h:focus-within .hide { opacity: 1; transition-delay: 0ms, 0ms; }
+  .hide:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .hide:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .add-col { width: 38px; height: 100%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
   .add-btn {
@@ -288,7 +297,40 @@
   .rname { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); flex-shrink: 1; }
   .rcount { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); flex-shrink: 0; }
   .rhint { font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); }
-  .cell { flex: 1 1 88px; min-width: 88px; display: flex; align-items: center; justify-content: center; }
+  .cell {
+    flex: 1 1 88px;
+    min-width: 88px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .cell:disabled { cursor: default; }
+  .cell:focus-visible { outline: none; }
+  .cell:focus-visible .cb { box-shadow: var(--sail-focus-ring-shadow); border-color: var(--sail-accent); }
+  .cell:hover:not(:disabled) .cb:not(.on) { border-color: var(--sail-accent); transition-duration: 0ms; }
+  .cb {
+    width: 16px;
+    height: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: var(--sail-radius-xs);
+    border: 1px solid var(--sail-border-strong);
+    background: var(--sail-bg-control);
+    color: var(--sail-on-accent);
+    transition:
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      border-color var(--sail-duration-hover-out) var(--sail-ease),
+      box-shadow var(--sail-duration-hover-out) var(--sail-ease);
+  }
+  .cb.on { background: var(--sail-accent); border-color: var(--sail-accent); }
+  .cell:disabled .cb { opacity: 0.45; }
 
   .details {
     width: 54px;
@@ -301,9 +343,9 @@
     font-weight: var(--sail-weight-medium);
     color: var(--sail-ink-body);
     flex-shrink: 0;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .details:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .details:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .details:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .more {
     width: var(--sail-control-h-xs);
@@ -315,9 +357,9 @@
     font-size: var(--sail-text-md);
     color: var(--sail-ink-muted);
     flex-shrink: 0;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .more:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .more:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .more:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
 
   .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-2) var(--sail-space-3); gap: var(--sail-space-3); background: var(--sail-bg-subtle); border-top: 1px solid var(--sail-divider); }

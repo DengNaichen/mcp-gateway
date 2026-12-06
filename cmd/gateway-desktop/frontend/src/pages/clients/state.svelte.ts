@@ -1,8 +1,14 @@
-import { clientsSnapshot,changeClients } from '$data/clients'
+import { clientsSnapshot, changeClients } from '$data/clients'
 import type { ScenarioId } from '$data/scenario.svelte'
 
 function fresh(sc: ScenarioId) {
-  return { snapshot: clientsSnapshot(sc), busy: false, refreshing: false, pluginError: '', configError: '' }
+  return {
+    snapshot: clientsSnapshot(sc),
+    busyKey: '',
+    refreshing: false,
+    pluginError: '',
+    configError: '',
+  }
 }
 
 const sessions = $state<Partial<Record<ScenarioId, ReturnType<typeof fresh>>>>({})
@@ -14,11 +20,11 @@ export function clientSession(sc: ScenarioId) {
 
 export async function refreshClients(sc: ScenarioId) {
   const state = clientSession(sc)
-  if (state.busy || state.refreshing) return
+  if (state.busyKey !== '' || state.refreshing) return
   state.refreshing = true
   try {
     const next = await changeClients($state.snapshot(state.snapshot), 'refresh')
-    if (!state.busy) state.snapshot = next
+    if (state.busyKey === '') state.snapshot = next
   } finally {
     state.refreshing = false
   }

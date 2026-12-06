@@ -10,7 +10,7 @@
   type Props = {
     row: ClientPluginStatus
     legacy?: ClientConfigStatus
-    busy: boolean
+    busyKey: string
     divider: boolean
     onplugin: (action: 'install' | 'update' | 'remove') => void
     onconfig: (action: 'write' | 'update' | 'revoke') => void
@@ -19,7 +19,8 @@
     onhook: () => void
     oninspect: () => void
   }
-  let { row, legacy, busy, divider, onplugin, onconfig, onverify, oncopyprompt, onhook, oninspect }: Props = $props()
+  let { row, legacy, busyKey, divider, onplugin, onconfig, onverify, oncopyprompt, onhook, oninspect }: Props = $props()
+  const rowBusy = $derived(busyKey.startsWith(`plugin:${row.id}:`) || busyKey.startsWith(`config:${row.id}:`))
 
   const state = $derived(t(row.state))
   const fullDetail = $derived([row.detail, ...(row.warnings ?? [])].filter(Boolean).join('\n'))
@@ -88,20 +89,20 @@
   <div class="actions">
     {#if primary === 'update'}
       <span class="tip" title={fullDetail || undefined}>
-        <Button variant="warning" size="sm" disabled={busy} onclick={() => onplugin('update')}>{t('ops.update-plugin')}</Button>
+        <Button variant="warning" size="sm" loading={busyKey === `plugin:${row.id}:update`} onclick={() => onplugin('update')}>{t('ops.update-plugin')}</Button>
       </span>
     {:else if primary === 'upgrade'}
-      <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" disabled={busy} onclick={() => onplugin('install')}>{t('ops.upgrade-to-plugin')}</Button></span>
+      <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" loading={busyKey === `plugin:${row.id}:install`} onclick={() => onplugin('install')}>{t('ops.upgrade-to-plugin')}</Button></span>
     {:else if primary === 'install'}
-      <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" disabled={busy} onclick={() => onplugin('install')}>{t('ops.install-plugin')}</Button></span>
+      <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" loading={busyKey === `plugin:${row.id}:install`} onclick={() => onplugin('install')}>{t('ops.install-plugin')}</Button></span>
     {:else if primary === 'installed'}
       <span class="tip" title={fullDetail ? `${fullDetail}\n${t('ops.verify-tip')}` : t('ops.verify-tip')}><Button size="sm" onclick={onverify}>{t('ops.installed-check')}</Button></span>
     {:else if primary === 'install-disabled'}
       <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled>{disabledLabel}</Button></span>
     {:else}
-      <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled={busy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
+      <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
     {/if}
-    <OverflowMenu label={t('ops.more-actions-for', row.name)} disabled={busy} items={menuItems} />
+    <OverflowMenu label={t('ops.more-actions-for', row.name)} disabled={rowBusy} items={menuItems} />
   </div>
 </div>
 

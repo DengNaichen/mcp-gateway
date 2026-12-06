@@ -29,26 +29,26 @@ code, pre, .mono {
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 ::selection { background: var(--sail-accent-soft); }
 
-/* Linear-inspired ultra-thin, shadowless scrollbars for WebKit (WKWebView) and Chromium.
-   Avoid setting scrollbar-width/scrollbar-color globally, which disables ::-webkit-scrollbar. */
-*::-webkit-scrollbar {
+/* Linear-inspired ultra-thin scrollbars scoped to explicit .sail-scroll containers
+   (avoids wildcard *:hover selectors that invalidate the entire DOM ancestry on pointer move in WKWebView). */
+.sail-scroll::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
-*::-webkit-scrollbar-track,
-*::-webkit-scrollbar-track-piece,
-*::-webkit-scrollbar-corner {
+.sail-scroll::-webkit-scrollbar-track,
+.sail-scroll::-webkit-scrollbar-track-piece,
+.sail-scroll::-webkit-scrollbar-corner {
   background: transparent;
   border: 0;
   box-shadow: none;
 }
-*::-webkit-scrollbar-button {
+.sail-scroll::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
 }
-*::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--sail-ink-muted) 20%, transparent);
+.sail-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--sail-ink-muted) 22%, transparent);
   border: 2px solid transparent;
   background-clip: content-box;
   border-radius: var(--sail-radius-pill);
@@ -56,12 +56,12 @@ code, pre, .mono {
   min-width: 28px;
   box-shadow: none;
 }
-*:hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--sail-ink-muted) 30%, transparent);
+.sail-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--sail-ink-muted) 32%, transparent);
 }
-*::-webkit-scrollbar-thumb:hover {
+.sail-scroll::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--sail-ink-muted) 48%, transparent);
 }
-*::-webkit-scrollbar-thumb:active {
+.sail-scroll::-webkit-scrollbar-thumb:active {
   background-color: color-mix(in srgb, var(--sail-ink-muted) 64%, transparent);
 }

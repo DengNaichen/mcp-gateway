@@ -254,6 +254,16 @@ export function server(s: ScenarioId, id: string): Server | undefined {
   return servers(s).find((x) => x.id === id)
 }
 
+const toolMapCache = new Map<ScenarioId, Map<string, Tool>>()
+export function toolByIdMap(s: ScenarioId): Map<string, Tool> {
+  let hit = toolMapCache.get(s)
+  if (!hit) {
+    hit = new Map(tools(s).map((item) => [item.id, item]))
+    toolMapCache.set(s, hit)
+  }
+  return hit
+}
+
 export function readiness(s: ScenarioId): Record<string, ServiceReadiness> {
   return Object.fromEntries(entries(s).map((e) => [e.server.id, {
     status: e.health.status,

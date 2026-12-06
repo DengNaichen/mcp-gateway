@@ -8,9 +8,9 @@
   import { scenario } from '$data/scenario.svelte'
   import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, activityTime, syncState } from '$data/events'
   import { reposStore } from '../repos/store.svelte'
-  import { servers as serversOf, tools as toolsOf } from '$data/services'
+  import { servers as serversOf, toolByIdMap } from '$data/services'
   import type { Approval, Event } from '$data/types'
-  import { AlertBox, Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
+  import { AlertBox, Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, Spinner, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { traceVerb } from '../traces/model'
   import ApprovalQueue from './ApprovalQueue.svelte'
@@ -23,20 +23,16 @@
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  let remote = $state.raw<Event[] | undefined>()
-  let cursor = $state('')
   let loading = $state(false)
+  let pendingDebounce = $state(false)
   let queryError = $state('')
   let version = 0
-  let paginated = false
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
-  let lastFilterKey: string | undefined
-  let lastHeadId: string | undefined
   const local = $derived(eventsOf(s))
   const headId = $derived(local[0]?.id ?? '')
-  const events = $derived(remote ?? local)
+  const events = $derived(st.remote ?? local)
   const repos = $derived(reposStore(s).repositories)
-  const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
+  const toolById = $derived(toolByIdMap(s))
 
   // Approvals with the local approve / deny decisions applied (stand-in for the API).
   const approvals = $derived<Approval[]>(approvalsOf(s).map((a) => {
@@ -110,14 +106,15 @@
       clearTimeout(debounceTimer)
       debounceTimer = undefined
     }
+    pendingDebounce = false
     const request = ++version
     loading = true
     queryError = ''
     try {
       const page = await queryActivity(sc, { ...params, Before: before })
       if (request !== version) return
-      remote = before ? [...(remote ?? []), ...(page.items ?? [])] : (page.items ?? [])
-      cursor = page.has_more ? page.next_cursor : ''
+      st.remote = before ? [...(st.remote ?? []), ...(page.items ?? [])] : (page.items ?? [])
+      st.cursor = page.has_more ? page.next_cursor : ''
       queryError = ''
     } catch (error) {
       if (request === version) {
@@ -130,46 +127,49 @@
   $effect(() => {
     const fk = filterKey
     const head = headId
-    const filterChanged = fk !== lastFilterKey
-    const headChanged = head !== lastHeadId
-    lastFilterKey = fk
-    lastHeadId = head
+    const filterChanged = fk !== st.lastFilterKey
+    const headChanged = head !== st.lastHeadId
+    const hasCache = st.remote !== undefined
+    st.lastFilterKey = fk
+    st.lastHeadId = head
 
-    if (!filterChanged && (!headChanged || paginated)) return
+    if (hasCache && !filterChanged && (!headChanged || st.paginated)) return
 
     const sc = untrack(() => s)
     const params = untrack(() => currentFilter())
     if (filterChanged) {
-      paginated = false
-      cursor = ''
-      remote = undefined
+      st.paginated = false
+      st.cursor = ''
       version++
     }
     if (debounceTimer !== undefined) {
       clearTimeout(debounceTimer)
       debounceTimer = undefined
     }
+    pendingDebounce = true
     let effectRequest = 0
     const timer = setTimeout(() => {
       if (debounceTimer === timer) debounceTimer = undefined
+      pendingDebounce = false
       effectRequest = version + 1
       void fetchRows(sc, params)
-    }, 160)
+    }, hasCache && !filterChanged ? 0 : 160)
     debounceTimer = timer
     return () => {
       if (debounceTimer === timer) {
         clearTimeout(timer)
         debounceTimer = undefined
       }
+      pendingDebounce = false
       if (effectRequest !== 0 && effectRequest === version) version++
     }
   })
   async function refreshRows() {
-    paginated = false
+    st.paginated = false
     queryError = ''
     try {
       await refreshActivity()
-      lastHeadId = local[0]?.id ?? ''
+      st.lastHeadId = local[0]?.id ?? ''
       await fetchRows(s, currentFilter())
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
@@ -178,9 +178,9 @@
     }
   }
   function more() {
-    paginated = true
+    st.paginated = true
     st.limit += DEFAULT_LIMIT
-    if (cursor) void fetchRows(s, currentFilter(), cursor)
+    if (st.cursor) void fetchRows(s, currentFilter(), st.cursor)
   }
 
   const filtered = $derived(events.filter(matches))
@@ -190,7 +190,7 @@
     if (active && active.id !== st.selectedId) st.selectedId = active.id
   })
   const visible = $derived(filtered.slice(0, st.limit))
-  const hasMore = $derived(filtered.length > visible.length || cursor !== '')
+  const hasMore = $derived(filtered.length > visible.length || st.cursor !== '')
 
   // Cross-page handoff arrives as path segments; apply once, then clean the URL.
   $effect(() => {
@@ -243,15 +243,16 @@
         {:else}
           <QuietStatus label={t('ops.auto-sync')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
         {/if}
+        {#if loading || pendingDebounce}<Spinner size={13} label={t('ops.loading')} />{/if}
         {#if errCount > 0}<Badge tone="danger" label={t('ops.error-count', errCount)} />{/if}
-        <Button size="sm" disabled={loading} onclick={refreshRows}>{t('ops.refresh')}</Button>
+        <Button size="sm" loading={loading} onclick={refreshRows}>{t('ops.refresh')}</Button>
       </div>
     {/snippet}
   </SectionHeader>
 
   <ApprovalQueue {pending} now={activityTime()} onDecide={decide} />
 
-  {#if cursor && filtered.length === 0}<Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
+  {#if st.cursor && filtered.length === 0}<Button size="sm" loading={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
 
   {#if queryError}
@@ -266,7 +267,9 @@
   {/if}
 
   {#if filtered.length === 0}
-    {#if !queryError}
+    {#if loading || pendingDebounce}
+      <div class="loading-box"><Spinner size={14} label={t('ops.loading')} /><span>{t('ops.loading')}</span></div>
+    {:else if !queryError}
       {#if events.length === 0}
         <EmptyState title={t('ops.no-requests')} actionLabel={t('ops.goto-playground')} onaction={() => route.go('/app/playground')} />
       {:else}
@@ -277,7 +280,7 @@
     <div class="split">
       <div class="timeline sail-elev-card">
         <ListCardHeader title={t('ops.timeline')} note={t('ops.entries-count', filtered.length)} />
-        <div class="scroll">
+        <div class="scroll sail-scroll">
           {#each visible as ev, i (ev.id)}
             {@const sel = active?.id === ev.id}
             {@const last = i === visible.length - 1 && !hasMore}
@@ -302,7 +305,7 @@
             </button>
           {/each}
           {#if hasMore}
-            <div class="more"><Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', Math.max(cursor ? DEFAULT_LIMIT : 0, filtered.length - visible.length))}</Button></div>
+            <div class="more"><Button size="sm" loading={loading} onclick={more}>{t('ops.load-more', Math.max(st.cursor ? DEFAULT_LIMIT : 0, filtered.length - visible.length))}</Button></div>
           {/if}
         </div>
       </div>
@@ -332,11 +335,13 @@
     background: transparent;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    contain: layout style paint;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
   .row.last { border-bottom: 0; }
   .row.sel { background: var(--sail-bg-hover); box-shadow: inset 2px 0 0 var(--sail-accent); }
-  .row:hover:not(.sel) { background: var(--sail-bg-hover); }
+  .row:hover:not(.sel) { background: var(--sail-bg-hover); transition-duration: 0ms; }
+  .loading-box { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-2); padding: var(--sail-space-6); color: var(--sail-ink-muted); font-size: var(--sail-text-xs); }
   .row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .top { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
   .tl { display: flex; align-items: center; gap: var(--sail-space-1_5); min-width: 0; }

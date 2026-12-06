@@ -63,6 +63,7 @@
 
   /* Linear motion & focus */
   --sail-ease: cubic-bezier(0.2, 0, 0, 1);
+  --sail-duration-hover-out: 65ms;
   --sail-duration-fast: 120ms;
   --sail-duration-normal: 180ms;
   --sail-focus-ring-shadow: 0 0 0 2px var(--sail-focus-ring);

@@ -6,7 +6,7 @@
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { events as eventsOf, tracePage } from '$data/events'
-  import { AlertBox, Badge, Button, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, StatusDot } from '$lib/sail'
+  import { AlertBox, Badge, Button, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, Spinner, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
   import ClientIcon from '$lib/ClientIcon.svelte'
   import { formatTime } from '../logs/parse'
@@ -20,11 +20,11 @@
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  let remote = $state.raw<ReturnType<typeof eventsOf>>([])
-  let cursor = $state('')
   let loading = $state(false)
   let error = $state('')
   let generation = 0
+  const remote = $derived(st.remoteByScenario[s] ?? [])
+  const cursor = $derived(st.cursorByScenario[s] ?? '')
 
   async function readPage(sc: typeof s, before = '') {
     const request = ++generation
@@ -33,8 +33,10 @@
     try {
       const page = await tracePage(sc, before)
       if (request !== generation) return
-      remote = before ? [...remote, ...(page.items ?? [])] : (page.items ?? [])
-      cursor = page.has_more ? page.next_cursor : ''
+      const prev = st.remoteByScenario[sc] ?? []
+      st.remoteByScenario[sc] = before ? [...prev, ...(page.items ?? [])] : (page.items ?? [])
+      st.cursorByScenario[sc] = page.has_more ? page.next_cursor : ''
+      st.loadedScenarios[sc] = true
     } catch (cause) {
       if (request === generation) error = String(cause)
     } finally {
@@ -43,8 +45,6 @@
   }
   $effect(() => {
     const sc = s
-    remote = []
-    cursor = ''
     void readPage(sc)
     return () => { generation++ }
   })
@@ -118,30 +118,37 @@
   <SectionHeader title={t('nav.traces')}>
     {#snippet right()}
       <div class="hright">
+        {#if loading}<Spinner size={13} label={t('ops.loading')} />{/if}
         <div class="search"><SearchField bind:value={st.query} placeholder={t('ops.trace-search')} /></div>
         {#if labels.length > 2}<Segmented options={labels} bind:value={st.clientIdx} />{/if}
       </div>
     {/snippet}
   </SectionHeader>
 
-  {#if error}<AlertBox tone="danger" title={t('nav.traces')} detail={error} />{/if}
-  {#if error || cursor}
-    <div><Button disabled={loading} onclick={() => readPage(s, cursor)}>{t(error ? 'ops.refresh' : 'ops.load-more', 200)}</Button></div>
+  {#if error}<AlertBox tone="danger" title={t('nav.traces')} detail={error} actionLabel={t('common.retry')} actionDisabled={loading} onaction={() => void readPage(s, cursor)} />{/if}
+  {#if cursor}
+    <div><Button loading={loading} onclick={() => readPage(s, cursor)}>{t('ops.load-more', 200)}</Button></div>
   {/if}
   {#if tasks.length === 0}
-    <EmptyState
-      title={t('ops.trace-empty')}
-      description={t('ops.trace-empty-detail')}
-      actionLabel={source.ungrouped > 0 ? t('ops.trace-ungrouped-open') : ''}
-      onaction={() => route.go('/app/logs')}
-    />
+    {#if loading}
+      <div class="loading-box"><Spinner size={14} label={t('ops.loading')} /><span>{t('ops.loading')}</span></div>
+    {:else if !error}
+      <EmptyState
+        title={t('ops.trace-empty')}
+        description={t('ops.trace-empty-detail')}
+        actionLabel={source.ungrouped > 0 ? t('ops.trace-ungrouped-open') : ''}
+        onaction={() => route.go('/app/logs')}
+      />
+    {/if}
   {:else if filtered.length === 0 || !active}
-    <EmptyState title={t('ops.trace-no-match')} actionLabel={t('ops.clear-filters')} onaction={() => { st.query = ''; st.clientIdx = 0 }} />
+    {#if !loading}
+      <EmptyState title={t('ops.trace-no-match')} actionLabel={t('ops.clear-filters')} onaction={() => { st.query = ''; st.clientIdx = 0 }} />
+    {/if}
   {:else}
     <div class="split">
       <div class="list sail-elev-card">
         <ListCardHeader title={t('ops.trace-tasks')} note={String(filtered.length)} />
-        <div class="scroll">
+        <div class="scroll sail-scroll">
           {#each filtered as task (task.id)}
             {@const tone = stateTone(task.state)}
             {@const sel = task.id === active.id}
@@ -229,10 +236,12 @@
     background: transparent;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    contain: layout style paint;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
   .row.sel { background: var(--sail-bg-hover); box-shadow: inset 2px 0 0 var(--sail-accent); }
-  .row:hover:not(.sel) { background: var(--sail-bg-hover); }
+  .row:hover:not(.sel) { background: var(--sail-bg-hover); transition-duration: 0ms; }
+  .loading-box { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-2); padding: var(--sail-space-6); color: var(--sail-ink-muted); font-size: var(--sail-text-xs); }
   .row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .r1 { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); }
   .rtitle { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

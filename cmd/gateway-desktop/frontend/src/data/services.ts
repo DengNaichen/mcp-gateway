@@ -42,6 +42,7 @@ export const tools = (_: string, id?: string) => {
   return id ? (idx.toolsByServer.get(id) ?? EMPTY_TOOLS) : idx.tools
 }
 export const server = (_: string, id: string) => catalogIndex().serverById.get(id)
+export const toolByIdMap = (_: string) => catalogIndex().toolById
 export const readiness = (_: string) => session.boot.setup.source_readiness ?? {}
 export const checks = (_: string) => session.boot.setup.source_checks ?? {}
 export const credentials = (s: string, id: string) => readiness(s)[id]?.credentials?.credentials ?? []

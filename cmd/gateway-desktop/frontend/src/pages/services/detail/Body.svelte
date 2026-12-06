@@ -157,14 +157,11 @@
     </div>
   {/if}
 
-  {#if !server.demo}
-    <div class="tab-content" hidden={!config}>
-      <ConnectionTab {v} {busy} onprobe={probe} onswitch={switchToOAuth} />
-    </div>
-  {/if}
-  <div class="tab-content" hidden={config}>
+  {#if !server.demo && config}
+    <ConnectionTab {v} {busy} onprobe={probe} onswitch={switchToOAuth} />
+  {:else}
     <ToolsTab {v} selectedId={selected ? selected.id : ''} onadd={() => (addHttpOpen = true)} onsync={sync} />
-  </div>
+  {/if}
   {#if selected}
     {#key selected.id}
       <ToolEditModal {v} tool={selected} onclose={() => route.go(basePath)} />
@@ -216,15 +213,14 @@
     font-weight: var(--sail-weight-medium);
     text-align: left;
     white-space: nowrap;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .menu button:hover:not(:disabled) { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .menu button:hover:not(:disabled) { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .menu button:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
   .menu button:disabled { opacity: 0.45; cursor: default; }
   .menu .danger { color: var(--sail-danger-ink); }
-  .menu .danger:hover:not(:disabled) { background: var(--sail-danger-bg); }
+  .menu .danger:hover:not(:disabled) { background: var(--sail-danger-bg); transition-duration: 0ms; }
   .menu-sep { height: 1px; background: var(--sail-divider); margin: var(--sail-space-1) 0; }
-  .tab-content:not([hidden]) { display: contents; }
   .tabs { display: flex; gap: var(--sail-space-1); border-bottom: 1px solid var(--sail-divider); }
   .tabs button {
     padding: var(--sail-space-2) var(--sail-space-3);

@@ -1,15 +1,15 @@
 <script lang="ts">
 
   import { untrack } from 'svelte'
-  import { clientSession } from './state.svelte'
+  import { clientSession, refreshClients } from './state.svelte'
   import { t } from '$lib/i18n'
   import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$data/scenario.svelte'
   import {
-    geminiCommand,showGemini,changeClients, clientAgents, clientVerificationPrompt,
+    geminiCommand, showGemini, changeClients, clientAgents, clientVerificationPrompt,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$data/clients'
-  import { AlertBox, Button, FlushCard } from '$lib/sail'
+  import { AlertBox, Button, FlushCard, Spinner } from '$lib/sail'
   import type { PageProps } from '../index'
   import CliCard from './CliCard.svelte'
   import GeminiGuide from './GeminiGuide.svelte'
@@ -27,6 +27,12 @@
     return untrack(() => clientSession(sc))
   })
   const snap = $derived(st.snapshot)
+  $effect(() => {
+    const sc = scenario()
+    if (st.snapshot.loaded === false && !st.refreshing && st.busyKey === '') {
+      void refreshClients(sc).catch((e) => { st.pluginError = String(e) })
+    }
+  })
   let verifyOpen = $state(false)
   let verifyId = $state('')
   let hookOpen = $state(false)
@@ -40,10 +46,13 @@
   const verifyName = $derived(clientAgents.find((a) => a.id === verifyId)?.name ?? verifyId)
 
   type Kind = 'plugin' | 'config' | 'refresh' | 'updates'
+  function keyFor(kind: Kind, id: string, action: string) {
+    return id ? `${kind}:${id}:${action}` : kind
+  }
   async function run(kind: Kind, id = '', action = '', successToast = '') {
     const current = st
-    if (current.busy) return
-    current.busy = true
+    if (current.busyKey !== '') return
+    current.busyKey = keyFor(kind, id, action)
     try {
       current.snapshot = await changeClients($state.snapshot(current.snapshot) as ClientsSnapshot, kind, id, action)
       current.configError = ''
@@ -52,7 +61,7 @@
     } catch (cause) {
       if (kind === 'config') current.configError = String(cause)
       else current.pluginError = String(cause)
-    } finally { current.busy = false }
+    } finally { current.busyKey = '' }
   }
   const pluginToast: Record<PluginAction, string> = {
     install: 'ops.plugin-installed', update: 'ops.plugin-updated', remove: 'ops.plugin-removed',
@@ -90,9 +99,9 @@
   <div class="right">
     <span class="endpoint mono ellipsis">{snap.slug} · {snap.endpoint}</span>
     {#if snap.pluginsAvailable && snap.supportsReleaseUpdates}
-      <Button size="sm" disabled={st.busy} onclick={() => run('updates')}>{t('ops.check-plugin-updates')}</Button>
+      <Button size="sm" loading={st.busyKey === 'updates'} disabled={st.busyKey !== '' && st.busyKey !== 'updates'} onclick={() => run('updates')}>{t('ops.check-plugin-updates')}</Button>
     {:else}
-      <Button size="sm" disabled={st.busy} onclick={() => run('refresh')}>{t('ops.refresh-status')}</Button>
+      <Button size="sm" loading={st.busyKey === 'refresh'} disabled={st.busyKey !== '' && st.busyKey !== 'refresh'} onclick={() => run('refresh')}>{t('ops.refresh-status')}</Button>
     {/if}
   </div>
 </div>
@@ -101,12 +110,14 @@
 {#if st.configError}<AlertBox tone="danger" title={t('ops.config-action-failed')} detail={st.configError} />{/if}
 
 <FlushCard>
-  {#if snap.pluginsAvailable}
+  {#if snap.loaded === false}
+    <div class="loading-row"><Spinner size={14} label={t('ops.loading')} /><span>{t('ops.loading')}</span></div>
+  {:else if snap.pluginsAvailable}
     {#each snap.plugins as row, i (row.id)}
       <PluginRow
         {row}
         legacy={legacyMap.get(row.id)}
-        busy={st.busy}
+        busyKey={st.busyKey}
         divider={i > 0}
         onplugin={(a) => runPlugin(row.id, a)}
         onconfig={(a) => runConfig(row.id, a)}
@@ -120,7 +131,7 @@
     {#each snap.configs as row, i (row.id)}
       <LegacyRow
         {row}
-        busy={st.busy}
+        busyKey={st.busyKey}
         divider={i > 0}
         onconfig={(a) => runConfig(row.id, a)}
         onhook={() => openHook(row.id)}
@@ -170,4 +181,5 @@
   .gemini-icon :global(svg) { width: 100%; height: 100%; }
   .gemini-actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
   .more-spacer { width: var(--sail-control-h-sm); height: var(--sail-control-h-sm); flex-shrink: 0; }
+  .loading-row { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-2); padding: var(--sail-space-6); color: var(--sail-ink-muted); font-size: var(--sail-text-xs); }
 </style>

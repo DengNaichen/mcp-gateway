@@ -65,7 +65,7 @@ func (s *desktopService) Snapshot(ctx context.Context) (map[string]any, error) {
 
 	return map[string]any{
 		"boot": boot, "etag": etag, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
-		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(local), "theme": local.ThemeSource(),
+		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshotStub(local), "theme": local.ThemeSource(),
 		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "alwaysShowInDock": local.AlwaysShowInDock(),
 		"platform":         runtime.GOOS + "/" + runtime.GOARCH,
 		"automaticUpdates": buildinfo.Current().Channel == "stable" && updater.AutomaticChecks(),
@@ -141,6 +141,26 @@ func (s *desktopService) BindEventRepository(ctx context.Context, eventID string
 	return c.SaveRepository(ctx, repositoryFromScope(boot.Scopes.Observed, *scope))
 }
 
+func (s *desktopService) clientSnapshotStub(local *localServices) map[string]any {
+	info := buildinfo.Current()
+	rel := clilink.BundledRelativePath()
+	loginPath := ""
+	if s.desktop != nil {
+		loginPath = s.desktop.loginPath
+	}
+	return map[string]any{
+		"loaded": false,
+		"slug":   info.Slug, "endpoint": local.Runtime.MCPURL, "pluginsAvailable": local.ClientPlugins != nil,
+		"supportsReleaseUpdates": local.ClientPlugins != nil && local.ClientPlugins.SupportsReleaseUpdates(),
+		"geminiCommand":          clientplugin.GeminiSetupCommand(local.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
+		"plugins": []clientplugin.Status{}, "configs": []map[string]any{}, "prompts": map[string]string{},
+		"cli": map[string]any{
+			"name": info.CLI, "relPath": rel, "installed": false, "linked": false,
+			"loginPath": loginPath, "inPath": false,
+		},
+	}
+}
+
 func (s *desktopService) clientSnapshot(local *localServices) map[string]any {
 	info := buildinfo.Current()
 	plugins := []clientplugin.Status{}
@@ -168,14 +188,19 @@ func (s *desktopService) clientSnapshot(local *localServices) map[string]any {
 	src := filepath.Join(home, rel)
 	_, statErr := os.Stat(src) //nolint:gosec // G703: fixed bundled CLI path below the locally configured client home.
 	link := filepath.Join(home, clilink.LocalBinDir, info.CLI)
+	loginPath := ""
+	if s.desktop != nil {
+		loginPath = s.desktop.loginPath
+	}
 	clients := map[string]any{
-		"slug": info.Slug, "endpoint": local.Runtime.MCPURL, "pluginsAvailable": local.ClientPlugins != nil,
+		"loaded": true,
+		"slug":   info.Slug, "endpoint": local.Runtime.MCPURL, "pluginsAvailable": local.ClientPlugins != nil,
 		"supportsReleaseUpdates": local.ClientPlugins != nil && local.ClientPlugins.SupportsReleaseUpdates(),
 		"geminiCommand":          clientplugin.GeminiSetupCommand(local.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
 		"plugins": plugins, "configs": configs,
 		"cli": map[string]any{
 			"name": info.CLI, "relPath": rel, "installed": statErr == nil, "linked": clilink.PointsTo(link, src),
-			"loginPath": s.desktop.loginPath, "inPath": slices.Contains(filepath.SplitList(s.desktop.loginPath), filepath.Dir(link)),
+			"loginPath": loginPath, "inPath": slices.Contains(filepath.SplitList(loginPath), filepath.Dir(link)),
 		},
 	}
 
