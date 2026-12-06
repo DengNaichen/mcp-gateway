@@ -1,4 +1,4 @@
-package repos
+package theme
 
 import (
 	"embed"
@@ -27,3 +27,9 @@ var serviceIcons = func() map[string]ui.ImageSource {
 	}
 	return icons
 }()
+
+// ServiceIcon returns the bundled brand image for a service ID, if there is one.
+func ServiceIcon(id string) (ui.ImageSource, bool) {
+	icon, ok := serviceIcons[id]
+	return icon, ok
+}
