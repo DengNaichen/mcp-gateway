@@ -2,6 +2,7 @@
   // Connection & sync configuration:
   // external section labels, hairline-divided card-groups, subtle field hints,
   // full-width collapsible Advanced bar, and floating sticky dirty save bar.
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { AlertBox, Button, KeyValueRow, TextArea, TextInput, Toggle } from '$lib/sail'
@@ -111,8 +112,7 @@
     finally{busy.conn=false}
   }
   async function copyJSON() {
-    await navigator.clipboard.writeText(pretty(s))
-    toast(t('services.conn.json_copied'))
+    await copyWithToast(pretty(s), t('services.conn.json_copied'))
   }
 </script>
 

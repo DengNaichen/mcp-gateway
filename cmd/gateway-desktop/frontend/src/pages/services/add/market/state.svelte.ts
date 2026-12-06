@@ -32,13 +32,16 @@ export async function fetchMarket(s: ScenarioId, query: string) {
   mk.registryErr = ''
   mk.registryQuery = query
   try {
-    const res=await marketItems(s,query)
-    mk.items=res.items??[]
-    mk.registryErr=res.registry_error??''
-    mk.loadedFor=s
-  } catch(error) { mk.fetchErr=String(error) }
-  finally { mk.loaded=true;mk.loading=false }
-
+    const res = await marketItems(s, query)
+    mk.items = res.items ?? []
+    mk.registryErr = res.registry_error ?? ''
+  } catch (error) {
+    mk.fetchErr = String(error)
+  } finally {
+    mk.loadedFor = s
+    mk.loaded = true
+    mk.loading = false
+  }
 }
 
 export const hasRequiredInputs = (item: MarketServer) => (item.inputs ?? []).some((i) => i.required)

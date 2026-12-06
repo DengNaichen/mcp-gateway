@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Modal, QuietStatus, Toggle } from '$lib/sail'
   import '$lib/sail/sail.css'
@@ -83,8 +84,7 @@
   }
 
   async function copy(value: string, key: string) {
-    await navigator.clipboard.writeText(value)
-    toast(t(key))
+    await copyWithToast(value, t(key))
   }
 </script>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   // settings.go renderAbout: version + channel badge, auto update, diagnostics.
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
@@ -25,8 +26,7 @@
     ].join('\n')
   }
   function copyDiag() {
-    navigator.clipboard?.writeText(diagnostics()).catch(() => {})
-    toast(t('settings.about.diagnostics_copied'))
+    void copyWithToast(diagnostics(), t('settings.about.diagnostics_copied'))
   }
 </script>
 
@@ -36,8 +36,8 @@
   </Row>
   <Row label={t('settings.about.github')} hint="DengNaichen/mcp-gateway">
     {#snippet right()}
-      <Button size="sm" onclick={() => openExternal('issues')}>{t('settings.about.report_issue')}</Button>
-      <Button size="sm" onclick={() => openExternal('github')}>{t('settings.about.open_repo')}</Button>
+      <Button size="sm" onclick={() => void openExternal('issues').catch((e) => toast(String(e), 'danger'))}>{t('settings.about.report_issue')}</Button>
+      <Button size="sm" onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}>{t('settings.about.open_repo')}</Button>
     {/snippet}
   </Row>
   <Row label={t('settings.about.auto_update')} hint={info.updatesSupported ? '' : t('settings.about.auto_update_dev')}>

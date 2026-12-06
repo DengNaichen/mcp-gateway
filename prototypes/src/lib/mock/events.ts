@@ -454,3 +454,9 @@ export async function queryActivity(s: ScenarioId, _filter: Record<string, strin
 }
 
 export const activityTime = () => mockNow
+export const syncState = {
+  status: 'ok' as 'ok' | 'retrying' | 'offline',
+  lastSyncAt: mockNow,
+  lastError: '',
+  consecutiveFailures: 0,
+}

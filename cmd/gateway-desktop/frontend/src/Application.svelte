@@ -1,13 +1,16 @@
 <script lang="ts">
   import { route } from '$lib/router.svelte'
+  import { t } from '$lib/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { buildView } from '$pages/services/detail/store.svelte'
   import { ls } from '$pages/services/list/model.svelte'
+  import { AlertBox } from '$lib/sail'
   import AppShell from '$lib/shell/AppShell.svelte'
   import { pages } from '$pages/index'
 
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
   let systemDark = $state(systemTheme.matches)
+  let loadRetry = $state(0)
   const resolvedTheme = $derived(route.param('theme') || (systemDark ? 'dark' : 'light'))
 
   $effect(() => {
@@ -44,11 +47,19 @@
 <svelte:window onkeydown={shortcuts} />
 
   <AppShell active={page.id} {crumb} onnavigate={(id) => { if (id === 'services' && crumb) ls.subtab = 0; route.go(`/app/${id}`) }}>
-    {#key page.id + ':' + route.param('lang')}
+    {#key page.id + ':' + route.param('lang') + ':' + loadRetry}
       {#await page.load() then m}
         <div data-view={page.id === 'services' && !sub[0] && ls.subtab === 1 ? 'market' : page.id} style="display: contents">
           <m.default path={sub} />
         </div>
+      {:catch error}
+        <AlertBox
+          tone="danger"
+          title={t('app.page.load_failed')}
+          detail={error instanceof Error ? error.message : String(error)}
+          actionLabel={t('common.retry')}
+          onaction={() => (loadRetry += 1)}
+        />
       {/await}
     {/key}
   </AppShell>

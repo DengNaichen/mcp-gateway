@@ -1,5 +1,6 @@
 <script lang="ts">
   import { openPlayground } from '../../playground/state.svelte'
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { Badge, Button, CodeBlock, DescriptionDetail, Drawer, TextArea, Toggle } from '$lib/sail'
@@ -22,8 +23,7 @@
   const dirty = $derived(desc !== tool.description || write === tool.read_only)
 
   async function copyID() {
-    await navigator.clipboard.writeText(tool.id)
-    toast(t('services.detail.id_copied'))
+    await copyWithToast(tool.id, t('services.detail.id_copied'))
   }
 
   function reset() {

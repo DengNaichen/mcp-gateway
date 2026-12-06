@@ -1,5 +1,6 @@
 <script lang="ts">
   // settings.go renderGateway: MCP URL, listen address, data dir, CLI.
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { Button } from '$lib/sail'
   import { t } from '$lib/i18n'
@@ -11,8 +12,7 @@
   let { info }: { info: DesktopInfo } = $props()
 
   function copyMcp() {
-    navigator.clipboard?.writeText(info.mcpUrl).catch(() => {})
-    toast(t('app.toast.mcp_endpoint_copied'))
+    void copyWithToast(info.mcpUrl, t('app.toast.mcp_endpoint_copied'))
   }
 </script>
 

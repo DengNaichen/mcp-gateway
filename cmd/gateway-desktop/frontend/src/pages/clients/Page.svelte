@@ -17,6 +17,7 @@
   import LegacyRow from './LegacyRow.svelte'
   import PluginRow from './PluginRow.svelte'
   import VerifyModal from './VerifyModal.svelte'
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
 
   let { path: _path }: PageProps = $props()
@@ -73,8 +74,7 @@
     verifyOpen = true
   }
   function copyPrompt(id: string, name: string) {
-    void navigator.clipboard?.writeText(clientVerificationPrompt(snap, id))
-    toast(t('ops.copied-verify-prompt-for', name))
+    void copyWithToast(clientVerificationPrompt(snap, id), t('ops.copied-verify-prompt-for', name))
   }
 </script>
 

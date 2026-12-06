@@ -54,18 +54,36 @@
     value={filters.indexOf(mk.filter)} onchange={(index) => (mk.filter = filters[index])} />
 </div>
 
-{#if mk.fetchErr}<AlertBox tone="danger" title={t('market.error.load')} detail={mk.fetchErr} />{/if}
+{#if mk.fetchErr}
+  <AlertBox
+    tone="danger"
+    title={t('market.error.load')}
+    detail={mk.fetchErr}
+    actionLabel={t('common.retry')}
+    actionDisabled={mk.loading}
+    onaction={() => void fetchMarket(scenario(), mk.registryQuery)}
+  />
+{/if}
 {#if mk.registryErr}<AlertBox tone="warning" title={t('market.warning.registry_down')} detail={mk.registryErr} />{/if}
 
 {#if mk.loading && mk.items.length === 0}
   <Card><QuietStatus label={t('market.loading')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" /></Card>
 {:else if vm.featured.length === 0 && vm.registry.length === 0}
-  <EmptyState
-    title={t('market.empty.title')}
-    description={t('market.empty.subtitle')}
-    actionLabel={registryCta ? t('market.search.registry_cta') : ''}
-    onaction={() => fetchMarket(scenario(), qTrim)}
-  />
+  {#if mk.fetchErr}
+    <EmptyState
+      title={t('market.error.load')}
+      description={mk.fetchErr}
+      actionLabel={t('common.retry')}
+      onaction={() => void fetchMarket(scenario(), mk.registryQuery)}
+    />
+  {:else}
+    <EmptyState
+      title={t('market.empty.title')}
+      description={t('market.empty.subtitle')}
+      actionLabel={registryCta ? t('market.search.registry_cta') : ''}
+      onaction={() => void fetchMarket(scenario(), qTrim)}
+    />
+  {/if}
 {:else}
   {#if vm.featured.length > 0}
     <div class="grid">{#each vm.featured as item (item.id)}<MarketCard {item} />{/each}</div>

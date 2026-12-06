@@ -2,6 +2,7 @@
   import Icon from '$lib/Icon.svelte'
   import { icons } from '$lib/icons'
   import { t } from '$lib/i18n'
+  import { toast } from '$lib/toast.svelte'
   import { openExternal } from '$data/settings'
   import { scenario } from '$data/scenario.svelte'
   import { pages } from '$pages/index'
@@ -63,7 +64,7 @@
       type="button"
       title="GitHub · DengNaichen/mcp-gateway"
       aria-label="GitHub"
-      onclick={() => openExternal('github')}
+      onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}
     >
       <Icon name="github" size={16} />
     </button>

@@ -5,6 +5,7 @@
   import { scenario } from '$data/scenario.svelte'
   import { openServiceTool } from '../services/search'
   // renderLogsInspectorPane: header, metrics, audit meta, linked approval, repo scope, payload.
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
@@ -73,8 +74,7 @@
     finally { binding = false }
   }
   function copyJson() {
-    void navigator.clipboard?.writeText(parsed.fullEventJson)
-    toast(t('ops.copied-event-json'))
+    void copyWithToast(parsed.fullEventJson, t('ops.copied-event-json'))
   }
   const go = (p: string) => route.go(p)
 </script>

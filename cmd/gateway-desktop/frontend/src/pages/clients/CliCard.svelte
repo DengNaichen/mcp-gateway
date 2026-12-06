@@ -2,8 +2,8 @@
   // RenderClientCLI (clients_cli.go): bundled CLI status card (non-Windows branch).
   import { t } from '$lib/i18n'
   import type { ClientCli } from '$data/clients'
+  import { copyWithToast } from '$lib/clipboard'
   import { Button, FlushCard, ListCardHeader, QuietStatus } from '$lib/sail'
-  import { toast } from '$lib/toast.svelte'
 
   let { cli }: { cli: ClientCli } = $props()
   // LocalBinHint
@@ -11,8 +11,7 @@
   const showHint = $derived(cli.linked && cli.loginPath !== '' && !cli.inPath)
 
   function copyHint() {
-    void navigator.clipboard?.writeText(hint)
-    toast(t('theme.copied'))
+    void copyWithToast(hint, t('theme.copied'))
   }
 </script>
 

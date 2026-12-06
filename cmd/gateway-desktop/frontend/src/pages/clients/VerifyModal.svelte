@@ -1,15 +1,16 @@
 <script lang="ts">
   // renderClientVerifyModal: width 560, clipped surface, own header/footer padding.
+  import { copyWithToast } from '$lib/clipboard'
   import { t } from '$lib/i18n'
   import { Button, CodeBlock, Modal } from '$lib/sail'
   import { toast } from '$lib/toast.svelte'
   let { open = $bindable(false), clientName, prompt }: { open?: boolean; clientName: string; prompt: string } = $props()
 
   const copied = () => toast(t('ops.copied-verify-prompt-for', clientName))
-  function copyAndClose() {
-    void navigator.clipboard?.writeText(prompt)
-    copied()
-    open = false
+  async function copyAndClose() {
+    if (await copyWithToast(prompt, t('ops.copied-verify-prompt-for', clientName))) {
+      open = false
+    }
   }
 </script>
 
