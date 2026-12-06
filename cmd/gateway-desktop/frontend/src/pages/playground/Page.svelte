@@ -105,6 +105,9 @@
     const current = st
     if (!current.intent.trim() || current.routing) return
     const sc = s
+    const selectedRepo = simRepoKey
+    const selectedService = selectedServiceId
+    const includeDemo = current.includeDemo
     current.routing = true
     current.routeError = ''
     clearSelection()
@@ -113,8 +116,9 @@
       const res = await discover(sc, {
         intent: current.intent, context: current.context, include_demo: current.includeDemo,
         services: selectedServiceId ? [selectedServiceId] : undefined,
-        sim_scope: { repo_key: simRepoKey },
+        sim_scope: simRepoKey ? { repo_key: simRepoKey } : undefined,
       })
+      if (selectedRepo !== simRepoKey || selectedService !== selectedServiceId || includeDemo !== current.includeDemo) return
       current.result = res
       if (res.tools && res.tools.length > 0) selectTool(res.tools[0], current)
     } catch (e) {
@@ -129,7 +133,8 @@
     if (current.invoking || !current.selected) return
     let parsed: Record<string, never>
     try {
-      parsed = JSON.parse(current.argsText.trim() || '{}') ?? {}
+      parsed = JSON.parse(current.argsText.trim() || '{}')
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a JSON object')
     } catch (e) {
       current.invokeError = t('ops.invalid-json-arguments', e instanceof Error ? e.message : String(e))
       return
@@ -139,7 +144,7 @@
     current.invokeError = ''
     current.invocation = null
     try {
-      current.invocation = await invoke(s, { tool_id: current.selected.id, arguments: parsed, fields, sim_scope: { repo_key: simRepoKey } })
+      current.invocation = await invoke(s, { tool_id: current.selected.id, arguments: parsed, fields, sim_scope: simRepoKey ? { repo_key: simRepoKey } : undefined })
     } catch (e) {
       current.invokeError = e instanceof Error ? e.message : String(e)
     } finally {
