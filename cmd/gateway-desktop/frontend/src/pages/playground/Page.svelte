@@ -116,7 +116,7 @@
       const res = await discover(sc, {
         intent: current.intent, context: current.context, include_demo: current.includeDemo,
         services: selectedServiceId ? [selectedServiceId] : undefined,
-        sim_scope: simRepoKey ? { repo_key: simRepoKey } : undefined,
+        sim_scope: { repo_key: simRepoKey },
       })
       if (selectedRepo !== simRepoKey || selectedService !== selectedServiceId || includeDemo !== current.includeDemo) return
       current.result = res
@@ -130,7 +130,7 @@
 
   async function runInvoke() {
     const current = st
-    if (current.invoking || !current.selected) return
+    if (current.invoking || !current.selected || simRepoKey) return
     let parsed: Record<string, never>
     try {
       parsed = JSON.parse(current.argsText.trim() || '{}')
@@ -144,7 +144,7 @@
     current.invokeError = ''
     current.invocation = null
     try {
-      current.invocation = await invoke(s, { tool_id: current.selected.id, arguments: parsed, fields, sim_scope: simRepoKey ? { repo_key: simRepoKey } : undefined })
+      current.invocation = await invoke(s, { tool_id: current.selected.id, arguments: parsed, fields })
     } catch (e) {
       current.invokeError = e instanceof Error ? e.message : String(e)
     } finally {
@@ -336,7 +336,8 @@
           </div>
 
           <div class="invoke-row">
-            <Button variant="primary" disabled={st.invoking} onclick={runInvoke}>{st.invoking ? t('ops.invoking') : t('ops.invoke')}</Button>
+             {#if simRepoKey}<span>{t('ops.playground-sim-execution')}</span>{/if}
+            <Button variant="primary" disabled={st.invoking || !!simRepoKey} onclick={runInvoke}>{st.invoking ? t('ops.invoking') : t('ops.invoke')}</Button>
           </div>
 
           {#if st.invokeError}<AlertBox tone="danger" title={t('ops.invoke-failed')} detail={st.invokeError} />{/if}
