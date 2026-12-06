@@ -165,33 +165,51 @@ func (u *Page) renderServiceToolsTab(c *ui.Context, st *ServicesPageState, serve
 }
 
 func (u *Page) renderServiceToolsToolbar(c *ui.Context, st *ServicesPageState, server apitypes.Server, srvTools []apitypes.Tool, enabledCount int, hasActiveWrites bool) {
+	statusScoped := filterServiceTools(srvTools, st.toolFilter, "")
+	scopedWrite := 0
+	for _, t := range statusScoped {
+		if !t.ReadOnly {
+			scopedWrite++
+		}
+	}
+	scopedRead := len(statusScoped) - scopedWrite
+
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		theme.SailSearchField(c.Key("detail-tool-search"), &st.toolQuery).
-			Placeholder(i18n.T("services.tools.search")).Grow(1).MinWidth(140)
-		ui.Row(c).Padding(3).Gap(2).AlignItems(ui.Center).Radius(7).Background(theme.SailBgMuted).Children(func() {
-			for index, label := range []string{i18n.T("common.all"), i18n.T("common.write_operation"), i18n.T("services.tools.filter_read_only")} {
-				button := ui.ButtonBase(c.Key(fmt.Sprintf("tool-kind-%d", index))).Padding(5, 8).Gap(5).Radius(5).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			Placeholder(i18n.T("services.tools.search")).Grow(1).MinWidth(160).MaxWidth(280)
+		ui.Row(c).Padding(3).Gap(2).AlignItems(ui.Center).Radius(6).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Children(func() {
+			labels := []string{
+				i18n.T("services.tools.filter_all_count", len(statusScoped)),
+				i18n.T("services.tools.filter_write_count", scopedWrite),
+				i18n.T("services.tools.filter_read_only_count", scopedRead),
+			}
+			for index, label := range labels {
+				button := ui.ButtonBase(c.Key(fmt.Sprintf("tool-kind-%d", index))).Padding(4, 9).Gap(5).Radius(4).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+				ink, weight := theme.SailInkMuted, 500
 				if st.toolKind == index {
 					button.Background(theme.SailBgSurface)
+					theme.ApplyShadow(button, theme.SailCardShadow)
+					ink, weight = theme.SailInkStrong, 600
 				} else if button.Hovered() {
-					button.Background(theme.SailBgHover)
+					ink = theme.SailInkStrong
 				}
 				button.Children(func() {
 					if index == 1 && hasActiveWrites {
 						ui.Box(c).Size(6, 6).Radius(3).Background(theme.SailWarningInk)
 					}
-					ui.Text(c, label).FontSize(12).TextColor(theme.SailInkBody).SingleLine()
+					ui.Text(c, label).FontSize(12.5).FontWeight(weight).FontFeatures("tnum").TextColor(ink).SingleLine()
 				})
 				if button.Clicked() {
 					st.toolKind = index
 				}
 			}
 		})
-		toolFilterMenu(c.Key("detail-tool-status"), &st.toolFilter,
+		toolFilterMenu(c.Key("detail-tool-status"), &st.toolFilter, st.toolFilter != 0,
 			i18n.T("services.tools.status_all"), i18n.T("services.tools.filter_enabled", enabledCount),
 			i18n.T("services.tools.filter_disabled", len(srvTools)-enabledCount))
-		toolFilterMenu(c.Key("detail-tool-sort"), &st.toolSort,
+		toolFilterMenu(c.Key("detail-tool-sort"), &st.toolSort, false,
 			i18n.T("services.tools.sort_hits"), i18n.T("services.tools.sort_name"))
+		ui.Box(c).Grow(1)
 		if !server.Demo && len(srvTools) > 0 {
 			u.renderServiceToolsBatchMenu(c, st, server.ID, srvTools)
 		}
@@ -204,8 +222,12 @@ func (u *Page) renderServiceToolsToolbar(c *ui.Context, st *ServicesPageState, s
 	}
 }
 
-func toolFilterMenu(c *ui.Context, selected *int, labels ...string) {
-	theme.SailSmallButton(c, labels[*selected]+" ▾").PopoverMenuButton(func(menu *ui.Menu) {
+func toolFilterMenu(c *ui.Context, selected *int, highlighted bool, labels ...string) {
+	btn := theme.SailSmallButton(c, labels[*selected]+" ▾").Height(theme.SailControlHeightMd)
+	if highlighted {
+		btn.Background(theme.SailAccentSoft).Border(1, theme.SailAccentBorder).TextColor(theme.SailAccent)
+	}
+	btn.PopoverMenuButton(func(menu *ui.Menu) {
 		for index, label := range labels {
 			if menu.Item(label).Chosen() {
 				*selected = index
@@ -234,22 +256,44 @@ func (u *Page) renderToolGroup(c *ui.Context, st *ServicesPageState, server apit
 	if len(visible) == 0 {
 		return
 	}
+	openCount := 0
+	for _, t := range visible {
+		if t.Enabled {
+			openCount++
+		}
+	}
+	groupActive := active && openCount > 0
 	border, bg, ink := theme.SailBorder, theme.SailBgSubtle, theme.SailInkBody
 	label := i18n.T("services.tools.filter_read_only")
 	if write {
 		label = i18n.T("common.write_operation")
 	}
-	if active {
+	if groupActive {
 		border, bg, ink = theme.SailWarningBorder, theme.SailWarningBg, theme.SailWarningInk
 	}
-	ui.Column(c).FillWidth().Radius(9).Background(theme.SailBgSurface).Border(1, border).Clip().
-		Transition(ui.ElementTransition{Colors: true}).Children(func() {
-		ui.Row(c).FillWidth().Padding(8, 14).Gap(8).AlignItems(ui.Center).
+	card := ui.Column(c).FillWidth().Radius(10).Background(theme.SailBgSurface).Border(1, border).Clip().
+		Transition(ui.ElementTransition{Colors: true})
+	theme.ApplyShadow(card, theme.SailCardShadow)
+	card.Children(func() {
+		ui.Row(c).FillWidth().Padding(10, 14).Gap(12).AlignItems(ui.Center).
 			Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(border).
 			Transition(ui.ElementTransition{Colors: true}).Children(func() {
-			ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(ink)
-			ui.Text(c, appstate.CountBadge(len(visible))).Grow(1).FontSize(11.5).TextColor(theme.SailInkMuted)
-			if active && !server.Demo && theme.SailSmallButton(c.Key("tools-close-write"), i18n.T("services.tools.close_write")).
+			ui.Row(c).Grow(1).MinWidth(0).Gap(7).AlignItems(ui.Center).Wrap().Children(func() {
+				if write {
+					ui.Icon(c, iconWritePen).Size(13, 13).TextColor(ink).Shrink(0)
+				}
+				ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(ink).SingleLine()
+				countInk := theme.SailInkMuted
+				if groupActive {
+					countInk = theme.SailWarningInk
+				}
+				ui.Text(c, i18n.T("services.tools.group_open_count", openCount, len(visible))).
+					FontSize(12).FontWeight(500).FontFeatures("tnum").TextColor(countInk).SingleLine()
+				if write {
+					ui.Text(c, i18n.T("services.tools.write_group_hint")).FontSize(12).TextColor(countInk).SingleLine()
+				}
+			})
+			if groupActive && !server.Demo && theme.SailSmallButton(c.Key("tools-close-write"), i18n.T("services.tools.close_write")).
 				Disabled(st.toolBatchBusy).Clicked() {
 				ids := enabledToolIDs(srvTools, true)
 				u.applyToolBatch(st, server.ID, srvTools, ids, i18n.T("services.tools.closed_write"))
@@ -282,22 +326,56 @@ func (u *Page) renderServiceToolsEmptyState(c *ui.Context, st *ServicesPageState
 	})
 }
 
+func (u *Page) toolIsEdited(t apitypes.Tool) bool {
+	defaults, ok := u.State.ToolDefaults[t.ID]
+	if !ok {
+		return false
+	}
+	return t.Description != defaults.Description || t.ReadOnly != defaults.ReadOnly
+}
+
 func (u *Page) renderServiceToolRow(c *ui.Context, st *ServicesPageState, server apitypes.Server, t apitypes.Tool, isLast bool) {
+	selected := st.toolEdit.show && st.toolEdit.tool != nil && st.toolEdit.tool.ID == t.ID
 	row := ui.Row(c.Key("tool-row-"+t.ID)).FillWidth().AlignItems(ui.Center).Gap(12).Padding(0, 14, 0, 0)
 	if !isLast {
 		row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
 	}
-	if row.Hovered() {
+	hovered := row.Hovered()
+	switch {
+	case selected:
+		row.Background(theme.SailAccentSoft)
+	case hovered:
 		row.Background(theme.SailBgHover)
 	}
+	nameInk := theme.SailInkStrong
+	if !server.Enabled {
+		nameInk = theme.SailInkFaint
+	}
 	row.Children(func() {
-		btn := ui.ButtonBase(c.Key("tool-open-"+t.ID)).Grow(1).MinWidth(0).Padding(9, 0, 9, 14).AlignItems(ui.Center).Gap(10).Cursor(ui.CursorPointer)
+		btn := ui.ButtonBase(c.Key("tool-open-"+t.ID)).Grow(1).MinWidth(0).Padding(11, 0, 11, 14).AlignItems(ui.Center).Gap(12).Cursor(ui.CursorPointer)
 		btn.Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					ui.Text(c, t.Name).Font("monospace").FontSize(13).FontWeight(600).TextColor(nameInk).SingleLine()
+					if u.toolIsEdited(t) {
+						ui.Row(c).Padding(1, 6).Radius(4).Background(theme.SailAccentSoft).Shrink(0).Children(func() {
+							ui.Text(c, i18n.T("services.tools.edited_tag")).FontSize(11).FontWeight(500).TextColor(theme.SailAccent).SingleLine()
+						})
+					}
+				})
 				theme.SailDescSummary(c, t.Description, i18n.T("services.tools.no_description"), 1)
 			})
-			renderToolHits(c, u.Telemetry.ToolHitCounts[t.ID])
+			ui.Row(c).Shrink(0).Gap(10).AlignItems(ui.Center).Children(func() {
+				renderToolHits(c, u.Telemetry.ToolHitCounts[t.ID])
+				chevInk := theme.SailBgSurface
+				if selected {
+					chevInk = theme.SailAccentSoft
+				}
+				if hovered {
+					chevInk = theme.SailInkFaint
+				}
+				ui.Icon(c, theme.IconChevronRight).Size(13, 13).TextColor(chevInk).Shrink(0)
+			})
 		})
 		if btn.Clicked() {
 			st.toolEdit.open(t)
@@ -305,7 +383,7 @@ func (u *Page) renderServiceToolRow(c *ui.Context, st *ServicesPageState, server
 		if !server.Demo {
 			enabled := t.Enabled
 			if ui.Switch(c.Key("tool-sw-"+t.ID), &enabled).Label(i18n.T("services.tools.toggle", t.Name)).
-				Disabled(st.toolBatchBusy).Changed() {
+				Disabled(st.toolBatchBusy || !server.Enabled).Changed() {
 				u.toggleSingleTool(st, t.ID, enabled)
 			}
 		}
@@ -317,20 +395,24 @@ func (u *Page) renderToolInspector(c *ui.Context, st *ServicesPageState, server 
 	t := *edit.tool
 	defaults, hasDefaults := u.State.ToolDefaults[t.ID]
 	editable := !server.Demo && !appstate.ServerIsCLI(server)
+	hits := u.Telemetry.ToolHitCounts[t.ID]
 	ui.DialogBase(c.Key("tool-inspector-"+t.ID), &edit.show, func(backdrop, panel ui.Element) {
 		backdrop.Background(theme.SailDrawerBackdrop).AlignItems(ui.End).Justify(ui.Start)
-		theme.ApplyModalSurface(panel.Width(460).MaxWidthPercent(100).FillHeight()).Clip().
+		theme.ApplyModalSurface(panel.Width(440).MaxWidthPercent(100).FillHeight()).Clip().
 			Transition(ui.ElementTransition{Enter: &ui.Motion{XPercent: 100, Opacity: 1}})
-		ui.Row(c).FillWidth().Padding(16, 20).Gap(8).AlignItems(ui.Center).
+		ui.Row(c).FillWidth().Padding(16, 20).Gap(12).AlignItems(ui.Start).
 			BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				ui.Text(c, t.Name).Font("monospace").FontSize(16).Bold().TextColor(theme.SailInkStrong).SingleLine()
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, t.ID).Grow(1).MinWidth(0).Font("monospace").FontSize(12).
-						TextColor(theme.SailInkMuted).SingleLine().TruncateMiddle().Tooltip(t.ID).Selectable()
-					if theme.SailSmallButton(c.Key("tool-copy-id"), i18n.T("common.copy")).Clicked() {
-						c.WriteClipboard(t.ID)
-						u.Notify(i18n.T("services.detail.id_copied"))
+			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+				ui.Text(c, t.Name).Font("monospace").FontSize(14.5).Bold().TextColor(theme.SailInkStrong)
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+					if !t.ReadOnly {
+						theme.SailBadge(c, i18n.T("common.write_operation"), theme.ToneWarning)
+						ui.Text(c, i18n.T("services.tool.write_constraint")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+					} else {
+						ui.Text(c, i18n.T("services.tool.read_only_label")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+					}
+					if hits > 0 {
+						ui.Text(c, i18n.T("services.tool.recent_hits", hits)).FontSize(12).FontFeatures("tnum").TextColor(theme.SailInkMuted).SingleLine()
 					}
 				})
 			})
@@ -338,33 +420,58 @@ func (u *Page) renderToolInspector(c *ui.Context, st *ServicesPageState, server 
 				edit.show = false
 			}
 		})
-		ui.Scroll(c.Key("tool-edit-scroll")).Grow(1).FillWidth().Padding(16, 20).Gap(14).Children(func() {
+		ui.Scroll(c.Key("tool-edit-scroll")).Grow(1).FillWidth().Padding(18, 20).Gap(18).Children(func() {
 			if edit.errMsg != "" {
 				theme.SailAlertBox(c, theme.ToneDanger, i18n.T("services.tool.error_title"), edit.errMsg)
 			}
-			renderToolHits(c, u.Telemetry.ToolHitCounts[t.ID])
-			ui.Column(c).FillWidth().Gap(5).Children(func() {
-				configLabel(c, i18n.T("services.tool.description"))
+			ui.Row(c).FillWidth().Padding(8, 10).Gap(8).Radius(6).
+				Background(theme.SailBgSubtle).Border(1, theme.SailBorder).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, t.ID).Grow(1).MinWidth(0).Font("monospace").FontSize(12).
+					TextColor(theme.SailInkBody).SingleLine().TruncateMiddle().Tooltip(t.ID).Selectable()
+				if theme.SailSmallButton(c.Key("tool-copy-id"), i18n.T("services.tool.copy_id")).Clicked() {
+					c.WriteClipboard(t.ID)
+					u.Notify(i18n.T("services.detail.id_copied"))
+				}
+			})
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				descLabel := i18n.T("services.tool.description")
 				if editable {
-					ui.TextArea(c.Key("tool-edit-desc"), &edit.desc).Height(96).FillWidth().Disabled(edit.busy)
+					descLabel = i18n.T("services.tool.description_override")
+				}
+				sectionLabel(c, descLabel)
+				if editable {
+					ui.TextArea(c.Key("tool-edit-desc"), &edit.desc).Height(88).FillWidth().Disabled(edit.busy)
 				} else {
 					theme.SailDescriptionDetail(c, "tool-description-"+t.ID, t.Description)
 				}
 			})
 			if editable {
-				configSwitch(c.Key("tool-edit-write"), i18n.T("common.write_operation"), &edit.write, edit.busy)
+				theme.ApplyCardElevation(
+					ui.Row(c).FillWidth().Padding(13, 14).Gap(14).Radius(10).Background(theme.SailBgSurface).AlignItems(ui.Center),
+				).Children(func() {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, i18n.T("services.tool.write_switch_label")).FontSize(13).FontWeight(500).TextColor(theme.SailInkStrong)
+						ui.Text(c, i18n.T("services.tool.write_switch_hint")).FontSize(12).TextColor(theme.SailInkMuted)
+					})
+					ui.Switch(c.Key("tool-edit-write"), &edit.write).Label(i18n.T("services.tool.write_switch_label")).Disabled(edit.busy)
+				})
 			}
 			schema := "{}"
 			if t.InputSchema != nil {
 				schema = telemetry.PrettyJSON(t.InputSchema)
 			}
 			theme.SailCodeBlock(c, "Input Schema", schema, func() { u.Notify(i18n.T("services.tool.schema_copied")) })
-			configLabel(c, i18n.T("services.tool.upstream_description"))
-			if hasDefaults {
-				ui.Text(c, defaults.Description).FontSize(12).TextColor(theme.SailInkMuted).Selectable()
-			} else {
-				ui.Text(c, i18n.T("services.tool.defaults_unavailable")).FontSize(12).TextColor(theme.SailInkMuted)
-			}
+			ui.Column(c).FillWidth().Gap(8).Children(func() {
+				sectionLabel(c, i18n.T("services.tool.upstream_description"))
+				rawText := i18n.T("services.tool.defaults_unavailable")
+				if hasDefaults {
+					rawText = defaults.Description
+				}
+				ui.Column(c).FillWidth().Padding(10, 12).Radius(6).
+					Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Children(func() {
+					ui.Text(c, rawText).FontSize(12.5).LineHeight(1.5).TextColor(theme.SailInkMuted).Selectable()
+				})
+			})
 		})
 		ui.Row(c).FillWidth().Padding(12, 20).Gap(8).AlignItems(ui.Center).
 			BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
@@ -372,13 +479,15 @@ func (u *Page) renderToolInspector(c *ui.Context, st *ServicesPageState, server 
 				edit.show = false
 				u.OpenPlaygroundReplay(i18n.T("overview.tool.replay_with", t.Name))
 			}
-			ui.Box(c).Grow(1)
 			if editable {
 				if theme.SailSmallButton(c.Key("tool-reset"), i18n.T("services.tool.restore_default")).
 					Disabled(edit.busy || !hasDefaults).Clicked() {
 					edit.desc, edit.write = defaults.Description, !defaults.ReadOnly
 				}
-				if theme.SailPrimaryButton(c.Key("tool-edit-save"), i18n.T("services.tool.save")).
+			}
+			ui.Box(c).Grow(1)
+			if editable {
+				if theme.SailSmallPrimaryButton(c.Key("tool-edit-save"), i18n.T("services.tool.save")).
 					Disabled(edit.busy || st.toolBatchBusy || (edit.desc == t.Description && edit.write == !t.ReadOnly)).Clicked() {
 					u.saveEditedTool(st, t)
 				}

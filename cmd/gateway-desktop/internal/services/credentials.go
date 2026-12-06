@@ -96,25 +96,50 @@ func (u *Page) RenderServerCredentials(c *ui.Context, st *ServicesPageState, ser
 			u.loadServerCredentials(st, server.ID)
 		}
 	}
-	theme.SailCard(c, func() {
-		theme.SailCardTitle(c, i18n.T("services.conn.auth_title"), "", nil)
-		if st.credentialError != "" {
-			theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.credential-action-failed"), st.credentialError)
-		}
-		isOAuthServer := st.CredentialState.OAuth != nil && st.CredentialState.OAuth.Enabled
-		if upg := st.CredentialState.OAuthUpgrade; upg != nil {
-			u.renderOAuthUpgradeBanner(c, st, server, *upg)
-		}
-		if isOAuthServer {
-			u.renderOAuthCredentialRow(c, st, server)
-		}
-		if len(st.CredentialState.Credentials) == 0 && !st.credentialBusy && !isOAuthServer && st.CredentialState.OAuthUpgrade == nil {
-			ui.Text(c, i18n.T("ops.credentials-not-referenced")).FontSize(12).TextColor(theme.SailInkMuted)
-		}
-		for _, entry := range st.CredentialState.Credentials {
-			u.renderCredentialRow(c, st, server, entry)
-		}
-		u.renderCredentialActions(c, st, server)
+	ui.Column(c).FillWidth().Gap(8).Children(func() {
+		sectionLabel(c, i18n.T("services.conn.auth_title"))
+		theme.SailFlushCard(c, func() {
+			rowIdx := 0
+			addRow := func(fn func()) {
+				row := ui.Column(c).FillWidth().Padding(13, 16).Gap(10)
+				if rowIdx > 0 {
+					row.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
+				}
+				rowIdx++
+				row.Children(fn)
+			}
+			if st.credentialError != "" {
+				addRow(func() {
+					theme.SailAlertBox(c, theme.ToneDanger, i18n.T("ops.credential-action-failed"), st.credentialError)
+				})
+			}
+			isOAuthServer := st.CredentialState.OAuth != nil && st.CredentialState.OAuth.Enabled
+			if upg := st.CredentialState.OAuthUpgrade; upg != nil {
+				addRow(func() {
+					u.renderOAuthUpgradeBanner(c, st, server, *upg)
+				})
+			}
+			if isOAuthServer {
+				addRow(func() {
+					u.renderOAuthCredentialRow(c, st, server)
+				})
+			}
+			if len(st.CredentialState.Credentials) == 0 && !st.credentialBusy && !isOAuthServer && st.CredentialState.OAuthUpgrade == nil {
+				addRow(func() {
+					ui.Text(c, i18n.T("ops.credentials-not-referenced")).FontSize(12.5).TextColor(theme.SailInkMuted)
+				})
+			}
+			for _, entry := range st.CredentialState.Credentials {
+				addRow(func() {
+					u.renderCredentialRow(c, st, server, entry)
+				})
+			}
+			if len(st.CredentialState.Credentials) > 0 {
+				addRow(func() {
+					u.renderCredentialActions(c, st, server)
+				})
+			}
+		})
 	})
 }
 
@@ -167,10 +192,10 @@ func (u *Page) renderOAuthCredentialRow(c *ui.Context, st *ServicesPageState, se
 			return
 		}
 		if oauthAuthorized {
-			if theme.SailButton(c.Key("oauth-reauth-"+server.ID), i18n.T("ops.oauth-reauth")).Disabled(st.credentialBusy || st.connBusy).Clicked() {
+			if theme.SailSmallButton(c.Key("oauth-reauth-"+server.ID), i18n.T("ops.oauth-reauth")).Disabled(st.credentialBusy || st.connBusy).Clicked() {
 				u.clearServerOAuth(st, server, true)
 			}
-			if theme.SailButton(c.Key("oauth-clear-"+server.ID), i18n.T("ops.oauth-clear")).Disabled(st.credentialBusy || st.connBusy).Clicked() {
+			if dangerGhostButton(c.Key("oauth-clear-"+server.ID), i18n.T("ops.oauth-clear"), st.credentialBusy || st.connBusy).Clicked() {
 				u.clearServerOAuth(st, server, false)
 			}
 			return
@@ -179,7 +204,7 @@ func (u *Page) renderOAuthCredentialRow(c *ui.Context, st *ServicesPageState, se
 		if st.connBusy {
 			loginLabel = i18n.T("ops.oauth-waiting")
 		}
-		if theme.SailPrimaryButton(c.Key("oauth-login-"+server.ID), loginLabel).Disabled(st.credentialBusy || st.connBusy).Clicked() {
+		if theme.SailSmallPrimaryButton(c.Key("oauth-login-"+server.ID), loginLabel).Disabled(st.credentialBusy || st.connBusy).Clicked() {
 			u.probeServerConnection(st, server)
 		}
 	})
@@ -194,7 +219,7 @@ func (u *Page) renderCredentialRow(c *ui.Context, st *ServicesPageState, server 
 			st.CredentialValues[entry.Name] = value
 		}
 		theme.SailQuietStatus(c, status, dotCol, txtCol)
-		if theme.SailButton(c.Key("credential-clear-"+server.ID+"-"+entry.Name), i18n.T("ops.clear")).Disabled(st.credentialBusy || !entry.Saved).Clicked() {
+		if dangerGhostButton(c.Key("credential-clear-"+server.ID+"-"+entry.Name), i18n.T("ops.clear"), st.credentialBusy || !entry.Saved).Clicked() {
 			u.saveServerCredentialValues(st, server, map[string]string{entry.Name: ""}, false)
 		}
 	})

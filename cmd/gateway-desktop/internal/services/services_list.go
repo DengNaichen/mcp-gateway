@@ -164,18 +164,23 @@ func (u *Page) RenderServiceList(c *ui.Context, st *ServicesPageState) {
 		return
 	}
 
-	u.renderServiceListToolbar(c, st, data)
+	searching := strings.TrimSpace(st.ListQuery) != ""
+	hasMultipleBuckets := len(data.rows) > 0 && data.bucketCounts[appstate.TriageReady] < len(data.rows)
+	u.renderServiceListSearchBar(c, st, searching)
+	if !searching && (hasMultipleBuckets || st.listStatusFilter != 0) {
+		u.renderServiceListToolbar(c, st, data)
+	}
 	filtered := filterServiceListRows(data.rows, st.listStatusFilter, st.ListQuery)
-	if strings.TrimSpace(st.ListQuery) != "" {
+	if searching {
 		if len(filtered) > 0 {
-			u.renderServiceListCard(c, st, data, filtered)
+			u.renderServiceListCard(c, st, data, filtered, false)
 		}
-		if !u.SearchRegistry(c, st.ListQuery, false, 0, nil) && len(filtered) == 0 {
+		if !u.SearchRegistry(c, st.ListQuery, false, false, 0, nil) && len(filtered) == 0 {
 			theme.SailEmptyState(c, i18n.T("services.search.no_match"), "", "", nil)
 		}
 		return
 	}
-	u.renderServiceListCard(c, st, data, filtered)
+	u.renderServiceListCard(c, st, data, filtered, hasMultipleBuckets)
 	if len(data.demoServers) > 0 {
 		u.renderDemoServicesCard(c, st, data.demoServers, data.toolsByServer)
 	}
@@ -234,10 +239,10 @@ func (u *Page) renderServiceAddDropdown(c *ui.Context, st *ServicesPageState) {
 	})
 }
 
-func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data serviceListData, filtered []serviceListRow) {
+func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data serviceListData, filtered []serviceListRow, hasMultipleBuckets bool) {
 	// Hairline-divided service list card, triaged by readiness.
 	if strings.TrimSpace(st.ListQuery) != "" {
-		configLabel(c, i18n.T("services.search.matched_services", len(filtered)))
+		sectionLabel(c, i18n.T("services.search.matched_services", len(filtered)))
 	}
 	theme.SailFlushCard(c, func() {
 		if len(data.rows) == 0 {
@@ -258,10 +263,10 @@ func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data 
 			return
 		}
 
-		showGroups := st.listStatusFilter == 0
+		showGroups := st.listStatusFilter == 0 && hasMultipleBuckets
 		for idx, item := range filtered {
 			if showGroups && (idx == 0 || filtered[idx-1].bucket != item.bucket) {
-				theme.SailGroupHeader(c, item.bucket.Label(), data.bucketCounts[item.bucket], 20, idx == 0)
+				theme.SailGroupHeader(c, item.bucket.Label(), data.bucketCounts[item.bucket], 16, idx == 0)
 			}
 			// No divider under the last row of a group: whitespace + the next header separate groups.
 			endsGroup := idx == len(filtered)-1 || (showGroups && filtered[idx+1].bucket != item.bucket)
@@ -269,6 +274,18 @@ func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data 
 				row:       item,
 				tools:     data.toolsByServer[item.server.ID],
 				noDivider: endsGroup,
+			})
+		}
+	})
+}
+
+func (u *Page) renderServiceListSearchBar(c *ui.Context, st *ServicesPageState, searching bool) {
+	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+		theme.SailSearchField(c.Key("svc-list-search"), &st.ListQuery).
+			Placeholder(i18n.T("services.search.placeholder")).Height(38).Grow(1).MinWidth(220)
+		if !searching {
+			ui.Row(c).Padding(4, 8).Radius(5).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Shrink(0).Children(func() {
+				ui.Text(c, i18n.T("services.search.cross_service_hint")).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine()
 			})
 		}
 	})
@@ -282,8 +299,6 @@ func (u *Page) renderServiceListToolbar(c *ui.Context, st *ServicesPageState, da
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
 		Children(func() {
-			theme.SailSearchField(c.Key("svc-list-search"), &st.ListQuery).
-				Placeholder(i18n.T("services.search.placeholder")).Grow(1).MinWidth(220)
 			theme.SailSegmented(c.Key("svc-status-filter"), &st.listStatusFilter, serviceListFilterLabels(data.bucketCounts)...)
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Justify(ui.End).Children(func() {
 				if len(data.probeTargets) > 1 {
@@ -291,13 +306,13 @@ func (u *Page) renderServiceListToolbar(c *ui.Context, st *ServicesPageState, da
 					if st.bulkProbeBusy {
 						label = i18n.T("common.testing")
 					}
-					if theme.SailButton(c.Key("svc-probe-all"), label).Disabled(st.bulkProbeBusy || st.connBusy).Clicked() {
+					if theme.SailSmallButton(c.Key("svc-probe-all"), label).Disabled(st.bulkProbeBusy || st.connBusy).Clicked() {
 						u.probeServersBulk(st, data.probeTargets)
 					}
 				}
 
 				if strings.TrimSpace(st.ListQuery) != "" || st.listStatusFilter != 0 {
-					if theme.SailButton(c.Key("svc-filter-reset"), i18n.T("common.reset")).Clicked() {
+					if theme.SailSmallButton(c.Key("svc-filter-reset"), i18n.T("common.reset")).Clicked() {
 						st.ListQuery = ""
 						st.listStatusFilter = 0
 					}
@@ -359,8 +374,8 @@ func (u *Page) renderServiceListRow(c *ui.Context, st *ServicesPageState, item s
 
 	row := ui.Row(c.Key("svc-card-"+s.ID)).
 		FillWidth().
-		Padding(13, 20).
-		Gap(14).
+		Padding(13, 16).
+		Gap(16).
 		AlignItems(ui.Center).
 		Justify(ui.SpaceBetween).
 		Cursor(ui.CursorPointer).
@@ -378,11 +393,10 @@ func (u *Page) renderServiceListRow(c *ui.Context, st *ServicesPageState, item s
 	}
 
 	row.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				theme.SailStatusDot(c, readiness.DotColor)
-				ui.Text(c, s.Name).FontSize(13.5).FontWeight(600).TextColor(nameInk).SingleLine()
-				ui.Text(c, ServiceProtocolTag(s)).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
+				ui.Text(c, s.Name).FontSize(14).FontWeight(600).TextColor(nameInk).SingleLine()
 				if appstate.ServerIsCLI(s) && s.CommandSHA256 != "" {
 					ui.Text(c, "sha256:"+cliDigestShort(s.CommandSHA256)).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine().Tooltip(strings.ToLower(s.CommandSHA256))
 				}
@@ -410,35 +424,28 @@ func (u *Page) renderServiceRowTrailing(
 ) {
 	s := item.row.server
 	readiness := item.row.readiness
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-		countText := fmt.Sprintf(i18n.T("services.row.tools_open"), counts.enabled, counts.total)
-		if s.Enabled && counts.writable > 0 {
-			countText += fmt.Sprintf(i18n.T("services.row.writable"), counts.writable)
-		}
-		countInk, countTip := theme.SailInkMuted, i18n.T("services.row.count_tooltip_open")
-		if !live {
-			countInk, countTip = theme.SailInkFaint, i18n.T("services.row.count_tooltip_stale")
-		}
-		ui.Text(c, countText).FontSize(12).FontFeatures("tnum").TextColor(countInk).SingleLine().Tooltip(countTip)
-
-		// Fixed-width slot keeps switches aligned whether or not a row has an action.
-		ui.Row(c).Width(94).Justify(ui.End).Children(func() {
-			action, label := readiness.RowAction()
-			if action == appstate.ReadinessActionNone {
-				return
-			}
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(func() {
+		if action, label := readiness.RowAction(); action != appstate.ReadinessActionNone {
 			busy := st.connBusy || st.toolBatchBusy || st.bulkProbeBusy
 			if theme.SailSmallButton(c.Key("svc-act-"+s.ID), label).Disabled(busy).Clicked() {
 				u.runServiceRowAction(st, s, item.tools, action)
 			}
-		})
+		}
 
-		enabledVal := s.Enabled
-		sw := ui.Switch(c.Key("svc-sw-"+s.ID), &enabledVal).
-			Label(i18n.T("services.row.enable_switch", s.Name)).
-			Disabled(st.toggleBusyID == s.ID)
-		if sw.Changed() {
-			u.toggleServerEnabled(st, s, enabledVal)
+		countText := fmt.Sprintf(i18n.T("services.row.tools_open"), counts.enabled, counts.total)
+		countInk, countTip := theme.SailInkMuted, i18n.T("services.row.count_tooltip_open")
+		if !live {
+			countInk, countTip = theme.SailInkFaint, i18n.T("services.row.count_tooltip_stale")
+		}
+		ui.Text(c, countText).FontSize(12.5).FontFeatures("tnum").TextColor(countInk).SingleLine().Tooltip(countTip)
+
+		switch {
+		case s.Enabled && counts.writable > 0:
+			theme.SailBadge(c, i18n.T("common.write_badge", counts.writable), theme.ToneWarning)
+		case s.Enabled && counts.enabled > 0:
+			ui.Text(c, i18n.T("services.tools.filter_read_only")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
+		case !s.Enabled:
+			ui.Text(c, i18n.T("common.disabled")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
 		}
 
 		chevronInk := theme.SailInkFaint

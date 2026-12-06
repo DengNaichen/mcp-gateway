@@ -119,24 +119,28 @@ func (u *Page) RenderMarketContent(c *ui.Context) {
 }
 
 func (u *Page) renderMarketSearchBar(c *ui.Context, st *MarketPageState) {
+	qTrim := strings.TrimSpace(st.query)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-		inp := theme.SailTextInput(c.Key("mkt-search"), &st.query).
+		inp := theme.SailSearchField(c.Key("mkt-search"), &st.query).
 			Placeholder(i18n.T("market.search.placeholder")).
+			Height(38).
 			Grow(1).
 			MinWidth(0)
-		if inp.Changed() && strings.TrimSpace(st.query) == "" && st.RegistryQuery != "" {
+		if inp.Changed() && qTrim == "" && st.RegistryQuery != "" {
 			u.FetchMarket(st, "")
 		}
-		if inp.Submitted() {
-			u.FetchMarket(st, strings.TrimSpace(st.query))
+		if inp.Submitted() && qTrim != "" {
+			u.FetchMarket(st, qTrim)
 		}
 
-		regBtnLabel := i18n.T("market.search.registry")
-		if st.Loading && st.RegistryQuery != "" {
-			regBtnLabel = i18n.T("common.searching")
-		}
-		if theme.SailButton(c.Key("mkt-search-reg"), regBtnLabel).Disabled(st.Loading).Clicked() {
-			u.FetchMarket(st, strings.TrimSpace(st.query))
+		if qTrim != "" {
+			regBtnLabel := i18n.T("market.search.registry")
+			if st.Loading && st.RegistryQuery != "" {
+				regBtnLabel = i18n.T("common.searching")
+			}
+			if theme.SailSmallButton(c.Key("mkt-search-reg"), regBtnLabel).Disabled(st.Loading).Clicked() {
+				u.FetchMarket(st, qTrim)
+			}
 		}
 	})
 }
@@ -229,54 +233,69 @@ func (u *Page) renderMarketGrid(c *ui.Context, st *MarketPageState, items []apit
 	}
 }
 
+func marketMetaLine(item apitypes.MarketServer) string {
+	if item.Transport == "stdio" {
+		return i18n.T("market.meta.local_stdio")
+	}
+	if item.SignIn {
+		return i18n.T("market.meta.remote_sign_in")
+	}
+	hasSecret, hasRequired := false, false
+	for _, inp := range item.Inputs {
+		if !inp.Required {
+			continue
+		}
+		hasRequired = true
+		if inp.Secret {
+			hasSecret = true
+		}
+	}
+	switch {
+	case hasSecret:
+		return i18n.T("market.meta.remote_creds")
+	case hasRequired:
+		return i18n.T("market.meta.remote_params")
+	default:
+		return i18n.T("market.meta.remote")
+	}
+}
+
 func (u *Page) renderMarketCard(c *ui.Context, st *MarketPageState, item apitypes.MarketServer) {
 	theme.ApplyCardElevation(
 		ui.Column(c).
 			FillWidth().
 			Grow(1).
-			Padding(16).
+			Padding(14, 16).
 			Gap(12).
 			Radius(10).
 			Background(theme.SailBgSurface),
 	).Justify(ui.SpaceBetween).Children(func() {
-		ui.Column(c).FillWidth().Gap(10).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Start).Justify(ui.SpaceBetween).Gap(10).Children(func() {
+			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(10).Children(func() {
 				u.renderMarketIcon(c, st, item)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Text(c, item.Title).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
-					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-						if !strings.EqualFold(strings.TrimSpace(item.Publisher), strings.TrimSpace(item.Title)) {
-							ui.Text(c, item.Publisher).FontSize(11.5).TextColor(theme.SailInkMuted).SingleLine()
-						}
-						renderMarketChip(c, marketRunsLabel(item.Runs))
-						if chip := marketAuthChipLabel(item); chip != "" {
-							renderMarketChip(c, chip)
-						}
-					})
+				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+					ui.Text(c, item.Title).FontSize(14).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
+					ui.Text(c, marketMetaLine(item)).FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
 				})
 			})
-
-			ui.Text(c, item.Description).
-				FontSize(12.5).
-				LineHeight(1.45).
-				TextColor(theme.SailInkBody).
-				MaxLines(2)
-		})
-
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
-			ui.Text(c, item.ServerID).Font("monospace").FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine().Grow(1).MinWidth(0)
 			if item.Installed {
-				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-					theme.SailQuietStatus(c, i18n.T("common.connected"), theme.SailSuccessInk, theme.SailSuccessInk)
-					if theme.SailSmallButton(c.Key("mkt-view-"+item.ID), i18n.T("common.view")).Clicked() {
-						u.OpenServiceDetail(item.ServerID)
-					}
+				instBtn := ui.ButtonBase(c.Key("mkt-view-"+item.ID)).Padding(4, 8).Radius(6).Cursor(ui.CursorPointer).Shrink(0)
+				ink := theme.SailInkFaint
+				if instBtn.Hovered() {
+					instBtn.Background(theme.SailBgHover)
+					ink = theme.SailInkBody
+				}
+				instBtn.Children(func() {
+					ui.Text(c, i18n.T("common.connected")).FontSize(12).TextColor(ink).SingleLine()
 				})
+				if instBtn.Clicked() {
+					u.OpenServiceDetail(item.ServerID)
+				}
 			} else {
 				busy := st.InstallingID == item.ID
-				btnLabel := i18n.T("common.add")
+				btnLabel := i18n.T("market.action.connect")
 				if marketHasRequiredInputs(item) {
-					btnLabel = i18n.T("market.action.add_with_inputs")
+					btnLabel = i18n.T("market.action.connect_with_inputs")
 				}
 				if busy {
 					if item.SignIn {
@@ -298,6 +317,12 @@ func (u *Page) renderMarketCard(c *ui.Context, st *MarketPageState, item apitype
 				}
 			}
 		})
+
+		ui.Text(c, item.Description).
+			FontSize(12.5).
+			LineHeight(1.45).
+			TextColor(theme.SailInkMuted).
+			MaxLines(2)
 	})
 }
 
@@ -329,29 +354,6 @@ func marketHasRequiredInputs(item apitypes.MarketServer) bool {
 		}
 	}
 	return false
-}
-
-func marketAuthChipLabel(item apitypes.MarketServer) string {
-	if item.SignIn {
-		return i18n.T("market.badge.sign_in")
-	}
-	hasSecret := false
-	hasRequired := false
-	for _, inp := range item.Inputs {
-		if inp.Required {
-			hasRequired = true
-			if inp.Secret {
-				hasSecret = true
-			}
-		}
-	}
-	if hasSecret {
-		return i18n.T("market.badge.credentials")
-	}
-	if hasRequired {
-		return i18n.T("market.badge.params")
-	}
-	return ""
 }
 
 func (u *Page) renderMarketIcon(c *ui.Context, st *MarketPageState, item apitypes.MarketServer) {
