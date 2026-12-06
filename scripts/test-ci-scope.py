@@ -77,6 +77,13 @@ class JobSelectionTest(unittest.TestCase):
                 self.assertTrue(checks["prototypes"])
                 self.assertNotEqual(checks["go"], "none")
 
+    def test_sdk_smoke_change_selects_mcpserver_tests(self):
+        checks, paths = classify(["scripts/check-sdk-consumer.sh"], "pull_request")
+        self.assertEqual(checks["go"], "changed")
+        self.assertEqual(affected_packages(paths, [package("core/mcpserver")], ROOT), [
+            "github.com/DengNaichen/mcp-gateway/core/mcpserver",
+        ])
+
     def test_contracts_select_their_consumer_packages(self):
         contract = "docs/api/openapi.json"
         checks, paths = classify([contract], "pull_request")

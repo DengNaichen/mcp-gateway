@@ -25,6 +25,7 @@ TOOLING = (
     ".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json",
 )
 CONTRACT_TEST_PACKAGES = {
+    "scripts/check-sdk-consumer.sh": ("core/mcpserver",),
     "docs/api/openapi.json": ("internal/api", "internal/apiclient"),
     "plugins/contract/*.json": ("cmd/mgw", "internal/api", "internal/clientplugin"),
 }
