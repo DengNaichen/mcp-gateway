@@ -1,40 +1,51 @@
-import { servers, tools } from './services'
-import type { Schemas, Tool } from './types'
+import { catalogIndex } from './services'
+import type { Bootstrap, Schemas, Tool } from './types'
 import { call, session } from './session.svelte'
 type ScenarioId = string
 export type EligibleOpts = { serviceId?: string; repoKey?: string; includeDemo?: boolean }
 
+const policyToolsCache = new WeakMap<Bootstrap, string[]>()
+
 /** Mirrors pgCountEligibleTools. */
-export function eligibleTools(s: ScenarioId, o: EligibleOpts = {}): Tool[] {
-  const byId = new Map(servers(s).map((x) => [x.id, x]))
-  const rules = session.boot.scopes.rules ?? []
-  const scope =
-    rules.find((rule) => rule.repo_key === o.repoKey) ?? rules.find((rule) => rule.repo_key === '*')
-  return tools(s).filter((t) => {
+export function eligibleTools(_s: ScenarioId, o: EligibleOpts = {}): Tool[] {
+  const { serverById, tools } = catalogIndex()
+  let grantByServer: Map<string, { rw: boolean; toolIds: Set<string> | null }> | null = null
+  if (o.repoKey) {
+    const rules = session.boot.scopes.rules ?? []
+    const scope =
+      rules.find((rule) => rule.repo_key === o.repoKey) ?? rules.find((rule) => rule.repo_key === '*')
+    grantByServer = new Map()
+    for (const g of scope?.grants ?? []) {
+      grantByServer.set(g.server_id, {
+        rw: g.access.toLowerCase() === 'rw',
+        toolIds: g.tool_ids?.length ? new Set(g.tool_ids) : null,
+      })
+    }
+  }
+  return tools.filter((t) => {
     if (!t.enabled) return false
-    const srv = byId.get(t.server_id)
+    const srv = serverById.get(t.server_id)
     if (!srv || !srv.enabled || (srv.demo && !o.includeDemo)) return false
     if (o.serviceId && t.server_id !== o.serviceId) return false
-    if (!o.repoKey) return true
-    const grant = scope?.grants?.find((g) => g.server_id === t.server_id)
-    return (
-      !!grant &&
-      (t.read_only || grant.access.toLowerCase() === 'rw') &&
-      (!grant.tool_ids?.length || grant.tool_ids.includes(t.id))
-    )
+    if (!grantByServer) return true
+    const grant = grantByServer.get(t.server_id)
+    return !!grant && (t.read_only || grant.rw) && (!grant.toolIds || grant.toolIds.has(t.id))
   })
 }
 
 /** Enabled tools of enabled, non-demo services (pgPolicyToolOptions). */
-export function policyTools(s: ScenarioId): string[] {
-  const real = new Set(
-    servers(s)
-      .filter((x) => x.enabled && !x.demo)
-      .map((x) => x.id),
-  )
-  return tools(s)
-    .filter((t) => t.enabled && real.has(t.server_id))
-    .map((t) => t.id)
+export function policyTools(_s: ScenarioId): string[] {
+  const boot = session.boot
+  let hit = policyToolsCache.get(boot)
+  if (!hit) {
+    const { servers, tools } = catalogIndex(boot)
+    const real = new Set<string>()
+    for (const x of servers) if (x.enabled && !x.demo) real.add(x.id)
+    hit = []
+    for (const t of tools) if (t.enabled && real.has(t.server_id)) hit.push(t.id)
+    policyToolsCache.set(boot, hit)
+  }
+  return hit
 }
 
 export function exampleFromSchema(

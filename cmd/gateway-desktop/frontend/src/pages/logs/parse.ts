@@ -118,22 +118,48 @@ function parseTool(raw: unknown, byId: Map<string, Tool>): MatchedTool | null {
   return mt.id || mt.name ? mt : null
 }
 
+const searchTextCache = new WeakMap<Event, string>()
+
+/** Cached lowercase search haystack for an audit event. */
+export function eventSearchText(ev: Event): string {
+  let hit = searchTextCache.get(ev)
+  if (hit !== undefined) return hit
+  hit = [
+    ev.id, ev.title, ev.kind, ev.status, ev.protocol, ev.decision, ev.action,
+    ev.rule_id, ev.approval_id, ev.service_id, ev.repo_id, ev.skill_id,
+    ev.detail === undefined ? '' : JSON.stringify(ev.detail),
+  ].join(' ').toLowerCase()
+  searchTextCache.set(ev, hit)
+  return hit
+}
+
 /** LogsParseEventDetail. */
 export function parseEventDetail(ev: Event, byId: Map<string, Tool>): ParsedDetail {
+  let cachedDetailJson: string | undefined
+  let cachedFullEventJson: string | undefined
   const out: ParsedDetail = {
     model: '', summary: '', question: '', error: '', servers: [], tools: [], toolId: '', fields: [],
     client: '', method: '', agentToolName: '', scope: null,
-    detailJson: ev.detail === undefined || ev.detail === null ? '{}' : JSON.stringify(ev.detail, null, 2),
-    fullEventJson: '',
+    get detailJson() {
+      if (cachedDetailJson === undefined) {
+        cachedDetailJson = ev.detail === undefined || ev.detail === null ? '{}' : JSON.stringify(ev.detail, null, 2)
+      }
+      return cachedDetailJson
+    },
+    get fullEventJson() {
+      if (cachedFullEventJson === undefined) {
+        const env: Obj = {
+          id: ev.id, time: ev.time, kind: ev.kind, status: ev.status, title: ev.title, duration_ms: ev.duration_ms,
+        }
+        for (const k of ['repo_id', 'service_id', 'protocol', 'action', 'decision', 'rule_id', 'approval_id', 'skill_id'] as const) {
+          if (ev[k]) env[k] = ev[k]
+        }
+        if (ev.detail !== undefined && ev.detail !== null) env.detail = ev.detail
+        cachedFullEventJson = JSON.stringify(sortKeys(env), null, 2)
+      }
+      return cachedFullEventJson
+    },
   }
-  const env: Obj = {
-    id: ev.id, time: ev.time, kind: ev.kind, status: ev.status, title: ev.title, duration_ms: ev.duration_ms,
-  }
-  for (const k of ['repo_id', 'service_id', 'protocol', 'action', 'decision', 'rule_id', 'approval_id', 'skill_id'] as const) {
-    if (ev[k]) env[k] = ev[k]
-  }
-  if (ev.detail !== undefined && ev.detail !== null) env.detail = ev.detail
-  out.fullEventJson = JSON.stringify(sortKeys(env), null, 2)
 
   const m = asObj(ev.detail)
   if (!m) return out

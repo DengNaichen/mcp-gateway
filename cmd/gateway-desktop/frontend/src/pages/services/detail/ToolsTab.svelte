@@ -15,11 +15,24 @@
     onsync: () => void
   } = $props()
 
+  const PAGE_SIZE = 50
   let query = $state('')
   let kind = $state(0)
   let status = $state('all')
   let sort = $state('hits')
+  let writeLimit = $state(PAGE_SIZE)
+  let readLimit = $state(PAGE_SIZE)
   let menu = $state<HTMLDetailsElement>()
+
+  $effect(() => {
+    v.server.id
+    query
+    kind
+    status
+    sort
+    writeLimit = PAGE_SIZE
+    readLimit = PAGE_SIZE
+  })
 
   const hits = $derived(toolHitCounts(v.sc))
   const defaultById = $derived(new Map(toolDefaults(v.sc, v.server.id).map((item) => [item.id, item])))
@@ -32,11 +45,14 @@
   const scopedWriteCount = $derived(statusScoped.filter((tool) => !tool.read_only).length)
   const scopedReadCount = $derived(statusScoped.length - scopedWriteCount)
 
+  const queryLower = $derived(query.trim().toLowerCase())
   const visible = $derived(v.tools.filter((tool) => (
     (kind === 0 || tool.read_only === (kind === 2)) &&
     (status === 'all' || tool.enabled === (status === 'enabled')) &&
-    `${tool.name} ${tool.description} ${tool.id}`.toLowerCase().includes(query.trim().toLowerCase())
+    (!queryLower || `${tool.name} ${tool.description} ${tool.id}`.toLowerCase().includes(queryLower))
   )).sort((a, b) => (sort === 'hits' ? (hits[b.id] ?? 0) - (hits[a.id] ?? 0) : 0) || compareToolNames(a, b)))
+  const writeTools = $derived(visible.filter((tool) => !tool.read_only))
+  const readTools = $derived(visible.filter((tool) => tool.read_only))
 
   function isEdited(tool: Tool): boolean {
     const def = defaultById.get(tool.id)
@@ -63,14 +79,15 @@
     const after = v.tools.filter((tool) =>
       operation === 'open' || (tool.read_only && (operation === 'read' || (operation === 'write' && tool.enabled))),
     ).map((tool) => tool.id)
-    if (before.length === after.length && before.every((id) => after.includes(id))) return
+    const afterSet = new Set(after)
+    if (before.length === after.length && before.every((id) => afterSet.has(id))) return
     try { await actions.setWhitelist(snapshot, after) } catch(error) { toast(String(error),'danger');return }
     toast(t(labels[operation]), 'default', {
       label: t('services.tools.undo'),
       async run() {
         const current = buildView(snapshot.sc, snapshot.server.id)
         const ids = current?.tools.filter((tool) => tool.enabled).map((tool) => tool.id)
-        if (!current || ids?.length !== after.length || ids.some((id) => !after.includes(id))) {
+        if (!current || ids?.length !== after.length || ids.some((id) => !afterSet.has(id))) {
           toast(t('services.tools.undo_conflict'))
           return
         }
@@ -135,14 +152,18 @@
     {/if}
   </div>
 {:else}
-  {@render group(visible.filter((tool) => !tool.read_only), true)}
-  {@render group(visible.filter((tool) => tool.read_only), false)}
+  {@render group(writeTools, true, writeLimit, () => (writeLimit += PAGE_SIZE))}
+  {@render group(readTools, false, readLimit, () => (readLimit += PAGE_SIZE))}
 {/if}
 
-{#snippet group(tools: Tool[], write: boolean)}
+{#snippet group(tools: Tool[], write: boolean, limit: number, onmore: () => void)}
   {#if tools.length}
     {@const openCount = tools.filter((tool) => tool.enabled).length}
     {@const active = write && openCount > 0 && v.server.enabled}
+    {@const selectedIdx = selectedId ? tools.findIndex((tool) => tool.id === selectedId) : -1}
+    {@const cap = selectedIdx >= limit ? selectedIdx + 1 : limit}
+    {@const shown = tools.length > cap ? tools.slice(0, cap) : tools}
+    {@const remaining = tools.length - shown.length}
     <section class="group" class:active>
       <div class="heading">
         <span class="sec-left">
@@ -157,7 +178,7 @@
           <Button size="sm" onclick={() => batch('write')}>{t('services.tools.close_write')}</Button>
         {/if}
       </div>
-      {#each tools as tool (tool.id)}
+      {#each shown as tool (tool.id)}
         <div class="row" class:disabled-svc={!v.server.enabled} class:selected={selectedId === tool.id}>
           <button class="open" type="button" onclick={() => openServiceTool(tool)}>
             <span class="identity">
@@ -178,6 +199,12 @@
           {/if}
         </div>
       {/each}
+      {#if remaining > 0}
+        <div class="more">
+          <Button size="sm" onclick={onmore}>{t('ops.load-more', Math.min(PAGE_SIZE, remaining))}</Button>
+          <span class="more-meta tnum">{shown.length} / {tools.length}</span>
+        </div>
+      {/if}
     </section>
   {/if}
 {/snippet}
@@ -225,5 +252,7 @@
   .hits { color: var(--sail-ink-faint); font-size: 12px; white-space: nowrap; }
   .chev { color: var(--sail-ink-faint); font-size: 13px; opacity: 0; transition: opacity 0.1s ease; }
   .row:hover .chev { opacity: 1; }
+  .more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--sail-divider); }
+  .more-meta { font-size: 11.5px; color: var(--sail-ink-faint); }
   .empty { padding: 20px; }
 </style>

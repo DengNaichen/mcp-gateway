@@ -3,7 +3,7 @@ import type { ScenarioId } from '$data/scenario.svelte'
 import type { Server, Tool } from '$data/types'
 import { t } from '$lib/i18n'
 import {
-  TRIAGE_BUCKET_COUNT, bucketLabel, presentReadiness, probeable, triageBucket, type PresentedReadiness,
+  TRIAGE_BUCKET_COUNT, bucketLabel, probeable, triageBucket, type PresentedReadiness,
 } from '../readiness'
 import { serverTargetText, serviceProtocolTag } from './format'
 import { actions, buildView, serviceIDs, type View } from '../detail/store.svelte'
@@ -35,20 +35,42 @@ export type ListData = {
   bucketCounts: number[]
 }
 
+type ListCacheEntry = {
+  ids: string[]
+  views: (View | null)[]
+  data: ListData
+}
+
+const listCache = new Map<ScenarioId, ListCacheEntry>()
+
 export function buildListData(s: ScenarioId): ListData {
+  const ids = serviceIDs(s)
+  const views: (View | null)[] = new Array(ids.length)
+  for (let i = 0; i < ids.length; i++) views[i] = buildView(s, ids[i])
+
+  const prev = listCache.get(s)
+  if (
+    prev &&
+    prev.ids.length === ids.length &&
+    prev.views.length === views.length &&
+    ids.every((id, i) => id === prev.ids[i] && views[i] === prev.views[i])
+  ) {
+    return prev.data
+  }
+
   const data: ListData = {
     rows: [], demoServers: [], demoTools: {}, probeTargets: [],
     bucketCounts: Array(TRIAGE_BUCKET_COUNT).fill(0),
   }
-  for (const id of serviceIDs(s)) {
-    const eff = buildView(s, id)
+  for (let i = 0; i < ids.length; i++) {
+    const eff = views[i]
     if (!eff) continue
     if (eff.server.demo) {
       data.demoServers.push(eff.server)
-      data.demoTools[id] = eff.tools
+      data.demoTools[ids[i]] = eff.tools
       continue
     }
-    const pr = presentReadiness(eff.server, eff.source, eff.check)
+    const pr = eff.readiness
     const row: ListRow = { eff, server: eff.server, readiness: pr, bucket: triageBucket(pr) }
     data.rows.push(row)
     data.bucketCounts[row.bucket]++
@@ -56,6 +78,7 @@ export function buildListData(s: ScenarioId): ListData {
   }
   // Array.prototype.sort is stable: registry order is kept inside each bucket.
   data.rows.sort((a, b) => a.bucket - b.bucket)
+  listCache.set(s, { ids, views, data })
   return data
 }
 
@@ -104,16 +127,43 @@ export async function runRowAction(s:ScenarioId,row:ListRow,action:string,goDeta
   } catch(error){toast(String(error),'danger')}
   finally{ls.busy=false}
 }
-export async function probeAll(s:ScenarioId,targets:ListRow[]){
-  if(ls.busy || ls.bulkBusy || !targets.length)return
-  ls.bulkBusy=true
-  let passed=0
-  try{
-    for(const row of targets){
-      try{if(await probeOnce(s,row))passed++}catch(error){toast(String(error),'danger')}
+type BatchActions = typeof actions & {
+  probeBatch?: (views: View[]) => Promise<{ passed: number; errors: unknown[] }>
+}
+
+const PROBE_CONCURRENCY = 4
+
+export async function probeAll(s: ScenarioId, targets: ListRow[]) {
+  if (ls.busy || ls.bulkBusy || !targets.length) return
+  ls.bulkBusy = true
+  let passed = 0
+  try {
+    const views = targets.map((row) => buildView(s, row.server.id)).filter((view): view is View => view !== null)
+    const batch = (actions as BatchActions).probeBatch
+    if (batch) {
+      const result = await batch(views)
+      passed = result.passed
+      for (const error of result.errors) toast(String(error), 'danger')
+    } else {
+      let nextIndex = 0
+      const workers = Array.from({ length: Math.min(PROBE_CONCURRENCY, views.length) }, async () => {
+        while (nextIndex < views.length) {
+          const view = views[nextIndex++]
+          try {
+            if ((await actions.probe(view)).ok) passed++
+          } catch (error) {
+            toast(String(error), 'danger')
+          }
+        }
+      })
+      await Promise.all(workers)
     }
-    toast(t('services.toast.bulk_test',targets.length,passed,targets.length-passed))
-  } finally{ls.bulkBusy=false}
+    toast(t('services.toast.bulk_test', targets.length, passed, targets.length - passed))
+  } catch (error) {
+    toast(String(error), 'danger')
+  } finally {
+    ls.bulkBusy = false
+  }
 }
 export async function toggleEnabled(s:ScenarioId,server:Server,enabled:boolean){
   const view=buildView(s,server.id)

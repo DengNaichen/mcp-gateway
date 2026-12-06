@@ -37,14 +37,17 @@ export function primaryRepoPath(repo: Repository): string {
 
 const baseName = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? p
 
+const EMPTY_TOOLS: Tool[] = []
+
 export class ReposStore {
+  private readonly sc: ScenarioId
   scopes = $state<ScopeOverview>(undefined as never)
   policies = $state<PolicyOverview>(undefined as never)
-  get allServers(): Server[] { return this.services.map((view) => view.server) }
-  get allTools(): Tool[] { return this.services.flatMap((view) => view.tools) }
-  private get services() {
-    return serviceIDs(this.sc).map((id) => buildView(this.sc, id)).filter((view) => view !== null)
-  }
+  private services = $derived.by(() =>
+    serviceIDs(this.sc).map((id) => buildView(this.sc, id)).filter((view) => view !== null),
+  )
+  allServers = $derived.by<Server[]>(() => this.services.map((view) => view.server))
+  allTools = $derived.by<Tool[]>(() => this.services.flatMap((view) => view.tools))
   viewMode = $state(0)
   selectedKey = $state('*')
   columnsOpen = $state(false)
@@ -59,7 +62,8 @@ export class ReposStore {
     return this.queue
   }
 
-  constructor(private readonly sc: ScenarioId) {
+  constructor(sc: ScenarioId) {
+    this.sc = sc
     this.scopes = clone(scopes(sc))
     this.policies = clone(policies(sc))
     for (const key of ['*', ...(this.scopes.repositories ?? []).map((r) => r.id)]) this.resetDraft(key)
@@ -70,12 +74,34 @@ export class ReposStore {
   get observed() { return this.scopes.observed ?? [] }
   get rules() { return this.scopes.rules ?? [] }
   get hidden() { return this.scopes.matrix.hidden_service_ids ?? [] }
-  get realServers() { return this.allServers.filter((x) => !x.demo) }
-  get enabledRealServers() { return this.allServers.filter((x) => x.enabled && !x.demo) }
+  realServers = $derived.by(() => this.allServers.filter((x) => !x.demo))
+  enabledRealServers = $derived.by(() => this.allServers.filter((x) => x.enabled && !x.demo))
+  private enabledToolsByServer = $derived.by(() => {
+    const map = new Map<string, Tool[]>()
+    for (const view of this.services) {
+      map.set(view.server.id, view.tools.filter((x) => x.enabled))
+    }
+    return map
+  })
+  private ruleByKey = $derived.by(() => new Map(this.rules.map((r) => [r.repo_key, r])))
+  private repoById = $derived.by(() => new Map(this.repositories.map((r) => [r.id, r])))
+  private usageByServer = $derived.by(() => {
+    const counts = new Map<string, number>()
+    for (const r of this.rules) {
+      const seen = new Set<string>()
+      for (const g of r.grants ?? []) {
+        if (seen.has(g.server_id)) continue
+        seen.add(g.server_id)
+        counts.set(g.server_id, (counts.get(g.server_id) ?? 0) + 1)
+      }
+    }
+    return counts
+  })
 
   /** orderedMatrixServers */
-  get orderedServers() {
+  orderedServers = $derived.by(() => {
     const byId = new Map(this.realServers.map((x) => [x.id, x]))
+    const hiddenSet = new Set(this.hidden)
     const seen = new Set<string>()
     const all: Server[] = []
     for (const id of this.scopes.matrix.service_order ?? []) {
@@ -83,18 +109,18 @@ export class ReposStore {
       if (sv && !seen.has(id)) { seen.add(id); all.push(sv) }
     }
     for (const sv of this.realServers) if (!seen.has(sv.id)) { seen.add(sv.id); all.push(sv) }
-    return { all, visible: all.filter((x) => !this.hidden.includes(x.id)) }
-  }
+    return { all, visible: all.filter((x) => !hiddenSet.has(x.id)) }
+  })
 
-  rule(key: string) { return this.rules.find((r) => r.repo_key === key) }
+  rule(key: string) { return this.ruleByKey.get(key) }
   /** ResolveEffectiveScopeRule: explicit repo rule, else global default. */
   effective(key: string): ServiceGrant[] {
     if (key !== '' && key !== '*') { const r = this.rule(key); if (r) return r.grants ?? [] }
     return this.rule('*')?.grants ?? []
   }
-  usage(serverId: string) { return this.rules.filter((r) => (r.grants ?? []).some((g) => g.server_id === serverId)).length }
-  toolsOf(serverId: string) { return this.allTools.filter((x) => x.enabled && x.server_id === serverId) }
-  repoOf(key: string) { return this.repositories.find((r) => r.id === key) }
+  usage(serverId: string) { return this.usageByServer.get(serverId) ?? 0 }
+  toolsOf(serverId: string) { return this.enabledToolsByServer.get(serverId) ?? EMPTY_TOOLS }
+  repoOf(key: string) { return this.repoById.get(key) }
 
   // ----- navigation
   select(key: string) { this.selectedKey = this.repoOf(key) ? key : '*'; this.viewMode = 1 }

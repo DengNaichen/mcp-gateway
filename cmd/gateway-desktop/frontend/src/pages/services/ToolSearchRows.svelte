@@ -1,16 +1,29 @@
 <script lang="ts">
   import { t } from '$lib/i18n'
-  import { DescSummary } from '$lib/sail'
+  import { Button, DescSummary } from '$lib/sail'
   import { openServiceTool, type searchRegistry } from './search'
 
-  let { results, onselect, compact = false }: {
+  const DEFAULT_PAGE_SIZE = 50
+
+  let { results, onselect, compact = false, pageSize = DEFAULT_PAGE_SIZE, resetKey = '' }: {
     results: ReturnType<typeof searchRegistry>['tools']
     onselect?: () => void
     compact?: boolean
+    pageSize?: number
+    resetKey?: string
   } = $props()
+
+  let shownCount = $state(DEFAULT_PAGE_SIZE)
+  $effect(() => {
+    resetKey
+    shownCount = pageSize
+  })
+
+  const visible = $derived(pageSize > 0 && results.length > shownCount ? results.slice(0, shownCount) : results)
+  const remaining = $derived(results.length - visible.length)
 </script>
 
-{#each results as { tool, service, hits } (tool.id)}
+{#each visible as { tool, service, hits } (tool.id)}
   <button type="button" class="row" class:compact onclick={() => { openServiceTool(tool); onselect?.() }}>
     <span class="details">
       <span class="title">
@@ -33,6 +46,14 @@
     </span>
   </button>
 {/each}
+{#if remaining > 0}
+  <div class="more">
+    <Button size="sm" onclick={() => (shownCount += pageSize)}>
+      {t('ops.load-more', Math.min(pageSize, remaining))}
+    </Button>
+    <span class="more-meta tnum">{visible.length} / {results.length}</span>
+  </div>
+{/if}
 
 <style>
   .row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border: 0; background: transparent; text-align: left; transition: background 0.1s ease; }
@@ -49,4 +70,6 @@
   .write-spacer { display: inline-block; min-width: 34px; }
   .chev { color: var(--sail-ink-faint); font-size: 13px; opacity: 0; transition: opacity 0.1s ease; }
   .row:hover .chev { opacity: 1; }
+  .more { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 10px 16px; }
+  .more-meta { font-size: 11.5px; color: var(--sail-ink-faint); }
 </style>

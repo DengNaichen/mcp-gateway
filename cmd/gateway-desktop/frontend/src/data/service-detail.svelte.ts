@@ -1,23 +1,54 @@
 import type { View } from '$pages/services/detail/view'
 import { presentReadiness } from '$pages/services/detail/model'
-import type { Server, Tool, Schemas, ConnectionCheck } from './types'
+import { route } from '$lib/router.svelte'
+import type { Bootstrap, Server, Tool, Schemas, ConnectionCheck } from './types'
 import { servers, server, tools, readiness, checks } from './services'
-import { call, refresh } from './session.svelte'
+import { call, refresh, session } from './session.svelte'
+
+const PROBE_CONCURRENCY = 4
+const idsCache = new WeakMap<Bootstrap, string[]>()
+const viewCache = new WeakMap<Bootstrap, Map<string, View | null>>()
 
 export async function mutate<T>(method: string, ...args: unknown[]) {
   const result = await call<T>(method, ...args)
   await refresh()
   return result
 }
-export const serviceIDs = (s: string) => servers(s).map((row) => row.id)
+
+export function serviceIDs(s: string): string[] {
+  const boot = session.boot
+  let hit = idsCache.get(boot)
+  if (!hit) {
+    hit = servers(s).map((row) => row.id)
+    idsCache.set(boot, hit)
+  }
+  return hit
+}
+
 export function buildView(sc: string, id: string): View | null {
+  const boot = session.boot
+  let byKey = viewCache.get(boot)
+  if (!byKey) {
+    byKey = new Map()
+    viewCache.set(boot, byKey)
+  }
+  const lang = route.param('lang') === 'en' ? 'en' : 'zh-CN'
+  const cacheKey = `${lang}|${sc}|${id}`
+  if (byKey.has(cacheKey)) return byKey.get(cacheKey)!
+
   const row = server(sc, id)
-  if (!row) return null
+  if (!row) {
+    byKey.set(cacheKey, null)
+    return null
+  }
   const source = readiness(sc)[id]
   const check = checks(sc)[id]
-  if (!source) return null
+  if (!source) {
+    byKey.set(cacheKey, null)
+    return null
+  }
   const credentials = source.credentials
-  return {
+  const view: View = {
     key: sc + '|' + id,
     sc,
     server: row,
@@ -32,6 +63,8 @@ export function buildView(sc: string, id: string): View | null {
       oauth_upgrade: credentials?.oauth_upgrade ?? null,
     },
   }
+  byKey.set(cacheKey, view)
+  return view
 }
 
 export const actions = {
@@ -45,6 +78,25 @@ export const actions = {
   async probe(v: View) {
     const check = await mutate<ConnectionCheck>('TestService', v.server)
     return { ok: check.status === 'ok', message: check.message, check }
+  },
+  async probeBatch(views: View[]) {
+    let passed = 0
+    const errors: unknown[] = []
+    let nextIndex = 0
+    const workers = Array.from({ length: Math.min(PROBE_CONCURRENCY, views.length) }, async () => {
+      while (nextIndex < views.length) {
+        const view = views[nextIndex++]
+        try {
+          const check = await call<ConnectionCheck>('TestService', view.server)
+          if (check.status === 'ok') passed++
+        } catch (error) {
+          errors.push(error)
+        }
+      }
+    })
+    await Promise.all(workers)
+    await refresh()
+    return { passed, errors }
   },
   saveCredentials: (v: View, values: Record<string, string>) =>
     mutate('SaveCredentials', v.server.id, values),
