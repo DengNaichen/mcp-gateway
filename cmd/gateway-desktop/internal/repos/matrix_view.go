@@ -442,7 +442,7 @@ func (u *Page) renderRepoMatrixMoreMenuButton(
 }
 
 func (u *Page) renderRepoMatrixServiceIcon(c *ui.Context, st *market.MarketPageState, server apitypes.Server) {
-	if icon, ok := serviceIcons[server.ID]; ok {
+	if icon, ok := theme.ServiceIcon(server.ID); ok {
 		ui.Image(c, icon).Size(15, 15).Shrink(0)
 		return
 	}

@@ -22,6 +22,39 @@ type Page struct {
 	Market *market.Page
 }
 
+func (u *Page) ensureMarketLoaded() {
+	if u.Market == nil {
+		return
+	}
+	st := u.Market.MarketState()
+	if !st.Loaded && !st.Loading && u.Client != nil {
+		u.Market.FetchMarket(st, "")
+	}
+}
+
+func (u *Page) renderMarketServiceIcon(c *ui.Context, serverID string) bool {
+	if u.Market == nil {
+		return false
+	}
+	st := u.Market.MarketState()
+	for _, item := range st.Items {
+		if item.ServerID != serverID {
+			continue
+		}
+		entry := u.Market.MarketIcon(st, item)
+		if entry != nil && entry.Img != nil {
+			ui.Image(c, entry.Img).Size(18, 18).Shrink(0)
+			return true
+		}
+		if entry != nil && entry.Svg != nil {
+			ui.Icon(c, entry.Svg).Size(18, 18).Shrink(0)
+			return true
+		}
+		break
+	}
+	return false
+}
+
 var nonServiceIDRe = regexp.MustCompile(`[^a-z0-9._-]+`)
 
 type ServicesPageState struct {

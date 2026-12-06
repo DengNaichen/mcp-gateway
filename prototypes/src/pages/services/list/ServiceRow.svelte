@@ -4,11 +4,12 @@
   import { route } from '$lib/router.svelte'
   import { t } from '$lib/i18n'
   import Icon from '$lib/Icon.svelte'
-  import { Badge, Button, DescSummary, StatusDot } from '$lib/sail'
+  import { Badge, Button, DescSummary } from '$lib/sail'
   import { scenario } from '$lib/mock/scenario.svelte'
   import { rowAction } from '../readiness'
   import { cliDigestShort, isCli, serverTargetText } from './format'
   import { ls, runRowAction, type ListRow } from './model.svelte'
+  import ServiceIcon from './ServiceIcon.svelte'
 
   let { row, noDivider = false }: { row: ListRow; noDivider?: boolean } = $props()
 
@@ -46,47 +47,49 @@
   onclick={open}
   onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())}
 >
-  <div class="id">
-    <div class="line1">
-      <StatusDot color={r.dotColor} />
-      <span class="name ellipsis">{s.name}</span>
-      {#if isCli(s) && s.command_sha256}
-        <span class="sha mono" title={s.command_sha256.toLowerCase()}>sha256:{cliDigestShort(s.command_sha256)}</span>
-      {/if}
-    </div>
-    <div class="line2">
-      {#if r.kind === 'missing_credentials'}
-        <span class="word danger">{t('common.missing_credentials')}</span>
-        <span class="vars mono">{r.missingVars.join(', ')}</span>
-        {#if r.oauthUpgrade}
-          <span class="hint muted">{t('services.row.supports_oauth')}</span>
-        {:else}
-          <span class="hint faint">{t('services.row.agent_will_fail')}</span>
+  <div class="lead">
+    <ServiceIcon id={s.id} name={s.name} dotColor={r.dotColor} disabled={!s.enabled} />
+    <div class="id">
+      <div class="line1">
+        <span class="name ellipsis">{s.name}</span>
+        {#if isCli(s) && s.command_sha256}
+          <span class="sha mono" title={s.command_sha256.toLowerCase()}>sha256:{cliDigestShort(s.command_sha256)}</span>
         {/if}
-      {:else if r.kind === 'oauth_required'}
-        <span class="word" class:danger={r.badgeTone === 'danger'} class:warning={r.badgeTone !== 'danger'}>{r.badgeLabel}</span>
-        <span class="detail">{r.rowSummary}</span>
-      {:else if r.kind === 'connection_failed' || r.kind === 'invoke_failed'}
-        <span class="word danger">{r.badgeLabel}</span>
-        <span class="detail">{r.rowSummary}</span>
-      {:else if r.kind === 'unverified'}
-        <span class="word warning">{r.badgeLabel}</span>
-        <span class="detail">{r.rowSummary.startsWith(unverifiedPrefix) ? unverifiedPrefix : r.rowSummary}</span>
-      {:else if r.kind === 'no_open_tools'}
-        <span class="word warning">{r.badgeLabel}</span>
-        <span class="detail">{r.rowSummary}</span>
-      {:else if r.kind === 'disabled'}
-        {#if r.missingVars.length > 0}
-          <span class="hint faint nogrow">{t('services.row.missing_creds_hint')}</span>
-          <span class="vars faint mono">{r.missingVars.join(', ')}</span>
+      </div>
+      <div class="line2">
+        {#if r.kind === 'missing_credentials'}
+          <span class="word danger">{t('common.missing_credentials')}</span>
+          <span class="vars mono">{r.missingVars.join(', ')}</span>
+          {#if r.oauthUpgrade}
+            <span class="hint muted">{t('services.row.supports_oauth')}</span>
+          {:else}
+            <span class="hint faint">{t('services.row.agent_will_fail')}</span>
+          {/if}
+        {:else if r.kind === 'oauth_required'}
+          <span class="word" class:danger={r.badgeTone === 'danger'} class:warning={r.badgeTone !== 'danger'}>{r.badgeLabel}</span>
+          <span class="detail">{r.rowSummary}</span>
+        {:else if r.kind === 'connection_failed' || r.kind === 'invoke_failed'}
+          <span class="word danger">{r.badgeLabel}</span>
+          <span class="detail">{r.rowSummary}</span>
+        {:else if r.kind === 'unverified'}
+          <span class="word warning">{r.badgeLabel}</span>
+          <span class="detail">{r.rowSummary.startsWith(unverifiedPrefix) ? unverifiedPrefix : r.rowSummary}</span>
+        {:else if r.kind === 'no_open_tools'}
+          <span class="word warning">{r.badgeLabel}</span>
+          <span class="detail">{r.rowSummary}</span>
+        {:else if r.kind === 'disabled'}
+          {#if r.missingVars.length > 0}
+            <span class="hint faint nogrow">{t('services.row.missing_creds_hint')}</span>
+            <span class="vars faint mono">{r.missingVars.join(', ')}</span>
+          {:else}
+            <span class="grow"><DescSummary raw={s.description ?? ''} emptyFallback={target} maxLines={1} /></span>
+          {/if}
+        {:else if isCli(s)}
+          <span class="target mono" title={target}>{target}</span>
         {:else}
           <span class="grow"><DescSummary raw={s.description ?? ''} emptyFallback={target} maxLines={1} /></span>
         {/if}
-      {:else if isCli(s)}
-        <span class="target mono" title={target}>{target}</span>
-      {:else}
-        <span class="grow"><DescSummary raw={s.description ?? ''} emptyFallback={target} maxLines={1} /></span>
-      {/if}
+      </div>
     </div>
   </div>
 
@@ -95,13 +98,15 @@
       <Button size="sm" disabled={busy} onclick={fix}>{act.label}</Button>
     {/if}
     <span class="count tnum" class:stale={!live} title={live ? t('services.row.count_tooltip_open') : t('services.row.count_tooltip_stale')}>{countText}</span>
-    {#if s.enabled && counts.writable > 0}
-      <Badge tone="warning" label={t('common.write_badge', counts.writable)} />
-    {:else if s.enabled && counts.enabled > 0}
-      <span class="ro-tag">{t('services.tools.filter_read_only')}</span>
-    {:else if !s.enabled}
-      <span class="ro-tag">{t('common.disabled')}</span>
-    {/if}
+    <span class="access">
+      {#if s.enabled && counts.writable > 0}
+        <Badge tone="warning" label={t('common.write_badge', counts.writable)} />
+      {:else if s.enabled && counts.enabled > 0}
+        <Badge tone="neutral" label={t('services.tools.filter_read_only')} />
+      {:else if !s.enabled}
+        <Badge tone="neutral" label={t('common.disabled')} />
+      {/if}
+    </span>
     <span class="chev"><Icon name="chevronRight" size={14} /></span>
   </div>
 </div>
@@ -111,12 +116,13 @@
   .row.divider { border-bottom: 1px solid var(--sail-divider); }
   .row:hover { background: var(--sail-bg-hover); }
   .row:focus-visible { box-shadow: inset 0 0 0 2px var(--sail-accent); }
+  .lead { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 12px; }
   .id { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
   .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .name { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
   .off .name { color: var(--sail-ink-faint); }
   .sha { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; flex-shrink: 0; }
-  .line2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-left: 14.5px; }
+  .line2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .word { flex-shrink: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
   .danger { color: var(--sail-danger-ink); }
   .warning { color: var(--sail-warning-ink); }
@@ -134,9 +140,9 @@
   .off .target { color: var(--sail-ink-faint); }
 
   .trail { display: flex; align-items: center; flex-shrink: 0; gap: 12px; }
-  .count { font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .count { width: 92px; text-align: right; flex-shrink: 0; font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; }
   .count.stale { color: var(--sail-ink-faint); }
-  .ro-tag { font-size: 12px; color: var(--sail-ink-faint); white-space: nowrap; }
+  .access { display: inline-flex; align-items: center; justify-content: flex-end; width: 64px; flex-shrink: 0; }
   .chev { display: inline-flex; color: var(--sail-ink-faint); flex-shrink: 0; }
   .row:hover .chev { color: var(--sail-ink-muted); }
 </style>

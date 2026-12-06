@@ -163,6 +163,10 @@ func (u *Page) RenderServiceList(c *ui.Context, st *ServicesPageState) {
 		return
 	}
 
+	if len(data.rows) > 0 {
+		u.ensureMarketLoaded()
+	}
+
 	searching := strings.TrimSpace(st.ListQuery) != ""
 	hasMultipleBuckets := len(data.rows) > 0 && data.bucketCounts[appstate.TriageReady] < len(data.rows)
 	u.renderServiceListSearchBar(c, st, searching)
@@ -279,11 +283,11 @@ func (u *Page) renderServiceListCard(c *ui.Context, st *ServicesPageState, data 
 }
 
 func (u *Page) renderServiceListSearchBar(c *ui.Context, st *ServicesPageState, searching bool) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 		theme.SailSearchField(c.Key("svc-list-search"), &st.ListQuery).
-			Placeholder(i18n.T("services.search.placeholder")).Height(38).Grow(1).MinWidth(220)
+			Placeholder(i18n.T("services.search.placeholder")).Height(38).FillWidth().MinWidth(220)
 		if !searching {
-			ui.Row(c).Padding(4, 8).Radius(5).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Shrink(0).Children(func() {
+			ui.Row(c).Absolute().Top(8).Right(10).Padding(2, 7).Radius(4).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Children(func() {
 				ui.Text(c, i18n.T("services.search.cross_service_hint")).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine()
 			})
 		}
@@ -362,9 +366,9 @@ func (u *Page) renderDemoServiceRow(c *ui.Context, st *ServicesPageState, s apit
 	})
 }
 
-// renderServiceListRow renders one triaged service row: identity, a single
-// readiness line (status word + variables or reason), quiet tool counts, the
-// state-specific fix action, the enable switch, and a whole-row detail link.
+// renderServiceListRow renders one triaged service row: brand icon with status
+// dot, identity + readiness line, aligned tool count and access pill, optional
+// state-specific fix action, and a whole-row detail link.
 func (u *Page) renderServiceListRow(c *ui.Context, st *ServicesPageState, item serviceListRowItem) {
 	s := item.row.server
 	readiness := item.row.readiness
@@ -392,16 +396,18 @@ func (u *Page) renderServiceListRow(c *ui.Context, st *ServicesPageState, item s
 	}
 
 	row.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				theme.SailStatusDot(c, readiness.DotColor)
-				ui.Text(c, s.Name).FontSize(14).FontWeight(600).TextColor(nameInk).SingleLine()
-				if appstate.ServerIsCLI(s) && s.CommandSHA256 != "" {
-					ui.Text(c, "sha256:"+cliDigestShort(s.CommandSHA256)).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine().Tooltip(strings.ToLower(s.CommandSHA256))
-				}
-			})
-			ui.Row(c).Padding(0, 0, 0, 14.5).Gap(6).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
-				renderServiceRowStatusLine(c, s, readiness, bodyInk)
+		ui.Row(c).Grow(1).MinWidth(0).Gap(12).AlignItems(ui.Center).Children(func() {
+			u.renderServiceRowIcon(c, s, readiness.DotColor)
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, s.Name).FontSize(14).FontWeight(600).TextColor(nameInk).SingleLine()
+					if appstate.ServerIsCLI(s) && s.CommandSHA256 != "" {
+						ui.Text(c, "sha256:"+cliDigestShort(s.CommandSHA256)).Font("monospace").FontSize(11).TextColor(theme.SailInkFaint).SingleLine().Tooltip(strings.ToLower(s.CommandSHA256))
+					}
+				})
+				ui.Row(c).Gap(6).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
+					renderServiceRowStatusLine(c, s, readiness, bodyInk)
+				})
 			})
 		})
 
@@ -412,6 +418,26 @@ func (u *Page) renderServiceListRow(c *ui.Context, st *ServicesPageState, item s
 		st.EnterDetail(s.ID)
 		u.OpenServiceDetail(s.ID)
 	}
+}
+
+func (u *Page) renderServiceRowIcon(c *ui.Context, server apitypes.Server, dotColor ui.Color) {
+	ui.Box(c).Size(32, 32).Shrink(0).Children(func() {
+		ui.Row(c).Size(32, 32).Radius(8).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Center().Clip().Children(func() {
+			if icon, ok := theme.ServiceIcon(server.ID); ok {
+				ui.Image(c, icon).Size(18, 18).Shrink(0)
+				return
+			}
+			if u.renderMarketServiceIcon(c, server.ID) {
+				return
+			}
+			iconInk := theme.SailInkMuted
+			if !server.Enabled {
+				iconInk = theme.SailInkFaint
+			}
+			ui.Icon(c, theme.IconServer).Size(15, 15).Shrink(0).TextColor(iconInk)
+		})
+		ui.Box(c).Absolute().Top(25).Right(-2).Size(9, 9).Radius(999).Background(dotColor).Border(2, theme.SailBgSurface)
+	})
 }
 
 func (u *Page) renderServiceRowTrailing(
@@ -436,16 +462,20 @@ func (u *Page) renderServiceRowTrailing(
 		if !live {
 			countInk, countTip = theme.SailInkFaint, i18n.T("services.row.count_tooltip_stale")
 		}
-		ui.Text(c, countText).FontSize(12.5).FontFeatures("tnum").TextColor(countInk).SingleLine().Tooltip(countTip)
+		ui.Row(c).Width(92).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+			ui.Text(c, countText).FontSize(12.5).FontFeatures("tnum").TextColor(countInk).SingleLine().Tooltip(countTip)
+		})
 
-		switch {
-		case s.Enabled && counts.writable > 0:
-			theme.SailBadge(c, i18n.T("common.write_badge", counts.writable), theme.ToneWarning)
-		case s.Enabled && counts.enabled > 0:
-			ui.Text(c, i18n.T("services.tools.filter_read_only")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
-		case !s.Enabled:
-			ui.Text(c, i18n.T("common.disabled")).FontSize(12).TextColor(theme.SailInkFaint).SingleLine()
-		}
+		ui.Row(c).Width(64).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(func() {
+			switch {
+			case s.Enabled && counts.writable > 0:
+				theme.SailBadge(c, i18n.T("common.write_badge", counts.writable), theme.ToneWarning)
+			case s.Enabled && counts.enabled > 0:
+				theme.SailBadge(c, i18n.T("services.tools.filter_read_only"), theme.ToneNeutral)
+			case !s.Enabled:
+				theme.SailBadge(c, i18n.T("common.disabled"), theme.ToneNeutral)
+			}
+		})
 
 		chevronInk := theme.SailInkFaint
 		if hovered {
