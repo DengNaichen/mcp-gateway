@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  let { title, note = '', right }: { title: string; note?: string; right?: Snippet } = $props()
+  let { title, note = '', borderless = false, right }: { title: string; note?: string; borderless?: boolean; right?: Snippet } = $props()
 </script>
 
-<div class="head">
+<div class="head" class:borderless>
   <div class="left">
     <span class="title ellipsis">{title}</span>
     {#if note}<span class="note tnum ellipsis">{note}</span>{/if}
@@ -22,6 +22,7 @@
     gap: var(--sail-space-3);
     border-bottom: 1px solid var(--sail-divider);
   }
+  .head.borderless { border-bottom: 0; }
   .left { display: flex; align-items: baseline; flex: 1 1 0; min-width: 0; gap: var(--sail-space-2); }
   .title {
     font-size: var(--sail-text-md);

@@ -30,6 +30,7 @@
   "settings.profile.title_edit": "Edit model profile",
   "settings.profile.base_url": "Base URL",
   "settings.profile.model": "Model",
+  "settings.profile.advanced_params": "Advanced parameters",
   "settings.profile.api_key": "API key",
   "settings.profile.max_tools": "Max tools",
   "settings.profile.seconds": "s",

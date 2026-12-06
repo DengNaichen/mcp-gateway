@@ -253,7 +253,9 @@
   <ApprovalQueue {pending} now={activityTime()} onDecide={decide} />
 
   {#if st.cursor && filtered.length === 0}<Button size="sm" loading={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
-  <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
+  {#if events.length > 0 || st.hasActiveFilters || st.showHandshakes}
+    <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
+  {/if}
 
   {#if queryError}
     <AlertBox

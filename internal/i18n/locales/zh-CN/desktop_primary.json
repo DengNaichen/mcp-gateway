@@ -253,6 +253,7 @@
   "services.add.proto_sse": "MCP SSE (Streamable 兼容)",
   "services.add.remote_oauth": "使用 OAuth 2.0 浏览器登录（无需填写 Token）",
   "services.add.remote_oauth_hint": "连接时将自动打开浏览器完成授权",
+  "services.add.tab_cli": "受控 CLI",
   "services.add.tab_openapi": "OpenAPI / Swagger 导入",
   "services.add.tab_paste": "粘贴 mcpServers JSON",
   "services.add.tab_remote": "MCP 远程 HTTP / SSE",

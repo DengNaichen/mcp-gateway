@@ -8,6 +8,7 @@
   import type { ScenarioId } from '$data/scenario.svelte'
   import { actions, buildView } from './store.svelte'
   import { ls } from '../list/model.svelte'
+  import { isHealthyReady } from '../readiness'
   import Banner from './Banner.svelte'
   import ToolsTab from './ToolsTab.svelte'
   import ConnectionTab from './ConnectionTab.svelte'
@@ -121,6 +122,9 @@
         <span class="meta">{t(server.enabled ? 'common.enabled' : 'common.disabled')}</span>
         <Toggle checked={server.enabled} label={t('services.detail.enable_label')} disabled={busy.conn}
           onchange={setEnabled} />
+        {#if server.enabled && !isHealthyReady(r)}
+          <Button size="sm" loading={busy.conn} disabled={busy.syncing} onclick={probe}>{t('common.test_connection')}</Button>
+        {/if}
         {#if server.kind === 'mcp'}
           <Button size="sm" disabled={busy.syncing || busy.conn} onclick={sync}>{t(busy.syncing ? 'common.syncing' : 'services.detail.sync_tools')}</Button>
         {:else if server.kind === 'http'}

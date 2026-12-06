@@ -44,6 +44,7 @@
   })
   const maxTools = $derived(settings.profiles.find((p) => p.active)?.max_tools ?? 6)
   const showBanner = $derived(!ov.bannerDismissed && (!snap.toolsReady || !snap.hasAgentRequest))
+  const isDayZero = $derived(snap.realServers.length === 0 && events.length === 0)
 
   // renderOverviewDrawer: resolve the target; a missing one closes the drawer.
   const logTarget = $derived(ov.drawerType === 'log' ? events.find((e) => e.id === ov.drawerId) : undefined)
@@ -77,9 +78,11 @@
 
   {#if showBanner}<SetupBanner toolsReady={snap.toolsReady} realServerCount={snap.realServers.length} />{/if}
 
-  <KpiGrid {snap} {maxTools} />
+  {#if !isDayZero}
+    <KpiGrid {snap} {maxTools} />
 
-  <PulseCard {buckets} />
+    <PulseCard {buckets} />
+  {/if}
 
   <div class="split">
     <div class="cell"><RecentCard {events} toolByID={snap.toolByID} /></div>
