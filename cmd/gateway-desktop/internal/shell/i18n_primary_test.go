@@ -168,12 +168,12 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 		app, tester := newPrimaryI18nTester(t)
 
 		// Overview: nav labels plus KPI and pulse card copy.
-		for _, want := range []string{"Overview", "Gateway requests", "Request pulse", "Context savings", "Connected services"} {
+		for _, want := range []string{"Overview", "Gateway requests", "Request activity", "Context savings", "Connected services"} {
 			if !tester.HasText(want) {
 				t.Fatalf("expected English overview text %q, texts=%v", want, tester.Texts())
 			}
 		}
-		for _, zh := range []string{"概览", "网关请求", "请求脉冲", "上下文节省", "已接入服务"} {
+		for _, zh := range []string{"概览", "网关请求", "请求趋势", "上下文节省", "已接入服务"} {
 			if tester.HasText(zh) {
 				t.Fatalf("overview still shows Chinese %q in en mode", zh)
 			}

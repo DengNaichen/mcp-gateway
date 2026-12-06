@@ -136,7 +136,7 @@
   "overview.pulse.no_requests": "No requests in the last 12 hours",
   "overview.pulse.peak": "Peak %s",
   "overview.pulse.subtitle": "Last 12 hours · every 15 min",
-  "overview.pulse.title": "Request pulse",
+  "overview.pulse.title": "Request activity",
   "overview.recent.all_logs": "All logs",
   "overview.recent.empty": "No gateway requests yet",
   "overview.recent.title": "Recent requests",

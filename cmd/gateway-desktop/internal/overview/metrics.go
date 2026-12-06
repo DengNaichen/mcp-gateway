@@ -188,6 +188,17 @@ func ovPulseStats(buckets []apitypes.PulseBucket, hoveredIdx int) (maxBucket int
 	return maxBucket, readout
 }
 
+func ovPulseBarHeight(total, maxBucket int) float32 {
+	if total <= 0 {
+		return 3
+	}
+	if maxBucket <= 1 {
+		return 42
+	}
+	ratio := math.Sqrt(float64(total)) / math.Sqrt(float64(maxBucket))
+	return max(float32(6), min(float32(42), float32(math.Round(6.0+ratio*36.0))))
+}
+
 func ovRenderPulseBar(c *ui.Context, idx int, b apitypes.PulseBucket, maxBucket int) bool {
 	slot := ui.Column(c.Key(fmt.Sprintf("ov-pulse-%d", idx))).
 		Grow(1).
@@ -207,7 +218,7 @@ func ovRenderPulseBar(c *ui.Context, idx int, b apitypes.PulseBucket, maxBucket 
 			return
 		}
 
-		barH := max(float32(8), min(float32(42), float32(math.Round((float64(b.Total)/float64(maxBucket))*42.0))))
+		barH := ovPulseBarHeight(b.Total, maxBucket)
 		okCount := max(0, b.Total-b.Error)
 		if b.Error == 0 {
 			ui.Box(c).FillWidth().Height(barH).Radius(2.5, 2.5, 1.5, 1.5).Background(theme.SailSuccessInk)
