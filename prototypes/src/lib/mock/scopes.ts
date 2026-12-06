@@ -235,3 +235,18 @@ export function hookSnippet(_s: ScenarioId, agent: string): Schemas['ScopeSnippe
 }
 
 export type { ScopeOverview, Repository, ScopeRule, ObservedRepo, PolicyOverview, PolicyRule, ServiceGrant, ScopeSnippetResponse, Skill }
+
+export const repoActions = {
+  mode: async (_v:boolean) => {},
+  pick: async () => '/Users/dev/Developer/side-project',
+  save: async (req:Schemas['SaveRepositoryRequest']):Promise<Repository> => ({
+    id:req.id || crypto.randomUUID(), name:req.name ?? '',remote_hint:req.remote_hint??'',
+    git_common_dirs:req.git_common_dirs??[],root_paths:req.path?[req.path]:[],created_at:new Date().toISOString(),
+  }),
+  remove: async (_id:string) => {},
+  layout: async (v:Schemas['ScopeMatrixLayout']) => v,
+  grant: async (v:ScopeRule) => v,
+  inherit: async (_key:string) => {},
+  policy: async (v:PolicyRule) => ({...v,id:v.id||crypto.randomUUID()}),
+  removePolicy: async (_id:string) => {},
+}
