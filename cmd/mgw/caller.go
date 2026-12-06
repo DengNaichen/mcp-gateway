@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/exec"
@@ -45,13 +46,13 @@ func detectCallerIdentity(environ []string, parentProcess func() string) callerI
 			SID:   sanitizeCallerID(env["ANTIGRAVITY_CONVERSATION_ID"]),
 		}
 	}
-	if env["CLAUDECODE"] != "" || hasNonEmptyEnvPrefix(env, "CLAUDE_CODE_") {
+	if env["CLAUDECODE"] != "" || env["CLAUDE_CODE_ENTRYPOINT"] != "" {
 		return callerIdentity{Agent: "claude"}
 	}
-	if hasNonEmptyEnvPrefix(env, "CODEX_") {
-		return callerIdentity{Agent: "codex"}
+	if sid := cmp.Or(env["CODEX_SESSION_ID"], env["CODEX_THREAD_ID"]); sid != "" {
+		return callerIdentity{Agent: "codex", SID: sanitizeCallerID(sid)}
 	}
-	if hasNonEmptyEnvPrefix(env, "CURSOR_") {
+	if env["CURSOR_AGENT"] != "" {
 		return callerIdentity{Agent: "cursor"}
 	}
 
@@ -75,15 +76,6 @@ func parseEnviron(environ []string) map[string]string {
 		env[k] = strings.TrimSpace(v)
 	}
 	return env
-}
-
-func hasNonEmptyEnvPrefix(env map[string]string, prefix string) bool {
-	for k, v := range env {
-		if strings.HasPrefix(k, prefix) && v != "" {
-			return true
-		}
-	}
-	return false
 }
 
 func matchesParentProcess(raw, want string) bool {
