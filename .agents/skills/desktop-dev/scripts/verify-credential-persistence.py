@@ -91,10 +91,9 @@ def start(index):
             raise RuntimeError('app exited; inspect disposable runtime log')
         try:
             status = control('/status')
-            if status.get('window_exists'):
+            if status.get('current_view') == 'overview':
                 channel = status['build']['channel']
                 account = hashlib.sha256((channel + '\x00' + str(DATA.resolve())).encode()).hexdigest()
-                control('/auth/login', {'token': token})
                 return status['ui_url']
         except (OSError, subprocess.SubprocessError):
             pass
