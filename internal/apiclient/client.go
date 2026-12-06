@@ -158,6 +158,12 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, out 
 	return c.doJSONWithScope(ctx, method, path, body, out, nil)
 }
 
+func doJSONValue[T any](c *Client, ctx context.Context, method, path string, body any) (T, error) {
+	var out T
+	err := c.doJSON(ctx, method, path, body, &out)
+	return out, err
+}
+
 func (c *Client) doJSONWithScope(ctx context.Context, method, path string, body any, out any, signScope func([]byte) (string, error)) error {
 	_, err := c.exchange(ctx, method, path, body, out, signScope)
 	return err
@@ -226,28 +232,20 @@ func (c *Client) exchange(ctx context.Context, method, path string, body any, ou
 // Health calls GET /api/health: liveness, build identity and instance ID. It
 // needs no credentials, so it also tells an old gateway from an unreachable one.
 func (c *Client) Health(ctx context.Context) (apitypes.Health, error) {
-	var out apitypes.Health
-	err := c.doJSON(ctx, http.MethodGet, "/health", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.Health](c, ctx, http.MethodGet, "/health", nil)
 }
 
 func (c *Client) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
-	var out apitypes.Bootstrap
-	err := c.doJSON(ctx, http.MethodGet, "/bootstrap", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.Bootstrap](c, ctx, http.MethodGet, "/bootstrap", nil)
 }
 
 func (c *Client) Events(ctx context.Context) ([]apitypes.Event, error) {
-	var out []apitypes.Event
-	err := c.doJSON(ctx, http.MethodGet, "/events", nil, &out)
-	return out, err
+	return doJSONValue[[]apitypes.Event](c, ctx, http.MethodGet, "/events", nil)
 }
 
 // SetupStatus reads onboarding progress and current service readiness.
 func (c *Client) SetupStatus(ctx context.Context) (apitypes.SetupStatus, error) {
-	var out apitypes.SetupStatus
-	err := c.doJSON(ctx, http.MethodGet, "/setup/status", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.SetupStatus](c, ctx, http.MethodGet, "/setup/status", nil)
 }
 
 func (c *Client) SaveSettings(ctx context.Context, settings apitypes.Settings, apiKey string, clearKey bool) error {
@@ -257,9 +255,7 @@ func (c *Client) SaveSettings(ctx context.Context, settings apitypes.Settings, a
 
 func (c *Client) PingModel(ctx context.Context, settings apitypes.Settings, profileID, apiKey string, clearKey bool) (apitypes.PingModelResult, error) {
 	payload := apitypes.PingModelRequest{Settings: settings, ProfileID: profileID, KeyUpdate: apitypes.KeyUpdate{APIKey: apiKey, ClearKey: clearKey}}
-	var out apitypes.PingModelResult
-	err := c.doJSON(ctx, http.MethodPost, "/model/ping", payload, &out)
-	return out, err
+	return doJSONValue[apitypes.PingModelResult](c, ctx, http.MethodPost, "/model/ping", payload)
 }
 
 func (c *Client) SaveModelProfile(ctx context.Context, profile apitypes.ModelProfile, apiKey string, clearKey bool) (apitypes.ModelProfile, error) {
@@ -270,15 +266,11 @@ func (c *Client) SaveModelProfile(ctx context.Context, profile apitypes.ModelPro
 // including SkipPing (save without the connectivity check) and KeepActive
 // (save without switching the active profile).
 func (c *Client) SaveModelProfileRequest(ctx context.Context, req apitypes.SaveModelProfileRequest) (apitypes.ModelProfile, error) {
-	var out apitypes.ModelProfile
-	err := c.doJSON(ctx, http.MethodPut, "/model-profiles", req, &out)
-	return out, err
+	return doJSONValue[apitypes.ModelProfile](c, ctx, http.MethodPut, "/model-profiles", req)
 }
 
 func (c *Client) ActivateModelProfile(ctx context.Context, id string) (apitypes.ModelProfile, error) {
-	var out apitypes.ModelProfile
-	err := c.doJSON(ctx, http.MethodPost, "/model-profiles/"+pathSegment(id)+"/activate", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ModelProfile](c, ctx, http.MethodPost, "/model-profiles/"+pathSegment(id)+"/activate", nil)
 }
 
 func (c *Client) DeleteModelProfile(ctx context.Context, id string) error {
@@ -287,9 +279,7 @@ func (c *Client) DeleteModelProfile(ctx context.Context, id string) error {
 
 func (c *Client) TestModel(ctx context.Context, settings apitypes.Settings, apiKey string, clearKey bool, intent string) (apitypes.DiscoverResult, error) {
 	payload := apitypes.SetupModelRequest{Settings: settings, KeyUpdate: apitypes.KeyUpdate{APIKey: apiKey, ClearKey: clearKey}, Intent: intent}
-	var out apitypes.DiscoverResult
-	err := c.doJSON(ctx, http.MethodPost, "/setup/model", payload, &out)
-	return out, err
+	return doJSONValue[apitypes.DiscoverResult](c, ctx, http.MethodPost, "/setup/model", payload)
 }
 
 func (c *Client) MarketServers(ctx context.Context, query string) (apitypes.MarketSearchResult, error) {
@@ -297,15 +287,11 @@ func (c *Client) MarketServers(ctx context.Context, query string) (apitypes.Mark
 	if q := strings.TrimSpace(query); q != "" {
 		path += "?q=" + url.QueryEscape(q)
 	}
-	var out apitypes.MarketSearchResult
-	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
-	return out, err
+	return doJSONValue[apitypes.MarketSearchResult](c, ctx, http.MethodGet, path, nil)
 }
 
 func (c *Client) InstallMarketServer(ctx context.Context, req apitypes.InstallMarketRequest) (apitypes.InstallMarketResult, error) {
-	var out apitypes.InstallMarketResult
-	err := c.doJSON(ctx, http.MethodPost, "/market/install", req, &out)
-	return out, err
+	return doJSONValue[apitypes.InstallMarketResult](c, ctx, http.MethodPost, "/market/install", req)
 }
 
 func (c *Client) MarketIcon(ctx context.Context, id, iconURL string) ([]byte, string, error) {
@@ -340,20 +326,15 @@ func (c *Client) MarketIcon(ctx context.Context, id, iconURL string) ([]byte, st
 }
 
 func (c *Client) TestSource(ctx context.Context, server apitypes.Server) (apitypes.ConnectionCheck, error) {
-	var out apitypes.ConnectionCheck
-	err := c.doJSON(ctx, http.MethodPost, "/setup/source", server, &out)
-	return out, err
+	return doJSONValue[apitypes.ConnectionCheck](c, ctx, http.MethodPost, "/setup/source", server)
 }
 
 func (c *Client) SaveServer(ctx context.Context, server apitypes.Server) (apitypes.SavedServer, error) {
-	var out apitypes.SavedServer
-	err := c.doJSON(ctx, http.MethodPut, "/servers", server, &out)
-	return out, err
+	return doJSONValue[apitypes.SavedServer](c, ctx, http.MethodPut, "/servers", server)
 }
 
 func (c *Client) SyncServer(ctx context.Context, serverID string) (int, error) {
-	var out apitypes.SyncServerResult
-	err := c.doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/sync", struct{}{}, &out)
+	out, err := doJSONValue[apitypes.SyncServerResult](c, ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/sync", struct{}{})
 	return out.Imported, err
 }
 
@@ -365,9 +346,7 @@ func (c *Client) EnableServerTools(ctx context.Context, serverID string, toolIDs
 }
 
 func (c *Client) SaveTool(ctx context.Context, tool apitypes.Tool) (apitypes.Tool, error) {
-	var out apitypes.Tool
-	err := c.doJSON(ctx, http.MethodPut, "/tools", tool, &out)
-	return out, err
+	return doJSONValue[apitypes.Tool](c, ctx, http.MethodPut, "/tools", tool)
 }
 
 func (c *Client) Discover(ctx context.Context, req apitypes.DiscoverRequest) (apitypes.DiscoverResult, error) {
@@ -376,9 +355,7 @@ func (c *Client) Discover(ctx context.Context, req apitypes.DiscoverRequest) (ap
 
 func (c *Client) DiscoverScoped(ctx context.Context, req apitypes.DiscoverRequest, sim *apitypes.SimScope) (apitypes.DiscoverResult, error) {
 	req.SimScope = sim
-	var out apitypes.DiscoverResult
-	err := c.doJSON(ctx, http.MethodPost, "/discover", req, &out)
-	return out, err
+	return doJSONValue[apitypes.DiscoverResult](c, ctx, http.MethodPost, "/discover", req)
 }
 
 func (c *Client) Invoke(ctx context.Context, req apitypes.InvokeRequest) (apitypes.InvokeResult, error) {
@@ -391,9 +368,7 @@ func (c *Client) InvokeScoped(ctx context.Context, req apitypes.InvokeRequest, s
 }
 
 func (c *Client) GetScopes(ctx context.Context) (apitypes.ScopeOverview, error) {
-	var out apitypes.ScopeOverview
-	err := c.doJSON(ctx, http.MethodGet, "/scopes", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ScopeOverview](c, ctx, http.MethodGet, "/scopes", nil)
 }
 
 func (c *Client) SetScopeMode(ctx context.Context, enforce bool) error {
@@ -410,15 +385,11 @@ func (c *Client) SetScopeMatrixLayout(ctx context.Context, layout apitypes.Scope
 	if layout.HiddenServiceIDs == nil {
 		layout.HiddenServiceIDs = []string{}
 	}
-	var out apitypes.ScopeMatrixLayout
-	err := c.doJSON(ctx, http.MethodPut, "/scopes/matrix", layout, &out)
-	return out, err
+	return doJSONValue[apitypes.ScopeMatrixLayout](c, ctx, http.MethodPut, "/scopes/matrix", layout)
 }
 
 func (c *Client) SaveRepository(ctx context.Context, in apitypes.SaveRepositoryRequest) (apitypes.Repository, error) {
-	var out apitypes.Repository
-	err := c.doJSON(ctx, http.MethodPut, "/scopes/repositories", in, &out)
-	return out, err
+	return doJSONValue[apitypes.Repository](c, ctx, http.MethodPut, "/scopes/repositories", in)
 }
 
 func (c *Client) DeleteRepository(ctx context.Context, id string) error {
@@ -429,9 +400,7 @@ func (c *Client) SaveScopeRule(ctx context.Context, rule apitypes.ScopeRule) (ap
 	if rule.Grants == nil {
 		rule.Grants = []apitypes.ServiceGrant{}
 	}
-	var out apitypes.ScopeRule
-	err := c.doJSON(ctx, http.MethodPut, "/scopes/rules", rule, &out)
-	return out, err
+	return doJSONValue[apitypes.ScopeRule](c, ctx, http.MethodPut, "/scopes/rules", rule)
 }
 
 func (c *Client) DeleteScopeRule(ctx context.Context, repoKey string) error {
@@ -443,9 +412,7 @@ func (c *Client) DeleteScopeRule(ctx context.Context, repoKey string) error {
 func (c *Client) GetHookSnippet(ctx context.Context, agent string) (apitypes.ScopeSnippetResponse, error) {
 	q := url.Values{}
 	q.Set("agent", agent)
-	var out apitypes.ScopeSnippetResponse
-	err := c.doJSON(ctx, http.MethodGet, "/scopes/snippets?"+q.Encode(), nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ScopeSnippetResponse](c, ctx, http.MethodGet, "/scopes/snippets?"+q.Encode(), nil)
 }
 
 func (c *Client) Catalog(ctx context.Context, includeDemo bool) (apitypes.Catalog, error) {
@@ -457,18 +424,13 @@ func (c *Client) Catalog(ctx context.Context, includeDemo bool) (apitypes.Catalo
 	if enc := q.Encode(); enc != "" {
 		path += "?" + enc
 	}
-	var out apitypes.Catalog
-	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
-	return out, err
+	return doJSONValue[apitypes.Catalog](c, ctx, http.MethodGet, path, nil)
 }
 
 // CatalogServices calls GET /api/catalog/services: the authorized services
 // without their tools, with an etag that changes when the summary does.
 func (c *Client) CatalogServices(ctx context.Context, includeDemo bool) (apitypes.ServiceCatalog, error) {
-	q := url.Values{}
-	var out apitypes.ServiceCatalog
-	err := c.doJSON(ctx, http.MethodGet, catalogServicesPath(q, includeDemo), nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ServiceCatalog](c, ctx, http.MethodGet, catalogServicesPath(url.Values{}, includeDemo), nil)
 }
 
 // CatalogServicesWithScope is CatalogServices for a client hook: scopeToken is
@@ -508,9 +470,7 @@ func (c *Client) ToolSchemaScoped(ctx context.Context, toolID string, simScope *
 	if enc := q.Encode(); enc != "" {
 		path += "?" + enc
 	}
-	var out apitypes.ToolSchema
-	err := c.doJSON(ctx, http.MethodGet, path, nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ToolSchema](c, ctx, http.MethodGet, path, nil)
 }
 
 // ImportOpenAPI asks the gateway to register server and the tools generated
@@ -518,15 +478,11 @@ func (c *Client) ToolSchemaScoped(ctx context.Context, toolID string, simScope *
 // document the gateway downloads from specURL.
 func (c *Client) ImportOpenAPI(ctx context.Context, server apitypes.Server, specBytes []byte, specURL string, operationIDs []string) (apitypes.ImportOpenAPIResult, error) {
 	req := apitypes.ImportOpenAPIRequest{Server: server, Spec: string(specBytes), SpecURL: strings.TrimSpace(specURL), OperationIDs: operationIDs}
-	var out apitypes.ImportOpenAPIResult
-	err := c.doJSON(ctx, http.MethodPost, "/servers/openapi", req, &out)
-	return out, err
+	return doJSONValue[apitypes.ImportOpenAPIResult](c, ctx, http.MethodPost, "/servers/openapi", req)
 }
 
 func (c *Client) Maintenance(ctx context.Context) (apitypes.MaintenanceStatus, error) {
-	var out apitypes.MaintenanceStatus
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.MaintenanceStatus](c, ctx, http.MethodGet, "/maintenance", nil)
 }
 
 func (c *Client) SaveMaintenanceSource(ctx context.Context, src apitypes.MaintenanceSource) error {
@@ -534,9 +490,7 @@ func (c *Client) SaveMaintenanceSource(ctx context.Context, src apitypes.Mainten
 }
 
 func (c *Client) GetAcceptance(ctx context.Context, serverID string) (apitypes.AcceptanceSuite, error) {
-	var out apitypes.AcceptanceSuite
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/sources/"+pathSegment(serverID)+"/acceptance", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.AcceptanceSuite](c, ctx, http.MethodGet, "/maintenance/sources/"+pathSegment(serverID)+"/acceptance", nil)
 }
 
 func (c *Client) SaveAcceptance(ctx context.Context, serverID string, suite apitypes.AcceptanceSuite) error {
@@ -544,9 +498,7 @@ func (c *Client) SaveAcceptance(ctx context.Context, serverID string, suite apit
 }
 
 func (c *Client) RunMaintenance(ctx context.Context, serverID string, force bool) (apitypes.MaintenanceRun, error) {
-	var out apitypes.MaintenanceRun
-	err := c.doJSON(ctx, http.MethodPost, "/maintenance/sources/"+pathSegment(serverID)+"/run", apitypes.RunMaintenanceRequest{Force: force}, &out)
-	return out, err
+	return doJSONValue[apitypes.MaintenanceRun](c, ctx, http.MethodPost, "/maintenance/sources/"+pathSegment(serverID)+"/run", apitypes.RunMaintenanceRequest{Force: force})
 }
 
 // GetMaintenanceRun returns the run of GET /api/maintenance/runs/{id} without
@@ -559,17 +511,13 @@ func (c *Client) GetMaintenanceRun(ctx context.Context, runID string) (apitypes.
 // GetMaintenanceRunDetails calls GET /api/maintenance/runs/{id}: the run and
 // the tool changes it proposes.
 func (c *Client) GetMaintenanceRunDetails(ctx context.Context, runID string) (apitypes.MaintenanceRunDetails, error) {
-	var out apitypes.MaintenanceRunDetails
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID), nil, &out)
-	return out, err
+	return doJSONValue[apitypes.MaintenanceRunDetails](c, ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID), nil)
 }
 
 // GetMaintenanceArtifact calls GET /api/maintenance/runs/{id}/artifacts/{name}.
 // name is a key of the run's Artifacts.
 func (c *Client) GetMaintenanceArtifact(ctx context.Context, runID, name string) (apitypes.MaintenanceArtifact, error) {
-	var out apitypes.MaintenanceArtifact
-	err := c.doJSON(ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID)+"/artifacts/"+pathSegment(name), nil, &out)
-	return out, err
+	return doJSONValue[apitypes.MaintenanceArtifact](c, ctx, http.MethodGet, "/maintenance/runs/"+pathSegment(runID)+"/artifacts/"+pathSegment(name), nil)
 }
 
 func (c *Client) CancelMaintenanceRun(ctx context.Context, runID string) error {
@@ -592,9 +540,7 @@ func (c *Client) RollbackMaintenanceRun(ctx context.Context, runID string) error
 }
 
 func (c *Client) ServerCredentials(ctx context.Context, id string) (apitypes.ServerCredentials, error) {
-	var out apitypes.ServerCredentials
-	err := c.doJSON(ctx, http.MethodGet, "/servers/"+pathSegment(id)+"/credentials", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.ServerCredentials](c, ctx, http.MethodGet, "/servers/"+pathSegment(id)+"/credentials", nil)
 }
 func (c *Client) SaveServerCredentials(ctx context.Context, id string, values map[string]string) error {
 	return c.doJSON(ctx, http.MethodPut, "/servers/"+pathSegment(id)+"/credentials", apitypes.SaveCredentialsRequest{Values: values}, nil)
@@ -604,13 +550,9 @@ func (c *Client) ClearServerOAuth(ctx context.Context, id string) error {
 }
 
 func (c *Client) StartServerOAuth(ctx context.Context, serverID string) (apitypes.OAuthStartResponse, error) {
-	var out apitypes.OAuthStartResponse
-	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/start", nil, &out)
-	return out, err
+	return doJSONValue[apitypes.OAuthStartResponse](c.direct(), ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/start", nil)
 }
 
 func (c *Client) CompleteServerOAuth(ctx context.Context, serverID string, req apitypes.OAuthCompleteRequest) (apitypes.OAuthCompleteResponse, error) {
-	var out apitypes.OAuthCompleteResponse
-	err := c.direct().doJSON(ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/complete", req, &out)
-	return out, err
+	return doJSONValue[apitypes.OAuthCompleteResponse](c.direct(), ctx, http.MethodPost, "/servers/"+pathSegment(serverID)+"/oauth/complete", req)
 }
