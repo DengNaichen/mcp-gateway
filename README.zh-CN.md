@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo 原生界面，远程或无界面环境提供 `mgw tui`。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
+一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo WebView 承载共享 Svelte 前端，远程或无界面环境提供 `mgw tui`。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
 
 ## 安装正式版
 
@@ -73,7 +73,7 @@ go get "github.com/DengNaichen/mcp-gateway/core@${GATEWAY_REV}"
 - `discover_tools({intent, context?, services?})`：在当前身份与仓库授权范围内检索最相关的工具定义（含完整 `input_schema`）。
 - `invoke_tool({tool_id, arguments, approval_id?})`：二次校验开关、权限、策略与 JSON Schema 后执行上游调用。
 
-推荐使用桌面端「连接客户端」或 `mgw plugin` 为 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 与 Antigravity 一键安装官方插件（同时配置 MCP 入口与 `gateway-hook` 仓库签名）：
+推荐使用桌面端「连接客户端」或 `mgw plugin` 为 Codex CLI、Claude Code、Cursor、OpenCode v2、Pi 与 Antigravity 一键安装官方插件（同时配置 MCP 入口与 `gateway-hook` 仓库签名）；桌面端同时提供 Gemini for Mac 的 `mgw mcp-stdio` 手动接入指引：
 
 ```sh
 mgw plugin install -client claude
@@ -84,21 +84,24 @@ mgw plugin status
 
 ## 控制台概览
 
-MyGo 原生桌面端（`cmd/gateway-desktop`）侧栏包含 8 个顶层页面：
+桌面端（`cmd/gateway-desktop`，MyGo WebView 承载共享 Svelte 前端）侧栏分为三组：
 
 **工作台**
 
-1. **概览**：接入向导、近 12 小时运行脉冲与最近 MCP 请求状态。
-2. **服务**：管理 MCP stdio / Streamable HTTP（含浏览器 OAuth）、HTTP / OpenAPI 与受控 CLI 上游，内置「MCP 市场」标签、Keychain 凭据配置、Skill 准入列表与自动维护入口。
-3. **工具目录**：按服务与读写属性浏览当前已启用工具的摘要与 Schema。
-4. **仓库绑定**：维护仓库锚点、仓库授权矩阵、静态策略规则（`deny` / `approve`）与 `enforce` 隔离开关。
-5. **连接客户端**：安装、更新、卸载 6 大客户端官方插件及用户级 MCP 配置，并查看 `mgw` CLI 状态。
+- **概览**：接入向导、近 12 小时请求趋势与最近 MCP 请求状态。
+- **服务**：管理 MCP stdio / Streamable HTTP（含浏览器 OAuth）、HTTP / OpenAPI 与受控 CLI 上游，内置「MCP 市场」标签、全局工具搜索（`⌘K`）与检视、凭据配置及 Skill 准入列表。
+- **仓库绑定**：维护仓库锚点、仓库授权矩阵、静态策略规则（`deny` / `approve`）与 `enforce` 隔离开关。
+- **连接客户端**：安装、更新、卸载 6 大客户端官方插件及用户级 MCP 配置，提供 Gemini for Mac 接入指引，并查看 `mgw` CLI 状态。
 
 **观测与调试**
 
-6. **调用追踪**：按 Agent 回合展示找工具、查 Schema 与上游调用的瀑布图，支持 OTLP 导出。
-7. **审计日志**：置顶待审批请求，按协议、决策、仓库与服务筛选请求记录。
-8. **路由沙盒**：输入自然语言意图（可选模拟仓库作用域）测试路由结果并试调用工具。
+- **调用追踪**：按任务展示找工具、查 Schema 与上游调用的瀑布图，支持历史分页与 OTLP 导出。
+- **审计日志**：置顶待审批请求，按协议、决策、仓库与服务筛选请求记录。
+- **路由沙盒**：输入自然语言意图（可选模拟仓库作用域）测试路由结果并试调用工具。
+
+**设置**（侧栏底部，`⌘,`）
+
+- **设置**：管理路由模型档案（切换、编辑、连通性测试与凭据状态）、主题、语言、开机启动、本机网关地址、版本与更新检查。
 
 无界面或 SSH 场景可运行 `mgw tui`，在终端内操作概览（Overview）、服务（Services）、工具（Tools）、作用域（Scopes）、调用追踪（Traces）、审计（Audit）与模型（Models）7 个视图。
 
@@ -113,7 +116,7 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）侧栏包含 8 个顶层页面：
 
 ### 设计与契约（`docs/design/`、`docs/api/`）
 
-- [系统架构](docs/design/architecture.md)：三层平面、包依赖 DAG、并发锁序、17 张 SQLite 表与 Dev / Stable 渠道隔离。
+- [系统架构](docs/design/architecture.md)：三层平面、包依赖 DAG、并发锁序、SQLite 存储与 Dev / Stable 渠道隔离。
 - [调用链与追踪边界](docs/design/call-flow-and-tracing.md)：端到端时序、双 MCP 元工具输入输出边界与 OTel / tooltrace span。
 - [路由策略](docs/design/routing.md)：本地 BM25F 默认发现与 Decisions 三步路由策略。
 - [安全模型](docs/design/security-model.md)：本机回环、`scope.key`、策略 / Skill / 受控 CLI 信任边界与脱敏不变量。

@@ -37,3 +37,5 @@ mgw search "inspect recent error logs"
 mgw schema observability.search_error_logs
 mgw -args '{"service":"billing","minutes":10}' -fields 'logs.timestamp,logs.message' call observability.search_error_logs
 ```
+
+If your shell cannot find `mgw`, run `~/.mcp-gateway/bin/mgw`.

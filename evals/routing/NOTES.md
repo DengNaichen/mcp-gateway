@@ -1,5 +1,7 @@
 # Routing experiments (2026-11-14)
 
+> Historical experiment log from `2026-11-14` kept as design rationale. Default discovery has since moved to in-process BM25F (`local`, `max_tools=6`), with Decisions routing opt-in via `GATEWAY_ROUTING`; see [docs/design/routing.md](../../docs/design/routing.md) for current behavior.
+
 What was measured while moving discovery to a Decisions model, so the next design
 starts from facts. Model: `gemini-decision-1`. Threshold 0.5, at most 4 tools returned.
 GitHub = 28 read-only tools, Vercel = 151 read-only tools. Cases are in this directory;

@@ -17,13 +17,13 @@
 
 ## Lint 与分层
 
-- `internal/*` 的分层依赖由 depguard（[.golangci.yml](.golangci.yml)）与 [scripts/check-foundation.py](scripts/check-foundation.py)（传递依赖与其他属性）共同强制；提交前运行 `golangci-lint run`（格式化用 `golangci-lint fmt`）。
+- `core/*` 与 `internal/*` 的分层依赖由 depguard（[.golangci.yml](.golangci.yml)）与 [scripts/check-foundation.py](scripts/check-foundation.py)（传递依赖与其他属性）共同强制；提交前运行 `golangci-lint run`（格式化用 `golangci-lint fmt`）。
 - [scripts/check-mcp-boundaries.go](scripts/check-mcp-boundaries.go) 检查面向 Agent 的 MCP 输入与输出边界。
 
 ## 架构与契约
 
 - 控制面 `/api/*` REST 契约以 [docs/api/openapi.json](docs/api/openapi.json) 为准（说明见 [docs/api/README.md](docs/api/README.md)）；桌面端（`cmd/gateway-desktop`）与终端视图（`cmd/mgw/tui`）仅通过 `/api/*` 与后端通信。
-- 包分层、17 张 SQLite 表、并发锁序与 Dev / Stable 渠道隔离以 [docs/design/architecture.md](docs/design/architecture.md) 为准；双 MCP 元工具输入输出边界与追踪字段见 [docs/design/call-flow-and-tracing.md](docs/design/call-flow-and-tracing.md)；安全边界与凭据脱敏不变量见 [docs/design/security-model.md](docs/design/security-model.md)。
+- 包分层、SQLite 存储、并发锁序与 Dev / Stable 渠道隔离以 [docs/design/architecture.md](docs/design/architecture.md) 为准；双 MCP 元工具输入输出边界与追踪字段见 [docs/design/call-flow-and-tracing.md](docs/design/call-flow-and-tracing.md)；安全边界与凭据脱敏不变量见 [docs/design/security-model.md](docs/design/security-model.md)。
 
 ## Docs
 
