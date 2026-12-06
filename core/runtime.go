@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/DengNaichen/mcp-gateway/core/approval"
 	"github.com/DengNaichen/mcp-gateway/core/policy"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
@@ -89,6 +91,13 @@ type ManagedTools interface {
 }
 
 type Options struct {
+	// UpstreamImplementation identifies the client when dialing a remote MCP server.
+	// Empty Name and Version fields default to "mcp-gateway-core" and "1".
+	UpstreamImplementation mcp.Implementation
+	// UpstreamTimeout limits tool execution after authorization and credential lookup.
+	// Non-positive values use 45 seconds. A shorter caller deadline takes precedence.
+	UpstreamTimeout time.Duration
+
 	ResolveIdentity func(context.Context) (Identity, error)
 	ReadSnapshot    SnapshotReader
 	Credentials     func(context.Context, Identity, registry.Server) (Credentials, error)
@@ -106,6 +115,15 @@ type Runtime struct{ opts Options }
 func New(opts Options) (*Runtime, error) {
 	if opts.ResolveIdentity == nil || opts.ReadSnapshot == nil || opts.Credentials == nil || opts.Audit == nil || opts.Tracer == nil {
 		return nil, errors.New("gateway core requires identity, snapshots, credentials, audit and tracing")
+	}
+	if opts.UpstreamImplementation.Name == "" {
+		opts.UpstreamImplementation.Name = "mcp-gateway-core"
+	}
+	if opts.UpstreamImplementation.Version == "" {
+		opts.UpstreamImplementation.Version = "1"
+	}
+	if opts.UpstreamTimeout <= 0 {
+		opts.UpstreamTimeout = 45 * time.Second
 	}
 	if opts.ErrorDetail == nil {
 		opts.ErrorDetail = func(error) string { return "Discovery failed" }

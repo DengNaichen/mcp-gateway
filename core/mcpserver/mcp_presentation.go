@@ -10,7 +10,8 @@ import (
 // metadata (enabled, adapter, revision, HTTP/output schemas) stay in the
 // control plane and activity logs rather than the calling agent's context window.
 
-type mcpToolView struct {
+// ToolView describes an authorized tool returned by discover_tools.
+type ToolView struct {
 	ToolID        string         `json:"tool_id"`
 	Service       string         `json:"service"`
 	Description   string         `json:"description"`
@@ -21,13 +22,14 @@ type mcpToolView struct {
 }
 
 type DiscoverResult struct {
-	Status   string        `json:"status"`
-	Message  string        `json:"message,omitempty"`
-	Question string        `json:"question,omitempty"`
-	Tools    []mcpToolView `json:"tools"`
+	Status   string     `json:"status"`
+	Message  string     `json:"message,omitempty"`
+	Question string     `json:"question,omitempty"`
+	Tools    []ToolView `json:"tools"`
 }
 
-type mcpApprovalChallenge struct {
+// ApprovalChallenge tells the client how to retry an invocation after review.
+type ApprovalChallenge struct {
 	ApprovalID string `json:"approval_id"`
 	ExpiresIn  int    `json:"expires_in"`
 	Message    string `json:"message"`
@@ -38,12 +40,12 @@ type InvokeResult struct {
 }
 
 type InvokeApprovalResult struct {
-	Status   string               `json:"status"`
-	Approval mcpApprovalChallenge `json:"approval"`
+	Status   string            `json:"status"`
+	Approval ApprovalChallenge `json:"approval"`
 }
 
-func mcpToolFromRegistry(t registry.Tool, needsApproval bool) mcpToolView {
-	return mcpToolView{
+func mcpToolFromRegistry(t registry.Tool, needsApproval bool) ToolView {
+	return ToolView{
 		ToolID:        t.ID,
 		Service:       t.ServerID,
 		Description:   t.Description,
@@ -55,7 +57,7 @@ func mcpToolFromRegistry(t registry.Tool, needsApproval bool) mcpToolView {
 }
 
 func mcpDiscoverPresentation(result core.DiscoverResult) DiscoverResult {
-	tools := make([]mcpToolView, 0, len(result.Tools))
+	tools := make([]ToolView, 0, len(result.Tools))
 	for _, selection := range result.Tools {
 		tools = append(tools, mcpToolFromRegistry(selection.Tool, selection.NeedsApproval))
 	}
@@ -74,7 +76,7 @@ func mcpInvokePresentation(result core.InvokeResult) any {
 	if result.Approval != nil {
 		return InvokeApprovalResult{
 			Status: result.Status,
-			Approval: mcpApprovalChallenge{
+			Approval: ApprovalChallenge{
 				ApprovalID: result.Approval.ApprovalID,
 				ExpiresIn:  result.Approval.ExpiresIn,
 				Message:    result.Approval.Message,
