@@ -32,6 +32,7 @@
   const enabled = $derived(tools.filter((tool) => tool.enabled))
   const writes = $derived(enabled.filter((tool) => !tool.read_only).length)
   let confirmDelete = $state(false)
+  let deleting = $state(false)
   let addHttpOpen = $state(false)
   let menu = $state<HTMLDetailsElement>()
   const busy: Busy = $state({ conn: false, credential: false, syncing: false })
@@ -69,11 +70,21 @@
     catch(error){toast(String(error),'danger')}
     finally{busy.conn=busy.credential=false}
   }
-  async function remove(){
-    if(!v)return
-    const name=v.server.name
-    try{await actions.deleteService(v);confirmDelete=false;ls.subtab=0;route.go('/app/services');toast(t('services.detail.deleted',name))}
-    catch(error){toast(String(error),'danger')}
+  async function remove() {
+    if (!v || deleting) return
+    deleting = true
+    const name = v.server.name
+    try {
+      await actions.deleteService(v)
+      confirmDelete = false
+      ls.subtab = 0
+      route.go('/app/services')
+      toast(t('services.detail.deleted', name))
+    } catch (error) {
+      toast(String(error), 'danger')
+    } finally {
+      deleting = false
+    }
   }
   async function setEnabled(enabled:boolean){
     if(v)try{await actions.setServerEnabled(v,enabled)}catch(error){toast(String(error),'danger')}
@@ -133,8 +144,8 @@
     <h2>{t('services.detail.delete_title', server.name)}</h2>
     <p>{t('services.detail.delete_body')}</p>
     <div class="actions footer">
-      <Button onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
-      <Button variant="danger" onclick={remove}>{t('services.detail.delete')}</Button>
+      <Button disabled={deleting} onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
+      <Button variant="danger" disabled={deleting} onclick={remove}>{t('services.detail.delete')}</Button>
     </div>
   </Modal>
 

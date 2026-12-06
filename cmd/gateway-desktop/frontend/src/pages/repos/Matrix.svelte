@@ -152,7 +152,7 @@
                 checked={grants.some((g) => g.server_id === sv.id)}
                 label="{row.name} · {sv.name}"
                 title={d.dirty ? t('ops.save-or-reset-pending') : ''}
-                disabled={d.saving || d.dirty}
+                disabled={d.dirty}
                 onchange={(v) => store.toggleCell(row.key, sv.id, v)}
               />
             </div>

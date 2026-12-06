@@ -217,7 +217,7 @@
       </div>
 
       <div class="footer">
-        <Checkbox bind:checked={st.includeDemo} text={t('ops.demo-tools')} onchange={clearSelection} />
+        <Checkbox checked={st.includeDemo} text={t('ops.demo-tools')} onchange={(v) => { st.includeDemo = v; clearSelection() }} />
         <Button variant="primary" disabled={!st.intent.trim() || st.routing} onclick={runDiscover}>
           {st.routing ? t('ops.routing-in-progress') : t('ops.start-routing')}
         </Button>

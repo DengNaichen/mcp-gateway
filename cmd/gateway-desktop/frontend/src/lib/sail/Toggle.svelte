@@ -1,8 +1,10 @@
 <script lang="ts">
   let { checked = $bindable(false), disabled = false, label = '', onchange }: { checked?: boolean; disabled?: boolean; label?: string; onchange?: (v: boolean) => void } = $props()
   function flip() {
-    checked = !checked
-    onchange?.(checked)
+    if (disabled) return
+    const next = !checked
+    if (onchange) onchange(next)
+    else checked = next
   }
 </script>
 

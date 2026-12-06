@@ -47,7 +47,6 @@
   let tools = $state('')
   let reason = $state('')
   let formErr = $state('')
-  let busy = $state<Record<string, boolean>>({})
   let confirm = $state<{ open: boolean; id: string }>({ open: false, id: '' })
 
   function open() {
@@ -79,8 +78,11 @@
   }
 
   async function toggle(rule: PolicyRule, enabled: boolean) {
-    busy[rule.id!] = true
-    try { await store.upsertPolicy({ ...rule, enabled }) } catch (error) { toast(String(error),'danger') } finally { delete busy[rule.id!] }
+    try {
+      await store.togglePolicy(rule, enabled)
+    } catch (error) {
+      toast(String(error), 'danger')
+    }
   }
 
   const target = (r: PolicyRule) => `${opts.repoKeyToName[r.repo_key] || r.repo_key} · ${opts.svcToName[r.service_id] || r.service_id} · ${r.access}`
@@ -131,8 +133,8 @@
         </div>
         {#if meta(rule)}<span class="meta ellipsis" title={meta(rule)}>{meta(rule)}</span>{/if}
       </div>
-      <Toggle checked={rule.enabled} disabled={busy[rule.id!]} label={t('policy.toggle-rule', rule.id)} onchange={(v) => toggle(rule, v)} />
-      <Button size="sm" disabled={busy[rule.id!]} onclick={() => (confirm = { open: true, id: rule.id! })}>{t('policy.delete')}</Button>
+      <Toggle checked={rule.enabled} label={t('policy.toggle-rule', rule.id)} onchange={(v) => void toggle(rule, v)} />
+      <Button size="sm" onclick={() => (confirm = { open: true, id: rule.id! })}>{t('policy.delete')}</Button>
     </div>
   {/each}
 </FlushCard>

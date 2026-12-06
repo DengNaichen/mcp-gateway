@@ -18,8 +18,8 @@
   function toggle() {
     if (disabled) return
     const next = !checked
-    checked = next
-    onchange?.(next)
+    if (onchange) onchange(next)
+    else checked = next
   }
 </script>
 

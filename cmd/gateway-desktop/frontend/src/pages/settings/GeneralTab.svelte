@@ -14,14 +14,40 @@
   const themeParam = ['', 'light', 'dark']
   const themeIdx = $derived(Math.max(0, themeParam.indexOf(route.param('theme'))))
   const lang = $derived(route.param('lang') === 'en' ? 1 : 0)
+  const prefSeq = new Map<string, number>()
+  const confirmedPref = new Map<string, string>()
+
+  function readCurrent(key: string): string {
+    if (key === 'login') return String(login)
+    if (key === 'alwaysShowInDock') return String(alwaysShowInDock)
+    if (key === 'theme') return route.param('theme') || 'system'
+    if (key === 'lang') return route.param('lang') === 'en' ? 'en' : 'zh-CN'
+    return ''
+  }
+
+  function applyLocal(key: string, value: string) {
+    if (key === 'login') login = value === 'true'
+    else if (key === 'alwaysShowInDock') alwaysShowInDock = value === 'true'
+    else route.setParam(key, value === 'system' || value === 'zh-CN' ? null : value)
+  }
 
   async function change(key: string, value: string) {
+    if (!confirmedPref.has(key)) confirmedPref.set(key, readCurrent(key))
+    const seq = (prefSeq.get(key) ?? 0) + 1
+    prefSeq.set(key, seq)
+    applyLocal(key, value)
     try {
-      await setPreference(key,value)
-      if (key === 'login') login = value === 'true'
-      else if (key === 'alwaysShowInDock') alwaysShowInDock = value === 'true'
-      else route.setParam(key, value === 'system' || value === 'zh-CN' ? null : value)
-    } catch (error) { toast(String(error),'danger') }
+      await setPreference(key, value)
+      confirmedPref.set(key, value)
+      if (prefSeq.get(key) === seq) confirmedPref.delete(key)
+    } catch (error) {
+      if (prefSeq.get(key) === seq) {
+        const fallback = confirmedPref.get(key)
+        if (fallback !== undefined) applyLocal(key, fallback)
+        confirmedPref.delete(key)
+      }
+      toast(String(error), 'danger')
+    }
   }
 </script>
 

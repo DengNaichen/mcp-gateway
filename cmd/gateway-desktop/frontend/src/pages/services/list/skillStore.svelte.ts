@@ -7,6 +7,8 @@ import { scopes } from '$data/scopes'
 import { minutesAgo, servers } from '$data/services'
 
 const local = $state<Record<string, Skill[]>>({})
+const toggleSeq = new Map<string, number>()
+const confirmedEnabled = new Map<string, boolean>()
 
 export const skillsFor = (s: ScenarioId): Skill[] =>
   [...(local[s] ?? baseSkills(s))].sort((a, b) => a.id.localeCompare(b.id))
@@ -14,13 +16,36 @@ export const skillsFor = (s: ScenarioId): Skill[] =>
 function write(s: ScenarioId, next: Skill[]) {
   local[s] = next
 }
-export async function saveSkill(s:ScenarioId,sk:Skill){
-  const saved=await persistSkill(sk)
-  write(s,[...(local[s]??baseSkills(s)).filter(x=>x.id!==saved.id),saved])
+export async function saveSkill(s: ScenarioId, sk: Skill) {
+  const saved = await persistSkill(sk)
+  write(s, [...(local[s] ?? baseSkills(s)).filter((x) => x.id !== saved.id), saved])
 }
-export async function deleteSkill(s:ScenarioId,id:string){
+export async function toggleSkill(s: ScenarioId, sk: Skill, enabled: boolean) {
+  const key = `${s}|${sk.id}`
+  if (!confirmedEnabled.has(key)) confirmedEnabled.set(key, sk.enabled)
+  const seq = (toggleSeq.get(key) ?? 0) + 1
+  toggleSeq.set(key, seq)
+  const list = local[s] ?? baseSkills(s)
+  write(s, list.map((item) => (item.id === sk.id ? { ...item, enabled } : item)))
+  try {
+    const saved = await persistSkill({ ...sk, enabled })
+    confirmedEnabled.set(key, saved.enabled)
+    if (toggleSeq.get(key) === seq) {
+      write(s, [...(local[s] ?? baseSkills(s)).filter((x) => x.id !== saved.id), saved])
+      confirmedEnabled.delete(key)
+    }
+  } catch (error) {
+    if (toggleSeq.get(key) === seq) {
+      const fallback = confirmedEnabled.get(key) ?? sk.enabled
+      write(s, (local[s] ?? baseSkills(s)).map((item) => (item.id === sk.id ? { ...item, enabled: fallback } : item)))
+      confirmedEnabled.delete(key)
+    }
+    throw error
+  }
+}
+export async function deleteSkill(s: ScenarioId, id: string) {
   await removeSkill(id)
-  write(s,(local[s]??baseSkills(s)).filter(x=>x.id!==id))
+  write(s, (local[s] ?? baseSkills(s)).filter((x) => x.id !== id))
 }
 
 export type SkillDraft = { id: string; name: string; repos: string; services: string }

@@ -4,7 +4,7 @@
   import { AlertBox, Button, FlushCard, ListCardHeader, Modal, TextInput, Toggle } from '$lib/sail'
   import { scenario } from '$data/scenario.svelte'
   import { toast } from '$lib/toast.svelte'
-  import { buildSkill, deleteSkill, newDraft, saveSkill, scopeText, skillsFor } from './skillStore.svelte'
+  import { buildSkill, deleteSkill, newDraft, saveSkill, scopeText, skillsFor, toggleSkill } from './skillStore.svelte'
 
   const s = $derived(scenario())
   const skills = $derived(skillsFor(s))
@@ -13,6 +13,7 @@
   let formErr = $state('')
   let confirmId = $state('')
   let confirmOpen = $state(false)
+  let deleting = $state(false)
 
   function start() {
     adding = true
@@ -30,9 +31,17 @@
     toast(t('skills.saved', r.skill.id))
   }
   async function remove() {
-    try{await deleteSkill(s,confirmId)}catch(error){toast(String(error),'danger');return}
-    confirmOpen = false
-    toast(t('skills.deleted', confirmId))
+    if (deleting) return
+    deleting = true
+    try {
+      await deleteSkill(s, confirmId)
+      confirmOpen = false
+      toast(t('skills.deleted', confirmId))
+    } catch (error) {
+      toast(String(error), 'danger')
+    } finally {
+      deleting = false
+    }
   }
 </script>
 
@@ -73,7 +82,7 @@
         {#if sk.name && sk.name !== sk.id}<span class="sname">{sk.name}</span>{/if}
       </div>
       <span class="scope" title={scope}>{scope}</span>
-      <Toggle checked={sk.enabled} label={t('skills.toggle', sk.id)} onchange={(v) => saveSkill(s, { ...sk, enabled: v }).catch(error=>toast(String(error),'danger'))} />
+      <Toggle checked={sk.enabled} label={t('skills.toggle', sk.id)} onchange={(v) => void toggleSkill(s, sk, v).catch((error) => toast(String(error), 'danger'))} />
       <Button size="sm" onclick={() => { confirmId = sk.id; confirmOpen = true }}>{t('skills.delete')}</Button>
     </div>
   {/each}
@@ -83,8 +92,8 @@
   <span class="ctitle">{t('skills.delete-confirm-title')}</span>
   <span class="cbody">{t('skills.delete-confirm-body', confirmId)}</span>
   <div class="cfoot">
-    <Button onclick={() => (confirmOpen = false)}>{t('common.cancel')}</Button>
-    <Button variant="danger" onclick={remove}>{t('skills.delete')}</Button>
+    <Button disabled={deleting} onclick={() => (confirmOpen = false)}>{t('common.cancel')}</Button>
+    <Button variant="danger" disabled={deleting} onclick={remove}>{t('skills.delete')}</Button>
   </div>
 </Modal>
 
