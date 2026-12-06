@@ -13,6 +13,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const (
+	repoGrantNarrowBreakpoint     float32 = 570
+	repoGrantActualMinWidth       float32 = 124
+	repoGrantActualNarrowMinWidth float32 = 114
+	repoGrantRuleColWidth         float32 = 270
+)
+
 func (u *Page) renderReposRightColumn(
 	c *ui.Context,
 	st *reposPageState,
@@ -21,12 +28,17 @@ func (u *Page) renderReposRightColumn(
 ) {
 	repoKey := st.SelectedRepoKey
 
-	ui.Column(c.Key("repos-right-" + repoKey)).Grow(1).MinWidth(0).Gap(20).Children(func() {
+	col := ui.Column(c.Key("repos-right-" + repoKey)).Grow(1).MinWidth(0).Gap(20)
+	rightWidth := col.Bounds().W
+	if rightWidth == 0 {
+		c.Invalidate()
+	}
+	col.Children(func() {
 		// 1. Detail Header Card
 		u.renderRepoDetailHeaderCard(c, st, state, selectedRepo)
 
 		// 2. Default Services Card (repoKey)
-		u.renderRepoDefaultServicesCard(c, st, state, repoKey)
+		u.renderRepoDefaultServicesCard(c, st, state, repoKey, rightWidth)
 	})
 }
 
@@ -102,9 +114,16 @@ func (u *Page) renderRepoDefaultServicesCard(
 	st *reposPageState,
 	state *apitypes.Bootstrap,
 	repoKey string,
+	containerWidth float32,
 ) {
 	draft := st.EnsureDraft(state.Scopes.Rules, repoKey)
 	_, hasSavedRule := appstate.FindScopeRule(state.Scopes.Rules, repoKey)
+	inherited := repoKey != "*" && !hasSavedRule && !draft.Dirty
+	effective, _, _ := appstate.ResolveEffectiveScopeRule(state.Scopes, repoKey)
+	grants := draft.grants
+	if inherited {
+		grants = effective
+	}
 	servers := enabledRealServers(state)
 	toolsBySrv := enabledToolsByServer(state)
 
@@ -113,10 +132,10 @@ func (u *Page) renderRepoDefaultServicesCard(
 		title = i18n.T("ops.global-default-services")
 	}
 	note := i18n.T("ops.no-default-service")
-	if len(draft.grants) > 0 {
-		note = i18n.T("ops.services-count", len(draft.grants))
-	} else if repoKey != "*" && !hasSavedRule && !draft.Dirty {
+	if inherited {
 		note = i18n.T("ops.not-set-inherits-global")
+	} else if len(grants) > 0 {
+		note = i18n.T("ops.services-count", len(grants))
 	}
 
 	theme.SailFlushCard(c, func() {
@@ -143,7 +162,7 @@ func (u *Page) renderRepoDefaultServicesCard(
 			}
 		})
 
-		u.renderServiceGrantList(c.Key("def-grants-"+repoKey), draft, state, toolsBySrv)
+		u.renderServiceGrantList(c.Key("def-grants-"+repoKey), repoKey, inherited, grants, effective, draft, state, toolsBySrv, containerWidth)
 	})
 }
 
@@ -182,65 +201,111 @@ func (u *Page) renderAddServiceToDraftMenu(
 
 func (u *Page) renderServiceGrantList(
 	c *ui.Context,
+	repoKey string,
+	inherited bool,
+	grants []apitypes.ServiceGrant,
+	effective []apitypes.ServiceGrant,
 	draft *ruleDraft,
 	state *apitypes.Bootstrap,
 	toolsBySrv map[string][]apitypes.Tool,
+	containerWidth float32,
 ) {
-	if len(draft.grants) == 0 {
+	if len(grants) == 0 {
 		ui.Row(c).FillWidth().Padding(18, 20).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, i18n.T("ops.no-services-granted")).FontSize(12.5).TextColor(theme.SailInkMuted)
 		})
 		return
 	}
 
+	narrow := containerWidth > 0 && containerWidth <= repoGrantNarrowBreakpoint
+	actualMinW := repoGrantActualMinWidth
+	if narrow {
+		actualMinW = repoGrantActualNarrowMinWidth
+	}
+
+	ruleColLabel := i18n.T("ops.repo-access-rule")
+	if repoKey == "*" {
+		ruleColLabel = i18n.T("ops.global-default")
+	}
+	ui.Row(c.Key("grant-labels")).
+		FillWidth().
+		Padding(7, 20).
+		Gap(12).
+		AlignItems(ui.Center).
+		Background(theme.SailBgSubtle).
+		Children(func() {
+			ui.Text(c, i18n.T("ops.trace-service")).Grow(1).MinWidth(0).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+			ui.Text(c, i18n.T("ops.repo-access-actual")).Grow(0.85).MinWidth(actualMinW).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+			if !narrow {
+				ui.Text(c, ruleColLabel).Width(repoGrantRuleColWidth).Shrink(0).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+			}
+		})
+
 	serverByID := make(map[string]apitypes.Server, len(state.Registry.Servers))
 	for _, s := range state.Registry.Servers {
 		serverByID[s.ID] = s
 	}
+	effectiveByService := make(map[string]apitypes.ServiceGrant, len(effective))
+	for _, g := range effective {
+		effectiveByService[g.ServerID] = g
+	}
 
-	for idx := range draft.grants {
+	for idx := range grants {
 		i := idx
-		if i >= len(draft.grants) {
+		if i >= len(grants) {
 			break
 		}
-		g := draft.grants[i]
+		g := grants[i]
 		srv, hasSrv := serverByID[g.ServerID]
 		srvName := g.ServerID
 		if hasSrv && srv.Name != "" {
 			srvName = srv.Name
 		}
 		srvTools := toolsBySrv[g.ServerID]
-		isExpanded := draft.expandedServerID == g.ServerID
-		isLast := i == len(draft.grants)-1 && !isExpanded
+		isExpanded := !inherited && draft.expandedServerID == g.ServerID
+		isLast := i == len(grants)-1 && !isExpanded
+		rw := strings.EqualFold(g.Access, "rw")
 
-		row := ui.Row(c.Key("grant-row-"+g.ServerID)).
-			FillWidth().
-			Padding(12, 20).
-			Gap(14).
-			AlignItems(ui.Center).
-			Justify(ui.SpaceBetween)
-		if !isLast {
-			row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
+		modeLabel := i18n.T("ops.repo-access-pending")
+		detailLabel := i18n.T("ops.repo-access-save-to-apply")
+		statusColor := theme.SailInkMuted
+		dotColor := theme.SailInkFaint
+		if active, ok := effectiveByService[g.ServerID]; ok {
+			actual := computeToolAccess(active, hasSrv && srv.Enabled, srvTools)
+			modeLabel = actual.Mode
+			detailLabel = actual.Detail
+			if actual.Writes > 0 {
+				statusColor = theme.SailWarningInk
+				dotColor = theme.SailWarningInk
+			}
 		}
 
 		var removeClicked bool
-		row.Children(func() {
-			// Anchor 1: Service Name + ID + Cleaned Description Summary
+		renderServiceCell := func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, srvName).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine()
-					ui.Text(c, g.ServerID).Font("monospace").FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine()
-					if strings.EqualFold(g.Access, "rw") {
-						theme.SailBadge(c, "RW", theme.ToneWarning)
-					}
-				})
-				if hasSrv && strings.TrimSpace(srv.Description) != "" {
-					theme.SailDescSummary(c, srv.Description, "", 1)
+				ui.Text(c, srvName).FontSize(13.5).FontWeight(600).TextColor(theme.SailInkStrong).SingleLine().Tooltip(srvName)
+				if !strings.EqualFold(srvName, g.ServerID) {
+					ui.Text(c, g.ServerID).Font("monospace").FontSize(11.5).TextColor(theme.SailInkFaint).SingleLine().Tooltip(g.ServerID)
 				}
 			})
+		}
+		renderCapabilityCell := func() {
+			ui.Column(c).Grow(0.85).MinWidth(actualMinW).Gap(2).Children(func() {
+				theme.SailQuietStatus(c, modeLabel, dotColor, statusColor)
+				ui.Text(c, detailLabel).FontSize(12).TextColor(theme.SailInkMuted).SingleLine().Tooltip(detailLabel)
+			})
+		}
+		renderRuleControls := func(container ui.Element) {
+			container.Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+				if inherited {
+					mode := i18n.T("ops.read-only")
+					if rw {
+						mode = i18n.T("ops.read-write")
+					}
+					ui.Text(c, mode).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
+					return
+				}
 
-			// Anchor 2 & 3: Tool Subset Expander + RO/RW Toggle + Remove
-			ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 				subsetLabel := i18n.T("ops.all-tools-count", len(srvTools))
 				if len(g.ToolIDs) > 0 {
 					subsetLabel = i18n.T("ops.tool-subset-count", len(g.ToolIDs), len(srvTools))
@@ -254,7 +319,7 @@ func (u *Page) renderServiceGrantList(
 				}
 
 				accIdx := 0
-				if strings.EqualFold(g.Access, "rw") {
+				if rw {
 					accIdx = 1
 				}
 				if sailSmallSegmented(c.Key("acc-seg-"+g.ServerID), &accIdx, i18n.T("ops.read-only"), i18n.T("ops.read-write")).
@@ -272,7 +337,38 @@ func (u *Page) renderServiceGrantList(
 					removeClicked = true
 				}
 			})
-		})
+		}
+
+		if narrow {
+			row := ui.Column(c.Key("grant-row-"+g.ServerID)).
+				FillWidth().
+				Padding(10, 20).
+				Gap(10)
+			if !isLast {
+				row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
+			}
+			row.Children(func() {
+				ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Center).Children(func() {
+					renderServiceCell()
+					renderCapabilityCell()
+				})
+				renderRuleControls(ui.Row(c).FillWidth())
+			})
+		} else {
+			row := ui.Row(c.Key("grant-row-"+g.ServerID)).
+				FillWidth().
+				Padding(10, 20).
+				Gap(12).
+				AlignItems(ui.Center)
+			if !isLast {
+				row.BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider)
+			}
+			row.Children(func() {
+				renderServiceCell()
+				renderCapabilityCell()
+				renderRuleControls(ui.Row(c).Width(repoGrantRuleColWidth).Shrink(0))
+			})
+		}
 
 		if removeClicked {
 			if draft.expandedServerID == g.ServerID {
@@ -284,7 +380,11 @@ func (u *Page) renderServiceGrantList(
 		}
 
 		if isExpanded {
-			u.renderGrantToolSubsetDrawer(c.Key("subset-drawer-"+g.ServerID), draft, i, srvTools, i == len(draft.grants)-1)
+			srvDesc := ""
+			if hasSrv {
+				srvDesc = srv.Description
+			}
+			u.renderGrantToolSubsetDrawer(c.Key("subset-drawer-"+g.ServerID), draft, i, srvDesc, srvTools, i == len(grants)-1)
 		}
 	}
 }
@@ -293,6 +393,7 @@ func (u *Page) renderGrantToolSubsetDrawer(
 	c *ui.Context,
 	draft *ruleDraft,
 	grantIdx int,
+	srvDesc string,
 	srvTools []apitypes.Tool,
 	isLastGrant bool,
 ) {
@@ -307,6 +408,9 @@ func (u *Page) renderGrantToolSubsetDrawer(
 	}
 
 	drawer.Children(func() {
+		if strings.TrimSpace(srvDesc) != "" {
+			theme.SailDescSummary(c, srvDesc, "", 1)
+		}
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 			modeNote := i18n.T("ops.service-all-tools-open")
 			if len(g.ToolIDs) > 0 {
