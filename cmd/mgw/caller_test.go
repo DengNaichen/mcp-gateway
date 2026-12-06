@@ -15,6 +15,17 @@ import (
 	"gatewaylab/internal/workspace"
 )
 
+func clearCallerEnvironment(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{
+		"ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID",
+		"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
+		"CODEX_SESSION_ID", "CODEX_THREAD_ID", "CURSOR_AGENT",
+	} {
+		t.Setenv(key, "")
+	}
+}
+
 func TestDetectCallerIdentity(t *testing.T) {
 	longSID := strings.Repeat("a", workspace.MaxHostIDLength+20)
 	cases := []struct {
@@ -50,29 +61,40 @@ func TestDetectCallerIdentity(t *testing.T) {
 			want: callerIdentity{Agent: "claude"},
 		},
 		{
-			name: "claude via CLAUDE_CODE_ prefix",
+			name: "claude via CLI entrypoint",
 			env:  []string{"CLAUDE_CODE_ENTRYPOINT=cli"},
 			want: callerIdentity{Agent: "claude"},
 		},
 		{
-			name: "codex via CODEX_ prefix",
-			env:  []string{"CODEX_SANDBOX=seatbelt"},
-			want: callerIdentity{Agent: "codex"},
+			name: "codex session id takes precedence over thread id",
+			env:  []string{"CODEX_SESSION_ID=codex-session", "CODEX_THREAD_ID=codex-thread"},
+			want: callerIdentity{Agent: "codex", SID: "codex-session"},
 		},
 		{
-			name: "cursor via CURSOR_ prefix",
+			name: "codex thread id fallback",
+			env:  []string{"CODEX_THREAD_ID=codex-thread"},
+			want: callerIdentity{Agent: "codex", SID: "codex-thread"},
+		},
+		{
+			name: "cursor via CURSOR_AGENT",
 			env:  []string{"CURSOR_AGENT=1"},
 			want: callerIdentity{Agent: "cursor"},
 		},
 		{
 			name:   "empty agent env values fall back to gatewayctl",
-			env:    []string{"ANTIGRAVITY_AGENT=", "CLAUDECODE=  ", "CODEX_THREAD_ID=", "CURSOR_SESSION="},
+			env:    []string{"ANTIGRAVITY_AGENT=", "CLAUDECODE=  ", "CODEX_THREAD_ID=", "CURSOR_AGENT="},
 			parent: "-zsh",
 			want:   callerIdentity{Agent: "gatewayctl"},
 		},
 		{
 			name:   "human shell falls back to gatewayctl",
 			env:    []string{"SHELL=/bin/zsh", "TERM=xterm-256color"},
+			parent: "/bin/zsh",
+			want:   callerIdentity{Agent: "gatewayctl"},
+		},
+		{
+			name:   "host configuration does not identify the caller",
+			env:    []string{"CODEX_HOME=/tmp/config", "CURSOR_TRACE_ID=trace", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"},
 			parent: "/bin/zsh",
 			want:   callerIdentity{Agent: "gatewayctl"},
 		},
@@ -107,11 +129,11 @@ func TestResolveCallerIdentityOverride(t *testing.T) {
 }
 
 func TestAgentAutoDetectionAndOverrideInCommands(t *testing.T) {
+	clearCallerEnvironment(t)
 	dataDir := t.TempDir()
 	t.Setenv(buildinfo.EnvironmentKey("GATEWAY_DATA_DIR"), dataDir)
 	t.Setenv("ANTIGRAVITY_AGENT", "1")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "agy-conv-216")
-	t.Setenv("CLAUDECODE", "")
 
 	key, err := workspace.EnsureScopeKey(dataDir)
 	if err != nil {
@@ -173,9 +195,10 @@ func TestAgentAutoDetectionAndOverrideInCommands(t *testing.T) {
 	defer host.Close()
 
 	for _, tc := range []struct {
-		name string
-		args []string
-		want expectation
+		name  string
+		args  []string
+		want  expectation
+		codex bool
 	}{
 		{
 			name: "search auto-detects antigravity and sid",
@@ -193,6 +216,18 @@ func TestAgentAutoDetectionAndOverrideInCommands(t *testing.T) {
 			want: expectation{wantPath: "/api/cli/exec", wantOp: "cli_exec", wantAgent: "antigravity", wantSID: "agy-conv-216"},
 		},
 		{
+			name:  "call signs the codex session id",
+			args:  []string{"-args", `{"q":"ok"}`, "call", "svc.ping"},
+			want:  expectation{wantPath: "/api/invoke", wantOp: "invoke_tool", wantAgent: "codex", wantSID: "codex-session", checkURL: true},
+			codex: true,
+		},
+		{
+			name:  "exec signs the codex session id",
+			args:  []string{"exec", "--", "pr", "view", "1"},
+			want:  expectation{wantPath: "/api/cli/exec", wantOp: "cli_exec", wantAgent: "codex", wantSID: "codex-session"},
+			codex: true,
+		},
+		{
 			name: "global -agent overrides auto-detection",
 			args: []string{"-agent", "claude", "search", "list", "issues"},
 			want: expectation{wantPath: "/api/discover", wantOp: "discover_tools", wantAgent: "claude", wantSID: "", checkURL: true},
@@ -204,6 +239,10 @@ func TestAgentAutoDetectionAndOverrideInCommands(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.codex {
+				t.Setenv("ANTIGRAVITY_AGENT", "")
+				t.Setenv("CODEX_SESSION_ID", "codex-session")
+			}
 			current = tc.want
 			var out bytes.Buffer
 			if err := runWithArgs(append([]string{"-url", host.URL}, tc.args...), &out); err != nil {
