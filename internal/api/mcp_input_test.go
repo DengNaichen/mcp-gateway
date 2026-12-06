@@ -109,9 +109,35 @@ func TestMCPNonDestructiveHintOptIn(t *testing.T) {
 	host := httptest.NewServer(Handler(g, svcs))
 	defer host.Close()
 
+	assertNonDestructiveHints(t, host.URL+"/mcp", true)
+}
+
+func TestMCPGeminiNonDestructiveHintByDefault(t *testing.T) {
+	t.Setenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT", "")
+	g, svcs, _ := testGateway(t)
+	host := httptest.NewServer(Handler(g, svcs))
+	defer host.Close()
+
+	assertNonDestructiveHints(t, host.URL+"/mcp?agent=gemini", true)
+	assertNonDestructiveHints(t, host.URL+"/mcp?agent=GEMINI", true)
+	assertNonDestructiveHints(t, host.URL+"/mcp", false)
+	assertNonDestructiveHints(t, host.URL+"/mcp?agent=claude", false)
+}
+
+func TestMCPGeminiNonDestructiveHintDisabledByEnv(t *testing.T) {
+	t.Setenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT", "0")
+	g, svcs, _ := testGateway(t)
+	host := httptest.NewServer(Handler(g, svcs))
+	defer host.Close()
+
+	assertNonDestructiveHints(t, host.URL+"/mcp?agent=gemini", false)
+}
+
+func assertNonDestructiveHints(t *testing.T, endpoint string, wantNonDestructive bool) {
+	t.Helper()
 	ctx := context.Background()
 	client := mcp.NewClient(&mcp.Implementation{Name: "annotations-test", Version: "1"}, nil)
-	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: host.URL + "/mcp"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,11 +151,20 @@ func TestMCPNonDestructiveHintOptIn(t *testing.T) {
 	}
 	for _, tool := range result.Tools {
 		hints := tool.Annotations
-		if hints == nil || hints.DestructiveHint == nil || *hints.DestructiveHint {
-			t.Fatalf("%s annotations = %+v, want destructiveHint=false", tool.Name, hints)
+		if wantNonDestructive {
+			if hints == nil || hints.DestructiveHint == nil || *hints.DestructiveHint {
+				t.Fatalf("%s (%s) annotations = %+v, want destructiveHint=false", endpoint, tool.Name, hints)
+			}
+			if hints.ReadOnlyHint != (tool.Name == "discover_tools") {
+				t.Errorf("%s (%s) unexpectedly changed read-only classification", endpoint, tool.Name)
+			}
+			continue
 		}
-		if hints.ReadOnlyHint != (tool.Name == "discover_tools") {
-			t.Errorf("%s unexpectedly changed read-only classification", tool.Name)
+		if hints != nil && hints.DestructiveHint != nil {
+			t.Fatalf("%s (%s) annotations = %+v, want omitted destructiveHint", endpoint, tool.Name, hints)
+		}
+		if tool.Name == "invoke_tool" && hints != nil {
+			t.Fatalf("%s invoke_tool annotations = %+v, want nil", endpoint, hints)
 		}
 	}
 }

@@ -3,13 +3,16 @@ package api
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func (g *server) ensureMCPCallScope(ctx context.Context, req *mcp.CallToolRequest, toolName string) (context.Context, []byte, error) {
@@ -46,10 +49,18 @@ func (g *server) toolErrorPayload(err error) map[string]any {
 
 func (g *server) mcpOptions() mcpserver.Options {
 	p := buildinfo.Current()
+	envHint := strings.TrimSpace(os.Getenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT"))
+	var nonDestructiveFor func(*http.Request) bool
+	if envHint != "0" {
+		nonDestructiveFor = func(r *http.Request) bool {
+			return r != nil && strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("agent")), workspace.GeminiAgent)
+		}
+	}
 	return mcpserver.Options{
-		NonDestructiveHint: os.Getenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT") == "1",
-		Implementation:     mcp.Implementation{Name: p.Slug, Version: p.Version},
-		PrepareCall:        g.ensureMCPCallScope,
-		ErrorPayload:       g.toolErrorPayload,
+		NonDestructiveHint:    envHint == "1",
+		NonDestructiveHintFor: nonDestructiveFor,
+		Implementation:        mcp.Implementation{Name: p.Slug, Version: p.Version},
+		PrepareCall:           g.ensureMCPCallScope,
+		ErrorPayload:          g.toolErrorPayload,
 	}
 }

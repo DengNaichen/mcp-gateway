@@ -142,9 +142,10 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 }
 
 type Options struct {
-	NonDestructiveHint bool
-	Implementation     mcp.Implementation
-	PrepareCall        func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
+	NonDestructiveHint    bool
+	NonDestructiveHintFor func(*http.Request) bool
+	Implementation        mcp.Implementation
+	PrepareCall           func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
 
 	ErrorPayload func(error) map[string]any
 }
@@ -152,8 +153,20 @@ type Options struct {
 // Handler serves the stateless MCP transport. Mount it behind the host's HTTP
 // authentication and access middleware, which supplies identity in the context.
 func Handler(runtime *core.Runtime, opts Options) http.Handler {
-	server := New(runtime, opts)
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	defaultServer := New(runtime, opts)
+	var nonDestructiveServer *mcp.Server
+	if !opts.NonDestructiveHint && opts.NonDestructiveHintFor != nil {
+		ndOpts := opts
+		ndOpts.NonDestructiveHint = true
+		nonDestructiveServer = New(runtime, ndOpts)
+	}
+	getServer := func(r *http.Request) *mcp.Server {
+		if nonDestructiveServer != nil && opts.NonDestructiveHintFor(r) {
+			return nonDestructiveServer
+		}
+		return defaultServer
+	}
+	handler := mcp.NewStreamableHTTPHandler(getServer, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 	propagator := propagation.TraceContext{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()

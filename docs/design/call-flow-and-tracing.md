@@ -94,7 +94,7 @@ sequenceDiagram
 - `skill_id` 通过 `X-Gateway-Skill` Header 声明；`invoke_tool` 不暴露 `fields` 参数（`/api/invoke` 和 `mgw -fields` 保留）。
 - 因为 Hook 需要在 `arguments` 顶层注入 `_gw_ctx*`，JSON Schema 保留 `additionalProperties: true`。[`core/mcpserver/mcp.go`](../../core/mcpserver/mcp.go) 在验签剥离 `_gw_ctx*` 后通过 `decodeMCPArgs` 启用 `DisallowUnknownFields()`，拒绝未知字段或错位参数。
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。
-- 默认情况下，`invoke_tool` 不发送工具标注。以 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=1` 启动 Gateway 时，两个元工具会额外返回 `destructiveHint: false`。支持该提示的客户端可能减少确认。此设置作用于该 Gateway 实例的所有 MCP 客户端，`invoke_tool` 仍能调用已授权的写工具，网关仍执行原有授权和审批检查。
+- 默认情况下，非 Gemini 客户端的 `invoke_tool` 不发送工具标注，不改变各自客户端原有的确认策略；对于通过 `?agent=gemini` 连接的 Gemini for Mac，两个元工具默认额外返回 `destructiveHint: false` 以避免每次调用前在客户端重复弹窗确认（设置 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=0` 可关闭 Gemini 的默认提示，设置 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=1` 则对所有 MCP 客户端启用）。无论是否发送该提示，`invoke_tool` 仍能调用已授权的写工具，网关仍执行原有授权和审批检查。
 - 内部遥测（`id`、`model`、`servers`、`eligible`、`duration_ms`、`prompt_tokens`、`output_tokens`、`scope`）与注册表元数据（`adapter`、`revision`、`http`、`output_schema`、`reason`）只留在 `/api/*` 响应和 SQLite 活动日志中，不进入 Agent 上下文。
 - 元工具调用失败时，`toolError` 按 MCP 规范返回 `isError: true` 的工具结果，正文与 `StructuredContent` 均包含 HTTP 等价的 `status`、脱敏错误消息、错误 `code` 与可选 `retry_after_seconds`。
 
