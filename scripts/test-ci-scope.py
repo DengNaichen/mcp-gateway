@@ -23,7 +23,11 @@ def package(path, **imports):
 
 class JobSelectionTest(unittest.TestCase):
     def test_prose_skips_product_jobs(self):
-        checks, _ = classify(["AGENTS.md", "README.md", "docs/design/architecture.md"], "pull_request")
+        checks, _ = classify([
+            "AGENTS.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
+            ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/bug_report.yml",
+            "docs/design/architecture.md",
+        ], "pull_request")
         self.assertEqual(checks, {
             "go": "none", "landing": False, "installer": False, "tooling": False, "extended": False,
             "prototypes": False, "workflows": False, "tools": False,

@@ -12,7 +12,9 @@ import sys
 
 
 DOCS = (
-    "AGENTS.md", "README.md", "README.zh-CN.md", "docs/*.md", "evals/*.md",
+    "AGENTS.md", "README.md", "README.zh-CN.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
+    ".github/PULL_REQUEST_TEMPLATE.md", ".github/ISSUE_TEMPLATE/*",
+    "docs/*.md", "evals/*.md",
     ".agents/skills/*.md", "LICENSE", ".gitignore", ".env.example", ".env.tpl", ".env.release.tpl",
     "cmd/gateway-desktop/assets/README.md", "cmd/gateway-desktop/frontend/src/assets/clients/README.md",
     "landing/README.md", "scripts/check-doc-links.py",
