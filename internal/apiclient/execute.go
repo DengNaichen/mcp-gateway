@@ -3,7 +3,7 @@ package apiclient
 import (
 	"context"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // CLIExec sends a scoped CLI invocation. signScope, when supplied, receives

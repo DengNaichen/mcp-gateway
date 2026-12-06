@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"gatewaylab/internal/api"
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/api"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func openGateway(dataDir, baseURL string) (*api.Instance, error) {

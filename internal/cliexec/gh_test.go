@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 func assertCLIError(t *testing.T, err error, code string) {

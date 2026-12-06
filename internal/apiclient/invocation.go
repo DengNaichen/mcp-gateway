@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // CallOption adjusts one request to an invocation route: the catalog, a tool

@@ -15,8 +15,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const hookStdinLimit = 1 << 20
@@ -414,7 +415,7 @@ func injectSignedToken(req tokenInjection) (map[string]any, error) {
 		updated[k] = v
 	}
 
-	argsHash, err := workspace.CanonicalArgsHash(updated, ctxField)
+	argsHash, err := argbind.CanonicalArgsHash(updated, ctxField)
 	if err != nil {
 		return nil, err
 	}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func tracedEvent(id, kind, title, status, group, rootID string, start time.Time, dur time.Duration, steps ...traceSpan) apitypes.Event {

@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/policy"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 func (g *server) registerPolicies(mux *http.ServeMux) {
@@ -18,7 +18,7 @@ func (g *server) registerPolicies(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		rule, err := g.gw.SavePolicyRule(policy.Rule(in))
+		rule, err := g.gw.SavePolicyRule(policy.Rule{ID: in.ID, Effect: in.Effect, Enabled: in.Enabled, RepoKey: in.RepoKey, ServiceID: in.ServiceID, ToolIDs: in.ToolIDs, Access: in.Access, Reason: in.Reason, UpdatedAt: in.UpdatedAt})
 		if err != nil {
 			fail(w, err)
 			return
@@ -47,7 +47,9 @@ func (g *server) registerPolicies(mux *http.ServeMux) {
 	})
 }
 
-func wirePolicyRule(r policy.Rule) apitypes.PolicyRule { return apitypes.PolicyRule(r) }
+func wirePolicyRule(r policy.Rule) apitypes.PolicyRule {
+	return apitypes.PolicyRule{ID: r.ID, Effect: r.Effect, Enabled: r.Enabled, RepoKey: r.RepoKey, ServiceID: r.ServiceID, ToolIDs: r.ToolIDs, Access: r.Access, Reason: r.Reason, UpdatedAt: r.UpdatedAt}
+}
 
 func wirePolicyOverview(o gateway.PolicyOverview) apitypes.PolicyOverview {
 	return apitypes.PolicyOverview{Enforce: o.Enforce, BaselineFrom: o.BaselineFrom, Rules: mapSlice(o.Rules, wirePolicyRule)}

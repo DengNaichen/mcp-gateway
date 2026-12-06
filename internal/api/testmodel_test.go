@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/routing"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 // useKeywordModel points the gateway at a local Decisions server that rates a

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 // approvalNow is the clock for TTL rendering; tests pin it.

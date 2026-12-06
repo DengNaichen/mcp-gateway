@@ -14,8 +14,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/input"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 
 type Endpoint struct {

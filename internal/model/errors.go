@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 var ErrInvalid = errors.New("invalid model configuration")

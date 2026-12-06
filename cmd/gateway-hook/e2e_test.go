@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/api"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/api"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func TestLifecycleMultiRepoEndToEnd(t *testing.T) {
@@ -72,7 +72,7 @@ func TestLifecycleMultiRepoEndToEnd(t *testing.T) {
 
 	// A new hook process handles every event, as it would in the host.
 	bin := filepath.Join(t.TempDir(), "gateway-hook")
-	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-X gatewaylab/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", bin, ".")
+	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", bin, ".")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build hook: %v\n%s", err, out)
 	}

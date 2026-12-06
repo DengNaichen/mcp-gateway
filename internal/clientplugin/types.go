@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/i18n"
-	"gatewaylab/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 )
 
 const cliCommandTimeout = 45 * time.Second

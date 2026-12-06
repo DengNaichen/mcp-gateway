@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func (g *server) registerCapabilities(mux *http.ServeMux) {

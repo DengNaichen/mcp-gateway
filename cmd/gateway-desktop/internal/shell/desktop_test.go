@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/backend"
-	"gatewaylab/cmd/gateway-desktop/internal/instance"
-	"gatewaylab/cmd/gateway-desktop/internal/telemetry"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 
 	"github.com/egoist/mygo/ui"
 )

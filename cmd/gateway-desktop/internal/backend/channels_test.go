@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func TestProbeRejectsForeignInstances(t *testing.T) {

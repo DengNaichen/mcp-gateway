@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
 const desktopPrefsFilename = "desktop-prefs.json"

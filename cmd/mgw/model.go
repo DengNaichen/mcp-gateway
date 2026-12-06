@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"errors"
 
-	"gatewaylab/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *command) model(a *action) (any, error) {

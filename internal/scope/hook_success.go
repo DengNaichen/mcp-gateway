@@ -3,7 +3,7 @@ package scope
 import (
 	"log/slog"
 
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func (g *Service) recordHookSuccess(claims workspace.Claims) {

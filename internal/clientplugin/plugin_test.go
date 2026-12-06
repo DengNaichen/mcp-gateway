@@ -19,10 +19,11 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/workspace"
-	pluginassets "gatewaylab/plugins"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
+	pluginassets "github.com/DengNaichen/mcp-gateway/plugins"
 )
 
 type fakeRunner struct {
@@ -384,7 +385,7 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 	}
 
 	hookBin := filepath.Join(t.TempDir(), "gateway-hook")
-	build := exec.Command("go", "build", "-ldflags=-X gatewaylab/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
+	build := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway-hook: %v\n%s", err, out)
 	}
@@ -459,7 +460,7 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	codexInput := codexResp.Output.Input
-	codexHash, _ := workspace.CanonicalArgsHash(codexInput, workspace.CurrentContextField())
+	codexHash, _ := argbind.CanonicalArgsHash(codexInput, workspace.CurrentContextField())
 	codexToken, _ := codexInput[workspace.CurrentContextField()].(string)
 	codexClaims, err := workspace.VerifyToken(key, codexToken, workspace.VerifyParams{Channel: buildinfo.Current().Channel, URLAgent: "codex", AllowedOps: []string{"discover_tools"}, ArgsHash: codexHash}, time.Now())
 	if err != nil || codexClaims.InstallationID != receipt.InstallationID {
@@ -522,7 +523,7 @@ func TestAntigravityLazyHooksCoexist(t *testing.T) {
 		}
 		ch.key = key
 		hookBin := filepath.Join(t.TempDir(), ch.slug+"-hook")
-		build := exec.Command("go", "build", "-ldflags=-X gatewaylab/internal/buildinfo.channel="+ch.name, "-o", hookBin, "../../cmd/gateway-hook")
+		build := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+ch.name, "-o", hookBin, "../../cmd/gateway-hook")
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("build %s hook: %v\n%s", ch.name, err, out)
 		}

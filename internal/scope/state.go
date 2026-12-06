@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func (g *Service) now() time.Time {

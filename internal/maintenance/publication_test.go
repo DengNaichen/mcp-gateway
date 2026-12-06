@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func TestPublicationCommitsRegistryAndRunAtomically(t *testing.T) {

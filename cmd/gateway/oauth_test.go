@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/api"
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/api"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 func TestHeadlessOAuthClient(t *testing.T) {

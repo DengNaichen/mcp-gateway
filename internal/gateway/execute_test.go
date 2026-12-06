@@ -14,9 +14,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
@@ -70,14 +72,14 @@ func TestInvokeRedactsActiveOAuthTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	beforeInvoke := len(g.activity.Recent())
-	result, err := g.Invoke(t.Context(), InvokeRequest{ToolID: tool.ID, Fields: []string{"text", accessToken, refreshToken, serviceCredential}})
+	result, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID, Fields: []string{"text", accessToken, refreshToken, serviceCredential}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := string(mustJSON(t, result.Data)); got != `{"text":"echoed [redacted] and [redacted]"}` {
 		t.Fatalf("OAuth echo did not redact both active tokens: %s", got)
 	}
-	if _, err := g.Invoke(t.Context(), InvokeRequest{
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{
 		ToolID:    tool.ID,
 		Arguments: map[string]any{"credentials": []any{map[string]any{"password": sensitiveField}}},
 	}); err == nil || !strings.Contains(err.Error(), sensitiveField) {
@@ -116,12 +118,12 @@ func TestInvokeAuditPreservesScopeRejectionCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := g.Invoke(t.Context(), InvokeRequest{ToolID: "blocked"}); err == nil {
+	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: "blocked"}); err == nil {
 		t.Fatal("invocation without a required scope token succeeded")
 	}
 	// MCP can reject a call at the transport boundary before Invoke is reached.
 	invalid := &scope.Error{Kind: scope.ErrForbidden, Code: "scope_invalid", Message: "internal credential diagnostics"}
-	g.RecordRejectedTool(t.Context(), "invoke_tool", "blocked", time.Now(), scope.EventScope{}, fmt.Errorf("MCP scope resolution: %w", invalid))
+	g.Runtime.RecordRejectedTool(t.Context(), "invoke_tool", "blocked", time.Now(), &request.EventScope{}, fmt.Errorf("MCP scope resolution: %w", invalid))
 
 	page, err := svcs.Activity.Query(activity.Filter{Status: "error"})
 	if err != nil || len(page.Items) != 2 {

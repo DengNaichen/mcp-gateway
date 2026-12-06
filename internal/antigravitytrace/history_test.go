@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
 )
 
 func TestMatchHistorySkipsAmbiguousTurns(t *testing.T) {

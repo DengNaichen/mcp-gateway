@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 func TestSchemaCompatibilityConservative(t *testing.T) {

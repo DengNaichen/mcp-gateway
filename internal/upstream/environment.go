@@ -5,10 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 )
 
 type Server = registry.Server
@@ -40,26 +39,4 @@ func Fingerprint(s Server, lookup func(string) string) (string, error) {
 		return "", fmt.Errorf("encode connection fingerprint: %w", err)
 	}
 	return sum, nil
-}
-
-func CheckEnvironment(s Server, lookup func(string) string) error {
-	if lookup == nil {
-		lookup = os.Getenv
-	}
-	for _, values := range []map[string]string{s.Headers, s.Env} {
-		for _, value := range values {
-			missing := []string{}
-			os.Expand(value, func(key string) string {
-				v := lookup(key)
-				if v == "" {
-					missing = append(missing, key)
-				}
-				return v
-			})
-			if len(missing) > 0 {
-				return fmt.Errorf("gateway process environment is missing: %s; export the variables and restart the gateway", strings.Join(missing, ", "))
-			}
-		}
-	}
-	return nil
 }

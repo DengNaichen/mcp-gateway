@@ -20,8 +20,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // ---- fake gateway ----

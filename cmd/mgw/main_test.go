@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
 )
 
 func TestPluginCLIStatusInstallUpdateRemoveAndPrompt(t *testing.T) {

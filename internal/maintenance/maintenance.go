@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 // MaintenanceSource is an owner's instruction to maintain one server's complete

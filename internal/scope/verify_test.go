@@ -14,10 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestReplayCacheConcurrentConsumeExpiryAndCapacity(t *testing.T) {
@@ -117,7 +118,7 @@ func TestVerifiedScopePersistsRulesAndRejectsReplay(t *testing.T) {
 		t.Fatalf("scope state did not persist: %+v", s.ScopeOverview())
 	}
 	args := map[string]any{"intent": "inspect"}
-	hash, err := workspace.CanonicalArgsHash(args, workspace.CurrentContextField())
+	hash, err := argbind.CanonicalArgsHash(args, workspace.CurrentContextField())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ PRAGMA user_version=7;`, string(repoRODef), string(repoGhostDef)); err != nil {
 	callFor := func(s *Service, agent, cwd, jti string) context.Context {
 		t.Helper()
 		args := map[string]any{"intent": "inspect"}
-		hash, err := workspace.CanonicalArgsHash(args, workspace.CurrentContextField())
+		hash, err := argbind.CanonicalArgsHash(args, workspace.CurrentContextField())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +295,7 @@ func FuzzResolveMCPToolCallScope(f *testing.F) {
 	}
 	baseArgs := map[string]any{"intent": "inspect"}
 	field := workspace.CurrentContextField()
-	hash, err := workspace.CanonicalArgsHash(baseArgs, field)
+	hash, err := argbind.CanonicalArgsHash(baseArgs, field)
 	if err != nil {
 		f.Fatal(err)
 	}
@@ -346,7 +347,7 @@ func TestCatalogServicesAcceptsCatalogReadTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	cwd := t.TempDir()
-	hash, err := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+	hash, err := argbind.CanonicalArgsHash(nil, workspace.CurrentContextField())
 	if err != nil {
 		t.Fatal(err)
 	}

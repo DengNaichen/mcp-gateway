@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/tracetask"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/tracetask"
 )
 
 // Traces mirror cmd/gateway-desktop/internal/traces/traces.go: requests that carry a

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func clearCallerEnvironment(t *testing.T) {

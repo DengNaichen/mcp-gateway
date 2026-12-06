@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // GeminiAgent is the audit label for manual Gemini connections.

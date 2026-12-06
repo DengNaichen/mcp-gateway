@@ -3,7 +3,7 @@ package desktop
 import (
 	"testing"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func TestUpdateChannel(t *testing.T) {

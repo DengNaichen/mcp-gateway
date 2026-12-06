@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // UpstreamTargetChanged reports whether saving next over current changes the

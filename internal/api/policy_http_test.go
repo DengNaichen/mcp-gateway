@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 // Exercise the actual transport adapters after domain errors lost HTTP status fields.

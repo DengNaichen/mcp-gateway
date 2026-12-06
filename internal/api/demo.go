@@ -8,8 +8,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/demo"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/internal/demo"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 
 func (g *server) demoServer() *mcp.Server {

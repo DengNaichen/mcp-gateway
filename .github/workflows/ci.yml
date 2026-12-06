@@ -183,7 +183,7 @@ jobs:
 
       - name: Test stable channel
         if: needs.changes.outputs.extended == 'true'
-        run: CGO_ENABLED=0 go test -ldflags="-X gatewaylab/internal/buildinfo.channel=stable" ./...
+        run: CGO_ENABLED=0 go test -ldflags="-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=stable" ./...
 
       - name: Save Go cache
         if: env.SAVE_GO_CACHE == 'true'

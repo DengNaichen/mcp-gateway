@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	"gatewaylab/cmd/mgw/internal/redact"
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // Request deadlines. apiclient's own 190 s timeout is sized for slow LLM

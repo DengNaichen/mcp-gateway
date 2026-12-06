@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
-
 	"github.com/google/uuid"
+
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 // ModelProfile is a saved Decisions model configuration. Keys are kept in the

@@ -3,7 +3,7 @@ package launch
 import (
 	"flag"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 func ParseDesktopFlags(rawArgs []string) (addr string, addrCustom bool, dataFlag string, err error) {

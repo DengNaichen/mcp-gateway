@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 
 	"github.com/google/uuid"
 )

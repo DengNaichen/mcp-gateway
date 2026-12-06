@@ -14,9 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func hookOutput(t *testing.T, input string, args ...string) string {
@@ -49,7 +50,7 @@ func TestHostLifecycle(t *testing.T) {
 		t.Run(tc.host, func(t *testing.T) {
 			data, key := lifecycleData(t)
 			cwd := t.TempDir()
-			hash, _ := workspace.CanonicalArgsHash(nil, workspace.CurrentContextField())
+			hash, _ := argbind.CanonicalArgsHash(nil, workspace.CurrentContextField())
 			catalog := apitypes.ServiceCatalog{RepoName: "repo", ETag: "first", Services: []apitypes.ServiceSummary{
 				{ID: "logs", Description: "Read\n logs", AccessMode: "ro"},
 			}}

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func TestMatrixLayoutPersistsOrdersAndHiddenColumns(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func ServerIsCLI(s apitypes.Server) bool { return s.Kind == "cli" }

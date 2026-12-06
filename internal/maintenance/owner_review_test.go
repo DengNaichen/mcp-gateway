@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 )
 
 // readyRunWithoutSuite stores a validated draft of two new tools whose

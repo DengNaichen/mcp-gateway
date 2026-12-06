@@ -13,10 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 )
 
 func testGateway(t *testing.T) (*gateway.Gateway, gateway.Services, string) {
@@ -110,7 +111,7 @@ func TestMaintenanceLifecycleAndRollback(t *testing.T) {
 		t.Fatalf("bad published tools: %+v", first.Tools)
 	}
 	requireConfigEvent(t, configEvents(t, handler), "tool", first.Tools[0].ID, "create")
-	discovery, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
+	discovery, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "logs"})
 	if err != nil || len(discovery.Tools) != 1 {
 		t.Fatalf("discovery %v: %+v", err, discovery)
 	}
@@ -212,14 +213,14 @@ func TestMaintenanceAdapterInvoke(t *testing.T) {
 	setLogsAcceptance(t, svcs.Maintenance, "v1", "adapter")
 	svcs.Maintenance.Start(context.Background())
 	r := approveRun(t, svcs.Maintenance, enqueueTest(t, svcs.Maintenance, false).ID)
-	got, err := g.Invoke(context.Background(), gateway.InvokeRequest{ToolID: "service.logs", Arguments: map[string]any{"service": "billing/api"}})
+	got, err := g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: "service.logs", Arguments: map[string]any{"service": "billing/api"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(mustJSON(t, got.Data)), "failure") {
 		t.Fatalf("bad result: %+v", got)
 	}
-	if _, err := g.Invoke(context.Background(), gateway.InvokeRequest{ToolID: "service.logs", Arguments: map[string]any{}}); err == nil {
+	if _, err := g.Runtime.Invoke(context.Background(), core.InvokeRequest{ToolID: "service.logs", Arguments: map[string]any{}}); err == nil {
 		t.Fatal("invalid arguments accepted")
 	}
 	if r.Tools[0].Revision != r.ID {
@@ -338,14 +339,14 @@ func TestMaintenanceUpdatesModelCandidates(t *testing.T) {
 	if err := g.SaveSettings(settings, "", false); err != nil {
 		t.Fatal(err)
 	}
-	result, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
+	result, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "logs"})
 	if err != nil || len(result.Tools) != 1 {
 		t.Fatalf("model discovery: %+v %v", result, err)
 	}
 	putSource(t, reference, "v2", "empty")
 	setLogsAcceptance(t, svcs.Maintenance, "v2", "empty")
 	approveRun(t, svcs.Maintenance, enqueueTest(t, svcs.Maintenance, false).ID)
-	result, err = g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "logs"})
+	result, err = g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "logs"})
 	if err != nil || len(result.Tools) != 0 || result.Status != "no_match" || calls != 1 {
 		t.Fatalf("stale tools reached router: %+v %v calls=%d", result, err, calls)
 	}

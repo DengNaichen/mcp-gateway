@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (g *server) registerMarket(mux *http.ServeMux) {

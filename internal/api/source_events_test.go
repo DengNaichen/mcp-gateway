@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/procutil"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 )
 
 func testGit(t *testing.T, dir string, args ...string) string {

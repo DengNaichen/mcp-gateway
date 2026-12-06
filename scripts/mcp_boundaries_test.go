@@ -26,7 +26,7 @@ func TestMCPBoundaries(t *testing.T) {
 	t.Run("idiomatic decoupled code passes without rigid naming", func(t *testing.T) {
 		dir := writeFixturePackage(t, modRoot, "pass_idiomatic", map[string]string{
 			"helpers.go": `package api
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func wireTool() apitypes.Tool { return apitypes.Tool{} }
 func wireUpLocalIndex() string { return "ok" }
 func discoveryPresentation() any { return nil }
@@ -52,8 +52,8 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
 
 const packDesc = "Pack identifier"
@@ -72,7 +72,7 @@ func decodeMCPArgs(raw []byte, dst any) error {
 
 func presentCard(id string) referenceCard { return referenceCard{ID: id + wireUpLocalIndex()} }
 
-func register(s *mcp.Server, gw *gateway.Gateway) {
+func register(s *mcp.Server, gw *core.Runtime) {
 	s.AddTool(&mcp.Tool{
 		Name: "read_card",
 		InputSchema: metaToolSchema(map[string]any{
@@ -147,11 +147,11 @@ func registerExtra(s *mcp.Server) {
 			source: `import (
 	"context"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/core"
 )
 func register(s *mcp.Server) {
-	mcp.AddTool[gateway.DiscoverRequest, gateway.InvokeResult](s, &mcp.Tool{Name: "t"}, func(_ context.Context, _ *mcp.CallToolRequest, _ gateway.DiscoverRequest) (*mcp.CallToolResult, gateway.InvokeResult, error) {
-		return nil, gateway.InvokeResult{}, nil
+	mcp.AddTool[core.DiscoverRequest, core.InvokeResult](s, &mcp.Tool{Name: "t"}, func(_ context.Context, _ *mcp.CallToolRequest, _ core.DiscoverRequest) (*mcp.CallToolResult, core.InvokeResult, error) {
+		return nil, core.InvokeResult{}, nil
 	})
 }`,
 			want: "use (*mcp.Server).AddTool with decodeMCPArgs instead of generic mcp.AddTool",
@@ -159,20 +159,20 @@ func register(s *mcp.Server) {
 		{
 			name: "raw domain value in mcputil.Result",
 			source: `import (
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
 )
-func run(gw *gateway.Gateway) {
+func run(gw *core.Runtime) {
 	out := gw.Invoke()
 	_, _ = mcputil.Result(out)
 }`,
-			want: "mcputil.Result must not pass domain or HTTP wire type gateway.InvokeResult directly",
+			want: "mcputil.Result must not pass domain or HTTP wire type core.InvokeResult directly",
 		},
 		{
 			name: "nested domain field inside local struct passed to mcputil.Result",
 			source: `import (
-	"gatewaylab/internal/mcputil"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/mcputil"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 type wrapper struct { Tool registry.Tool }
 func run(t registry.Tool) {
@@ -184,19 +184,19 @@ func run(t registry.Tool) {
 			name: "inferred domain return value in StructuredContent",
 			source: `import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/core"
 )
-func run(gw *gateway.Gateway) *mcp.CallToolResult {
+func run(gw *core.Runtime) *mcp.CallToolResult {
 	out := gw.Invoke()
 	return &mcp.CallToolResult{StructuredContent: out}
 }`,
-			want: "StructuredContent must not pass domain or HTTP wire type gateway.InvokeResult directly",
+			want: "StructuredContent must not pass domain or HTTP wire type core.InvokeResult directly",
 		},
 		{
 			name: "aliased apitypes in StructuredContent",
 			source: `import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	dto "gatewaylab/internal/apitypes"
+	dto "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 func run(t *dto.Tool) *sdk.CallToolResult {
 	return &sdk.CallToolResult{StructuredContent: t}
@@ -220,22 +220,22 @@ func run() *mcp.CallToolResult {
 		},
 		{
 			name: "struct embedding domain type regardless of struct name",
-			source: `import "gatewaylab/internal/registry"
+			source: `import "github.com/DengNaichen/mcp-gateway/core/registry"
 type toolResponse struct { *registry.Tool }`,
 			want: "toolResponse must not embed domain or HTTP wire type registry.Tool",
 		},
 		{
 			name: "decodeMCPArgs into gateway struct",
-			source: `import "gatewaylab/internal/gateway"
+			source: `import "github.com/DengNaichen/mcp-gateway/core"
 func run(raw []byte) error {
-	var in gateway.DiscoverRequest
+	var in core.DiscoverRequest
 	return decodeMCPArgs(raw, &in)
 }`,
-			want: "decodeMCPArgs must not decode into domain or HTTP wire type gateway.DiscoverRequest",
+			want: "decodeMCPArgs must not decode into domain or HTTP wire type core.DiscoverRequest",
 		},
 		{
 			name: "decodeMCPArgs into apitypes struct",
-			source: `import "gatewaylab/internal/apitypes"
+			source: `import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func run(raw []byte) error {
 	var in apitypes.Tool
 	return decodeMCPArgs(raw, &in)
@@ -308,7 +308,7 @@ func register(s *mcp.Server) { s.AddTool(&mcp.Tool{Name: "t"}, makeHandler()) }`
 			pkgName := "fail_" + string(rune('a'+i))
 			dir := writeFixturePackage(t, modRoot, pkgName, map[string]string{
 				"helpers.go": `package api
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 func wireTool() apitypes.Tool { return apitypes.Tool{} }
 func discoveryPresentation() any { return nil }
 func metaToolSchema(props map[string]any, req ...string) map[string]any { return props }
@@ -339,7 +339,7 @@ func createStubModule(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
-		"go.mod": `module gatewaylab
+		"go.mod": `module github.com/DengNaichen/mcp-gateway
 
 go 1.24
 
@@ -360,13 +360,13 @@ type ToolHandlerFor[In, Out any] func(context.Context, *CallToolRequest, In) (*C
 func (*Server) AddTool(*Tool, ToolHandler) {}
 func AddTool[In, Out any](*Server, *Tool, ToolHandlerFor[In, Out]) {}
 `,
-		"internal/registry/types.go": "package registry\ntype Tool struct { ID string }\n",
+		"core/registry/types.go":     "package registry\ntype Tool struct { ID string }\n",
 		"internal/apitypes/types.go": "package apitypes\ntype Tool struct { ID string }\n",
-		"internal/gateway/types.go": `package gateway
+		"core/types.go": `package core
 type DiscoverRequest struct { Intent string }
 type InvokeResult struct { ID string }
-type Gateway struct{}
-func (*Gateway) Invoke() InvokeResult { return InvokeResult{} }
+type Runtime struct{}
+func (*Runtime) Invoke() InvokeResult { return InvokeResult{} }
 `,
 		"internal/mcputil/result.go": `package mcputil
 import "github.com/modelcontextprotocol/go-sdk/mcp"

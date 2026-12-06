@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 // Acceptance suites are owner-authored, persisted separately, and NEVER included

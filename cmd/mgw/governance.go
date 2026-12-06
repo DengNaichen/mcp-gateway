@@ -3,7 +3,7 @@ package main
 import (
 	"errors"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *command) governance(a *action) (any, error) {

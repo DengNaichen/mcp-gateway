@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func TestModelProfilesLifecycleAndPersistence(t *testing.T) {

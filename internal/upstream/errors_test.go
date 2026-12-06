@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"gatewaylab/internal/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 func TestImportFailurePreservesExistingFault(t *testing.T) {

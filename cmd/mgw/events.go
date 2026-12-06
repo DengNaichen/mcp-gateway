@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *command) events(a *action) (any, error) {

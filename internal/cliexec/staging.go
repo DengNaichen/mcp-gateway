@@ -3,7 +3,7 @@ package cliexec
 import (
 	"path/filepath"
 
-	"gatewaylab/internal/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 )
 
 func makeRunDir(dataDir string) (string, error) {

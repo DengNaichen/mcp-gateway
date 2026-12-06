@@ -1,6 +1,6 @@
 package app
 
-import "gatewaylab/internal/apitypes"
+import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 
 func (u *Core) CachedServerCredentials(s apitypes.Server) *apitypes.ServerCredentials {
 	if u.State == nil || s.Demo {

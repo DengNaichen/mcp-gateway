@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
 // Opt-in live acceptance: run twice with the fixed isolated temp directory and
@@ -45,7 +45,7 @@ func TestLiveOAuthRestart(t *testing.T) {
 	}
 	t.Logf("imported %d tools", n)
 	for _, name := range []string{"whoami", "list_teams"} {
-		_, err := g.upstream.CallMCP(ctx, server, registry.Tool{Name: name}, map[string]any{})
+		_, err := g.upstream.CallMCP(ctx, server, registry.Tool{Name: name}, g.serverLookup(server), map[string]any{})
 		if err != nil {
 			t.Fatal(g.ErrorDetail(err))
 		}

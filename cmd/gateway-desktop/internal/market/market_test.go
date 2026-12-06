@@ -3,7 +3,7 @@ package market
 import (
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestBuildMarketViewModel(t *testing.T) {

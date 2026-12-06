@@ -13,7 +13,7 @@ import (
 
 	"github.com/gofrs/flock"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 const (

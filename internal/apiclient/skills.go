@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *Client) Skills(ctx context.Context) ([]apitypes.Skill, error) {

@@ -16,33 +16,37 @@ import (
 
 	"github.com/google/uuid"
 
-	"gatewaylab/internal/access"
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/demo"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/governance"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/tooltrace"
-	"gatewaylab/internal/upstream"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/access"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/demo"
+	"github.com/DengNaichen/mcp-gateway/internal/governance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 type Gateway struct {
+	Runtime    *core.Runtime
 	market     *market.Service
 	instanceID string
 	// publicationConfigMu orders configuration mutations with approval retries
 	// and final maintenance publication. Domains own their state locks.
 	publicationConfigMu sync.RWMutex
-	registry            *registry.Service
+	registry            *catalog.Service
 	model               *model.Service
 	credentials         *secrets.Store
 	activity            *activity.Service
@@ -128,7 +132,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 	}
 	// Relocate built-in demo endpoints when the listening port changes.
 	g.configAudit = store.ConfigAudit{Prepare: g.prepareConfigAudit, Publish: func(row store.ActivityRow) { g.activity.Publish(row) }}
-	g.registry = registry.New(relocateDemoEndpoints(g.registry.Snapshot(), baseURL), func(r registry.Registry) error { return g.persistRegistry(r, nil) })
+	g.registry = catalog.New(relocateDemoEndpoints(g.registry.Snapshot(), baseURL), func(r registry.Registry) error { return g.persistRegistry(r, nil) })
 	g.scope, err = scope.New(scope.Options{
 		ConfigAudit: g.configAudit, DB: db, Dir: dir, BaseURL: baseURL, Key: scopeKey,
 		Clock: time.Now, Snapshot: g.registry.Snapshot,
@@ -141,7 +145,7 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 		Storage: storage, ConfigAudit: g.configAudit,
 		HasRepository: g.scope.HasRepository, Snapshot: g.registry.Snapshot,
 		RedactAuditDetail: g.redactActivityDetail,
-		RecordAudit: func(kind, status, title string, started time.Time, meta activity.AuditMeta, detail any) {
+		RecordAudit: func(kind, status, title string, started time.Time, meta request.AuditMeta, detail any) {
 			g.activity.RecordAudit(kind, status, title, started, meta, detail)
 		},
 	})
@@ -164,7 +168,11 @@ func NewWithOptions(dir, baseURL string, opts Options) (*Gateway, Services, erro
 		return nil, Services{}, err
 	}
 	g.market = market.New(market.Options{Dir: dir, Snapshot: g.registry.Snapshot, ImportMCP: g.ImportMCP, SaveCredentials: g.saveServerCredentials, ErrorDetail: g.ErrorDetail})
-	g.tracer = tooltrace.New(g.instanceID, dir)
+	g.tracer = newLocalTracer(g.instanceID, dir)
+	g.Runtime, err = core.New(g.runtimeOptions())
+	if err != nil {
+		return nil, Services{}, err
+	}
 	g.stopToolSync = g.startPeriodicToolSync()
 	ready = true
 	return g, g.services(), nil
@@ -236,7 +244,7 @@ func (g *Gateway) loadRegistry() error {
 	}
 	for i := range initial.Servers {
 		server := &initial.Servers[i]
-		if !server.ApplyBuiltinAuth() {
+		if !catalog.ApplyBuiltinAuth(server) {
 			continue
 		}
 		prefix := credentialPrefix(server.ID)
@@ -254,7 +262,7 @@ func (g *Gateway) loadRegistry() error {
 			return fmt.Errorf("apply built-in GitHub authentication: %w", err)
 		}
 	}
-	g.registry = registry.New(initial, repo.Save)
+	g.registry = catalog.New(initial, repo.Save)
 	return nil
 }
 
@@ -267,8 +275,6 @@ func (g *Gateway) loadEvents() (err error) {
 }
 
 func invalid(message string) error { return fault.New(fault.Invalid, message, nil) }
-
-func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()) }
 
 // Model owns its state lock. This coordination prevents model configuration
 // changing between maintenance fingerprint validation and catalog publication.

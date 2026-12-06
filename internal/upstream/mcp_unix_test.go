@@ -25,7 +25,7 @@ func TestStdioChildRunsInOwnProcessGroup(t *testing.T) {
 		Args:      []string{"-test.run=^TestStdioFixtureProcess$"},
 		Env:       map[string]string{"GATEWAY_B2_STDIO_HELPER": "1"},
 	}
-	raw, err := service.CallMCP(context.Background(), server, Tool{Name: "count"}, map[string]any{})
+	raw, err := service.CallMCP(context.Background(), server, Tool{Name: "count"}, service.serverLookup(server), map[string]any{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestCredentialAPIIsWriteOnly(t *testing.T) {

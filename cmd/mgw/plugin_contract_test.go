@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/pluginapitest"
+	"github.com/DengNaichen/mcp-gateway/internal/pluginapitest"
 )
 
 // pluginCommands are the mgw commands plugin skills and rules may use.

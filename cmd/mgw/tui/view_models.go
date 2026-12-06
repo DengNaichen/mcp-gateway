@@ -10,8 +10,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gatewaylab/cmd/mgw/internal/redact"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 type pingResult struct {

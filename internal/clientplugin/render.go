@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/workspace"
-	pluginassets "gatewaylab/plugins"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
+	pluginassets "github.com/DengNaichen/mcp-gateway/plugins"
 )
 
 type renderedFile struct {

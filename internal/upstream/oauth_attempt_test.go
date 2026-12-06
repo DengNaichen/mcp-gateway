@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/fault"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 func assertListenerClosed(t *testing.T, redirect string) {
@@ -60,7 +60,7 @@ func TestHeadlessOAuthPersistence(t *testing.T) {
 	assertListenerClosed(t, start.RedirectURL)
 	restarted := New(cfg)
 	defer restarted.Close()
-	result, err := restarted.CallMCP(t.Context(), server, Tool{Name: "search_pages"}, nil)
+	result, err := restarted.CallMCP(t.Context(), server, Tool{Name: "search_pages"}, restarted.serverLookup(server), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestHeadlessOAuthPersistence(t *testing.T) {
 	if !svc.HasOAuthSession(server) || !New(cfg).HasOAuthSession(server) {
 		t.Fatal("starting login discarded the saved credential")
 	}
-	if _, err := svc.CallMCP(t.Context(), server, Tool{Name: "search_pages"}, nil); err != nil {
+	if _, err := svc.CallMCP(t.Context(), server, Tool{Name: "search_pages"}, svc.serverLookup(server), nil); err != nil {
 		t.Fatalf("desktop connect during pending login: %v", err)
 	}
 	if err := svc.Close(); err != nil {

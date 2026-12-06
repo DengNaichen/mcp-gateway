@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/contractmock"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type auditReader struct {

@@ -10,8 +10,8 @@ import (
 	"regexp"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
 )
 
 // Plugin releases share the app's publisher identity. The signed message has a

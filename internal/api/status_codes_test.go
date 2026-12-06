@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/model"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 const invalidJSONMessage = "请求不是有效的 JSON"

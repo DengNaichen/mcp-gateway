@@ -7,9 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"gatewaylab/internal/store"
-
 	"github.com/google/uuid"
+
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 type Event struct {
@@ -145,15 +146,10 @@ func (s *Service) Pulse(now time.Time) []PulseBucket {
 }
 
 func (s *Service) Record(kind, status, title string, started time.Time, detail any) {
-	s.RecordAudit(kind, status, title, started, AuditMeta{}, detail)
+	s.RecordAudit(kind, status, title, started, request.AuditMeta{}, detail)
 }
 
-// AuditMeta carries the request and decision associated with an activity row.
-type AuditMeta struct {
-	RepoID, ServiceID, Protocol, Action, Decision, RuleID, ApprovalID, SkillID string
-}
-
-func (s *Service) RecordAudit(kind, status, title string, started time.Time, meta AuditMeta, detail any) {
+func (s *Service) RecordAudit(kind, status, title string, started time.Time, meta request.AuditMeta, detail any) {
 	b, err := json.Marshal(detail)
 	if err != nil {
 		slog.Error("encode activity", "error", err)

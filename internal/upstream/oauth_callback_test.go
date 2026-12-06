@@ -9,12 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"gatewaylab/internal/contractmock"
+	"github.com/DengNaichen/mcp-gateway/internal/contractmock"
 )
 
 // A failed OAuth exchange must survive the SDK's discover -> initialize fallback.
@@ -77,7 +78,7 @@ func TestOAuthFailureDoesNotRestartBrowserDuringProtocolFallback(t *testing.T) {
 			}})
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			_, _, err := svc.connectMCP(ctx, ctx, Server{ID: "test", Endpoint: endpoint + "/mcp", OAuth: true})
+			_, _, err := svc.connectMCP(ctx, ctx, Server{ID: "test", Endpoint: endpoint + "/mcp", OAuth: true}, os.Getenv)
 			want := "token exchange failed"
 			if failure == "issuer" {
 				want = "iss parameter support"

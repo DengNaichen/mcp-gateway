@@ -1,11 +1,11 @@
 package clients
 
 import (
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/theme"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientplugin"
-	"gatewaylab/internal/i18n"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo/ui"
 )

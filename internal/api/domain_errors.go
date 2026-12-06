@@ -3,16 +3,17 @@ package api
 import (
 	"errors"
 
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/maintenance/sandbox"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/openapi"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/openapi"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 var maintenanceFaultKinds = map[error]fault.Kind{
@@ -61,7 +62,7 @@ func domainFault(err error) *fault.Error {
 	}
 	if e, ok := errors.AsType[*upstream.Error](err); ok {
 		kind := fault.Upstream
-		if errors.Is(e, upstream.ErrInvalid) {
+		if errors.Is(e, remote.ErrInvalid) {
 			kind = fault.Invalid
 		}
 		return &fault.Error{Kind: kind, Message: e.Message, Cause: e.Cause}

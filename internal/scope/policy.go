@@ -3,7 +3,7 @@ package scope
 import (
 	"slices"
 
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // resolvePrecedenceRule evaluates whole-rule replacement precedence:

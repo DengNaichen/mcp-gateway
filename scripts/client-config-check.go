@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"gatewaylab/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
 )
 
 func main() {

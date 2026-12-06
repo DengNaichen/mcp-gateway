@@ -11,18 +11,17 @@ import (
 	"fmt"
 	"io"
 	"os"
-
-	"gatewaylab/cmd/mgw/internal/redact"
-
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/clientconfig"
-	"gatewaylab/internal/clientplugin"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
+	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func run() error {
@@ -212,9 +211,9 @@ func signGatewayScope(mode, agent, sid, op string, rawBody []byte, toolID string
 	case len(rawBody) > 0:
 		hash, _, _, err = workspace.CanonicalArgsHashJSON(rawBody, ctxField)
 	case op == "get_tool_schema" && toolID != "":
-		hash, err = workspace.CanonicalArgsHash(map[string]any{"tool_id": toolID}, ctxField)
+		hash, err = argbind.CanonicalArgsHash(map[string]any{"tool_id": toolID}, ctxField)
 	default:
-		hash, err = workspace.CanonicalArgsHash(nil, ctxField)
+		hash, err = argbind.CanonicalArgsHash(nil, ctxField)
 	}
 	if err != nil {
 		return "", fmt.Errorf("hash scope payload: %w", err)

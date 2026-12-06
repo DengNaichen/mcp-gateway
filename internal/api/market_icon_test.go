@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gatewaylab/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 )
 
 // Icons may be SVG; opened directly in a browser they must not run script on the

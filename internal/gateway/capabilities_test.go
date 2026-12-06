@@ -13,10 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
 func TestRoutingModelReceivesSummariesOnly(t *testing.T) {
@@ -43,7 +45,7 @@ func TestRoutingModelReceivesSummariesOnly(t *testing.T) {
 		respond(w, 200, decisionFixture("selected", 0.9))
 	}))
 	defer modelServer.Close()
-	_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: modelServer.URL, Model: "fixture", MaxTools: 1, TimeoutSeconds: 5}, "", DiscoverRequest{Intent: "payload"}, candidates)
+	_, _, err := selectWithModel(context.Background(), model.Settings{BaseURL: modelServer.URL, Model: "fixture", MaxTools: 1, TimeoutSeconds: 5}, "", core.DiscoverRequest{Intent: "payload"}, candidates)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +152,7 @@ func TestServiceCatalogSummarizesAuthorizedServices(t *testing.T) {
 func TestServiceCatalogReportsRepositoryScope(t *testing.T) {
 	g := serviceCatalogFixture(t, serviceCatalogOrder...)
 	ctx := t.Context()
-	withEvent := func(mode scope.EvalMode, ev scope.EventScope) context.Context {
+	withEvent := func(mode scope.EvalMode, ev request.EventScope) context.Context {
 		return scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: mode, Event: ev})
 	}
 	for _, tc := range []struct {
@@ -159,15 +161,15 @@ func TestServiceCatalogReportsRepositoryScope(t *testing.T) {
 		want ServiceCatalog
 	}{
 		{"no scope", ctx, ServiceCatalog{ScopeStatus: "unscoped"}},
-		{"bypass", withEvent(scope.ModeBypass, scope.EventScope{Status: "bypass"}), ServiceCatalog{ScopeStatus: "bypass"}},
-		{"missing status", withEvent(scope.ModeCompatUnscoped, scope.EventScope{}), ServiceCatalog{ScopeStatus: "unscoped"}},
-		{"bound repository with its own rule", withEvent(scope.ModeCompatUnscoped, scope.EventScope{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "repo-1", Status: "observed"}),
+		{"bypass", withEvent(scope.ModeBypass, request.EventScope{Status: "bypass"}), ServiceCatalog{ScopeStatus: "bypass"}},
+		{"missing status", withEvent(scope.ModeCompatUnscoped, request.EventScope{}), ServiceCatalog{ScopeStatus: "unscoped"}},
+		{"bound repository with its own rule", withEvent(scope.ModeCompatUnscoped, request.EventScope{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "repo-1", Status: "observed"}),
 			ServiceCatalog{RepoID: "repo-1", RepoKey: "repo-1", RepoName: "Repo", ScopeStatus: "observed"}},
-		{"bound repository under the default rule", withEvent(scope.ModeCompatUnscoped, scope.EventScope{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "*", Status: "observed"}),
+		{"bound repository under the default rule", withEvent(scope.ModeCompatUnscoped, request.EventScope{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "*", Status: "observed"}),
 			ServiceCatalog{RepoID: "repo-1", RepoKey: "*", RepoName: "Repo", ScopeStatus: "observed"}},
-		{"bound repository without a matched rule", withEvent(scope.ModeCompatUnscoped, scope.EventScope{RepoID: "repo-1", RepoName: "Repo", Status: "observed"}),
+		{"bound repository without a matched rule", withEvent(scope.ModeCompatUnscoped, request.EventScope{RepoID: "repo-1", RepoName: "Repo", Status: "observed"}),
 			ServiceCatalog{RepoID: "repo-1", RepoKey: "repo-1", RepoName: "Repo", ScopeStatus: "observed"}},
-		{"unbound workspace", withEvent(scope.ModeCompatUnscoped, scope.EventScope{RepoName: "scratch", MatchedRule: "*", Status: "observed"}),
+		{"unbound workspace", withEvent(scope.ModeCompatUnscoped, request.EventScope{RepoName: "scratch", MatchedRule: "*", Status: "observed"}),
 			ServiceCatalog{RepoKey: "*", RepoName: "scratch", ScopeStatus: "observed"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -200,7 +202,7 @@ func TestServiceCatalogETag(t *testing.T) {
 
 	// The tag is the first half of the SHA-256 of this canonical document.
 	empty := g.ServiceCatalog(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{
-		Mode: scope.ModeEnforced, Rule: scope.ScopeRule{RepoKey: "*"}, Event: scope.EventScope{RepoName: "scratch", MatchedRule: "*", Status: "unconfigured"},
+		Mode: scope.ModeEnforced, Rule: scope.ScopeRule{RepoKey: "*"}, Event: request.EventScope{RepoName: "scratch", MatchedRule: "*", Status: "unconfigured"},
 	}), false)
 	sum := sha256.Sum256([]byte(`{"repo_id":"","repo_key":"*","repo_name":"scratch","scope_status":"unconfigured","services":[]}`))
 	if want := hex.EncodeToString(sum[:16]); empty.ETag != want {
@@ -220,7 +222,7 @@ func TestServiceCatalogETag(t *testing.T) {
 	}
 	distinct("empty baseline", empty)
 	distinct("demo included", g.ServiceCatalog(ctx, true))
-	for _, ev := range []scope.EventScope{
+	for _, ev := range []request.EventScope{
 		{Status: "bypass"},
 		{RepoID: "repo-1", RepoName: "Repo", MatchedRule: "repo-1", Status: "observed"},
 		{RepoID: "repo-2", RepoName: "Repo", MatchedRule: "repo-2", Status: "observed"},

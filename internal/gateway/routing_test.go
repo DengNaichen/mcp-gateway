@@ -9,9 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 const systemOneMaxQuestions = model.SystemOneMaxQuestions
@@ -22,11 +23,11 @@ type decisionQuestion = model.Question
 
 func toolQuestionName(i int) string { return fmt.Sprintf("tool_%d", i) }
 
-func selectWithModel(ctx context.Context, s model.Settings, key string, req DiscoverRequest, tools []registry.Tool) (routing.Decision, routing.Usage, error) {
+func selectWithModel(ctx context.Context, s model.Settings, key string, req core.DiscoverRequest, tools []registry.Tool) (routing.Decision, routing.Usage, error) {
 	return selectTools(ctx, s, key, req, tools, routing.Options{})
 }
-func selectTools(ctx context.Context, s model.Settings, key string, req DiscoverRequest, tools []registry.Tool, opts routing.Options) (routing.Decision, routing.Usage, error) {
-	d, u, err := routing.SelectTools(ctx, routingModel{s, key}, s.MaxTools, routingRequest(req), tools, opts)
+func selectTools(ctx context.Context, s model.Settings, key string, req core.DiscoverRequest, tools []registry.Tool, opts routing.Options) (routing.Decision, routing.Usage, error) {
+	d, u, err := routing.SelectTools(ctx, routingModel{s, key}, s.MaxTools, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, tools, opts)
 	return d, u, err
 }
 

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func sourceIdentity(s MaintenanceSource) string {

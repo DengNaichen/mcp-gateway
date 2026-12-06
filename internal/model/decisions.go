@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/retry"
+	"github.com/DengNaichen/mcp-gateway/internal/retry"
 )
 
 // Per-request tool limits; one question is sent per tool. Gemini documents 1000

@@ -11,8 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/pluginapitest"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/pluginapitest"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 // TestPluginContractMCPTools snapshots the MCP meta tools plugins call: their
@@ -20,7 +22,7 @@ import (
 func TestPluginContractMCPTools(t *testing.T) {
 	ctx := context.Background()
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	serverSession, err := (&server{}).mcpServer().Connect(ctx, serverTransport, nil)
+	serverSession, err := mcpserver.New(nil, (&server{}).mcpOptions()).Connect(ctx, serverTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,9 +48,9 @@ func TestPluginContractMCPTools(t *testing.T) {
 	pluginapitest.Check(t, "mcp-tools", map[string]any{
 		"tools": tools,
 		"results": map[string]any{
-			"discover_tools":       pluginapitest.Shape(reflect.TypeFor[mcpDiscoverResult]()),
-			"invoke_tool":          pluginapitest.Shape(reflect.TypeFor[mcpInvokeResult]()),
-			"invoke_tool_approval": pluginapitest.Shape(reflect.TypeFor[mcpInvokeApprovalResult]()),
+			"discover_tools":       pluginapitest.Shape(reflect.TypeFor[mcpserver.DiscoverResult]()),
+			"invoke_tool":          pluginapitest.Shape(reflect.TypeFor[mcpserver.InvokeResult]()),
+			"invoke_tool_approval": pluginapitest.Shape(reflect.TypeFor[mcpserver.InvokeApprovalResult]()),
 		},
 	})
 }
@@ -140,7 +142,7 @@ func without(m map[string]any, drop ...string) map[string]any {
 func TestPluginContractScopeToken(t *testing.T) {
 	key := []byte(strings.Repeat("k", workspace.ScopeKeyLength))
 	args := map[string]any{"intent": "list deployments", "services": []any{"vercel"}, "n": 1.5, "_gw_ctx": "ignored"}
-	hash, err := workspace.CanonicalArgsHash(args, workspace.ContextFieldForSlug("mcp-gateway"))
+	hash, err := argbind.CanonicalArgsHash(args, workspace.ContextFieldForSlug("mcp-gateway"))
 	if err != nil {
 		t.Fatal(err)
 	}

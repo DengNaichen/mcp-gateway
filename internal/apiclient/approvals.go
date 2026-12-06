@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func (c *Client) Approvals(ctx context.Context, status string, limit int) ([]apitypes.Approval, error) {

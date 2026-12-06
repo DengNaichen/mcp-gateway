@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 const LocalBinDir = ".local/bin"

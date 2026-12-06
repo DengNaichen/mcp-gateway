@@ -18,14 +18,18 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"gatewaylab/internal/apitypes"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/gateway"
-	"gatewaylab/internal/maintenance"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/gateway"
+	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func initGitRepoForScopeTest(t *testing.T, dir, remoteURL string, withCommit bool) string {
@@ -72,7 +76,7 @@ func signMCPArgs(t *testing.T, dataDir, agent, cwd string, ambiguous bool, op st
 			cloned[k] = v
 		}
 	}
-	hash, err := workspace.CanonicalArgsHash(cloned, ctxField)
+	hash, err := argbind.CanonicalArgsHash(cloned, ctxField)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +99,7 @@ func signMCPArgs(t *testing.T, dataDir, agent, cwd string, ambiguous bool, op st
 	return cloned
 }
 
-func registerMultiServiceUpstream(t *testing.T, reg *registry.Service) {
+func registerMultiServiceUpstream(t *testing.T, reg *catalog.Service) {
 	t.Helper()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"ok": true, "path": r.URL.Path, "method": r.Method})
@@ -290,7 +294,7 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 	}
 
 	// 1e. Expired token -> 403 scope_invalid!
-	expiredHash, _ := workspace.CanonicalArgsHash(map[string]any{"intent": "github"}, ctxField)
+	expiredHash, _ := argbind.CanonicalArgsHash(map[string]any{"intent": "github"}, ctxField)
 	expiredTok, err := workspace.SignToken(scopeKey(t, svcs.DataDir), workspace.Claims{
 		Channel:  buildinfo.Current().Channel,
 		Agent:    "codex",
@@ -416,7 +420,7 @@ func TestMCPScopeSecurityInvariantsWorktreesAndPrecedence(t *testing.T) {
 		t.Fatalf("discover in unconfigured repo returned error instead of 0-tool no_match: %v", err)
 	}
 	evilText := evilRes.Content[0].(*mcp.TextContent).Text
-	var evilOut mcpDiscoverResult
+	var evilOut mcpserver.DiscoverResult
 	if err := json.Unmarshal([]byte(evilText), &evilOut); err != nil {
 		t.Fatalf("decode discover output: %v (%s)", err, evilText)
 	}
@@ -526,7 +530,7 @@ func TestSingleServiceScopeSkipsHierarchicalSelectServices(t *testing.T) {
 	}
 
 	// 1. Unscoped (3 services: github, gitlab, roster) -> must invoke both selectServices (1) and selectTools (1).
-	if _, err := g.Discover(context.Background(), gateway.DiscoverRequest{Intent: "list items"}); err != nil {
+	if _, err := g.Runtime.Discover(context.Background(), core.DiscoverRequest{Intent: "list items"}); err != nil {
 		t.Fatal(err)
 	}
 	if serviceStageCalls.Load() != 1 || toolStageCalls.Load() != 1 {
@@ -556,7 +560,7 @@ func TestSingleServiceScopeSkipsHierarchicalSelectServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := g.Discover(scope.WithRequestScope(context.Background(), simCtx), gateway.DiscoverRequest{Intent: "list items"})
+	res, err := g.Runtime.Discover(scope.WithRequestScope(context.Background(), simCtx), core.DiscoverRequest{Intent: "list items"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -615,7 +619,7 @@ func TestEndToEndGatewayHookBinaryToGatewayMCP(t *testing.T) {
 	}
 
 	hookBin := filepath.Join(t.TempDir(), "gateway-hook")
-	buildCmd := exec.Command("go", "build", "-ldflags=-X gatewaylab/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
+	buildCmd := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
 	if out, err := buildCmd.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway-hook: %v\n%s", err, out)
 	}

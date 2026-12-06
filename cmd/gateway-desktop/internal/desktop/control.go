@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	appstate "gatewaylab/cmd/gateway-desktop/internal/app"
-	"gatewaylab/cmd/gateway-desktop/internal/backend"
-	"gatewaylab/cmd/gateway-desktop/internal/shell"
-	"gatewaylab/internal/buildinfo"
-	"gatewaylab/internal/i18n"
+	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/shell"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/egoist/mygo"
 )

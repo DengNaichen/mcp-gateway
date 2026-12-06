@@ -3,7 +3,7 @@ package apiclient
 import (
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestUpstreamTargetChanged(t *testing.T) {

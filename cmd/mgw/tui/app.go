@@ -21,8 +21,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	// Imported first for its init; see the package comment.
-	_ "gatewaylab/cmd/mgw/tui/termquiet"
-	"gatewaylab/internal/apitypes"
+	_ "github.com/DengNaichen/mcp-gateway/cmd/mgw/tui/termquiet"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 type viewID int

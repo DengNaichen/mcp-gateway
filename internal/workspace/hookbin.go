@@ -13,7 +13,8 @@ import (
 	"slices"
 	"strings"
 
-	"gatewaylab/internal/buildinfo"
+	"github.com/DengNaichen/mcp-gateway/internal/argbind"
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
 var MetaToolNames = []string{"discover_tools", "invoke_tool"}
@@ -65,7 +66,7 @@ func MatchesMetaToolInputShape(op string, input map[string]any) bool {
 		}
 	}
 	for key := range input {
-		if IsReservedContextField(key) {
+		if argbind.IsReservedContextField(key) {
 			continue
 		}
 		if !slices.Contains(shape.AllowedFields, key) {

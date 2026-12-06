@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"gatewaylab/internal/sailpalette"
+	"github.com/DengNaichen/mcp-gateway/internal/sailpalette"
 )
 
 const out = "prototypes/src/lib/tokens.css"

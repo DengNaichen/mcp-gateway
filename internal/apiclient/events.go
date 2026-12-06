@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 // QueryEvents calls GET /api/events/query.

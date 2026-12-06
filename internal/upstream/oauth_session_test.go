@@ -98,7 +98,7 @@ func TestOAuthSessionRestartRefreshAndRecovery(t *testing.T) {
 		svc := New(config)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		session, cleanup, err := svc.connectMCP(ctx, ctx, server)
+		session, cleanup, err := svc.connectMCP(ctx, ctx, server, svc.serverLookup(server))
 		if wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), wantErr) {
 				t.Fatalf("expected %q, got %v", wantErr, err)

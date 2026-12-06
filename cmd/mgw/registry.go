@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	"gatewaylab/cmd/mgw/internal/redact"
+	"github.com/DengNaichen/mcp-gateway/cmd/mgw/internal/redact"
 
-	"gatewaylab/internal/apiclient"
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func forbidden(err error) bool {

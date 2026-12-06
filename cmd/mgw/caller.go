@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/workspace"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 const defaultCallerAgent = "gatewayctl"

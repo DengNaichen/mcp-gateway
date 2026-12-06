@@ -10,7 +10,7 @@
 // itself, with an 80 ms bound (see tui.ResolveTheme).
 //
 // Go initializes packages in import-path order once their imports are
-// initialized, so this package (gatewaylab/...) runs before
+// initialized, so this package (github.com/DengNaichen/mcp-gateway/...) runs before
 // github.com/charmbracelet/bubbletea, which also waits for lipgloss.
 // TestNoTerminalQueryAtStartup in cmd/mgw pins the behavior.
 package termquiet

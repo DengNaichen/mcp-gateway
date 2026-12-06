@@ -6,9 +6,9 @@ import (
 	"slices"
 	"time"
 
-	"gatewaylab/internal/policy"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/store"
+	"github.com/DengNaichen/mcp-gateway/core/policy"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func (s *Service) Skills() ([]registry.Skill, error) {
@@ -47,7 +47,7 @@ func (s *Service) DeleteSkill(id string) error {
 	return s.opts.ConfigAudit.Mutation(s.opts.Storage.DB, store.SkillsTable, id, "delete", func(tx store.DBTX) error { return store.Skills[registry.Skill](tx).Delete(id) })
 }
 
-func (s *Service) skillAdmission(id string) policy.SkillAdmission {
+func (s *Service) SkillAdmission(id string) policy.SkillAdmission {
 	skill, err := store.Skills[registry.Skill](s.opts.Storage.DB).Get(id)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		slog.Error("read skill admission", "error", err)

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gatewaylab/internal/retry"
+	"github.com/DengNaichen/mcp-gateway/internal/retry"
 )
 
 // fastClient keeps retry tests quick without mutating package-global state:

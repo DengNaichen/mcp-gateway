@@ -7,13 +7,15 @@ import (
 	"sort"
 	"strings"
 
-	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/market"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/secrets"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/catalog"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/internal/market"
+	"github.com/DengNaichen/mcp-gateway/internal/secrets"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 func credentialPrefix(id string) string { return "server/" + id + "/" }
@@ -101,7 +103,7 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 			values = *update.Credentials
 		}
 	}
-	prune = s.ApplyBuiltinAuth() || prune
+	prune = catalog.ApplyBuiltinAuth(&s) || prune
 	var tools []registry.Tool
 	if s.Kind == "cli" {
 		var err error
@@ -132,12 +134,12 @@ func (g *Gateway) saveServer(s registry.Server, values map[string]string, update
 // values are credentials supplied with this save. prune removes saved
 // credentials the new definition no longer references.
 //
-// When the upstream target changes (targetFingerprint), every saved
+// When the upstream target changes (approval.TargetFingerprint), every saved
 // credential of the server that this save does not supply again is cleared,
 // together with its OAuth session: a secret entered for one target is never
 // sent to another. The server then reports those credentials as missing.
 func (g *Gateway) commitServer(previous, next registry.Server, values map[string]string, prune bool, commit func(persist func(registry.Registry) error) error) (SavedServer, func(), error) {
-	retarget := previous.ID != "" && targetFingerprint(previous) != targetFingerprint(next)
+	retarget := previous.ID != "" && approval.TargetFingerprint(previous, resolveCommand) != approval.TargetFingerprint(next, resolveCommand)
 	refs := serverReferences(next)
 	prefix, oauthPrefix := credentialPrefix(next.ID), "oauth/"+next.ID+"/"
 	out := SavedServer{Server: next}

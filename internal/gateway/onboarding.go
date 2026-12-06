@@ -11,16 +11,19 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/activity"
-	"gatewaylab/internal/cliexec"
-	"gatewaylab/internal/fault"
-	"gatewaylab/internal/jsonutil"
-	"gatewaylab/internal/model"
-	"gatewaylab/internal/registry"
-	"gatewaylab/internal/routing"
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/store"
-	"gatewaylab/internal/upstream"
+	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/core/routing"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
+	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
+	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
+	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/store"
+	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
 type ConnectionCheck struct {
@@ -266,7 +269,7 @@ func (g *Gateway) TestSource(ctx context.Context, s registry.Server) (check Conn
 	default:
 		return check, invalid("未知服务协议")
 	}
-	if err := upstream.CheckEnvironment(s, g.serverLookup(s)); err != nil {
+	if err := remote.CheckEnvironment(s, g.serverLookup(s)); err != nil {
 		return check, fault.New(fault.Invalid, "请求头引用的环境变量尚未设置", err)
 	}
 	status, err := upstream.CheckHTTPConnectivity(ctx, s, g.serverLookup(s))
@@ -367,23 +370,23 @@ func (g *Gateway) DeleteTool(id string) error {
 	})
 }
 
-func (g *Gateway) TestModel(ctx context.Context, intent string) (DiscoverResult, error) {
+func (g *Gateway) TestModel(ctx context.Context, intent string) (core.DiscoverResult, error) {
 	tools := g.realTools()
 	if len(tools) == 0 {
-		return DiscoverResult{}, invalid("请先接入并启用至少一个自己的工具，再测试模型路由")
+		return core.DiscoverResult{}, invalid("请先接入并启用至少一个自己的工具，再测试模型路由")
 	}
 	if strings.TrimSpace(intent) == "" {
 		intent = "我需要完成这个任务：" + tools[0].Description + "。请选择合适的工具。"
 	}
 	fingerprint, err := g.modelFingerprint()
 	if err != nil {
-		return DiscoverResult{}, err
+		return core.DiscoverResult{}, err
 	}
 	opts := g.routing
 	if opts.Local {
 		opts = routing.Options{Hierarchical: true, BM25: true, Refine: true}
 	}
-	result, routeErr := g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: scope.EventScope{Status: "internal"}}), DiscoverRequest{Intent: intent}, g.registry.Snapshot(), true, opts)
+	result, routeErr := g.discoverRegistry(scope.WithRequestScope(ctx, scope.ResolvedRequestScope{Mode: scope.ModeBypass, Event: request.EventScope{Status: "internal"}}), core.DiscoverRequest{Intent: intent}, g.registry.Snapshot(), true, opts)
 	check := ConnectionCheck{Status: "success", Message: "Decisions 已响应，回答格式、概率和候选映射校验通过", CheckedAt: time.Now()}
 	if routeErr != nil {
 		check.Status = "error"
@@ -458,7 +461,7 @@ func (e *SetupModelError) Unwrap() error { return e.Err }
 
 // SetupModel verifies the model connection when connection parameters changed,
 // persists the settings, and runs an initial routing check.
-func (g *Gateway) SetupModel(ctx context.Context, settings model.Settings, apiKey string, clearKey bool, intent string) (DiscoverResult, error) {
+func (g *Gateway) SetupModel(ctx context.Context, settings model.Settings, apiKey string, clearKey bool, intent string) (core.DiscoverResult, error) {
 	current, _ := g.model.Config()
 	connectionChanged := strings.TrimSpace(settings.BaseURL) != strings.TrimSpace(current.BaseURL) ||
 		strings.TrimSpace(settings.Model) != strings.TrimSpace(current.Model) ||
@@ -474,17 +477,17 @@ func (g *Gateway) SetupModel(ctx context.Context, settings model.Settings, apiKe
 		}
 		if err := g.VerifyModelConnection(ctx, prof, apiKey, clearKey); err != nil {
 			if errors.Is(err, model.ErrInvalid) {
-				return DiscoverResult{}, err
+				return core.DiscoverResult{}, err
 			}
-			return DiscoverResult{}, &SetupModelError{Saved: false, Err: err}
+			return core.DiscoverResult{}, &SetupModelError{Saved: false, Err: err}
 		}
 	}
 	if err := g.SaveSettings(settings, apiKey, clearKey); err != nil {
-		return DiscoverResult{}, err
+		return core.DiscoverResult{}, err
 	}
 	result, err := g.TestModel(ctx, intent)
 	if err != nil {
-		return DiscoverResult{}, &SetupModelError{Saved: true, Err: err}
+		return core.DiscoverResult{}, &SetupModelError{Saved: true, Err: err}
 	}
 	return result, nil
 }

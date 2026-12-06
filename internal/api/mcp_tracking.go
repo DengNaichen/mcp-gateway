@@ -11,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"gatewaylab/internal/scope"
-	"gatewaylab/internal/workspace"
-
 	"go.opentelemetry.io/otel/propagation"
+
+	"github.com/DengNaichen/mcp-gateway/core/request"
+	"github.com/DengNaichen/mcp-gateway/internal/scope"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 type trackingWriter struct {
@@ -167,7 +168,7 @@ func (g *server) recordRejectedMCPScope(ctx context.Context, rej rejectedMCPScop
 	if title == "" {
 		title = rej.toolName
 	}
-	g.gw.RecordRejectedTool(ctx, rej.toolName, title, rej.start, scope.EventScope{Agent: rej.agent, Status: status}, rej.err)
+	g.gw.Runtime.RecordRejectedTool(ctx, rej.toolName, title, rej.start, &request.EventScope{Agent: rej.agent, Status: status}, rej.err)
 }
 
 func extractMCPTraceContext(ctx context.Context, headers http.Header, rawMeta json.RawMessage) context.Context {

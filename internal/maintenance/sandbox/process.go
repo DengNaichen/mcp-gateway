@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"gatewaylab/internal/input"
-	"gatewaylab/internal/procutil"
-	"gatewaylab/internal/registry"
+	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/procutil"
 )
 
 // limitedOutput keeps draining a child after reaching the capture limit.

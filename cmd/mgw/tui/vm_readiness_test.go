@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"gatewaylab/internal/apitypes"
+	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
 func TestTriageOrdersBucketsAndNames(t *testing.T) {
