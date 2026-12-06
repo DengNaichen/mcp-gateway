@@ -94,7 +94,7 @@
             ondrop={(e) => { e.preventDefault(); setSvcOrder(reorderIDs(svcIds(), dragSvc, sv.id)); dragSvc = ''; overSvc = '' }}
             oncontextmenu={(e) => headerMenu(e, ci, sv.id, sv.name)}
           >
-            <ServiceIcon />
+            <ServiceIcon id={sv.id} />
             <span class="svc-name ellipsis" title={sv.name}>{sv.name}</span>
             <button class="hide" type="button" aria-label={t('ops.matrix-hide-col', sv.name)} title={t('ops.matrix-hide-col', sv.name)} onclick={() => hide(sv.id)}>×</button>
           </div>
