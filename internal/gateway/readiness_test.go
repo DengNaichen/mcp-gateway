@@ -1,10 +1,14 @@
 package gateway
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -169,4 +173,168 @@ func TestSetupReadinessTracksCredentialAndInvocationLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(ReadinessReady)
+}
+
+// Reference calculation used by the pre-cache setup endpoint.
+func latestServiceInvokes(r registry.Registry, events []store.ActivityRow) map[string]ServiceInvokeFailure {
+	owners := make(map[string]string, len(r.Tools))
+	for _, tool := range r.Tools {
+		owners[tool.ID] = tool.ServerID
+	}
+	out := make(map[string]ServiceInvokeFailure)
+	seen := make(map[string]bool)
+	// Find returns rows newest first. Rejections and approval challenges
+	// provide no service evidence and must not erase an earlier failure.
+	for _, event := range events {
+		if event.Status != "success" && event.Status != "error" {
+			continue
+		}
+		if event.ServiceID != "" && seen[event.ServiceID] {
+			continue
+		}
+		toolID := strings.TrimSpace(event.Title)
+		var detail invokeReadinessDetail
+		if event.Status == "error" || toolID == "" {
+			err := json.Unmarshal(event.Detail, &detail)
+			if event.Status == "error" && (err != nil || !detail.failedService()) {
+				continue
+			}
+		}
+		if toolID == "" {
+			toolID = detail.ToolID
+			if toolID == "" {
+				toolID = detail.Tool
+			}
+		}
+		serviceID := event.ServiceID
+		if serviceID == "" {
+			serviceID = owners[toolID]
+			if serviceID == "" {
+				// A historical row may predate the service ID column and
+				// refer to a tool that has since been removed.
+				for _, s := range r.Servers {
+					if len(s.ID) > len(serviceID) && strings.HasPrefix(toolID, s.ID+".") {
+						serviceID = s.ID
+					}
+				}
+			}
+		}
+		if serviceID == "" || seen[serviceID] {
+			continue
+		}
+		seen[serviceID] = true
+		if event.Status == "error" {
+			out[serviceID] = ServiceInvokeFailure{Time: event.Time, ToolID: toolID, Detail: strings.TrimSpace(detail.Error)}
+		}
+	}
+	return out
+}
+
+func TestReadinessIncrementalMatchesSQLiteAndRestart(t *testing.T) {
+	dir := t.TempDir()
+	open := func() (*Gateway, Services) {
+		t.Helper()
+		g, svcs, err := New(dir, "http://localhost")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g, svcs
+	}
+	g, services := open()
+	defer func() { _ = g.Close() }()
+	for _, s := range []registry.Server{
+		{ID: "svc", Name: "Source", Kind: "http", Endpoint: "http://localhost", Enabled: true},
+		{ID: "svc.nested", Name: "Disabled", Kind: "http", Endpoint: "http://localhost"},
+	} {
+		if err := g.SaveServer(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var demoID string
+	for _, s := range g.registry.ReadOnly().View().Servers {
+		if s.Demo {
+			demoID = s.ID
+			break
+		}
+	}
+	if demoID == "" {
+		t.Fatal("missing demo fixture")
+	}
+
+	now := time.Now().UTC()
+	if err := g.saveCheck("source:svc.nested", "different-config", ConnectionCheck{Status: "success", CheckedAt: now.Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	agent := store.ActivityRow{ID: "agent-new", Kind: "agent", Title: "newest", Time: now.Add(time.Second), Detail: []byte(`{"source":"test"}`)}
+	repo := store.Activity(g.storage)
+	for _, row := range []store.ActivityRow{agent, {ID: "agent-old", Kind: "agent", Time: now, Detail: []byte("null")}} {
+		if err := repo.Insert(row); err != nil {
+			t.Fatal(err)
+		}
+		services.Activity.Publish(row)
+	}
+	insert := func(id, service, title, status, detail string, at time.Time) {
+		t.Helper()
+		r := readinessActivity{repo, &g.readiness}
+		if err := r.Insert(store.ActivityRow{ID: id, Time: at, Kind: "invoke", ServiceID: service, Title: title, Status: status, Detail: []byte(detail)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setup := func() SetupStatus {
+		t.Helper()
+		reg, got, err := g.SetupSnapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := repo.Find(store.ActivityFilter{Kind: "invoke", Limit: readinessInvokeLimit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		failures := latestServiceInvokes(reg, rows)
+		for _, s := range reg.Servers {
+			var want *ServiceInvokeFailure
+			if failure, ok := failures[s.ID]; ok && !s.Demo {
+				want = &failure
+			}
+			if !reflect.DeepEqual(got.SourceReadiness[s.ID].InvokeFailure, want) {
+				t.Fatalf("%s read failure = %+v, SQLite calculation = %+v", s.ID, got.SourceReadiness[s.ID].InvokeFailure, want)
+			}
+		}
+		latest, err := repo.LatestAgent()
+		if err != nil || latest == nil || got.AgentLastRequest == nil || got.AgentLastRequest.ID != latest.ID || latest.ID != agent.ID {
+			t.Fatalf("latest agent = %+v, SQLite = %+v, %v", got.AgentLastRequest, latest, err)
+		}
+		return got
+	}
+
+	const failure = `{"error":"unavailable","service_failure":true}`
+	insert("svc-error", "svc", "svc.call", "error", failure, now)
+	insert("svc-reject", "svc", "svc.call", "error", `{"service_failure":false}`, now.Add(time.Second))
+	insert("legacy-error", "", "svc.nested.removed", "error", failure, now)
+	insert("demo-error", demoID, "demo.call", "error", failure, now)
+	got := setup()
+	if got.SourceReadiness["svc"].Status != ReadinessInvokeFailed || got.SourceReadiness["svc.nested"].Status != ReadinessDisabled || got.SourceReadiness[demoID].Status != ReadinessDemo {
+		t.Fatalf("readiness after failures: %+v", got.SourceReadiness)
+	}
+	insert("svc-recovered", "", "svc.call", "success", "null", now.Add(2*time.Second))
+	insert("svc-older", "svc", "svc.call", "error", failure, now.Add(time.Second))
+	if got := setup().SourceReadiness["svc"]; got.InvokeFailure != nil {
+		t.Fatalf("out-of-order failure erased recovery: %+v", got)
+	}
+	for i := range readinessInvokeLimit {
+		insert(fmt.Sprintf("skip-%04d", i), "", "", "pending", "null", now.Add(3*time.Second))
+	}
+	if got := setup().SourceReadiness["svc.nested"]; got.InvokeFailure != nil {
+		t.Fatalf("expired SQL window retained failure: %+v", got)
+	}
+	insert("fresh-error", "svc", "svc.call", "error", failure, now.Add(4*time.Second))
+	before := setup()
+	if err := g.Close(); err != nil {
+		t.Fatal(err)
+	}
+	g, _ = open()
+	repo = store.Activity(g.storage)
+	if after := setup(); !reflect.DeepEqual(before, after) {
+		t.Fatalf("cold snapshot differs from incremental readiness: before=%+v after=%+v", before, after)
+	}
 }

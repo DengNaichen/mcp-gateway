@@ -45,6 +45,10 @@ func (s *Service) Approvals(status string, limit int) ([]Approval, int, error) {
 	return s.opts.Storage.ListApprovals(status, min(limit, 500), time.Now())
 }
 
+func (s *Service) ApprovalSnapshot(limit int, now time.Time) ([]Approval, int, uint64, error) {
+	return s.opts.Storage.ApprovalSnapshot(limit, now)
+}
+
 // Approval returns one approval by ID.
 func (s *Service) Approval(id string) (Approval, error) {
 	a, err := s.opts.Storage.ApprovalByID(id, time.Now())

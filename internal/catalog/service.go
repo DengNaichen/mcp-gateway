@@ -17,18 +17,29 @@ import (
 // serialize here; readers never acquire the writer mutex or a gateway lock.
 type Service struct {
 	mu      sync.Mutex
-	current atomic.Pointer[corecatalog.Snapshot]
+	current atomic.Pointer[publication]
 	persist func(registry.Registry) error
+}
+
+type publication struct {
+	snapshot *corecatalog.Snapshot
+	revision uint64
 }
 
 func New(initial registry.Registry, persist func(registry.Registry) error) *Service {
 	s := &Service{persist: persist}
-	s.current.Store(corecatalog.NewSnapshot(initial))
+	s.current.Store(&publication{snapshot: corecatalog.NewSnapshot(initial)})
 	return s
 }
 
 // ReadOnly acquires the published catalog without copying it.
-func (s *Service) ReadOnly() *corecatalog.Snapshot { return s.current.Load() }
+func (s *Service) ReadOnly() *corecatalog.Snapshot { return s.current.Load().snapshot }
+
+// ReadOnlyVersion pairs the immutable view with its publication revision.
+func (s *Service) ReadOnlyVersion() (*corecatalog.Snapshot, uint64) {
+	p := s.current.Load()
+	return p.snapshot, p.revision
+}
 
 // Snapshot gives callers an independent, mutable copy.
 func (s *Service) Snapshot() registry.Registry { return registry.Clone(s.ReadOnly().View()) }
@@ -50,7 +61,8 @@ func (s *Service) UpdateWithCommit(change func(registry.Registry) (registry.Regi
 func (s *Service) updateWithCommit(change func(registry.Registry) (registry.Registry, error), commit func(registry.Registry) error, cliServiceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	current := s.ReadOnly().View()
+	published := s.current.Load()
+	current := published.snapshot.View()
 	next, err := change(registry.Clone(current))
 	if err != nil {
 		return err
@@ -66,7 +78,7 @@ func (s *Service) updateWithCommit(change func(registry.Registry) (registry.Regi
 			return err
 		}
 	}
-	s.current.Store(corecatalog.NewSnapshot(next))
+	s.current.Store(&publication{snapshot: corecatalog.NewSnapshot(next), revision: published.revision + 1})
 	return nil
 }
 

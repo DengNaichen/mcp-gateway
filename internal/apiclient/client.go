@@ -208,25 +208,29 @@ func (c *Client) exchange(ctx context.Context, method, path string, body any, ou
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	return resp.StatusCode, decodeJSONResponse(resp, out, path == "/auth/login", signScope != nil && method == http.MethodGet)
+}
+
+func decodeJSONResponse(resp *http.Response, out any, login, requireOK bool) error {
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize))
 	if err != nil {
-		return resp.StatusCode, fmt.Errorf("read response: %w", err)
+		return fmt.Errorf("read response: %w", err)
 	}
 
-	if resp.StatusCode == http.StatusUnauthorized && path != "/auth/login" {
-		return resp.StatusCode, fmt.Errorf("%w: %w", ErrUnauthorized, parseAPIError(resp, respBytes))
+	if resp.StatusCode == http.StatusUnauthorized && !login {
+		return fmt.Errorf("%w: %w", ErrUnauthorized, parseAPIError(resp, respBytes))
 	}
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 || (signScope != nil && method == http.MethodGet && resp.StatusCode != http.StatusOK) {
-		return resp.StatusCode, parseAPIError(resp, respBytes)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || (requireOK && resp.StatusCode != http.StatusOK) {
+		return parseAPIError(resp, respBytes)
 	}
 
 	if out != nil && len(bytes.TrimSpace(respBytes)) > 0 {
 		if err := json.Unmarshal(respBytes, out); err != nil {
-			return resp.StatusCode, fmt.Errorf("decode response: %w", err)
+			return fmt.Errorf("decode response: %w", err)
 		}
 	}
-	return resp.StatusCode, nil
+	return nil
 }
 
 // Health calls GET /api/health: liveness, build identity and instance ID. It
@@ -236,7 +240,37 @@ func (c *Client) Health(ctx context.Context) (apitypes.Health, error) {
 }
 
 func (c *Client) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
-	return doJSONValue[apitypes.Bootstrap](c, ctx, http.MethodGet, "/bootstrap", nil)
+	boot, _, err := c.BootstrapConditional(ctx, "")
+	if err != nil {
+		return apitypes.Bootstrap{}, err
+	}
+	return *boot, nil
+}
+
+// BootstrapConditional returns a nil snapshot when the supplied ETag is current.
+func (c *Client) BootstrapConditional(ctx context.Context, etag string) (*apitypes.Bootstrap, string, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/bootstrap", nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	if etag != "" {
+		req.Header.Set("If-None-Match", etag)
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	tag := resp.Header.Get("ETag")
+	if resp.StatusCode == http.StatusNotModified && etag != "" {
+		return nil, tag, nil
+	}
+	var boot apitypes.Bootstrap
+	if err := decodeJSONResponse(resp, &boot, false, true); err != nil {
+		return nil, "", err
+	}
+	return &boot, tag, nil
 }
 
 func (c *Client) Events(ctx context.Context) ([]apitypes.Event, error) {

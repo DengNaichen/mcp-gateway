@@ -14,6 +14,7 @@ import (
 
 type catalogReader interface {
 	ReadOnly() *catalog.Snapshot
+	ReadOnlyVersion() (*catalog.Snapshot, uint64)
 }
 
 type server struct {

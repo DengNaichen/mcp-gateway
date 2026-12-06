@@ -341,8 +341,12 @@ func (g *Gateway) ServerCredentials(id string) ([]CredentialStatus, error) {
 }
 
 func (g *Gateway) credentialStatuses(s registry.Server) []CredentialStatus {
-	out := []CredentialStatus{}
-	for _, name := range serverReferences(s) {
+	return g.credentialStatusesFor(s, serverReferences(s))
+}
+
+func (g *Gateway) credentialStatusesFor(s registry.Server, refs []string) []CredentialStatus {
+	out := make([]CredentialStatus, 0, len(refs))
+	for _, name := range refs {
 		saved := g.lookupServerSecretOnly(s.ID, name) != ""
 		environment := serverProcessEnv(name) != ""
 		out = append(out, CredentialStatus{Name: name, Configured: saved || s.Kind != "cli" && environment, Saved: saved, Environment: environment})
@@ -363,8 +367,8 @@ type ServerCredentialInfo struct {
 	OAuthUpgrade *OAuthUpgradeInfo  `json:"oauth_upgrade,omitempty"`
 }
 
-func (g *Gateway) readinessCredentials(s registry.Server) ServerCredentialInfo {
-	out := ServerCredentialInfo{Persistent: g.credentials.Persistent(), Credentials: g.credentialStatuses(s)}
+func (g *Gateway) readinessCredentials(s registry.Server, refs []string) ServerCredentialInfo {
+	out := ServerCredentialInfo{Persistent: g.credentials.Persistent(), Credentials: g.credentialStatusesFor(s, refs)}
 	if s.Kind == "mcp" && s.Transport != "stdio" && s.OAuth && s.Headers["Authorization"] == "" {
 		out.OAuth = g.oauthStatus(s)
 	}

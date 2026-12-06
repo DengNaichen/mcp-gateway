@@ -9,7 +9,7 @@ import "github.com/DengNaichen/mcp-gateway/internal/apitypes"
 // apitypes.Error and are added by the generator.
 var apiRoutes = []route{
 	{Method: "GET", Path: "/api/health", Summary: "Liveness and instance identity", Public: true, Responses: ok(apitypes.Health{})},
-	{Method: "GET", Path: "/api/bootstrap", Summary: "Everything the control plane needs for its first screen", Responses: ok(apitypes.Bootstrap{})},
+	{Method: "GET", Path: "/api/bootstrap", Summary: "Everything the control plane needs for its first screen", Conditional: true, Responses: ok(apitypes.Bootstrap{})},
 	{Method: "GET", Path: "/api/events", Summary: "Recent activity", Responses: ok([]apitypes.Event{})},
 	{Method: "GET", Path: "/api/events/query", Summary: "Query audit activity with cursor pagination", Query: []query{
 		{"repo_id", "string", "Repository ID"},
@@ -115,7 +115,9 @@ type route struct {
 	Public bool
 	// Invocation routes honor repository scope (?agent= and X-Gateway-Scope).
 	Invocation bool
-	Query      []query
+	// Conditional routes accept If-None-Match and return ETag on 200 and 304.
+	Conditional bool
+	Query       []query
 	// Request is the JSON body type; nil when the route reads no body.
 	Request any
 	// OptionalBody routes accept an empty body as the zero Request.

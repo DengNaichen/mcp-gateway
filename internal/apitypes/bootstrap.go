@@ -112,7 +112,7 @@ type ToolDefaults struct {
 	ReadOnly    bool   `json:"read_only"`
 }
 
-// Error is the body of every non-2xx /api response.
+// Error is the body of every /api error response.
 type Error struct {
 	Error             string `json:"error"`
 	Detail            string `json:"detail,omitempty"`

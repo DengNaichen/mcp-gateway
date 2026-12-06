@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -191,4 +192,61 @@ func testDecision(s *Service, in policy.Input) policy.Decision {
 		in.Skill = s.SkillAdmission(in.SkillID)
 	}
 	return policy.Evaluate(in, s.Rules())
+}
+
+func TestSkillsCacheHydratesAndFollowsConcurrentWrites(t *testing.T) {
+	storage := openTestStore(t)
+	skill := registry.Skill{ID: "cached", Enabled: true, AllowedRepos: []string{"*"}, AllowedServices: []string{"svc"}}
+	if err := store.Skills[registry.Skill](storage.DB).Put(skill.ID, skill); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(Options{Storage: storage})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Skills()
+	if err != nil || len(got) != 1 || !s.SkillAdmission(skill.ID).Enabled {
+		t.Fatalf("skill hydration: %+v %v", got, err)
+	}
+	got[0].AllowedRepos[0] = "mutated"
+	if s.SkillAdmission(skill.ID).AllowedRepos[0] != "*" {
+		t.Fatal("skill list exposed cache storage")
+	}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 100 {
+				admission := s.SkillAdmission(skill.ID)
+				if admission.Enabled {
+					if len(admission.AllowedServices) != 1 || admission.AllowedServices[0] != "svc" {
+						t.Error("partial skill admission")
+						return
+					}
+					admission.AllowedServices[0] = "mutated"
+				}
+				if skills, err := s.Skills(); err != nil || len(skills) > 1 {
+					t.Errorf("skill list: %+v %v", skills, err)
+					return
+				}
+			}
+		})
+	}
+	defer wg.Wait()
+	for range 10 {
+		if err := s.DeleteSkill(skill.ID); err != nil {
+			t.Fatal(err)
+		}
+		if s.SkillAdmission(skill.ID).Enabled {
+			t.Fatal("deleted skill is still admitted")
+		}
+		saved, err := s.SaveSkill(skill)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved.AllowedRepos[0] = "mutated"
+		if admitted := s.SkillAdmission(skill.ID); !admitted.Enabled || admitted.AllowedRepos[0] != "*" {
+			t.Fatalf("saved skill admission: %+v", admitted)
+		}
+	}
 }
