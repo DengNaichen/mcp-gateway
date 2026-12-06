@@ -123,3 +123,31 @@ func (s *overviewService) EvaluatePolicy(ctx context.Context, req apitypes.Polic
 	}
 	return c.EvaluatePolicy(ctx, req)
 }
+
+func (s *overviewService) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
+	c, err := s.client()
+	if err != nil {
+		return apitypes.Bootstrap{}, err
+	}
+	return c.Bootstrap(ctx)
+}
+
+func (s *overviewService) BindEventRepository(ctx context.Context, eventID string) (apitypes.Repository, error) {
+	c, err := s.client()
+	if err != nil {
+		return apitypes.Repository{}, err
+	}
+	ev, err := c.GetEvent(ctx, eventID)
+	if err != nil {
+		return apitypes.Repository{}, err
+	}
+	scope := appstate.LogsParseEventDetail(ev, nil).Scope
+	if scope == nil || (scope.Root == "" && scope.GitCommonDir == "") {
+		return apitypes.Repository{}, errors.New("event has no repository path")
+	}
+	boot, err := c.Bootstrap(ctx)
+	if err != nil {
+		return apitypes.Repository{}, err
+	}
+	return c.SaveRepository(ctx, appstate.SaveRepoRequestFromLogScope(&boot, *scope))
+}

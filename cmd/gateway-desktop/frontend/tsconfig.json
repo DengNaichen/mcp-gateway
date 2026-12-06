@@ -1,0 +1,22 @@
+{
+  "extends": "@tsconfig/svelte/tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client"],
+    "paths": {
+      "$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"],
+      "$pages": ["./src/pages"], "$pages/*": ["./src/pages/*"],
+      "$data/*": ["./src/data/*"],
+      
+      "$locales/*": ["../../../internal/i18n/locales/*"]
+    }
+  },
+  "include": ["main.ts", "src/**/*.ts", "src/**/*.svelte"]
+}

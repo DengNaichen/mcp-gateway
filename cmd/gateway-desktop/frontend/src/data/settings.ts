@@ -1,4 +1,4 @@
-import { session } from './session'
+import { session } from './session.svelte'
 import type { ModelProfile } from './types'
 export type DesktopInfo = {
   channel: 'dev' | 'stable'
@@ -27,4 +27,4 @@ export function modelNeedsAttention(st: SettingsState): boolean {
 
 export const settingsState = (_: string): SettingsState => ({ profiles: session.boot.profiles ?? [], credentialsPersistent: session.boot.credentials_persistent })
 export const desktopInfo = (_: string): DesktopInfo => ({ ...session.info, pluginVersion: session.pluginVersion, mcpUrl: session.boot.mcp_url, listenAddr: session.listenAddr, dataDir: session.dataDir, updatesSupported: false })
-export const pingModel = () => ({ kind: 'error', message: '请在原生窗口中测试模型' })
+export const pingModel = (_settings: import('./types').Settings): {kind:'ok';model:string;durationMs:number} | {kind:'error';message:string} | {kind:'no_answer'} => ({ kind: 'error', message: '请在原生窗口中测试模型' })

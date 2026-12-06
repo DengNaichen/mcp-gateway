@@ -1,5 +1,7 @@
 <script lang="ts">
   // renderOverviewLogDrawer (drawers.go).
+  import { bindEventRepository } from '$data/events'
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import Icon from '$lib/Icon.svelte'
@@ -28,18 +30,20 @@
   )
   const repoLbl = $derived(sc ? sc.repoName || sc.root : '')
 
-  // bindRepoFromOverviewDrawer: the API call is simulated.
-  function bind() {
+  async function bind() {
     if (ov.bindingRepo || !sc) return
     ov.bindingRepo = true
-    const scope = sc
-    const store = reposStore(s)
-    const name = scope.repoName.trim() || (scope.root || scope.gitCommonDir).replace(/\/+$/, '').split('/').pop() || ''
-    setTimeout(() => {
-      store.addRepo(name, scope.root, '', scope.gitCommonDir)
-      ov.bindingRepo = false
+    try {
+      const repo = await bindEventRepository(ev.id, sc)
+      const store = reposStore(s)
+      store.scopes.repositories = [...store.repositories.filter(row => row.id !== repo.id), repo]
+      toast(t('ops.repo-bound-toast', repo.name))
       ov.drawerOpen = false
-    }, 600)
+    } catch (error) {
+      toast(String(error), 'danger')
+    } finally {
+      ov.bindingRepo = false
+    }
   }
   function replay() {
     ov.drawerOpen = false

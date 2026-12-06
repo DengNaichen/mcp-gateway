@@ -2,10 +2,16 @@
   "name": "mcp-gateway-desktop",
   "private": true,
   "type": "module",
-  "scripts": { "build": "vite build" },
+  "scripts": {
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "svelte": "^5.60.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte-check": "^4.7.9",
+    "typescript": "~5.9.3"
   }
 }
