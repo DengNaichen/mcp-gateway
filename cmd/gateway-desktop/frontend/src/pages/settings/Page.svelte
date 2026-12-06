@@ -1,5 +1,5 @@
 <script lang="ts">
-  // cmd/gateway-desktop/internal/settings/settings.go RenderSettings: title, tab bar, active tab.
+
   import { untrack } from 'svelte'
   import { preferences, settingsSession } from './state.svelte'
   import { toast } from '$lib/toast.svelte'

@@ -4,7 +4,7 @@
   // for common mock services, and falls back to a monogram tile.
   import Icon from '$lib/Icon.svelte'
 
-  const bundledPngs = import.meta.glob('../../../../../internal/theme/assets/services/*.png', {
+  const bundledPngs = import.meta.glob('../../../assets/services/*.png', {
     eager: true,
     import: 'default',
   }) as Record<string, string>

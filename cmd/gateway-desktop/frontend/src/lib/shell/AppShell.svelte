@@ -1,7 +1,7 @@
 <script lang="ts">
   // Mirrors the desktop window chrome: sidebar + top bar (breadcrumb, quick search) +
   // scrollable page viewport (padding 28/32, max width 1200, gap 24).
-  // cmd/gateway-desktop/internal/shell/app.go renderMainWorkspace / renderTopBar.
+  // cmd/gateway-desktop/frontend/src/Application.svelte renderMainWorkspace / renderTopBar.
   import type { Snippet } from 'svelte'
   import QuickSearch from './QuickSearch.svelte'
   import { t } from '$lib/i18n'

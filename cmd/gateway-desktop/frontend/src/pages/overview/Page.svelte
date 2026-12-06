@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Overview: port of cmd/gateway-desktop/internal/overview (overview.go, metrics.go, activity.go, drawers.go, approvals.go).
+
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'

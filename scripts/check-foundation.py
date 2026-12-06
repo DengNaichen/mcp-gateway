@@ -199,6 +199,7 @@ while output.strip():
     if name == "github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox":
         assert "github.com/DengNaichen/mcp-gateway/internal/upstream" not in package.get("Deps", []), "sandbox must not depend on upstream"
     if name == "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/"):
+        assert "github.com/egoist/mygo/ui" not in imports, f"{name} imports the retired Go UI renderer"
         # The desktop UI reaches the backend over the /api HTTP contract only.
         # depguard additionally limits internal/api to server.go (hosting).
         direct = imports | set(package.get("TestImports", [])) | set(package.get("XTestImports", []))
@@ -206,7 +207,7 @@ while output.strip():
         desktop_allowed = {
             "github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/apiclient", "github.com/DengNaichen/mcp-gateway/internal/apitypes",
             "github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/clientplugin",
-            "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/tracetask", "github.com/DengNaichen/mcp-gateway/internal/uitext",
+            "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/sailpalette",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
     if name == "github.com/DengNaichen/mcp-gateway/cmd/mgw" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/mgw/"):

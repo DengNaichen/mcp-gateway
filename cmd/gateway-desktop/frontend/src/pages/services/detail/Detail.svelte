@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Service detail (#/app/services/<id>): cmd/gateway-desktop/internal/services/services_detail.go.
-  // Like the desktop, an id that is not in the registry falls back to the list
-  // (RenderServices clears the active service when it cannot be found).
+
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { buildView } from './store.svelte'

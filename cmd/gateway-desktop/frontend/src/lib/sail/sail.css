@@ -1,6 +1,4 @@
-/* Shared Sail surfaces: ApplyCardElevation, ApplyControlElevation and
-   ApplyModalSurface from cmd/gateway-desktop/internal/theme/theme.go.
-   Light: plain --sail-surface-border + outer shadow. Dark (--sail-rimmed=1):
+/* Light: plain --sail-surface-border + outer shadow. Dark (--sail-rimmed=1):
    the border is replaced by a top-lit gradient rim drawn in ::before. */
 .sail-elev-card, .sail-elev-control {
   position: relative;

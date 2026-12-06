@@ -1,5 +1,4 @@
-// LogsPageState (cmd/gateway-desktop/internal/logs/logs.go). Module-level so the
-// selection and filters survive navigating away and back, like the Go page.
+
 import { t } from '$lib/i18n'
 
 export const DEFAULT_LIMIT = 150

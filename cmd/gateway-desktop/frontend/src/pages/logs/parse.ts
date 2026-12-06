@@ -1,5 +1,4 @@
-// Ports of cmd/gateway-desktop/internal/app/{logs.go,approvals.go,repos.go,services_cli.go}
-// and telemetry.FormatTime: pure helpers shared by the audit log and traces.
+
 import { t } from '$lib/i18n'
 import type { Approval, Event, Repository, Tool } from '$data/types'
 

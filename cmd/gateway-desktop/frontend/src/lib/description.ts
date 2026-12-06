@@ -1,6 +1,4 @@
-// Port of internal/uitext/description.go (CleanDescriptionSummary,
-// ParseStructuredDescription, StripMarkdownLinks) and buildInlineSpans from
-// cmd/gateway-desktop/internal/theme/description.go.
+
 
 const descFenceRe = /```[\s\S]*?```/g
 const descLinkRe = /\[([^\]]+)\]\([^)]+\)/g

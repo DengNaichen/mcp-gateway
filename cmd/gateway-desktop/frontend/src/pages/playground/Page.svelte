@@ -1,5 +1,5 @@
 <script lang="ts">
-  // cmd/gateway-desktop/internal/playground/playground.go
+
   import { untrack } from 'svelte'
   import { playgroundState, replay } from './state.svelte'
   import { toast } from '$lib/toast.svelte'

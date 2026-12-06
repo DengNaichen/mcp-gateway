@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Mirrors renderSidebar / renderNavGroup / renderNavItem in cmd/gateway-desktop/internal/shell/app.go.
+  // Mirrors renderSidebar / renderNavGroup / renderNavItem in cmd/gateway-desktop/frontend/src/Application.svelte.
   import Icon from '$lib/Icon.svelte'
   import { icons } from '$lib/icons'
   import { t } from '$lib/i18n'

@@ -3,8 +3,6 @@
 // machine, so these types mirror the Go structs the page renders.
 //   ClientPluginStatus -> internal/clientplugin/types.go `Status`
 //   ClientConfigStatus -> internal/clientconfig/config.go `Status` (legacy global MCP)
-//   ClientCli          -> the inputs of clients_cli.go RenderClientCLI
-//   ClientsSnapshot    -> cmd/gateway-desktop/internal/app/clients.go `ClientsPageState`
 // Go compares localized `State` strings; here `state` holds the i18n key
 // (`client.state.*`) and the page runs it through t(). detail / warnings are
 // already localized (mock functions call t() like the Go managers do).

@@ -1,4 +1,4 @@
-package app
+package desktop
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/egoist/mygo"
 
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
@@ -25,7 +27,7 @@ func (p desktopPrefs) normalized() desktopPrefs {
 	} else {
 		p.Lang = string(i18n.LangZH)
 	}
-	p.Theme = string(ParseThemeSource(p.Theme))
+	p.Theme = string(parseThemeSource(p.Theme))
 	return p
 }
 
@@ -66,22 +68,17 @@ func saveDesktopPrefs(dataDir string, prefs desktopPrefs) error {
 
 // ApplyDesktopPrefs activates the saved language and returns the saved
 // appearance for the caller to hand to the platform before the first window.
-func ApplyDesktopPrefs(dataDir string) (i18n.Lang, ThemeSource) {
+func ApplyDesktopPrefs(dataDir string) (i18n.Lang, mygo.ThemeSource) {
 	prefs := LoadDesktopPrefs(dataDir)
 	lang, _ := i18n.NormalizeLang(prefs.Lang)
 	i18n.Set(lang)
-	return lang, ThemeSource(prefs.Theme)
+	return lang, mygo.ThemeSource(prefs.Theme)
 }
 
-func (u *Core) dataDir() string {
-	if u.Runtime == nil {
-		return ""
-	}
-	return strings.TrimSpace(u.Runtime.DataDir)
-}
-
-func (u *Core) updateDesktopPrefs(edit func(*desktopPrefs)) {
-	dir := u.dataDir()
+func (u *localServices) updateDesktopPrefs(edit func(*desktopPrefs)) {
+	u.prefsMu.Lock()
+	defer u.prefsMu.Unlock()
+	dir := u.Runtime.DataDir
 	if dir == "" {
 		return
 	}
@@ -92,33 +89,32 @@ func (u *Core) updateDesktopPrefs(edit func(*desktopPrefs)) {
 	}
 }
 
-// SetLanguage updates the active UI language, persists it to desktop-prefs.json
-// when a runtime data directory is available, notifies listeners (such as menus),
-// and requests a UI re-render.
-func (u *Core) SetLanguage(lang i18n.Lang) {
+// SetLanguage saves the active language in the channel data directory.
+func (u *localServices) SetLanguage(lang i18n.Lang) {
 	norm, ok := i18n.NormalizeLang(string(lang))
 	if !ok || norm == i18n.Current() {
 		return
 	}
 	i18n.Set(norm)
 	u.updateDesktopPrefs(func(p *desktopPrefs) { p.Lang = string(norm) })
-	if u.OnLanguageChanged != nil {
-		u.OnLanguageChanged(norm)
-	}
-	u.UpdateUI(func() {})
 }
 
 // ThemeSource returns the saved appearance choice.
-func (u *Core) ThemeSource() ThemeSource {
-	return ThemeSource(LoadDesktopPrefs(u.dataDir()).Theme)
+func (u *localServices) ThemeSource() mygo.ThemeSource {
+	return mygo.ThemeSource(LoadDesktopPrefs(u.Runtime.DataDir).Theme)
 }
 
-// SetThemeSource persists the appearance choice and applies it.
-func (u *Core) SetThemeSource(src ThemeSource) {
-	src = ParseThemeSource(string(src))
+// SetThemeSource persists the appearance choice.
+func (u *localServices) SetThemeSource(src mygo.ThemeSource) {
+	src = parseThemeSource(string(src))
 	u.updateDesktopPrefs(func(p *desktopPrefs) { p.Theme = string(src) })
-	if u.Platform != nil {
-		u.Platform.SetThemeSource(src)
+}
+
+func parseThemeSource(raw string) mygo.ThemeSource {
+	switch mygo.ThemeSource(raw) {
+	case mygo.ThemeLight, mygo.ThemeDark:
+		return mygo.ThemeSource(raw)
+	default:
+		return mygo.ThemeSystem
 	}
-	u.UpdateUI(func() {})
 }

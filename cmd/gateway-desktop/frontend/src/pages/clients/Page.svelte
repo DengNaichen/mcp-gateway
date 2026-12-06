@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Connected clients (cmd/gateway-desktop/internal/clients/clients.go RenderClients).
-  // Actions mirror Core.RunClientAction: busy while "running", status rows
-  // reloaded afterwards, the error box is set on failure and a toast on success.
+
   import { untrack } from 'svelte'
   import { clientSession } from './state.svelte'
   import { t } from '$lib/i18n'

@@ -1,5 +1,5 @@
 // Settings domain: routing model profiles, keychain state and the desktop-local
-// values the settings page shows (cmd/gateway-desktop/internal/settings).
+// values the settings page shows.
 import type { ScenarioId } from './scenario.svelte'
 import type { ModelProfile, Schemas } from './types'
 

@@ -26,7 +26,7 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
 1. **只用权威来源**：颜色用 `var(--sail-*)`（由 `internal/sailpalette` 生成），文案用 `t('key')`（读 Go i18n 目录），数据类型来自 `docs/api/openapi.json` 生成的 `api.d.ts`，基础组件用 `src/lib/sail/`（对应 `theme/components.go`）。生成文件不手改，改源头后 `npm run gen`。
 2. **共享 mock 只扩不造**：数据从 `src/lib/mock/` 取，按场景（`default`、`healthy`、`attention`、`first-run`、`empty`、`dirty`）回答。新数据加进对应领域文件，每个场景都要有合理的值。方案需要 API 里没有的字段时，在探索目录里扩展本地类型，并写进该探索的 README，作为后端差距。
 3. **探索不改共享代码**：方案要改 `lib/` 或 `pages/` 里的组件时，先复制到探索目录里改。定稿后将胜出方案移到产品的共享目录，删除探索目录。
-4. **设计语言**：沿用 [control_plane_design.md](../../../prototypes/design/control_plane_design.md) 与 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)：
+4. **设计语言**：沿用 [control_plane_design.md](../../../prototypes/design/control_plane_design.md) 与 [palette.go](../../../internal/sailpalette/palette.go)：
    - 自明的标题不加副标题和常识性解释；
    - 列表用细分割线行，不套卡片；一行最多 3 个信息点，次要信息放进右侧检视面板；
    - 在线、只读等常规状态用圆点加灰字，高饱和颜色只留给写操作风险（`RW`）和错误告警；

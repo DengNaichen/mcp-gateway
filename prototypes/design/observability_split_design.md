@@ -1,6 +1,6 @@
 # 调用追踪与审计日志拆分
 
-状态：已实现（`cmd/gateway-desktop/internal/traces/traces.go`、`internal/logs/logs.go`）。
+状态：已实现（`cmd/gateway-desktop/frontend/src/pages/traces/model.ts`、`frontend/src/pages/logs/Page.svelte`）。
 
 ## 要解决的问题
 

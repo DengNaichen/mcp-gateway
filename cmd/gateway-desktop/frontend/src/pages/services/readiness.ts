@@ -1,6 +1,4 @@
-// Port of cmd/gateway-desktop/internal/app/service_readiness.go and triage.go:
-// gateway readiness (status + action) -> desktop label / tone / row action.
-// Pure functions, safe for other pages to import read-only.
+
 import { t } from '$lib/i18n'
 import type { BadgeTone } from '$lib/sail'
 import type { ConnectionCheck, Server, ServiceReadiness } from '$data/types'

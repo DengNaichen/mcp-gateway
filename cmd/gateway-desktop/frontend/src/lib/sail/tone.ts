@@ -1,4 +1,3 @@
-// BadgeTone and ColorsForTone from internal/theme/theme.go, as CSS variables.
 export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent'
 
 export interface ToneColors {
