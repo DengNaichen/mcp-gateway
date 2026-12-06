@@ -76,12 +76,12 @@ func (localTools) ValidateCLI(s registry.Server, t registry.Tool, args map[strin
 	_, err := cliexec.RenderGHArgs(strings.TrimPrefix(t.ID, s.ID+"."), args)
 	return err
 }
-func (l localTools) Call(ctx context.Context, _ core.Identity, s registry.Server, t registry.Tool, c core.Credentials, args map[string]any) (any, error) {
+func (l localTools) Call(ctx context.Context, id core.Identity, s registry.Server, t registry.Tool, c core.Credentials, args map[string]any) (any, error) {
 	switch s.Kind {
 	case "cli":
 		return cliexec.Run(ctx, l.g.dir, s, strings.TrimPrefix(t.ID, s.ID+"."), args, c.Lookup("GH_TOKEN"))
 	case "mcp":
-		return l.g.upstream.CallMCP(ctx, s, t, c.Lookup, args)
+		return l.g.upstream.CallMCPForPrincipal(ctx, s, t, c.Lookup, args, id.Principal.Subject, c.ManagedMCPGeneration)
 	default:
 		data, err := l.g.callAdapter(ctx, s, t, c.Lookup, args)
 		if e, ok := errors.AsType[*sandbox.ValidationError](err); ok {
@@ -108,5 +108,9 @@ func (g *Gateway) runtimeCredentials(_ context.Context, _ core.Identity, s regis
 	for _, key := range serverReferences(s) {
 		values[key] = lookup(key)
 	}
-	return core.Credentials{Lookup: func(k string) string { return values[k] }, ExtraSecrets: g.upstream.TokenSecrets}, nil
+	credentials := core.Credentials{Lookup: func(k string) string { return values[k] }, ExtraSecrets: g.upstream.TokenSecrets}
+	if s.Kind == "mcp" && s.OAuth && s.Transport != "stdio" {
+		credentials.ManagedMCPGeneration = g.upstream.MCPConfigGeneration(s.ID)
+	}
+	return credentials, nil
 }

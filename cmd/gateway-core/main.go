@@ -43,33 +43,33 @@ type config struct {
 
 type principalKey struct{}
 
-func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, error) {
+func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, func(), error) {
 	if strings.TrimSpace(token) == "" || c.Principal.Subject == "" {
-		return nil, errors.New("set GATEWAY_CORE_TOKEN and a principal subject")
+		return nil, nil, errors.New("set GATEWAY_CORE_TOKEN and a principal subject")
 	}
 	if c.MaxTools == 0 {
 		c.MaxTools = 6
 	}
 	if c.MaxTools < 0 {
-		return nil, errors.New("max_tools must be positive")
+		return nil, nil, errors.New("max_tools must be positive")
 	}
 	for _, s := range c.Catalog.Servers {
 		if s.Kind != "http" && s.Kind != "mcp" || s.Transport == "stdio" {
-			return nil, fmt.Errorf("service %q requires a managed host", s.ID)
+			return nil, nil, fmt.Errorf("service %q requires a managed host", s.ID)
 		}
 		if err := registry.ValidateURL(s.Endpoint); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for _, t := range c.Catalog.Tools {
 		if t.Adapter != "" {
-			return nil, fmt.Errorf("tool %q requires a managed adapter", t.ID)
+			return nil, nil, fmt.Errorf("tool %q requires a managed adapter", t.ID)
 		}
 		if err := registry.ValidateMapping(t); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if _, err := registry.CompileSchema(t.InputSchema); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	prepared := catalog.NewSnapshot(c.Catalog)
@@ -93,7 +93,7 @@ func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, 
 		Tracer: tracer,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", mcpserver.Handler(runtime, mcpserver.Options{Implementation: mcp.Implementation{Name: "mcp-gateway-core", Version: "1"}}))
@@ -105,7 +105,7 @@ func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, 
 			return
 		}
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, c.Principal)))
-	}), nil
+	}), runtime.Close, nil
 }
 
 func run(ctx context.Context, addr string, in io.Reader) error {
@@ -120,10 +120,11 @@ func run(ctx context.Context, addr string, in io.Reader) error {
 	}
 	tracer := tooltrace.New()
 	defer func() { _ = tracer.Close() }()
-	h, err := handler(c, os.Getenv("GATEWAY_CORE_TOKEN"), tracer)
+	h, closeRuntime, err := handler(c, os.Getenv("GATEWAY_CORE_TOKEN"), tracer)
 	if err != nil {
 		return err
 	}
+	defer closeRuntime()
 	server := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 5 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()

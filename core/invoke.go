@@ -109,6 +109,10 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		serviceFailure = errors.As(err, &e) && e.Kind == fault.Internal
 		return result, err
 	}
+	var mcpGeneration remote.MCPGeneration
+	if srv.Kind == "mcp" && srv.Transport != "stdio" {
+		mcpGeneration = g.mcpPool.Generation(srv.ID)
+	}
 	credentials, err := g.opts.Credentials(ctx, id, registry.CloneServer(srv))
 	if err != nil {
 		return result, err
@@ -148,7 +152,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
 	var data any
 	if err = callCtx.Err(); err == nil {
-		data, err = g.call(callCtx, id, srv, tool, req.Arguments, credentials)
+		data, err = g.call(callCtx, id, srv, tool, req.Arguments, credentials, mcpGeneration)
 	} else {
 		recovery.Outcome = "budget_exceeded"
 		err = fault.NewRecovery(fault.Timeout, "upstream_not_dispatched", 0)
@@ -289,7 +293,7 @@ func (c Credentials) redact(data any, s registry.Server) (any, error) {
 	return remote.RedactResponse(value, s, c.Lookup, secrets...), nil
 }
 
-func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t registry.Tool, args map[string]any, c Credentials) (any, error) {
+func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t registry.Tool, args map[string]any, c Credentials, mcpGeneration remote.MCPGeneration) (any, error) {
 	if s.Kind == "cli" || s.Kind == "http" && t.Adapter != "" || s.Kind == "mcp" && (s.Transport == "stdio" || s.OAuth && c.BearerToken == "" && s.Headers["Authorization"] == "") {
 		if g.opts.Managed == nil {
 			return nil, missingManaged()
@@ -300,6 +304,17 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 	if lookup == nil {
 		lookup = func(string) string { return "" }
 	}
+	if s.Kind == "mcp" && c.Transport == nil {
+		connection := remote.MCPConnection{
+			Principal: id.Principal.Subject, Generation: mcpGeneration,
+			Bearer: c.BearerToken, Implementation: g.opts.UpstreamImplementation,
+		}
+		return remote.InvokeMCP(ctx, s, t, args, false, func(ctx context.Context) (remote.SessionHandle, error) {
+			return g.mcpPool.Open(ctx, s, lookup, connection)
+		})
+	}
+	// A custom RoundTripper can resolve credentials internally. Its identity
+	// and request behavior cannot be captured by the session fingerprint.
 	transport := c.Transport
 	if c.BearerToken != "" {
 		s.Headers = maps.Clone(s.Headers)

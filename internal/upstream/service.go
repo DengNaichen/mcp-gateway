@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 type Config struct {
@@ -33,10 +35,12 @@ type Service struct {
 	lookupEnv      func(string, string) string
 	lookupSecret   func(string, string) string
 	openBrowser    func(string) error
+	listenCallback func(Server) (*oauthCallback, func(), error)
 	loadOAuth      func(string) string
 	saveOAuth      func(string, string) error
 	sessionMu      sync.Mutex
 	sessions       map[string]*stdioSession
+	remoteSessions remote.MCPPool
 	oauthInitMu    sync.Mutex
 	oauthMu        sync.RWMutex
 	oauthTokens    map[string]oauth2.TokenSource
@@ -57,15 +61,16 @@ func New(config Config) *Service {
 		startupTimeout:     8 * time.Second,
 		beforeOAuthStart:   config.BeforeOAuthStart,
 
-		lookupEnv:    config.LookupEnv,
-		lookupSecret: config.LookupSecret,
-		openBrowser:  config.OpenBrowser,
-		loadOAuth:    config.LoadOAuth,
-		saveOAuth:    config.SaveOAuth,
-		sessions:     make(map[string]*stdioSession),
-		oauthTokens:  make(map[string]oauth2.TokenSource),
-		attempts:     make(map[string]*oauthAttempt),
-		attemptTTL:   config.OAuthSessionTTL,
+		lookupEnv:      config.LookupEnv,
+		lookupSecret:   config.LookupSecret,
+		openBrowser:    config.OpenBrowser,
+		listenCallback: listenOAuthCallback,
+		loadOAuth:      config.LoadOAuth,
+		saveOAuth:      config.SaveOAuth,
+		sessions:       make(map[string]*stdioSession),
+		oauthTokens:    make(map[string]oauth2.TokenSource),
+		attempts:       make(map[string]*oauthAttempt),
+		attemptTTL:     config.OAuthSessionTTL,
 	}
 }
 func (u *Service) serverLookup(s Server) func(string) string {
@@ -80,23 +85,22 @@ func (u *Service) serverLookup(s Server) func(string) string {
 	return func(key string) string { return u.lookupEnv(s.ID, key) }
 }
 
-// TokenSecrets snapshots token sources under their owner lock, then resolves
-// them without holding it. Callers use these values only for error redaction.
+// TokenSecrets returns a snapshot of the secrets used for error redaction.
 func (u *Service) TokenSecrets() []string {
 	u.oauthMu.RLock()
-	sources := make([]oauth2.TokenSource, 0, len(u.oauthTokens))
-	for _, ts := range u.oauthTokens {
-		sources = append(sources, ts)
+	secrets := make([]string, 0, 3*len(u.oauthTokens))
+	var other []oauth2.TokenSource
+	for _, source := range u.oauthTokens {
+		if session, ok := source.(*oauthSessionSource); ok {
+			secrets = append(secrets, session.secrets...)
+		} else {
+			other = append(other, source)
+		}
 	}
 	u.oauthMu.RUnlock()
-	secrets := []string{}
-	for _, ts := range sources {
-		if session, ok := ts.(*oauthSessionSource); ok {
-			secrets = append(secrets, session.secrets()...)
-			continue
-		}
-		if tok, err := ts.Token(); err == nil && tok != nil && tok.AccessToken != "" {
-			secrets = append(secrets, tok.AccessToken)
+	for _, source := range other {
+		if token, err := source.Token(); err == nil && token != nil && token.AccessToken != "" {
+			secrets = append(secrets, token.AccessToken)
 		}
 	}
 	return secrets

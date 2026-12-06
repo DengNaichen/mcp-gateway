@@ -231,6 +231,9 @@ func (g *Gateway) Close() error {
 	if g.maintenance != nil {
 		g.maintenance.Close()
 	}
+	if g.Runtime != nil {
+		g.Runtime.Close()
+	}
 	result := errors.Join(g.upstream.Close(), g.tracer.Close())
 	if err := g.storage.Close(); err != nil {
 		result = errors.Join(result, fmt.Errorf("close sqlite: %w", err))
