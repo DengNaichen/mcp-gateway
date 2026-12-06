@@ -1,18 +1,23 @@
 import { servers, tools } from './services'
 import type { Schemas, Tool } from './types'
-import { call } from './session.svelte'
+import { call, session } from './session.svelte'
 type ScenarioId = string
 export type EligibleOpts = { serviceId?: string; repoKey?: string; includeDemo?: boolean }
 
 /** Mirrors pgCountEligibleTools. */
 export function eligibleTools(s: ScenarioId, o: EligibleOpts = {}): Tool[] {
   const byId = new Map(servers(s).map((x) => [x.id, x]))
+  const rules = session.boot.scopes.rules ?? []
+  const scope = rules.find(rule => rule.repo_key === o.repoKey) ?? rules.find(rule => rule.repo_key === '*')
   return tools(s).filter((t) => {
     if (!t.enabled) return false
     const srv = byId.get(t.server_id)
     if (!srv || !srv.enabled || (srv.demo && !o.includeDemo)) return false
     if (o.serviceId && t.server_id !== o.serviceId) return false
-    return true
+    if (!o.repoKey) return true
+    const grant = scope?.grants?.find(g => g.server_id === t.server_id)
+    return !!grant && (t.read_only || grant.access.toLowerCase() === 'rw')
+      && (!grant.tool_ids?.length || grant.tool_ids.includes(t.id))
   })
 }
 
