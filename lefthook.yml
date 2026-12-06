@@ -14,3 +14,5 @@ pre-push:
   jobs:
     - name: check-foundation
       run: python3 scripts/check-foundation.py
+    - name: doc-check
+      run: python3 scripts/prepush-doc-check.py
