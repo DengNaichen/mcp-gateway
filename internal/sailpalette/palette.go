@@ -53,7 +53,7 @@ type Palette struct {
 // Light is the Stripe palette: indigo primary, deep navy ink and shadow-blue
 // elevation.
 var Light = Palette{
-	BgCanvas: "#ffffff", BgSurface: "#ffffff", BgControl: "#ffffff", BgSidebar: "#f6f9fc",
+	BgCanvas: "#ffffff", BgSurface: "#ffffff", BgControl: "#ffffff", BgSidebar: "#f3f6fa",
 	BgSubtle: "#f6f9fc", BgMuted: "#ebeff5", BgHover: "#f1f4f9",
 
 	NavyBg: "#0d253d", NavyHeader: "#122d4a", NavyBorder: "#ffffff1f", NavyText: "#e6edf5", NavyMuted: "#8fa3bb",
@@ -87,7 +87,7 @@ var Light = Palette{
 // Dark keeps Zinc neutrals and lifts the Stripe indigo for contrast on dark
 // surfaces.
 var Dark = Palette{
-	BgCanvas: "#1a1a1e", BgSurface: "#232327", BgControl: "#28282d", BgSidebar: "#1a1a1e",
+	BgCanvas: "#1a1a1e", BgSurface: "#232327", BgControl: "#28282d", BgSidebar: "#111114",
 	BgSubtle: "#1c1c20", BgMuted: "#303037", BgHover: "#2c2c33",
 
 	NavyBg: "#111114", NavyHeader: "#18181c", NavyBorder: "#ffffff1a", NavyText: "#f4f4f5", NavyMuted: "#a1a1aa",

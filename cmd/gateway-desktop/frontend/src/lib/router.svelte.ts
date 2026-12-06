@@ -10,19 +10,58 @@ function parse() {
 class Route {
   segments = $state<string[]>([])
   query = $state(new URLSearchParams())
+  historyIndex = $state(0)
+  historyMax = $state(0)
 
   constructor() {
-    const sync = () => Object.assign(this, parse())
+    const sync = () => {
+      Object.assign(this, parse())
+      const state = history.state as { gwIdx?: number } | null
+      if (state && typeof state.gwIdx === 'number') {
+        this.historyIndex = state.gwIdx
+        if (state.gwIdx > this.historyMax) this.historyMax = state.gwIdx
+      }
+    }
+    const initial = history.state as { gwIdx?: number } | null
+    if (!initial || typeof initial.gwIdx !== 'number') {
+      history.replaceState({ ...initial, gwIdx: 0 }, '', location.hash || '#/')
+      this.historyIndex = 0
+      this.historyMax = 0
+    } else {
+      this.historyIndex = initial.gwIdx
+      this.historyMax = initial.gwIdx
+    }
     sync()
     addEventListener('hashchange', sync)
     addEventListener('popstate', sync)
+  }
+
+  get canBack(): boolean {
+    return this.historyIndex > 0
+  }
+
+  get canForward(): boolean {
+    return this.historyIndex < this.historyMax
+  }
+
+  back() {
+    if (this.canBack) history.back()
+  }
+
+  forward() {
+    if (this.canForward) history.forward()
   }
 
   /** Navigate to a path, keeping the current query (theme, scenario …). */
   go(path: string) {
     const q = this.query.toString()
     const hash = '#' + path + (q ? `?${q}` : '')
-    if (location.hash !== hash) history.pushState(null, '', hash)
+    if (location.hash !== hash) {
+      const next = this.historyIndex + 1
+      history.pushState({ gwIdx: next }, '', hash)
+      this.historyIndex = next
+      this.historyMax = next
+    }
     Object.assign(this, parse())
   }
 
@@ -35,7 +74,7 @@ class Route {
     if (value === null || value === '') q.delete(key)
     else q.set(key, value)
     const s = q.toString()
-    history.replaceState(null, '', `#/${this.segments.join('/')}${s ? `?${s}` : ''}`)
+    history.replaceState({ gwIdx: this.historyIndex }, '', `#/${this.segments.join('/')}${s ? `?${s}` : ''}`)
     this.query = q
   }
 }

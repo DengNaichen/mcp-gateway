@@ -7,6 +7,8 @@
   import { searchRegistry } from '$pages/services/search'
   import ToolSearchRows from '$pages/services/ToolSearchRows.svelte'
 
+  let { hideTrigger = false }: { hideTrigger?: boolean } = $props()
+
   let query = $state('')
   let visible = $state(false)
   let dialog: HTMLDialogElement
@@ -34,11 +36,13 @@
 </script>
 
 <svelte:window onkeydown={shortcut} />
-<button class="trigger" type="button" onclick={open}>
-  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-  <span>{t('services.search.trigger')}</span>
-  <kbd class="mono">⌘K</kbd>
-</button>
+{#if !hideTrigger}
+  <button class="trigger" type="button" onclick={open}>
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+    <span>{t('services.search.trigger')}</span>
+    <kbd class="mono">⌘K</kbd>
+  </button>
+{/if}
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <dialog bind:this={dialog} onclose={() => (visible = false)} aria-label={t('services.search.trigger')} onclick={(event) => { if (event.target === dialog) dialog.close() }}>
