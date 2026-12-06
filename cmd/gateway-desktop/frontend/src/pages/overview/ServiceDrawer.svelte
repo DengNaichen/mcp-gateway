@@ -3,7 +3,7 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import Icon from '$lib/Icon.svelte'
-  import { AlertBox, Badge, Button, DescriptionDetail, FlushCard, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
+  import { AlertBox, Badge, Button, DescriptionDetail, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
   import '$lib/sail/sail.css'
   import DrawerShell from './DrawerShell.svelte'
   import { countTools, protocolLabel } from './logic'
@@ -46,29 +46,30 @@
       {#if row.tools.length === 0}
         <span class="none">{t('overview.drawer.no_tools')}</span>
       {:else}
-        <FlushCard>
+        <div class="tool-list">
           {#each shown as tool, i (tool.id)}
             <div class="trow" class:last={i === shown.length - 1}>
               <span class="tname mono">{tool.name}</span>
               {#if !tool.read_only}<Badge tone="warning" label={t('overview.badge.write')} />{/if}
             </div>
           {/each}
-        </FlushCard>
+        </div>
       {/if}
     </div>
   {/snippet}
 
   {#snippet actions()}
-    <Button onclick={manage}>{t('overview.drawer.manage_service')}<Icon name="arrowUpRight" size={12} /></Button>
+    <Button size="sm" onclick={manage}>{t('overview.drawer.manage_service')}<Icon name="arrowUpRight" size={12} /></Button>
   {/snippet}
 </DrawerShell>
 
 <style>
-  .h { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tools { display: flex; flex-direction: column; width: 100%; gap: 8px; }
-  .tl { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); }
-  .none { font-size: 12.5px; color: var(--sail-ink-faint); }
-  .trow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 14px; gap: 10px; border-bottom: 1px solid var(--sail-divider); box-sizing: border-box; }
+  .h { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tools { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-2); }
+  .tl { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); }
+  .none { font-size: var(--sail-text-xs); color: var(--sail-ink-faint); }
+  .tool-list { display: flex; flex-direction: column; width: 100%; border-radius: var(--sail-radius-md); border: 1px solid var(--sail-divider); background: var(--sail-bg-subtle); overflow: hidden; }
+  .trow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-2) var(--sail-space-3); gap: var(--sail-space-2); border-bottom: 1px solid var(--sail-divider); }
   .trow.last { border-bottom: 0; }
-  .tname { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tname { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

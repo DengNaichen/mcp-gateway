@@ -2,11 +2,9 @@
   // renderAddHTTPToolModal.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Modal, Select } from '$lib/sail'
+  import { AlertBox, Button, Checkbox, Modal, Select, TextArea, TextInput } from '$lib/sail'
   import type { Tool } from '$data/types'
   import { actions, type View } from './store.svelte'
-  import Input from './Input.svelte'
-  import Check from './Check.svelte'
 
   let { v, open = $bindable(false) }: { v: View; open?: boolean } = $props()
 
@@ -58,7 +56,7 @@
     <div class="two">
       <div class="f g2">
         <span class="fl">{t('services.http_tool.name_required')}</span>
-        <Input mono placeholder="search_documents" bind:value={name} />
+        <TextInput mono placeholder="search_documents" bind:value={name} />
       </div>
       <div class="f g1">
         <span class="fl">{t('services.http_tool.method')}</span>
@@ -67,17 +65,17 @@
     </div>
     <div class="f">
       <span class="fl">{t('services.http_tool.path_required')}</span>
-      <Input mono placeholder="/documents/search" bind:value={path} />
+      <TextInput mono placeholder="/documents/search" bind:value={path} />
     </div>
     <div class="f">
       <span class="fl">{t('services.http_tool.description_required')}</span>
-      <Input bind:value={desc} />
+      <TextInput bind:value={desc} />
     </div>
     <div class="f">
       <span class="fl">{t('services.http_tool.schema')}</span>
-      <Input mono size={12} height={150} bind:value={schema} />
+      <TextArea mono minHeight={150} bind:value={schema} />
     </div>
-    <Check bind:checked={readOnly} label={t('services.tool.read_only_label')} />
+    <Checkbox bind:checked={readOnly} text={t('services.tool.read_only_label')} />
   </div>
 
   <div class="foot">
@@ -88,12 +86,12 @@
 
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .title { font-size: 17px; font-weight: 700; color: var(--sail-ink-strong); }
-  .scroll { display: flex; flex-direction: column; width: 100%; max-height: 440px; gap: 10px; overflow: auto; }
-  .two { display: flex; width: 100%; gap: 12px; }
-  .f { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 5px; }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .scroll { display: flex; flex-direction: column; width: 100%; max-height: 440px; gap: var(--sail-space-3); overflow: auto; }
+  .two { display: flex; width: 100%; gap: var(--sail-space-3); }
+  .f { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: var(--sail-space-1_5); }
   .g1 { flex: 1 1 0; } .g2 { flex: 2 1 0; }
-  .fl { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
+  .fl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-body); }
   .sel :global(.wrap) { display: flex; width: 100%; }
-  .foot { display: flex; align-items: center; justify-content: flex-end; width: 100%; padding-top: 8px; gap: 8px; border-top: 1px solid var(--sail-border); }
+  .foot { display: flex; align-items: center; justify-content: flex-end; width: 100%; padding-top: var(--sail-space-3); gap: var(--sail-space-2); border-top: 1px solid var(--sail-divider); }
 </style>

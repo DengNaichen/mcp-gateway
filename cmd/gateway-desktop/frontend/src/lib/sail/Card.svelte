@@ -7,5 +7,13 @@
 <div class="card sail-elev-card">{@render children?.()}</div>
 
 <style>
-  .card { display: flex; flex-direction: column; width: 100%; padding: 20px 22px; gap: 16px; border-radius: 10px; background: var(--sail-bg-surface); }
+  .card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: var(--sail-space-5);
+    gap: var(--sail-space-4);
+    border-radius: var(--sail-radius-lg);
+    background: var(--sail-bg-surface);
+  }
 </style>

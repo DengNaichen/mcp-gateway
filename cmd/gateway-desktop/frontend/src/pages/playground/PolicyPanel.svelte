@@ -5,7 +5,7 @@
   import { scenario } from '$data/scenario.svelte'
   import { evaluatePolicy, policyTools } from '$data/playground'
   import type { PlaygroundState } from './state.svelte'
-  import { AlertBox, Badge, Button, Card, CardTitle, QuietStatus, SearchField, Select, StatusDot, SubtleCard } from '$lib/sail'
+  import { AlertBox, Badge, Button, Card, CardTitle, QuietStatus, SearchField, Select, StatusDot } from '$lib/sail'
 
   let { repoOptions, repoLabelToKey, st }: { repoOptions: string[]; repoLabelToKey: Record<string, string>; st: PlaygroundState } = $props()
 
@@ -119,7 +119,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <div class="scrim" onclick={() => (pickerOpen = false)}></div>
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="pop sail-modal-surface" bind:this={pickerPop} onkeydown={onPickerKey}>
+            <div class="pop sail-popover-surface" bind:this={pickerPop} onkeydown={onPickerKey}>
               <div class="psearch">
                 <SearchField bind:value={pickerQuery} placeholder={t('services.tools.search')} />
               </div>
@@ -169,7 +169,7 @@
 
   {#if result}
     {@const trace = result.trace ?? []}
-    <SubtleCard>
+    <div class="result-block">
       <div class="verdict">
         <span class="vlbl">{t('policy.sim-verdict')}</span>
         {#if result.effect === 'deny'}<Badge tone="danger" label="deny" />
@@ -192,41 +192,70 @@
           {/each}
         </div>
       {/if}
-    </SubtleCard>
+    </div>
   {/if}
 </Card>
 
 <style>
-  .form { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: 12px; }
-  .field { display: flex; align-items: center; gap: 6px; }
-  .lbl { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .none { font-size: 12.5px; color: var(--sail-ink-faint); white-space: nowrap; }
+  .form { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: var(--sail-space-3); }
+  .field { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .lbl { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .none { font-size: var(--sail-text-xs); color: var(--sail-ink-faint); white-space: nowrap; }
   .sel { display: inline-flex; }
   .sel :global(.wrap) { width: 100%; }
   .picker { position: relative; display: inline-flex; min-width: 220px; max-width: 340px; }
-  .picker-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 32px; padding: 0 9px 0 10px; border-radius: 6px; background: var(--sail-bg-control); border: 1px solid var(--sail-border); color: var(--sail-ink-body); font-size: 12px; text-align: left; }
+  .picker-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sail-space-2);
+    width: 100%;
+    height: var(--sail-control-h-md);
+    padding: 0 var(--sail-space-2_5) 0 var(--sail-space-3);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-control);
+    border: 1px solid var(--sail-border);
+    color: var(--sail-ink-body);
+    font-size: var(--sail-text-xs);
+    text-align: left;
+    transition:
+      background-color var(--sail-duration-fast) var(--sail-ease),
+      border-color var(--sail-duration-fast) var(--sail-ease),
+      box-shadow var(--sail-duration-fast) var(--sail-ease);
+  }
   .picker-btn:hover { background: var(--sail-bg-hover); border-color: var(--sail-border-strong); }
-  .picker-btn.open, .picker-btn:focus-visible { border-color: var(--sail-accent); box-shadow: 0 0 0 2px var(--sail-accent-soft); outline: none; }
+  .picker-btn.open, .picker-btn:focus-visible { border-color: var(--sail-accent); box-shadow: var(--sail-focus-ring-shadow); outline: none; }
   .picker-btn svg { flex-shrink: 0; color: var(--sail-ink-muted); }
   .picker-val { flex: 1 1 0; min-width: 0; }
-  .scrim { position: fixed; inset: 0; z-index: 80; }
-  .pop { position: absolute; z-index: 81; top: calc(100% + 6px); left: 0; width: 340px; max-width: min(340px, 80vw); display: flex; flex-direction: column; overflow: hidden; }
-  .psearch { padding: 8px; border-bottom: 1px solid var(--sail-divider); }
-  .plist { max-height: 260px; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; }
-  .popt { width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--sail-ink-body); font-size: 12px; text-align: left; }
+  .scrim { position: fixed; inset: 0; z-index: calc(var(--sail-z-dropdown) - 1); }
+  .pop { position: absolute; z-index: var(--sail-z-dropdown); top: calc(100% + var(--sail-space-1_5)); left: 0; width: 340px; max-width: min(340px, 80vw); display: flex; flex-direction: column; overflow: hidden; }
+  .psearch { padding: var(--sail-space-2); border-bottom: 1px solid var(--sail-divider); }
+  .plist { max-height: 260px; overflow-y: auto; padding: var(--sail-space-1); display: flex; flex-direction: column; gap: 1px; }
+  .popt {
+    width: 100%;
+    padding: var(--sail-space-1_5) var(--sail-space-2);
+    border: 0;
+    border-radius: var(--sail-radius-xs);
+    background: transparent;
+    color: var(--sail-ink-body);
+    font-size: var(--sail-text-xs);
+    text-align: left;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
   .popt:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
-  .popt.sel { background: var(--sail-accent-soft); color: var(--sail-accent); font-weight: 600; }
-  .pempty { padding: 14px 10px; text-align: center; font-size: 12px; color: var(--sail-ink-muted); }
-  .pmore { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 4px 2px; border-top: 1px solid var(--sail-divider); margin-top: 4px; }
-  .pmeta { font-size: 11px; color: var(--sail-ink-faint); }
+  .popt.sel { background: var(--sail-bg-hover); color: var(--sail-ink-strong); font-weight: var(--sail-weight-medium); box-shadow: inset 2px 0 0 var(--sail-accent); }
+  .pempty { padding: var(--sail-space-4) var(--sail-space-3); text-align: center; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .pmore { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-2); padding: var(--sail-space-1_5) var(--sail-space-1) 2px; border-top: 1px solid var(--sail-divider); margin-top: var(--sail-space-1); }
+  .pmeta { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
   .actions { display: flex; justify-content: flex-end; width: 100%; }
-  .verdict { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .vlbl { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); white-space: nowrap; }
-  .rule { font-size: 12px; color: var(--sail-ink-body); user-select: text; white-space: nowrap; }
-  .reason { font-size: 12.5px; line-height: 1.45; color: var(--sail-ink-body); user-select: text; }
+  .result-block { display: flex; flex-direction: column; width: 100%; padding-top: var(--sail-space-4); gap: var(--sail-space-2); border-top: 1px solid var(--sail-divider); }
+  .verdict { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .vlbl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); white-space: nowrap; }
+  .rule { font-size: var(--sail-text-xs); color: var(--sail-ink-body); user-select: text; white-space: nowrap; }
+  .reason { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); user-select: text; }
   .trace { display: flex; flex-direction: column; width: 100%; }
-  .step { display: flex; align-items: center; width: 100%; padding: 8px 0; gap: 10px; border-bottom: 1px solid var(--sail-divider); }
+  .step { display: flex; align-items: center; width: 100%; padding: var(--sail-space-2) 0; gap: var(--sail-space-3); border-bottom: 1px solid var(--sail-divider); }
   .step.last { border-bottom: 0; }
-  .stage { width: 120px; flex-shrink: 0; font-size: 12.5px; font-weight: 500; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .detail { flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage { width: 120px; flex-shrink: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

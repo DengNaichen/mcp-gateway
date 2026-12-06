@@ -11,9 +11,9 @@
   import { reposStore } from '../repos/store.svelte'
   import type { Schemas } from '$data/types'
   import {
-    AlertBox, Badge, Button, Card, CardTitle, CodeBlock, DescriptionDetail, DescSummary, EmptyState,
+    AlertBox, Badge, Button, Card, CardTitle, Checkbox, CodeBlock, DescriptionDetail, DescSummary, EmptyState,
     FlushCard, ListCardHeader, QuietStatus, SectionHeader, Segmented, Select,
-    Spinner,
+    Spinner, TextArea, TextInput,
 } from '$lib/sail'
   import PolicyPanel from './PolicyPanel.svelte'
 
@@ -178,15 +178,15 @@
     <!-- Composer -->
     <Card>
       <CardTitle title={t('ops.task-intent')}>
-        {#snippet right()}<span class="mono kbd">⌘+Enter</span>{/snippet}
+        {#snippet right()}<kbd class="mono kbd">⌘+Enter</kbd>{/snippet}
       </CardTitle>
 
-      <textarea class="ta" rows="3" placeholder={t('ops.task-intent-placeholder')} bind:value={st.intent} onkeydown={onIntentKey}></textarea>
+      <TextArea rows={3} placeholder={t('ops.task-intent-placeholder')} bind:value={st.intent} onkeydown={onIntentKey} />
 
       {#if st.showContext}
         <div class="ctx">
           <span class="ctx-lbl">{t('ops.extra-context')}</span>
-          <textarea class="ta" rows="2" placeholder={t('ops.extra-context-placeholder')} bind:value={st.context}></textarea>
+          <TextArea rows={2} placeholder={t('ops.extra-context-placeholder')} bind:value={st.context} />
         </div>
       {/if}
 
@@ -217,10 +217,7 @@
       </div>
 
       <div class="footer">
-        <label class="check">
-          <input type="checkbox" bind:checked={st.includeDemo} onchange={clearSelection} />
-          <span>{t('ops.demo-tools')}</span>
-        </label>
+        <Checkbox bind:checked={st.includeDemo} text={t('ops.demo-tools')} onchange={clearSelection} />
         <Button variant="primary" disabled={!st.intent.trim() || st.routing} onclick={runDiscover}>
           {st.routing ? t('ops.routing-in-progress') : t('ops.start-routing')}
         </Button>
@@ -273,7 +270,7 @@
             <button class="hit" class:on class:last={idx === st.result.tools.length - 1} type="button" onclick={() => selectTool(sel)}>
               <span class="hit-main">
                 <span class="hit-head">
-                  <span class="mono idx">#{idx + 1}</span>
+                  <span class="mono tnum idx">#{idx + 1}</span>
                   <span class="mono hit-name" class:on>{sel.name}</span>
                   <span class="hit-srv">{serverName(sel.server_id)}</span>
                 </span>
@@ -327,16 +324,16 @@
               <span class="h">{t('ops.arguments-json')}</span>
               <Button size="sm" onclick={() => { st.argsText = initialArgsForTool(st.selected!); st.invokeError = '' }}>{t('ops.example-args')}</Button>
             </div>
-            <textarea class="ta mono" rows="6" spellcheck="false" bind:value={st.argsText}></textarea>
+            <TextArea mono rows={6} bind:value={st.argsText} />
           </div>
 
           <div class="stack">
             <span class="h">{t('ops.field-trimming')}</span>
-            <input class="inp mono" placeholder={t('ops.field-trimming-placeholder')} bind:value={st.fieldsText} />
+            <TextInput mono placeholder={t('ops.field-trimming-placeholder')} bind:value={st.fieldsText} />
           </div>
 
           <div class="invoke-row">
-             {#if simRepoKey}<span>{t('ops.playground-sim-execution')}</span>{/if}
+            {#if simRepoKey}<span class="sim-hint">{t('ops.playground-sim-execution')}</span>{/if}
             <Button variant="primary" disabled={st.invoking || !!simRepoKey} onclick={runInvoke}>{st.invoking ? t('ops.invoking') : t('ops.invoke')}</Button>
           </div>
 
@@ -357,63 +354,78 @@
 
 
 <style>
-  .count { font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .cols { display: flex; align-items: flex-start; width: 100%; gap: 24px; }
-  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 24px; }
+  .count { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .cols { display: flex; align-items: flex-start; width: 100%; gap: var(--sail-space-5); }
+  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-5); }
 
-  .kbd { font-size: 11.5px; color: var(--sail-ink-faint); }
-  .ta { width: 100%; padding: 8px 10px; font-size: 13px; line-height: 1.5; border-radius: 6px; background: var(--sail-bg-control); border: 1px solid var(--sail-border); color: var(--sail-ink-body); outline: none; resize: vertical; font-family: inherit; }
-  .ta.mono { font-size: 12px; }
-  .ta::placeholder, .inp::placeholder { color: var(--sail-ink-faint); }
-  .ta:focus, .inp:focus { border-color: var(--sail-accent); box-shadow: 0 0 0 2px var(--sail-accent-soft); }
-  .inp { width: 100%; height: 32px; padding: 0 10px; font-size: 12px; border-radius: 6px; background: var(--sail-bg-control); border: 1px solid var(--sail-border); color: var(--sail-ink-body); outline: none; }
+  .kbd {
+    padding: 2px var(--sail-space-1_5);
+    border-radius: var(--sail-radius-xs);
+    background: var(--sail-bg-muted);
+    border: 1px solid var(--sail-border);
+    font-size: var(--sail-text-2xs);
+    line-height: var(--sail-leading-none);
+    color: var(--sail-ink-faint);
+  }
 
-  .ctx { display: flex; flex-direction: column; width: 100%; gap: 5px; }
-  .ctx-lbl { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); }
-  .demo-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-  .demo-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ctx { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1_5); }
+  .ctx-lbl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); }
+  .demo-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
+  .demo-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sail-space-1_5); }
   .rule { width: 100%; height: 1px; background: var(--sail-divider); }
-  .selectors { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: 12px; }
-  .field { display: flex; align-items: center; gap: 6px; }
-  .lbl { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .selectors { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: var(--sail-space-3); }
+  .field { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .lbl { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .sel { display: inline-flex; }
   .sel :global(.wrap) { width: 100%; }
-  .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sail-ink-body); cursor: pointer; }
-  .check input { accent-color: var(--sail-accent); margin: 0; }
+  .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
 
-  .pad-alert { padding: 16px 20px; }
-  .pad20 { padding: 20px; }
-  .busy { display: flex; flex-direction: column; align-items: center; padding: 32px 20px; gap: 8px; }
-  .spin-row { display: inline-flex; align-items: center; gap: 8px; }
-  .spin-lbl { font-size: 13px; color: var(--sail-ink-body); }
-  .busy-sub { font-size: 13px; color: var(--sail-ink-muted); }
+  .pad-alert { padding: var(--sail-space-4) var(--sail-space-5); }
+  .pad20 { padding: var(--sail-space-5); }
+  .busy { display: flex; flex-direction: column; align-items: center; padding: var(--sail-space-8) var(--sail-space-5); gap: var(--sail-space-2); }
+  .spin-row { display: inline-flex; align-items: center; gap: var(--sail-space-2); }
+  .spin-lbl { font-size: var(--sail-text-sm); color: var(--sail-ink-body); }
+  .busy-sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
 
-  .banner { display: flex; flex-direction: column; width: 100%; padding: 14px 20px; gap: 4px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
-  .sum { font-size: 13px; line-height: 1.48; font-weight: 500; color: var(--sail-ink-strong); }
-  .follow { font-size: 12.5px; color: var(--sail-warning-ink); }
+  .banner { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-1); background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
+  .sum { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .follow { font-size: var(--sail-text-xs); color: var(--sail-warning-ink); }
 
-  .hit { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 20px; gap: 14px; border: 0; border-bottom: 1px solid var(--sail-divider); background: transparent; text-align: left; cursor: pointer; }
+  .hit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border: 0;
+    border-bottom: 1px solid var(--sail-divider);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .hit.last { border-bottom: 0; }
   .hit:hover:not(.on) { background: var(--sail-bg-hover); }
-  .hit.on { background: var(--sail-accent-soft); }
-  .hit-main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 4px; }
-  .hit-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .idx { font-size: 11.5px; font-weight: 600; color: var(--sail-ink-faint); }
-  .hit-name { font-size: 13px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hit:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
+  .hit.on { background: var(--sail-bg-hover); box-shadow: inset 2px 0 0 var(--sail-accent); }
+  .hit-main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .hit-head { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .idx { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-faint); }
+  .hit-name { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hit-name.on { color: var(--sail-accent); }
-  .hit-srv { font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; }
-  .hit-reason { font-size: 12.5px; line-height: 1.42; color: var(--sail-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hit-srv { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
+  .hit-reason { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .noshrink { flex-shrink: 0; }
 
-  .ro { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .insp-head { display: flex; flex-direction: column; width: 100%; gap: 8px; }
-  .tool-id { font-size: 14px; font-weight: 700; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
-  .insp-reason { font-size: 12.5px; line-height: 1.45; color: var(--sail-accent); }
+  .ro { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .insp-head { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-2); }
+  .tool-id { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .insp-reason { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); }
   .seg-wrap { display: flex; }
-  .stack { display: flex; flex-direction: column; width: 100%; gap: 6px; }
+  .stack { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1_5); }
   .row-between { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .h { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
-  .invoke-row { display: flex; align-items: center; gap: 10px; }
-
+  .h { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); }
+  .invoke-row { display: flex; align-items: center; gap: var(--sail-space-3); }
+  .sim-hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
 </style>

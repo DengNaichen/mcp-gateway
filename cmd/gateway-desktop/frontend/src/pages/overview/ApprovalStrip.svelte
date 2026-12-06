@@ -14,16 +14,24 @@
 {#if latest}
   <div class="strip sail-elev-card">
     <StatusDot color="var(--sail-warning-ink)" />
-    <span class="title">{t('approval.strip-title', pending.length)}</span>
+    <span class="title tnum">{t('approval.strip-title', pending.length)}</span>
     <span class="src mono">{approvalSourceLine(latest)}</span>
-    <span class="ttl">{approvalTTLLabel(latest, now)}</span>
+    <span class="ttl tnum">{approvalTTLLabel(latest, now)}</span>
     <Button variant="primary" size="sm" onclick={() => route.go(`/app/logs/approval/${latest.id}`)}>{t('approval.strip-go')}</Button>
   </div>
 {/if}
 
 <style>
-  .strip { display: flex; align-items: center; width: 100%; padding: 12px 16px; gap: 12px; border-radius: 10px; background: var(--sail-bg-surface); }
-  .title { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .src { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--sail-ink-body); }
-  .ttl { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--sail-warning-ink); white-space: nowrap; }
+  .strip {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-3);
+    border-radius: var(--sail-radius-lg);
+    background: var(--sail-bg-surface);
+  }
+  .title { flex-shrink: 0; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); white-space: nowrap; }
+  .src { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sail-text-xs); color: var(--sail-ink-body); }
+  .ttl { flex-shrink: 0; font-size: var(--sail-text-xs); color: var(--sail-warning-ink); white-space: nowrap; }
 </style>

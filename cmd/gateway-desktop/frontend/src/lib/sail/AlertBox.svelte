@@ -11,7 +11,16 @@
 {/if}
 
 <style>
-  .alert { display: flex; flex-direction: column; width: 100%; padding: 12px 14px; gap: 4px; border-radius: 8px; background: var(--tone-bg); border: 1px solid var(--tone-border); }
-  .title { font-size: 12.5px; font-weight: 600; color: var(--tone-ink); }
-  .detail { font-size: 12px; line-height: 1.45; color: var(--tone-ink); user-select: text; }
+  .alert {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-1);
+    border-radius: var(--sail-radius-md);
+    background: var(--tone-bg);
+    border: 1px solid var(--tone-border);
+  }
+  .title { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--tone-ink); }
+  .detail { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--tone-ink); user-select: text; }
 </style>

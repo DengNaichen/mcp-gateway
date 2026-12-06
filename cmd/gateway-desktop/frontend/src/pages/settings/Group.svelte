@@ -16,8 +16,8 @@
 </div>
 
 <style>
-  .group { display: flex; flex-direction: column; width: 100%; gap: 8px; }
+  .group { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-2); }
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .title { font-size: 13px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .right { display: flex; align-items: center; gap: 8px; }
+  .title { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); white-space: nowrap; }
+  .right { display: flex; align-items: center; gap: var(--sail-space-2); }
 </style>

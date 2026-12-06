@@ -40,8 +40,8 @@
 </FlushCard>
 
 <style>
-  .hint { display: flex; align-items: center; width: 100%; gap: 8px; padding: 14px 20px; }
-  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 4px; }
-  .lead { font-size: 12px; color: var(--sail-ink-muted); }
-  .code { font-size: 12px; color: var(--sail-ink-body); user-select: text; overflow-wrap: anywhere; }
+  .hint { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); padding: var(--sail-space-4) var(--sail-space-5); }
+  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .lead { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .code { font-size: var(--sail-text-xs); color: var(--sail-ink-body); user-select: text; overflow-wrap: anywhere; }
 </style>

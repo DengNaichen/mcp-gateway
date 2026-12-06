@@ -39,9 +39,9 @@
 </div>
 
 <style>
-  .line { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 14px 18px; gap: 12px; }
-  .line.divider { border-top: 1px solid var(--sail-border); }
-  .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .line { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); gap: var(--sail-space-3); }
+  .line.divider { border-top: 1px solid var(--sail-divider); }
+  .actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
   .tip { display: inline-flex; }
-  .done { font-size: 12px; color: var(--sail-ink-muted); }
+  .done { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
 </style>

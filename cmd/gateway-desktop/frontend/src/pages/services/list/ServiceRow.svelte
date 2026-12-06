@@ -112,37 +112,47 @@
 </div>
 
 <style>
-  .row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 16px; gap: 16px; cursor: pointer; outline: none; transition: background 0.1s ease; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-4);
+    cursor: pointer;
+    outline: none;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .row.divider { border-bottom: 1px solid var(--sail-divider); }
   .row:hover { background: var(--sail-bg-hover); }
-  .row:focus-visible { box-shadow: inset 0 0 0 2px var(--sail-accent); }
-  .lead { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 12px; }
-  .id { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
-  .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .name { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
+  .row:focus-visible { box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
+  .lead { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: var(--sail-space-3); }
+  .id { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
+  .line1 { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .name { font-size: var(--sail-text-md); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
   .off .name { color: var(--sail-ink-faint); }
-  .sha { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; flex-shrink: 0; }
-  .line2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .word { flex-shrink: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .sha { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; flex-shrink: 0; }
+  .line2 { display: flex; align-items: baseline; gap: var(--sail-space-1_5); min-width: 0; }
+  .word { flex-shrink: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); white-space: nowrap; }
   .danger { color: var(--sail-danger-ink); }
   .warning { color: var(--sail-warning-ink); }
-  .vars { flex-shrink: 0; font-size: 12px; color: var(--sail-ink-strong); white-space: nowrap; }
+  .vars { flex-shrink: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-strong); white-space: nowrap; }
   .vars.faint { flex-shrink: 1; min-width: 0; color: var(--sail-ink-faint); overflow: hidden; text-overflow: ellipsis; }
-  .hint { font-size: 12.5px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hint { font-size: var(--sail-text-xs); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .hint.nogrow { flex-shrink: 0; }
   .muted { color: var(--sail-ink-muted); }
   .faint { color: var(--sail-ink-faint); }
-  .detail { flex: 1 1 0; min-width: 0; font-size: 12.5px; line-height: 1.42; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .off .detail { color: var(--sail-ink-faint); }
   .grow { flex: 1 1 0; min-width: 0; display: block; }
   .off .grow :global(.sum) { color: var(--sail-ink-faint); }
-  .target { flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .target { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .off .target { color: var(--sail-ink-faint); }
 
-  .trail { display: flex; align-items: center; flex-shrink: 0; gap: 12px; }
-  .count { width: 92px; text-align: right; flex-shrink: 0; font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .trail { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-3); }
+  .count { min-width: 84px; text-align: right; flex-shrink: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .count.stale { color: var(--sail-ink-faint); }
-  .access { display: inline-flex; align-items: center; justify-content: flex-end; width: 64px; flex-shrink: 0; }
-  .chev { display: inline-flex; color: var(--sail-ink-faint); flex-shrink: 0; }
+  .access { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 64px; flex-shrink: 0; }
+  .chev { display: inline-flex; color: var(--sail-ink-faint); flex-shrink: 0; transition: color var(--sail-duration-fast) var(--sail-ease); }
   .row:hover .chev { color: var(--sail-ink-muted); }
 </style>

@@ -1,11 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   // settings/model.go renderProfileDialog: 580px dialog, form rows, ping result, delete confirm.
-  import { Modal, Button, AlertBox, QuietStatus, Spinner } from '$lib/sail'
+  import { Modal, Button, AlertBox, QuietStatus, Spinner, TextInput } from '$lib/sail'
   import { t } from '$lib/i18n'
   import type { ModelProfile } from '$data/types'
   import { pingModel } from '$data/settings'
-  import Input from './Input.svelte'
   import { displayEndpoint, minTools, maxTools, minTimeout, maxTimeout, newProfileTools, newProfileTimeout } from './lib'
 
   export type SaveInput = { id: string; base_url: string; model: string; max_tools: number; timeout_seconds: number; apiKey: string; clearKey: boolean }
@@ -92,17 +91,17 @@
   <div class="form">
     <div class="field first">
       <span class="lab">{t('settings.profile.base_url')}</span>
-      <div class="col"><div class="ctl"><Input bind:value={baseURL} mono placeholder="https://api.example.com/v1" disabled={busy} /></div></div>
+      <div class="col"><div class="ctl"><TextInput bind:value={baseURL} mono placeholder="https://api.example.com/v1" disabled={busy} /></div></div>
     </div>
     <div class="field">
       <span class="lab">{t('settings.profile.model')}</span>
-      <div class="col"><div class="ctl"><Input bind:value={model} mono placeholder="model-id" disabled={busy} /></div></div>
+      <div class="col"><div class="ctl"><TextInput bind:value={model} mono placeholder="model-id" disabled={busy} /></div></div>
     </div>
     <div class="field">
       <span class="lab">{t('settings.profile.api_key')}</span>
       <div class="col">
         <div class="ctl">
-          <Input type="password" bind:value={apiKey} placeholder={profile.key_configured && !clearKey ? '••••••••' : 'sk-…'} disabled={busy} oninput={() => { if (apiKey !== '') clearKey = false }} />
+          <TextInput type="password" bind:value={apiKey} placeholder={profile.key_configured && !clearKey ? '••••••••' : 'sk-…'} disabled={busy} oninput={() => { if (apiKey !== '') clearKey = false }} />
           {#if profile.key_configured && !clearKey && apiKey === ''}
             <Button size="sm" disabled={busy} onclick={() => (clearKey = true)}>{t('settings.profile.clear_key')}</Button>
           {/if}
@@ -112,11 +111,11 @@
     </div>
     <div class="field">
       <span class="lab">{t('settings.model.timeout')}</span>
-      <div class="col"><div class="ctl"><Input bind:value={timeout} mono width={96} disabled={busy} /><span class="unit">{t('settings.profile.seconds')}</span></div></div>
+      <div class="col"><div class="ctl"><TextInput bind:value={timeout} mono width={96} disabled={busy} /><span class="unit">{t('settings.profile.seconds')}</span></div></div>
     </div>
     <div class="field">
       <span class="lab">{t('settings.profile.max_tools')}</span>
-      <div class="col"><div class="ctl"><Input bind:value={tools} mono width={96} disabled={busy} /></div></div>
+      <div class="col"><div class="ctl"><TextInput bind:value={tools} mono width={96} disabled={busy} /></div></div>
     </div>
   </div>
 
@@ -139,18 +138,18 @@
 </Modal>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 20px; border-bottom: 1px solid var(--sail-divider); }
-  .title { font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); }
-  .form { display: flex; flex-direction: column; width: 100%; padding: 6px 0; overflow: auto; }
-  .field { display: flex; align-items: flex-start; width: 100%; padding: 10px 20px; gap: 16px; border-top: 1px solid var(--sail-divider); }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); border-bottom: 1px solid var(--sail-divider); }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .form { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-1_5) 0; overflow: auto; }
+  .field { display: flex; align-items: flex-start; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-4); border-top: 1px solid var(--sail-divider); }
   .field.first { border-top: 0; }
-  .lab { width: 120px; flex-shrink: 0; padding-top: 8px; font-size: 13px; color: var(--sail-ink-strong); white-space: nowrap; }
-  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 6px; }
-  .ctl { display: flex; align-items: center; width: 100%; gap: 8px; }
-  .hint { font-size: 12px; color: var(--sail-ink-muted); }
-  .unit { font-size: 12px; color: var(--sail-ink-muted); }
-  .err { width: 100%; padding: 0 20px 12px; }
-  .foot { display: flex; align-items: center; width: 100%; padding: 12px 20px 16px; gap: 8px; border-top: 1px solid var(--sail-divider); }
+  .lab { width: 120px; flex-shrink: 0; padding-top: var(--sail-space-1_5); font-size: var(--sail-text-sm); color: var(--sail-ink-strong); white-space: nowrap; }
+  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1_5); }
+  .ctl { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); }
+  .hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .unit { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .err { width: 100%; padding: 0 var(--sail-space-5) var(--sail-space-3); }
+  .foot { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5) var(--sail-space-4); gap: var(--sail-space-2); border-top: 1px solid var(--sail-divider); }
   .grow { flex: 1 1 0; }
   .ping { min-width: 0; flex: 0 1 auto; overflow: hidden; }
   .ping :global(.q) { white-space: normal; }

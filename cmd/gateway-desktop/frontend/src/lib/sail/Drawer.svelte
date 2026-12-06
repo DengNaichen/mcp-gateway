@@ -1,8 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import './sail.css'
-  // Right-side sheet (overview ovRenderSlideDrawerShell): backdrop
-  // --sail-drawer-backdrop with 12px inset, panel 460 wide, full height.
   let { open = $bindable(false), width = 460, flush = false, onclose, children }: { open?: boolean; width?: number; flush?: boolean; onclose?: () => void; children?: Snippet } = $props()
   function close() {
     open = false
@@ -22,7 +20,28 @@
 {/if}
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: stretch; justify-content: flex-end; padding: 12px; background: var(--sail-drawer-backdrop); }
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--sail-z-modal);
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: var(--sail-space-3);
+    background: var(--sail-drawer-backdrop);
+  }
   .backdrop.flush { padding: 0; }
-  .panel { display: flex; flex-direction: column; max-width: 100%; height: 100%; overflow: hidden; }
+  .backdrop.flush .panel { border-radius: 0; border-right: 0; border-top: 0; border-bottom: 0; }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+    height: 100%;
+    overflow: hidden;
+    animation: drawer-in var(--sail-duration-normal) var(--sail-ease);
+  }
+  @keyframes drawer-in {
+    from { opacity: 0; transform: translateX(12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
 </style>

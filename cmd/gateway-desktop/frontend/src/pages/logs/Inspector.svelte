@@ -9,7 +9,7 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import type { Approval, Event, Repository, Tool } from '$data/types'
-  import { AlertBox, Badge, Button, CodeBlock, DescSummary, KeyValueRow, QuietStatus, Segmented, SubtleCard } from '$lib/sail'
+  import { AlertBox, Badge, Button, CodeBlock, DescSummary, KeyValueRow, QuietStatus, Segmented } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { traceVerb, readTraceRequest, hasTrace } from '../traces/model'
   import PolicyEffect from './PolicyEffect.svelte'
@@ -116,7 +116,7 @@
   </div>
 
   {#if hasAuditMeta(ev)}
-    <SubtleCard>
+    <div class="section">
       <div class="arow">
         <span class="sub">{t('policy.audit-meta')}</span>
         <PolicyEffect effect={ev.decision ?? ''} />
@@ -133,11 +133,11 @@
           {#if trust === 'declared'}<span class="thint">{t('skills.trust-declared-hint')}</span>{/if}
         </div>
       {/if}
-    </SubtleCard>
+    </div>
   {/if}
 
   {#if ev.approval_id}
-    <SubtleCard>
+    <div class="section">
       <div class="arow">
         <span class="sub">{t('approval.linked-title')}</span>
         {#if linked && linked.status === APPROVAL_PENDING}
@@ -149,11 +149,11 @@
       {:else}
         {#each linkedRows as [k, v] (k)}<KeyValueRow key={k} value={v} mono />{/each}
       {/if}
-    </SubtleCard>
+    </div>
   {/if}
 
   {#if hasExtraMeta}
-    <SubtleCard>
+    <div class="section">
       {#if parsed.model}<KeyValueRow key={t('ops.routing-model')} value={parsed.model} mono />{/if}
       {#if parsed.eligible !== undefined}<KeyValueRow key={t('ops.candidate-narrowing')} value={`${parsed.eligible} → ${parsed.tools.length}`} mono />{/if}
       {#if parsed.servers.length}<KeyValueRow key={t('ops.matched-services')} value={parsed.servers.join(', ')} mono />{/if}
@@ -161,13 +161,13 @@
       {#if parsed.agentToolName}<KeyValueRow key={t('ops.meta-tool')} value={parsed.agentToolName} mono />{/if}
       {#if parsed.client}<KeyValueRow key={t('ops.client-label')} value={parsed.client} mono />{/if}
       {#if parsed.fields.length}<KeyValueRow key={t('ops.trimmed-fields')} value={parsed.fields.join(', ')} mono />{/if}
-    </SubtleCard>
+    </div>
   {/if}
 
   {#if parsed.scope}
     {@const sc = parsed.scope}
     {@const bound = boundRepo}
-    <SubtleCard>
+    <div class="section">
       <div class="arow">
         <div class="al">
           <span class="sub">{t('ops.repo-scope')}</span>
@@ -191,17 +191,17 @@
       {#if scopeRepoDisplay(sc)}<KeyValueRow key={t('ops.repo-label')} value={scopeRepoDisplay(sc)} />{/if}
       {#if sc.root}<KeyValueRow key={t('ops.workdir')} value={sc.root} mono />{/if}
       {#if sc.matchedRule}<KeyValueRow key={t('ops.matched-rule')} value={sc.matchedRule} mono />{/if}
-    </SubtleCard>
+    </div>
   {/if}
 
   {#if parsed.summary}
-    <SubtleCard><span class="summary">{parsed.summary}</span></SubtleCard>
+    <div class="section"><span class="summary">{parsed.summary}</span></div>
   {/if}
   {#if parsed.question}<AlertBox tone="warning" title={t('ops.needs-context')} detail={parsed.question} />{/if}
   {#if parsed.error}<AlertBox tone="danger" title={t('ops.execution-error')} detail={parsed.error} />{/if}
 
   {#if parsed.tools.length}
-    <SubtleCard>
+    <div class="section">
       <span class="sub">{t('ops.matched-tools-count', parsed.tools.length)}</span>
       <div class="hits">
         {#each parsed.tools as mt, i (i)}
@@ -224,9 +224,9 @@
           </div>
         {/each}
       </div>
-    </SubtleCard>
+    </div>
   {:else if ev.kind === 'discover' && !parsed.error}
-    <SubtleCard><span class="nocand">{t('ops.no-candidate-tools')}</span></SubtleCard>
+    <div class="section"><span class="nocand">{t('ops.no-candidate-tools')}</span></div>
   {/if}
 
   <div class="rawbtn"><Button size="sm" onclick={() => (st.showRaw = !st.showRaw)}>{st.showRaw ? t('ops.raw-hide') : t('ops.raw-show')}</Button></div>
@@ -245,43 +245,54 @@
 {#snippet tile(label: string, value: string, sub: string, mono: boolean)}
   <div class="tile">
     <span class="tl">{label}</span>
-    <span class="tv" class:mono>{value}</span>
-    {#if sub}<span class="ts">{sub}</span>{/if}
+    <span class="tv tnum" class:mono>{value}</span>
+    {#if sub}<span class="ts tnum">{sub}</span>{/if}
   </div>
 {/snippet}
 
 <style>
-  .inspector { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; padding: 20px 22px; gap: 18px; border-radius: 10px; background: var(--sail-bg-surface); }
-  .head { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: 12px; }
-  .hl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 6px; }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .verb { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .id { font-size: 11.5px; color: var(--sail-ink-faint); user-select: text; white-space: nowrap; }
-  .title { font-size: 16.5px; font-weight: 700; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
-  .title.mono { font-size: 15.5px; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 8px; }
-  .metrics { display: flex; flex-wrap: wrap; width: 100%; gap: 12px; }
-  .tile { display: flex; flex-direction: column; flex: 1 1 0; min-width: 136px; padding: 12px 14px; gap: 4px; border-radius: 8px; background: var(--sail-bg-subtle); }
-  .tl { font-size: 11.5px; font-weight: 500; color: var(--sail-ink-muted); white-space: nowrap; }
-  .tv { font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ts { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; }
-  .sub { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); white-space: nowrap; }
-  .arow { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-  .al { display: flex; align-items: center; gap: 8px; }
-  .ar { display: flex; align-items: center; gap: 6px; }
-  .trust { display: flex; align-items: center; width: 100%; padding: 6px 0; gap: 12px; }
-  .tk { width: 116px; flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--sail-ink-muted); }
-  .thint { font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .note { font-size: 12.5px; color: var(--sail-ink-muted); }
-  .summary { font-size: 13px; line-height: 1.5; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
-  .nocand { font-size: 12.5px; color: var(--sail-ink-muted); }
+  .inspector { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; padding: var(--sail-space-5); gap: var(--sail-space-4); border-radius: var(--sail-radius-lg); background: var(--sail-bg-surface); }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .hl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1_5); }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sail-space-2); }
+  .verb { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .id { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); user-select: text; white-space: nowrap; }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .title.mono { font-size: var(--sail-text-md); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: var(--sail-space-2); }
+  .metrics { display: flex; flex-wrap: wrap; width: 100%; gap: var(--sail-space-3); }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 136px;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-1);
+    border-radius: var(--sail-radius-md);
+    background: var(--sail-bg-subtle);
+    border: 1px solid var(--sail-divider);
+  }
+  .tl { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); white-space: nowrap; }
+  .tv { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); white-space: nowrap; }
+  .ts { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
+  .section { display: flex; flex-direction: column; width: 100%; padding-top: var(--sail-space-4); gap: var(--sail-space-1_5); border-top: 1px solid var(--sail-divider); }
+  .sub { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); white-space: nowrap; }
+  .arow { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
+  .al { display: flex; align-items: center; gap: var(--sail-space-2); }
+  .ar { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .trust { display: flex; align-items: center; width: 100%; padding: var(--sail-space-1_5) 0; gap: var(--sail-space-3); }
+  .tk { width: 116px; flex-shrink: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); }
+  .thint { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .note { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .summary { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .nocand { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .hits { display: flex; flex-direction: column; width: 100%; }
-  .hit { display: flex; flex-direction: column; width: 100%; padding: 10px 0; gap: 4px; border-bottom: 1px solid var(--sail-divider); }
+  .hit { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-2) 0; gap: var(--sail-space-1); border-bottom: 1px solid var(--sail-divider); }
   .hit.last { border-bottom: 0; }
-  .hr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-  .hn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-  .hid { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
-  .reason { font-size: 12.5px; line-height: 1.48; color: var(--sail-ink-body); user-select: text; overflow-wrap: anywhere; }
-  .rawbtn { display: flex; }
-  .raw { display: flex; flex-direction: column; width: 100%; gap: 10px; }
+  .hr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
+  .hn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .hid { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .reason { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); user-select: text; overflow-wrap: anywhere; }
+  .rawbtn { display: flex; padding-top: var(--sail-space-2); border-top: 1px solid var(--sail-divider); }
+  .raw { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-3); }
 </style>

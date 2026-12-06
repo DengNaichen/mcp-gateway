@@ -3,11 +3,11 @@
   // external section label over a hairline-divided card-group.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, QuietStatus } from '$lib/sail'
+  import { AlertBox, Button, QuietStatus, TextInput } from '$lib/sail'
+  import '$lib/sail/sail.css'
   import { credentialEntryStatus, isCLI } from './model'
   import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
-  import Input from './Input.svelte'
 
   let { v, busy, onprobe, onswitch }: { v: View; busy: Busy; onprobe: () => void; onswitch: () => void } = $props()
 
@@ -56,7 +56,7 @@
 
 <section class="config-section">
   <div class="section-label">{t('services.conn.auth_title')}</div>
-  <div class="card-group">
+  <div class="card-group sail-elev-card">
     {#if error}
       <div class="cfg-row">
         <AlertBox tone="danger" title={t('ops.credential-action-failed')} detail={error} />
@@ -109,7 +109,7 @@
       <div class="cfg-row cred-row">
         <span class="name mono">{e.name}</span>
         <div class="grow">
-          <Input type="password" disabled={busy.credential} placeholder={t('ops.credential-placeholder')} bind:value={() => values[e.name] ?? "", (x) => (values[e.name] = x)} />
+          <TextInput type="password" disabled={busy.credential} placeholder={t('ops.credential-placeholder')} bind:value={() => values[e.name] ?? "", (x) => (values[e.name] = x)} />
         </div>
         <QuietStatus label={st.label} dotColor={st.dot} textColor={st.text} />
         <button type="button" class="danger-ghost" disabled={busy.credential || !e.saved} onclick={() => save({ [e.name]: '' }, false)}>{t('ops.clear')}</button>
@@ -127,25 +127,36 @@
 
 <style>
   .config-section { display: flex; flex-direction: column; width: 100%; }
-  .section-label { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); margin-bottom: 8px; }
-  .card-group { border: 1px solid var(--sail-surface-border); border-radius: 10px; background: var(--sail-bg-surface); box-shadow: var(--sail-card-shadow); overflow: hidden; }
-  .cfg-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 13px 16px; }
+  .section-label { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); margin-bottom: var(--sail-space-2); }
+  .card-group { border-radius: var(--sail-radius-lg); background: var(--sail-bg-surface); overflow: hidden; }
+  .cfg-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); padding: var(--sail-space-3) var(--sail-space-4); }
   .cfg-row + .cfg-row { border-top: 1px solid var(--sail-divider); }
-  .cfg-key { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
-  .oauth-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .danger-ghost { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--sail-danger-ink); font-size: 12.5px; font-weight: 500; }
+  .cfg-key { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .oauth-left { display: flex; align-items: center; gap: var(--sail-space-3); flex-wrap: wrap; }
+  .row-actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
+  .danger-ghost {
+    height: var(--sail-control-h-sm);
+    padding: 0 var(--sail-space-3);
+    border: 0;
+    border-radius: var(--sail-radius-sm);
+    background: transparent;
+    color: var(--sail-danger-ink);
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .danger-ghost:hover:not(:disabled) { background: var(--sail-danger-bg); }
-  .danger-ghost:disabled { opacity: 0.4; cursor: default; }
+  .danger-ghost:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .danger-ghost:disabled { opacity: 0.45; cursor: default; }
 
   .upgrade-row { background: var(--sail-bg-subtle); }
   .ut { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
-  .uh { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); }
-  .ud { font-size: 11.5px; color: var(--sail-ink-muted); overflow-wrap: anywhere; }
+  .uh { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .ud { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); overflow-wrap: anywhere; }
 
-  .cred-row { gap: 10px; }
-  .name { width: 200px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cred-row { gap: var(--sail-space-3); }
+  .name { min-width: 120px; max-width: 200px; flex-shrink: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grow { flex: 1 1 0; min-width: 0; }
-  .none { font-size: 12.5px; color: var(--sail-ink-muted); }
-  .acts { justify-content: flex-end; gap: 8px; }
+  .none { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .acts { justify-content: flex-end; gap: var(--sail-space-2); }
 </style>

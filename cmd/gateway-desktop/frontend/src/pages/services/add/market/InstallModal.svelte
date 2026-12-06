@@ -39,14 +39,13 @@
           <span class="lbl">{inp.label}{inp.required ? ' *' : ''}</span>
           <Chip label={inp.where} />
         </div>
-        <div class="mono-in">
-          <TextInput
-            type={inp.secret ? 'password' : 'text'}
-            placeholder={inp.placeholder ?? ''}
-            value={mk.modalInputs[inp.key] ?? ''}
-            oninput={(e) => (mk.modalInputs[inp.key] = (e.currentTarget as HTMLInputElement).value)}
-          />
-        </div>
+        <TextInput
+          mono
+          type={inp.secret ? 'password' : 'text'}
+          placeholder={inp.placeholder ?? ''}
+          value={mk.modalInputs[inp.key] ?? ''}
+          oninput={(e) => (mk.modalInputs[inp.key] = (e.currentTarget as HTMLInputElement).value)}
+        />
         {#if inp.description}<span class="desc">{inp.description}</span>{/if}
       </div>
     {/each}
@@ -59,17 +58,16 @@
 </Modal>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-  .who { display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .who { display: flex; align-items: center; gap: var(--sail-space-3); flex: 1 1 0; min-width: 0; }
   .names { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
-  .title { font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .target { width: 100%; padding: 8px 10px; border-radius: 6px; background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); overflow: hidden; }
-  .target .mono { display: block; font-size: 11.5px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .field { display: flex; flex-direction: column; width: 100%; gap: 5px; }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .target { width: 100%; padding: var(--sail-space-2) var(--sail-space-3); border-radius: var(--sail-radius-sm); background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); overflow: hidden; }
+  .target .mono { display: block; font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .field { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1_5); }
   .between { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-  .lbl { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
-  .desc { font-size: 11.5px; color: var(--sail-ink-muted); }
-  .mono-in :global(input) { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
-  .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
+  .lbl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-body); }
+  .desc { font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); }
+  .foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sail-space-2); width: 100%; }
 </style>

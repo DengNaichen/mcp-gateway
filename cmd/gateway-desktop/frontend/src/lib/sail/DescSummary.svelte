@@ -11,7 +11,23 @@
 {/if}
 
 <style>
-  .sum { display: block; min-width: 0; font-size: 12.5px; line-height: 1.42; color: var(--sail-ink-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .sum {
+    min-width: 0;
+    font-size: var(--sail-text-xs);
+    line-height: var(--sail-leading-normal);
+    color: var(--sail-ink-muted);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
   .sum.one { display: block; white-space: nowrap; text-overflow: ellipsis; }
-  .fallback { display: block; font-size: 12px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fallback {
+    display: block;
+    font-size: var(--sail-text-xs);
+    color: var(--sail-ink-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 </style>

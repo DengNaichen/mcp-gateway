@@ -12,8 +12,23 @@
 </div>
 
 <style>
-  .empty { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 32px 24px; gap: 8px; border-radius: 8px; background: var(--sail-bg-subtle); }
-  .title { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
-  .desc { font-size: 12.5px; line-height: 1.5; color: var(--sail-ink-muted); text-align: center; max-width: 440px; }
-  .act { margin-top: 6px; }
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: var(--sail-space-8) var(--sail-space-6);
+    gap: var(--sail-space-2);
+    border-radius: var(--sail-radius-md);
+    background: var(--sail-bg-subtle);
+  }
+  .title { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .desc {
+    font-size: var(--sail-text-xs);
+    line-height: var(--sail-leading-normal);
+    color: var(--sail-ink-muted);
+    text-align: center;
+    max-width: 440px;
+  }
+  .act { margin-top: var(--sail-space-2); }
 </style>

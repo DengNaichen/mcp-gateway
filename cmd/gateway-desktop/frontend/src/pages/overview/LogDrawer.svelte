@@ -9,7 +9,7 @@
   import { reposStore } from '../repos/store.svelte'
   import { openPlayground } from '../playground/state.svelte'
   import type { Event, Tool } from '$data/types'
-  import { AlertBox, Button, FlushCard, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
+  import { AlertBox, Button, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { agentName, formatTime, matchedBoundRepo, parseEventDetail, replayRepoKey, statusDotColor } from '../logs/parse'
   import DrawerShell from './DrawerShell.svelte'
@@ -89,14 +89,14 @@
     {#if parsed.tools.length > 0}
       <div class="tools">
         <span class="tl">{t('overview.detail.matched_tools')}</span>
-        <FlushCard>
+        <div class="hit-list">
           {#each parsed.tools as mt, i (i)}
             <div class="hit" class:last={i === parsed.tools.length - 1}>
               <span class="hid mono">{mt.id || mt.name}</span>
               {#if mt.reason}<span class="hr">{mt.reason}</span>{/if}
             </div>
           {/each}
-        </FlushCard>
+        </div>
       </div>
     {/if}
   {/snippet}
@@ -108,19 +108,20 @@
     {#if ev.kind === 'discover' && ev.title.trim()}
       <Button size="sm" onclick={replay}>{t('overview.detail.replay')}</Button>
     {/if}
-    <Button onclick={openLogs}>{t('overview.detail.log_details')}<Icon name="arrowUpRight" size={12} /></Button>
+    <Button size="sm" onclick={openLogs}>{t('overview.detail.log_details')}<Icon name="arrowUpRight" size={12} /></Button>
   {/snippet}
 </DrawerShell>
 
 <style>
-  .h { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
-  .titles { display: flex; flex-direction: column; width: 100%; gap: 4px; }
-  .t { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
-  .m { font-size: 12px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
-  .tools { display: flex; flex-direction: column; width: 100%; gap: 8px; }
-  .tl { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); }
-  .hit { display: flex; flex-direction: column; width: 100%; padding: 11px 14px; gap: 3px; border-bottom: 1px solid var(--sail-divider); box-sizing: border-box; }
+  .h { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); }
+  .titles { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1); }
+  .t { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); line-height: var(--sail-leading-normal); color: var(--sail-ink-strong); user-select: text; overflow-wrap: anywhere; }
+  .m { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
+  .tools { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-2); }
+  .tl { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); }
+  .hit-list { display: flex; flex-direction: column; width: 100%; border-radius: var(--sail-radius-md); border: 1px solid var(--sail-divider); background: var(--sail-bg-subtle); overflow: hidden; }
+  .hit { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-2) var(--sail-space-3); gap: 2px; border-bottom: 1px solid var(--sail-divider); }
   .hit.last { border-bottom: 0; }
-  .hid { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hr { font-size: 12px; color: var(--sail-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hid { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hr { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

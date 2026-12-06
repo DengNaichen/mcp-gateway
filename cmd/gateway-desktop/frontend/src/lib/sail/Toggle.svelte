@@ -11,10 +11,32 @@
 </button>
 
 <style>
-  .toggle { position: relative; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: var(--sail-bg-muted); flex-shrink: 0; transition: background 0.15s; }
+  .toggle {
+    position: relative;
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--sail-radius-pill);
+    background: var(--sail-bg-muted);
+    flex-shrink: 0;
+    transition:
+      background-color var(--sail-duration-normal) var(--sail-ease),
+      box-shadow var(--sail-duration-fast) var(--sail-ease);
+  }
   .toggle.on { background: var(--sail-accent); }
-  .toggle:disabled { opacity: 0.5; cursor: default; }
-  .toggle:focus-visible { outline: 2px solid var(--sail-accent); outline-offset: 2px; }
-  .knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--sail-on-accent); box-shadow: var(--sail-control-shadow); transition: transform 0.15s; }
+  .toggle:disabled { opacity: 0.45; cursor: default; }
+  .toggle:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--sail-radius-pill);
+    background: var(--sail-on-accent);
+    box-shadow: var(--sail-control-shadow);
+    transition: transform var(--sail-duration-normal) var(--sail-ease);
+  }
   .on .knob { transform: translateX(14px); }
 </style>

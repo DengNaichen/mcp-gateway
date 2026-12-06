@@ -22,10 +22,48 @@
 </Drawer>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 20px; gap: 12px; border-bottom: 1px solid var(--sail-divider); box-sizing: border-box; flex-shrink: 0; }
-  .title { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 8px; font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
-  .body { display: flex; flex-direction: column; flex: 1 1 0; width: 100%; min-height: 0; padding: 18px 20px; gap: 16px; overflow-y: auto; box-sizing: border-box; }
-  .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 20px; gap: 10px; border-top: 1px solid var(--sail-divider); background: var(--sail-bg-subtle); box-sizing: border-box; flex-shrink: 0; }
-  .hint { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .acts { display: flex; align-items: center; gap: 8px; }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--sail-space-4) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border-bottom: 1px solid var(--sail-divider);
+    flex-shrink: 0;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: var(--sail-space-2);
+    font-size: var(--sail-text-md);
+    font-weight: var(--sail-weight-semibold);
+    letter-spacing: var(--sail-tracking-title);
+    color: var(--sail-ink-strong);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    padding: var(--sail-space-5);
+    gap: var(--sail-space-4);
+    overflow-y: auto;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border-top: 1px solid var(--sail-divider);
+    background: var(--sail-bg-subtle);
+    flex-shrink: 0;
+  }
+  .hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .acts { display: flex; align-items: center; gap: var(--sail-space-2); }
 </style>

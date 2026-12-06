@@ -1,15 +1,30 @@
+@import './lib/design-tokens.css';
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body {
-  font: 13.5px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  font-family: var(--sail-font-sans);
+  font-size: var(--sail-text-sm);
+  font-weight: var(--sail-weight-regular);
+  line-height: var(--sail-leading-normal);
   color: var(--sail-ink-body);
   background: var(--sail-bg-canvas);
+  font-feature-settings: "cv01", "ss01";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 /* Native ButtonBase draws no face. Sail components add their own treatment. */
 button { appearance: none; border: 0; background: transparent; cursor: pointer; }
-code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
+button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--sail-focus-ring);
+  outline-offset: 1px;
+}
+code, pre, .mono {
+  font-family: var(--sail-font-mono);
+  font-size: var(--sail-text-xs);
+  font-feature-settings: normal;
+}
 .tnum { font-variant-numeric: tabular-nums; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 ::selection { background: var(--sail-accent-soft); }
@@ -36,7 +51,7 @@ code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-
   background-color: color-mix(in srgb, var(--sail-ink-muted) 20%, transparent);
   border: 2px solid transparent;
   background-clip: content-box;
-  border-radius: 999px;
+  border-radius: var(--sail-radius-pill);
   min-height: 28px;
   min-width: 28px;
   box-shadow: none;

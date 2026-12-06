@@ -31,6 +31,7 @@ type Palette struct {
 	Border, Divider, BorderStrong          string
 
 	Accent, AccentHover, AccentPressed, AccentSoft, AccentBorder string
+	FocusRing                                                    string
 	OnAccent                                                     string
 
 	SuccessBg, SuccessBorder, SuccessInk, SuccessDot   string
@@ -63,7 +64,8 @@ var Light = Palette{
 	Border: "#e3e8ee", Divider: "#edf1f5", BorderStrong: "#a8c3de",
 
 	Accent: "#533afd", AccentHover: "#4434d4", AccentPressed: "#2e2b8c", AccentSoft: "#f1efff", AccentBorder: "#cfc8fe",
-	OnAccent: "#ffffff",
+	FocusRing: "#533afd59",
+	OnAccent:  "#ffffff",
 
 	SuccessBg: "#dcfce7", SuccessBorder: "#bbf7d0", SuccessInk: "#15803d", SuccessDot: "#16a34a",
 	WarningBg: "#fef3c7", WarningBorder: "#fde68a", WarningInk: "#b45309", WarningHover: "#b453091a",
@@ -97,7 +99,8 @@ var Dark = Palette{
 	Border: "#303036", Divider: "#2b2b31", BorderStrong: "#43434c",
 
 	Accent: "#7b68ff", AccentHover: "#9082ff", AccentPressed: "#533afd", AccentSoft: "#251f4d", AccentBorder: "#44398f",
-	OnAccent: "#ffffff",
+	FocusRing: "#7b68ff73",
+	OnAccent:  "#ffffff",
 
 	SuccessBg: "#132b20", SuccessBorder: "#1f503a", SuccessInk: "#4ade80", SuccessDot: "#4ade80",
 	WarningBg: "#2c2211", WarningBorder: "#564019", WarningInk: "#fbbf24", WarningHover: "#fbbf241f",
@@ -106,15 +109,15 @@ var Dark = Palette{
 	NeutralBg: "#28282d", NeutralBorder: "#36363e", NeutralInk: "#a1a1aa",
 
 	SurfaceBorder:        "#ffffff14",
-	ElevationBorderWidth: 0.5,
+	ElevationBorderWidth: 1,
 	Rimmed:               true,
-	CardRim:              Rim{"#ffffff0e", "#ffffff04", "#00000000"},
-	ControlRim:           Rim{"#ffffff0f", "#ffffff04", "#00000000"},
+	CardRim:              Rim{"#ffffff22", "#ffffff16", "#ffffff12"},
+	ControlRim:           Rim{"#ffffff24", "#ffffff18", "#ffffff14"},
 
-	ControlShadow:  []Shadow{{2, 6, "#00000038"}},
-	CardShadow:     []Shadow{{3, 10, "#00000029"}},
-	FloatingShadow: []Shadow{{6, 18, "#0000005c"}},
-	ModalShadow:    []Shadow{{12, 36, "#00000080"}},
+	ControlShadow:  []Shadow{{1, 2, "#0000002e"}},
+	CardShadow:     []Shadow{{1, 2, "#0000001f"}},
+	FloatingShadow: []Shadow{{8, 24, "#00000066"}, {2, 6, "#00000033"}},
+	ModalShadow:    []Shadow{{16, 40, "#00000080"}},
 	ModalBackdrop:  "#0000009e",
 	DrawerBackdrop: "#0000006b",
 }

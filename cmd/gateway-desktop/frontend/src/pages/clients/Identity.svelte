@@ -10,7 +10,7 @@
 </script>
 
 <div class="identity">
-  <ClientIcon {id} size={26} />
+  <ClientIcon {id} size={24} />
   <span class="name ellipsis">{name}</span>
   <button class="reveal" type="button" onclick={()=>revealClient(id,path).catch(e=>toast(String(e),'danger'))} aria-label={t('ops.open-config-location-for', name)} title={path}>
     <span class="arrow">{@html pathArrow}</span>
@@ -19,10 +19,22 @@
 </div>
 
 <style>
-  .identity { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 0; }
-  .name { font-size: 14px; font-weight: 700; color: var(--sail-ink-strong); flex-shrink: 0; }
-  .reveal { display: inline-flex; padding: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; flex-shrink: 0; }
+  .identity { display: flex; align-items: center; gap: var(--sail-space-3); min-width: 0; flex: 1 1 0; }
+  .name { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); flex-shrink: 0; }
+  .reveal {
+    display: inline-flex;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--sail-control-h-sm);
+    height: var(--sail-control-h-sm);
+    border-radius: var(--sail-radius-sm);
+    background: transparent;
+    flex-shrink: 0;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .reveal:hover { background: var(--sail-bg-muted); }
-  .arrow { display: inline-flex; width: 17px; height: 17px; color: var(--sail-ink-muted); }
+  .reveal:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .arrow { display: inline-flex; width: 16px; height: 16px; color: var(--sail-ink-muted); }
   .arrow :global(svg) { width: 100%; height: 100%; }
 </style>

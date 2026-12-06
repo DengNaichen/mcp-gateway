@@ -55,12 +55,12 @@
 
 <style>
   .wrap { position: relative; display: inline-flex; flex-shrink: 0; }
-  .tile { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); color: var(--sail-ink-strong); overflow: hidden; }
+  .tile { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--sail-radius-md); background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); color: var(--sail-ink-strong); overflow: hidden; }
   .off .tile { opacity: 0.55; }
   .tile img { width: 18px; height: 18px; object-fit: contain; }
   .svg { display: inline-flex; width: 18px; height: 18px; }
   .svg :global(svg) { width: 100%; height: 100%; }
   .glyph { display: inline-flex; color: var(--sail-ink-muted); }
-  .initial { font-size: 12.5px; font-weight: 700; color: var(--sail-ink-strong); }
-  .dot { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 999px; border: 2px solid var(--sail-bg-surface); }
+  .initial { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); }
+  .dot { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: var(--sail-radius-pill); border: 2px solid var(--sail-bg-surface); }
 </style>

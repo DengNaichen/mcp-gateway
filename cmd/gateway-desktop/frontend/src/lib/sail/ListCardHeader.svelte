@@ -6,15 +6,29 @@
 <div class="head">
   <div class="left">
     <span class="title ellipsis">{title}</span>
-    {#if note}<span class="note ellipsis">{note}</span>{/if}
+    {#if note}<span class="note tnum ellipsis">{note}</span>{/if}
   </div>
   {#if right}<div class="right">{@render right()}</div>{/if}
 </div>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 20px; gap: 12px; border-bottom: 1px solid var(--sail-divider); }
-  .left { display: flex; align-items: baseline; flex: 1 1 0; min-width: 0; gap: 10px; }
-  .title { font-size: 14.5px; font-weight: 600; color: var(--sail-ink-strong); }
-  .note { font-size: 12px; color: var(--sail-ink-muted); }
-  .right { display: flex; align-items: center; flex-shrink: 0; gap: 8px; }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+    padding: var(--sail-space-3) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border-bottom: 1px solid var(--sail-divider);
+  }
+  .left { display: flex; align-items: baseline; flex: 1 1 0; min-width: 0; gap: var(--sail-space-2); }
+  .title {
+    font-size: var(--sail-text-md);
+    font-weight: var(--sail-weight-semibold);
+    letter-spacing: var(--sail-tracking-title);
+    color: var(--sail-ink-strong);
+  }
+  .note { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .right { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-2); }
 </style>

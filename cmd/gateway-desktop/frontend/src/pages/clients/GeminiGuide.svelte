@@ -20,8 +20,18 @@
 </Modal>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--sail-divider); font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); }
-  .body { display: flex; flex-direction: column; padding: 18px 20px; gap: 12px; overflow: auto; }
-  p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--sail-ink-strong); }
-  .muted { font-size: 12.5px; color: var(--sail-ink-muted); }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--sail-space-4) var(--sail-space-5);
+    border-bottom: 1px solid var(--sail-divider);
+    font-size: var(--sail-text-lg);
+    font-weight: var(--sail-weight-semibold);
+    letter-spacing: var(--sail-tracking-title);
+    color: var(--sail-ink-strong);
+  }
+  .body { display: flex; flex-direction: column; padding: var(--sail-space-5); gap: var(--sail-space-3); overflow: auto; }
+  p { margin: 0; font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-strong); }
+  .muted { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
 </style>

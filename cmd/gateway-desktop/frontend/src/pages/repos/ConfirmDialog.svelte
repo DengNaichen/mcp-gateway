@@ -14,7 +14,7 @@
 </Modal>
 
 <style>
-  .title { font-size: 16px; font-weight: 700; color: var(--sail-ink-strong); overflow-wrap: anywhere; }
-  .body { font-size: 13px; line-height: 1.5; color: var(--sail-ink-body); overflow-wrap: anywhere; }
-  .foot { display: flex; justify-content: flex-end; gap: 8px; }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); overflow-wrap: anywhere; }
+  .body { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); overflow-wrap: anywhere; }
+  .foot { display: flex; justify-content: flex-end; gap: var(--sail-space-2); }
 </style>

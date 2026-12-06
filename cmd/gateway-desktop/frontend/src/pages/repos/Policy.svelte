@@ -2,10 +2,9 @@
   // policy.go renderPolicyRulesSection: extra deny / approve rules above the baseline grants.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Badge, Button, FlushCard, ListCardHeader, Select, TextInput, Toggle } from '$lib/sail'
+  import { AlertBox, Badge, Button, FlushCard, ListCardHeader, Segmented, Select, TextInput, Toggle } from '$lib/sail'
   import type { PolicyRule } from '$data/scopes'
   import ConfirmDialog from './ConfirmDialog.svelte'
-  import SmallSegmented from './SmallSegmented.svelte'
   import type { ReposStore } from './store.svelte'
 
   let { store }: { store: ReposStore } = $props()
@@ -98,13 +97,13 @@
   {#if adding}
     <div class="form">
       <div class="frow">
-        <SmallSegmented options={['Deny', 'Approve']} bind:value={effectIdx} label={t('policy.effect')} />
+        <Segmented size="sm" options={['Deny', 'Approve']} bind:value={effectIdx} label={t('policy.effect')} />
         <div class="field"><span class="flabel">{t('ops.repo-label')}</span><div class="sel"><Select options={[opts.anyRepo, ...Object.keys(opts.repoLabelToKey).filter((k) => k !== opts.anyRepo)]} bind:value={repoLabel} /></div></div>
         <div class="field"><span class="flabel">{t('ops.services')}</span><div class="sel"><Select options={[opts.anySvc, ...Object.keys(opts.svcToId).filter((k) => k !== opts.anySvc)]} bind:value={svcLabel} /></div></div>
-        <div class="field"><span class="flabel">{t('ops.access-mode')}</span><SmallSegmented options={accesses} bind:value={accessIdx} label={t('ops.access-mode')} /></div>
+        <div class="field"><span class="flabel">{t('ops.access-mode')}</span><Segmented size="sm" options={accesses} bind:value={accessIdx} label={t('ops.access-mode')} /></div>
       </div>
       <div class="frow">
-        <div class="tools mono-in"><TextInput bind:value={tools} placeholder={t('policy.tool-ids-placeholder')} /></div>
+        <div class="tools"><TextInput mono bind:value={tools} placeholder={t('policy.tool-ids-placeholder')} /></div>
         <div class="reason"><TextInput bind:value={reason} placeholder={t('policy.reason-placeholder')} /></div>
       </div>
       {#if formErr}<AlertBox tone="danger" title={t('policy.save-failed')} detail={formErr} />{/if}
@@ -148,24 +147,23 @@
 />
 
 <style>
-  .form { display: flex; flex-direction: column; width: 100%; padding: 14px 20px; gap: 12px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
-  .frow { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: 12px; }
-  .field { display: flex; align-items: center; gap: 6px; }
-  .flabel { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .form { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); gap: var(--sail-space-3); background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
+  .frow { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: var(--sail-space-3); }
+  .field { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .flabel { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .sel { min-width: 150px; display: flex; }
   .sel :global(.wrap) { width: 100%; }
   .tools { width: 260px; }
   .reason { flex: 1 1 180px; min-width: 180px; }
-  .mono-in :global(input) { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
-  .fact { display: flex; justify-content: flex-end; width: 100%; gap: 8px; }
-  .norules { display: flex; width: 100%; padding: 16px 20px; font-size: 12.5px; color: var(--sail-ink-muted); }
-  .rule { display: flex; align-items: center; width: 100%; padding: 12px 20px; gap: 14px; }
+  .fact { display: flex; justify-content: flex-end; width: 100%; gap: var(--sail-space-2); }
+  .norules { display: flex; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .rule { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-4); }
   .rule.line { border-bottom: 1px solid var(--sail-divider); }
   .eff { display: flex; width: 72px; flex-shrink: 0; }
-  .rtext { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 4px; }
-  .rline { display: flex; align-items: center; width: 100%; gap: 8px; min-width: 0; }
-  .target { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .rtext { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .rline { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); min-width: 0; }
+  .target { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; flex-shrink: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .target.off { color: var(--sail-ink-faint); }
-  .tids { font-size: 11.5px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .meta { font-size: 11.5px; color: var(--sail-ink-muted); }
+  .tids { font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .meta { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
 </style>

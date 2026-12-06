@@ -8,5 +8,5 @@
 <span class="icon">{initial}</span>
 
 <style>
-  .icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px; background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); font-size: 13px; font-weight: 700; color: var(--sail-ink-strong); overflow: hidden; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: var(--sail-radius-md); background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); font-size: var(--sail-text-sm); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); overflow: hidden; }
 </style>
