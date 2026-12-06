@@ -17,9 +17,17 @@
   })
 
   function shortcuts(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null
+    const editable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
     if ((event.metaKey || event.ctrlKey) && event.key === ',') {
       event.preventDefault()
       route.go('/app/settings')
+    } else if (!editable && (event.metaKey || event.ctrlKey) && event.key === '[') {
+      event.preventDefault()
+      route.back()
+    } else if (!editable && (event.metaKey || event.ctrlKey) && event.key === ']') {
+      event.preventDefault()
+      route.forward()
     }
   }
 

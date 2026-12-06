@@ -257,8 +257,8 @@ func (d *desktopApp) openWindow(view string) {
 		win = mygo.NewWindow(mygo.WindowOptions{
 			Title: buildinfo.Current().Name + " · " + buildinfo.Current().Version, URL: url,
 			Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620, StateKey: "main",
-			TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 20, Y: 18}, TitleBarHeight: 50,
-			BackgroundColor: "light-dark(" + sailpalette.Light.BgCanvas + ", " + sailpalette.Dark.BgCanvas + ")",
+			TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 16, Y: 13}, TitleBarHeight: 38,
+			BackgroundColor: "light-dark(" + sailpalette.Light.BgSidebar + ", " + sailpalette.Dark.BgSidebar + ")",
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
 		win.Page().SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
