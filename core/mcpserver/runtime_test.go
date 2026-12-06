@@ -360,7 +360,8 @@ func TestHostServer(t *testing.T) {
 		}
 		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, Text: "reader guide"}}}, nil
 	})
-	handler := mcpserver.HTTPHandler(server, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	const bodyLimit = 8 << 10
+	handler := mcpserver.HTTPHandler(server, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: bodyLimit})
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer host-token" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -375,6 +376,23 @@ func TestHostServer(t *testing.T) {
 		r.Header.Set("traceparent", "00-00112233445566778899aabbccddeeff-0011223344556677-01")
 		return http.DefaultTransport.RoundTrip(r)
 	})}
+	// A larger, otherwise valid discovery request must hit the host's HTTP limit.
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"discover_tools","arguments":{"intent":"` + strings.Repeat("a", bodyLimit) + `"}}}`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, host.URL, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("host body limit: got HTTP %d", resp.StatusCode)
+	}
+
 	client := mcp.NewClient(&mcp.Implementation{Name: "reader", Version: "1"}, nil)
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: host.URL, HTTPClient: httpClient}, nil)
 	if err != nil {

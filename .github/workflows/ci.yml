@@ -177,9 +177,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/ci-scope.py go-test
 
+      - name: Test external Go SDK consumer
+        run: scripts/check-sdk-consumer.sh
+
       - name: Run Go tests with race detector
         if: needs.changes.outputs.extended == 'true'
-        run: CGO_ENABLED=1 go test -race ./internal/... ./cmd/...
+        run: CGO_ENABLED=1 go test -race ./core/... ./internal/... ./cmd/...
 
       - name: Test stable channel
         if: needs.changes.outputs.extended == 'true'
