@@ -1,6 +1,7 @@
 <script lang="ts">
   import { openPlayground } from '../playground/state.svelte'
   import { reposStore } from '../repos/store.svelte'
+  import { bindEventRepository } from '$data/events'
   import { scenario } from '$data/scenario.svelte'
   import { openServiceTool } from '../services/search'
   // renderLogsInspectorPane: header, metrics, audit meta, linked approval, repo scope, payload.
@@ -59,6 +60,18 @@
     return d
   }
 
+  let binding = $state(false)
+  async function bind(sc: ParsedScope) {
+    if (binding) return
+    binding = true
+    try {
+      const saved = await bindEventRepository(ev.id, sc)
+      const store = reposStore(scenario())
+      store.scopes.repositories = [...store.repositories.filter(r => r.id !== saved.id), saved]
+      toast(t('ops.repo-bound-toast', saved.name))
+    } catch (error) { toast(String(error), 'danger') }
+    finally { binding = false }
+  }
   function copyJson() {
     void navigator.clipboard?.writeText(parsed.fullEventJson)
     toast(t('ops.copied-event-json'))
@@ -170,7 +183,7 @@
           {#if bound}
             <Button size="sm" onclick={() => go(`/app/repos/${encodeURIComponent(bound.id)}`)}>{t('ops.repo-rule')}</Button>
           {:else if canBind(sc)}
-            <Button size="sm" onclick={() => { reposStore(scenario()).addRepo(sc.repoName || base(sc.root || sc.gitCommonDir), sc.root, '', sc.gitCommonDir) }}>{t('ops.bind-this-repo')}</Button>
+            <Button size="sm" disabled={binding} onclick={() => bind(sc)}>{t('ops.bind-this-repo')}</Button>
           {/if}
         </div>
       </div>

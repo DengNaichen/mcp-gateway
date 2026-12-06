@@ -13,3 +13,8 @@ export const bindEventRepository = (id: string, _scope: import('../pages/logs/pa
 
 export const tracePage = (_scenario: string, before: string) =>
   call<import('./types').Schemas['EventPage']>('QueryEvents', { HasTrace: true, Limit: 200, Before: before })
+
+export { refresh as refreshActivity } from './session.svelte'
+export function queryActivity(_scenario: string, filter: Record<string, string | number>) {
+  return call<import('./types').Schemas['EventPage']>('QueryEvents', filter)
+}

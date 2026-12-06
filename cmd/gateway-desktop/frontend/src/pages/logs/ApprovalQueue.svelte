@@ -9,8 +9,14 @@
   import { approvalBlock, approvalExpired, approvalSourceLine, approvalTTLLabel } from './parse'
   import { logsState as st, DECISION_APPROVE_IDX } from './state.svelte'
 
-  let { pending, now, onDecide }: { pending: Approval[]; now: number; onDecide: (a: Approval, approve: boolean) => void } = $props()
+  let { pending, now, onDecide }: { pending: Approval[]; now: number; onDecide: (a: Approval, approve: boolean) => Promise<void> } = $props()
 
+  let deciding = $state(false)
+  async function submit(row: Approval, approve: boolean) {
+    if (deciding) return
+    deciding = true
+    try { await onDecide(row, approve) } finally { deciding = false }
+  }
   const selected = $derived(pending.find((a) => a.id === st.approvalSelected) ?? pending[0])
   const block = $derived(selected ? approvalBlock(selected, now) : '')
   const rows = $derived.by(() => {
@@ -73,12 +79,12 @@
 
       <div class="note">
         <span class="nl">{t('approval.note-label')}</span>
-        <input class="input" placeholder={t('approval.note-placeholder')} disabled={block !== ''} bind:value={st.notes[selected.id]} />
+        <input class="input" placeholder={t('approval.note-placeholder')} disabled={deciding || block !== ''} bind:value={st.notes[selected.id]} />
       </div>
 
       <div class="actions">
-        <Button variant="primary" disabled={block !== ''} onclick={() => onDecide(selected, true)}>{t('approval.approve')}</Button>
-        <Button variant="danger" disabled={block !== ''} onclick={() => onDecide(selected, false)}>{t('approval.deny')}</Button>
+        <Button variant="primary" disabled={deciding || block !== ''} onclick={() => submit(selected, true)}>{t('approval.approve')}</Button>
+        <Button variant="danger" disabled={deciding || block !== ''} onclick={() => submit(selected, false)}>{t('approval.deny')}</Button>
       </div>
     </div>
   </div>
