@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Service list row aligned with service-detail.html: clean identity + single status/description line,
+  // Service list row: clean identity + single status/description line,
   // quiet tool count + amber write pill (or faint read-only), contextual fix action only when needed, and chevron.
   import { route } from '$lib/router.svelte'
   import { t } from '$lib/i18n'

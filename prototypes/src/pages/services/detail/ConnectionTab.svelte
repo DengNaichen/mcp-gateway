@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Connection & sync configuration aligned with service-detail.html:
+  // Connection & sync configuration:
   // external section labels, hairline-divided card-groups, subtle field hints,
   // full-width collapsible Advanced bar, and floating sticky dirty save bar.
   import { toast } from '$lib/toast.svelte'

@@ -112,7 +112,6 @@ func (u *Page) RenderClients(c *ui.Context) {
 	u.renderClientVerifyModal(c, st)
 	u.renderGeminiGuide(c, st)
 
-	note := ""
 	installedCount := st.InstalledPluginCount()
 	busy := st.IsBusy()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(16).Children(func() {
@@ -127,9 +126,6 @@ func (u *Page) RenderClients(c *ui.Context) {
 						SingleLine()
 				}
 			})
-			if note != "" {
-				ui.Text(c, note).FontSize(12.5).TextColor(theme.SailInkMuted)
-			}
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, buildinfo.Current().Slug+" · "+u.ClientEndpoint()).Font("monospace").FontSize(12).TextColor(theme.SailInkMuted).SingleLine()

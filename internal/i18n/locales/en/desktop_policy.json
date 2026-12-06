@@ -38,7 +38,6 @@
   "policy.filter-protocol": "Protocol filter",
   "policy.global-hint": "Also applies to unbound / credential-less calls",
   "policy.load-older": "Load older entries",
-  "policy.needs-approval": "Needs approval",
   "policy.no-rules": "No restrictions yet. Calls follow the baseline grants above.",
   "policy.reason": "Reason",
   "policy.reason-placeholder": "Reason (optional, recorded in audit)",

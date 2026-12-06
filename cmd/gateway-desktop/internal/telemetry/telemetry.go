@@ -435,16 +435,6 @@ func computePulseBuckets(state apitypes.Bootstrap, now time.Time) []apitypes.Pul
 	return out
 }
 
-func FormatCompactTokens(tokens int) string {
-	if tokens >= 1_000_000 {
-		return fmt.Sprintf("%.2fM", float64(tokens)/1_000_000)
-	}
-	if tokens >= 1_000 {
-		return fmt.Sprintf("%.1fk", float64(tokens)/1_000)
-	}
-	return fmt.Sprintf("%d", tokens)
-}
-
 func FormatTime(t time.Time) string {
 	if t.IsZero() {
 		return "—"

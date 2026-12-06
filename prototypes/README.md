@@ -85,5 +85,3 @@ scripts/         生成器
 ## 服务与详情
 
 当前应用的[服务页](src/pages/services/Page.svelte)与桌面端共用服务和工具的命名。服务列表与顶部 ⌘K 均可搜索工具，结果打开对应服务的工具检视面板。服务详情分为工具和配置两个标签。
-
-[服务与详情 HTML 原型](service-detail/service-detail.html)记录了这次重构的设计稿。
