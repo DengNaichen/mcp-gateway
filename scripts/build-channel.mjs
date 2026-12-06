@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,9 +20,7 @@ try {
  revision = execFileSync('git', ['rev-parse','--short=8','HEAD'], {cwd:root,encoding:'utf8'}).trim();
  if (execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()) revision += '.dirty';
 } catch { /* Source archives have no Git metadata. */ }
-const sharedOverview = action === 'package' && channel === 'dev' && process.env.GATEWAY_SHARED_OVERVIEW === '1';
 const ldflags = [
- ...(sharedOverview ? ['-X github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/desktop.overviewPackaged=true'] : []),
  `-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel=${channel}`,
  `-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.revision=${revision}`,
  ...(githubOAuthClientID ? [`-X github.com/DengNaichen/mcp-gateway/internal/upstream.hostedGitHubOAuthClientID=${githubOAuthClientID}`] : []),
@@ -94,6 +92,10 @@ if (action === 'cli') {
  }
  process.exit(0);
 }
+
+// Only desktop binaries embed the compiled Svelte application.
+const frontend = path.join(root, 'cmd/gateway-desktop/frontend');
+execSync('npm ci --no-audit --no-fund && npm run build', {cwd:frontend, stdio:'inherit', env});
 
 let command;
 if (action === 'package') command=['tool','mygo','build',...args];

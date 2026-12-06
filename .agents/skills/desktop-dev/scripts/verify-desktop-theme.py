@@ -17,7 +17,7 @@ try:
  for _ in range(150):
   if p.poll() is not None:raise RuntimeError('app exited')
   try:
-   if call('/status').get('window_exists'):break
+   if call('/status').get('current_view') == 'overview':break
   except Exception:pass
   time.sleep(.1)
  else:raise RuntimeError('app did not start')
@@ -43,13 +43,18 @@ try:
  for mode in ['light','dark']:
   call('/theme',{'source':mode})
   for view in ['overview','services','market','repos','playground','traces','logs','settings','clients']:
-   call('/view',{'view':view});time.sleep(1 if view=='repos' else .15)
+   call('/view',{'view':view})
+   for _ in range(50):
+    if call('/status').get('current_view') == view:break
+    time.sleep(.1)
+   else:raise AssertionError(f'{view} did not render in {mode}: {root}')
+   time.sleep(.15)
    subprocess.run(['curl','-fsS','--unix-socket',sock,'http://localhost/screenshot','-o',str(root/(mode+'-'+view+'.png'))],check=True,stdout=subprocess.DEVNULL)
   assert call('/status')['dark']==(mode=='dark')
  call('/theme',{'source':'light'});assert not call('/status')['dark']
  call('/theme',{'source':'system'})
  (root/'metadata.json').write_text(json.dumps({'git_head':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'git_dirty':bool(subprocess.check_output(['git','status','--porcelain'],text=True).strip()),'workspace':str(ROOT)}))
- print('PASS: native light/dark transitions and every page per theme');print('Artifacts:',root)
+ print('PASS: WebView light/dark transitions and every page per theme');print('Artifacts:',root)
 finally:
  try:call('/tray/quit',{})
  except Exception:p.terminate()

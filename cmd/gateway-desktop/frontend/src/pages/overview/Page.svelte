@@ -6,7 +6,7 @@
   import { openPlayground } from '../playground/state.svelte'
   import Icon from '$lib/Icon.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { approvals as approvalsOf, events as eventsOf, mockNow, pulse as pulseOf } from '$data/events'
+  import { approvals as approvalsOf, events as eventsOf, activityTime, pulse as pulseOf } from '$data/events'
   import { settingsSession } from '../settings/state.svelte'
   import { untrack } from 'svelte'
   import { Button, SectionHeader } from '$lib/sail'
@@ -73,7 +73,7 @@
     {/snippet}
   </SectionHeader>
 
-  <ApprovalStrip {pending} now={mockNow} />
+  <ApprovalStrip {pending} now={activityTime()} />
 
   {#if showBanner}<SetupBanner toolsReady={snap.toolsReady} realServerCount={snap.realServers.length} />{/if}
 

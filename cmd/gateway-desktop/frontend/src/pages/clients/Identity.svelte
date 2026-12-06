@@ -1,6 +1,8 @@
 <script lang="ts">
   // renderClientRowIdentity: brand icon, name, "reveal config" arrow, optional extra (subtitle).
   import type { Snippet } from 'svelte'
+  import { revealClient } from '$data/clients'
+  import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import ClientIcon from '$lib/ClientIcon.svelte'
   import { pathArrow } from '$lib/clientIcons'
@@ -10,8 +12,7 @@
 <div class="identity">
   <ClientIcon {id} size={26} />
   <span class="name ellipsis">{name}</span>
-  <!-- Go: RunAsync(openConfigLocation(path)); the prototype has no filesystem. -->
-  <button class="reveal" type="button" aria-label={t('ops.open-config-location-for', name)} title={path}>
+  <button class="reveal" type="button" onclick={()=>revealClient(id,path).catch(e=>toast(String(e),'danger'))} aria-label={t('ops.open-config-location-for', name)} title={path}>
     <span class="arrow">{@html pathArrow}</span>
   </button>
   {@render extra?.()}

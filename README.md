@@ -29,7 +29,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 
 ## Run from Source
 
-Building the backend from source requires Go 1.27.4 or later. Packaging the desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
+Building the backend from source requires Go 1.27.4 or later. Building or running the Svelte desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
 
 ```sh
 make setup          # Download Go dependencies

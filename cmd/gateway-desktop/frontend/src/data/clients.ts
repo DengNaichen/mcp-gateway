@@ -55,7 +55,9 @@ export type ClientCli = {
 }
 
 export type ClientsSnapshot = {
-  prompts: Record<string,string>
+  geminiCommand: string
+  showGemini: boolean
+  prompts: Record<string, string>
   /** buildinfo.Current().Slug and Core.ClientEndpoint(). */
   slug: string
   endpoint: string
@@ -66,10 +68,6 @@ export type ClientsSnapshot = {
   plugins: ClientPluginStatus[]
   configs: ClientConfigStatus[]
   cli: ClientCli
-  /** Simulated failures, keyed `plugin:<id>:<action>` / `config:<id>:<action>` / `check`. */
-  failures: Record<string, string>
-  /** Last successful release check (time.DateTime), used by the check failure message. */
-  lastCheckSuccess: string
 }
 
 export const clientAgents = [
@@ -81,7 +79,6 @@ export const clientAgents = [
   { id: 'antigravity', name: 'Antigravity' },
 ] as const
 
-
 export type PluginAction = 'install' | 'update' | 'remove'
 export type ConfigAction = 'write' | 'update' | 'revoke'
 export const clientsSnapshot = (_: string) => session.clients
@@ -89,3 +86,7 @@ export const clientsNavCount = (_: string) => session.clients.plugins.length || 
 export const clientVerificationPrompt = (snap: ClientsSnapshot, id: string) => snap.prompts[id] ?? ''
 export const changeClients = (_snap: ClientsSnapshot, kind: string, id = '', action = '') =>
   call<ClientsSnapshot>('ClientAction', kind, id, action)
+
+export const revealClient = (id: string, path: string) => call<void>('RevealClient', id, path)
+export const geminiCommand = (snap: ClientsSnapshot) => snap.geminiCommand
+export const showGemini = (snap: ClientsSnapshot) => snap.showGemini

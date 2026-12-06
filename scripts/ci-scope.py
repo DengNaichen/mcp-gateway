@@ -67,7 +67,7 @@ def classify(paths, event):
     for path in paths:
         if any(fnmatchcase(path, pattern) for pattern in DOCS):
             continue
-        if path.startswith(PROTOTYPE_SOURCES):
+        if path.startswith(PROTOTYPE_SOURCES + ("cmd/gateway-desktop/frontend/",)):
             # The prototypes generate tokens, API types and copy from these; they also keep their own lanes.
             checks["prototypes"] = True
         if path in (".github/workflows/ci.yml", "scripts/ci-scope.py", "scripts/test-ci-scope.py"):

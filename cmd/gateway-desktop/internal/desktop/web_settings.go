@@ -11,7 +11,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
-func (s *overviewService) SaveProfile(ctx context.Context, req apitypes.SaveModelProfileRequest) (apitypes.ModelProfile, error) {
+func (s *desktopService) SaveProfile(ctx context.Context, req apitypes.SaveModelProfileRequest) (apitypes.ModelProfile, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ModelProfile{}, err
@@ -19,7 +19,7 @@ func (s *overviewService) SaveProfile(ctx context.Context, req apitypes.SaveMode
 	return c.SaveModelProfileRequest(ctx, req)
 }
 
-func (s *overviewService) ActivateProfile(ctx context.Context, id string) (apitypes.ModelProfile, error) {
+func (s *desktopService) ActivateProfile(ctx context.Context, id string) (apitypes.ModelProfile, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ModelProfile{}, err
@@ -27,7 +27,7 @@ func (s *overviewService) ActivateProfile(ctx context.Context, id string) (apity
 	return c.ActivateModelProfile(ctx, id)
 }
 
-func (s *overviewService) DeleteProfile(ctx context.Context, id string) error {
+func (s *desktopService) DeleteProfile(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -35,7 +35,7 @@ func (s *overviewService) DeleteProfile(ctx context.Context, id string) error {
 	return c.DeleteModelProfile(ctx, id)
 }
 
-func (s *overviewService) PingProfile(ctx context.Context, req apitypes.PingModelRequest) (apitypes.PingModelResult, error) {
+func (s *desktopService) PingProfile(ctx context.Context, req apitypes.PingModelRequest) (apitypes.PingModelResult, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.PingModelResult{}, err
@@ -43,7 +43,7 @@ func (s *overviewService) PingProfile(ctx context.Context, req apitypes.PingMode
 	return c.PingModel(ctx, req.Settings, req.ProfileID, req.APIKey, req.ClearKey)
 }
 
-func (s *overviewService) Preference(key, value string) error {
+func (s *desktopService) Preference(key, value string) error {
 	page, err := s.localClients()
 	if err != nil {
 		return err
@@ -63,6 +63,15 @@ func (s *overviewService) Preference(key, value string) error {
 		mygo.RunOnMain(s.desktop.refreshLocalizedMenus)
 	case "login":
 		return platform.SetOpenAtLogin(value == "true")
+	case "update", "automaticUpdates":
+		if !platform.UpdatesSupported() {
+			return errors.New("updates unavailable for this build")
+		}
+		if key == "update" {
+			platform.CheckForUpdates()
+		} else {
+			platform.SetAutomaticUpdateChecks(value == "true")
+		}
 	case "reveal":
 		platform.ShowInFolder(page.Runtime.DataDir)
 	default:

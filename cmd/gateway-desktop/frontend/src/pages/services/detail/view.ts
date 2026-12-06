@@ -1,5 +1,5 @@
 import type { ScenarioId } from '$data/scenario.svelte'
-import type { ConnectionCheck,CredentialStatus, Server,Tool, ServiceReadiness } from '$data/types'
+import type { ConnectionCheck, CredentialStatus, Server, Tool, ServiceReadiness } from '$data/types'
 import type { Readiness } from './model'
 export type OAuthStatus = { enabled?: boolean; authorized?: boolean }
 export type Upgrade = { title: string; endpoint: string; homepage?: string }

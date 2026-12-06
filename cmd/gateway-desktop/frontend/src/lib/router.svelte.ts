@@ -15,12 +15,15 @@ class Route {
     const sync = () => Object.assign(this, parse())
     sync()
     addEventListener('hashchange', sync)
+    addEventListener('popstate', sync)
   }
 
   /** Navigate to a path, keeping the current query (theme, scenario …). */
   go(path: string) {
     const q = this.query.toString()
-    location.hash = path + (q ? `?${q}` : '')
+    const hash = '#' + path + (q ? `?${q}` : '')
+    if (location.hash !== hash) history.pushState(null, '', hash)
+    Object.assign(this, parse())
   }
 
   param(key: string, fallback = ''): string {

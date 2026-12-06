@@ -33,6 +33,9 @@ def main():
     if not (APP / "node_modules").is_dir():
         run("install dependencies", ["npm", "ci", "--no-audit", "--no-fund"])
 
+    desktop = ROOT / "cmd/gateway-desktop/frontend"
+    if not (desktop / "node_modules").is_dir():
+        run("install desktop dependencies", ["npm", "ci", "--no-audit", "--no-fund"], cwd=desktop)
     run("regenerate tokens and API types", ["npm", "run", "-s", "gen"])
     run(
         "generated files are committed and fresh",
@@ -44,7 +47,9 @@ def main():
         sys.exit(f"FAIL: explorations without README.md: {', '.join(missing)}")
 
     run("svelte-check", ["npm", "run", "-s", "check"])
+    run("check desktop pages", ["npm", "run", "-s", "check"], cwd=desktop)
     if not args.skip_build:
+        run("desktop assets", ["npm", "run", "-s", "build"], cwd=desktop)
         run("vite build", ["npm", "run", "-s", "build"])
     run("markdown links", [sys.executable, "scripts/check-doc-links.py"], cwd=ROOT)
     print("OK: prototypes verified")

@@ -5,7 +5,7 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
 
 # Prototype
 
-本 skill 拥有 `mcp-gateway` 控制面的原型迭代、本地预览与校验流程。原型是 `prototypes/` 下一个长期维护的 Svelte 5 + Vite 应用，目录、单一事实来源与对比流程见 [prototypes/README.md](../../../prototypes/README.md)。定稿后按 [desktop-dev](../desktop-dev/SKILL.md) 落到原生桌面端 `cmd/gateway-desktop/`。
+本 skill 拥有 `mcp-gateway` 控制面的原型迭代、本地预览与校验流程。原型是 `prototypes/` 下一个长期维护的 Svelte 5 + Vite 应用，目录、单一事实来源与对比流程见 [prototypes/README.md](../../../prototypes/README.md)。定稿后按 [desktop-dev](../desktop-dev/SKILL.md) 验证桌面端 `cmd/gateway-desktop/`。
 
 ## 何时先做原型
 
@@ -18,14 +18,14 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
 
 ## 两个区域
 
-- `src/pages/`：**当前应用**的逐页复刻，只反映桌面端已实现的样子，是每次讨论的基线。桌面端界面改动合入后，同步更新对应页面。
+- `$pages/` 直接引用桌面端 `cmd/gateway-desktop/frontend/src/pages/` 的页面，作为对比基线。
 - `src/explore/<id>/`：**探索**。每个方案一个组件，用 `<Compare>` 并排对比，配 `README.md` 写问题、取舍、结论和后端差距。以当前页面为基线时，直接把 `$pages/...` 的组件作为「当前」方案放进对比。
 
 ## 设计与数据规则
 
 1. **只用权威来源**：颜色用 `var(--sail-*)`（由 `internal/sailpalette` 生成），文案用 `t('key')`（读 Go i18n 目录），数据类型来自 `docs/api/openapi.json` 生成的 `api.d.ts`，基础组件用 `src/lib/sail/`（对应 `theme/components.go`）。生成文件不手改，改源头后 `npm run gen`。
 2. **共享 mock 只扩不造**：数据从 `src/lib/mock/` 取，按场景（`default`、`healthy`、`attention`、`first-run`、`empty`、`dirty`）回答。新数据加进对应领域文件，每个场景都要有合理的值。方案需要 API 里没有的字段时，在探索目录里扩展本地类型，并写进该探索的 README，作为后端差距。
-3. **探索不改共享代码**：方案要改 `lib/` 或 `pages/` 里的组件时，先复制到探索目录里改。定稿并落到桌面端之后，再把胜出方案同步回 `pages/`，然后删掉探索目录。
+3. **探索不改共享代码**：方案要改 `lib/` 或 `pages/` 里的组件时，先复制到探索目录里改。定稿后将胜出方案移到产品的共享目录，删除探索目录。
 4. **设计语言**：沿用 [control_plane_design.md](../../../prototypes/design/control_plane_design.md) 与 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)：
    - 自明的标题不加副标题和常识性解释；
    - 列表用细分割线行，不套卡片；一行最多 3 个信息点，次要信息放进右侧检视面板；
@@ -53,8 +53,6 @@ python3 .agents/skills/prototype/scripts/verify-prototype.py
 
 [verify-prototype.py](scripts/verify-prototype.py) 依次检查：生成文件与源头一致（`tokens.css`、`api.d.ts`）、每个探索有 `README.md`、`svelte-check` 零错误零警告、`vite build` 成功、Markdown 链接有效。
 
-## 交付到原生桌面端
+## 桌面交付
 
-1. 对照胜出方案与探索 README，在 [theme.go](../../../cmd/gateway-desktop/internal/theme/theme.go)、[app.go](../../../cmd/gateway-desktop/internal/shell/app.go) 及对应页面文件中实现原生 UI；
-2. 切入 [desktop-dev](../desktop-dev/SKILL.md) 执行 `make package` 与 `verify-desktop-theme.py`（明暗主题与全页面截图验收）；
-3. 把胜出方案同步进 `src/pages/`，删除探索目录。
+在 `cmd/gateway-desktop/frontend/src/` 更新共享实现。通过 [desktop-dev](../desktop-dev/SKILL.md) 的 `make package` 与 `verify-desktop-theme.py` 验证打包后的应用。生产构建从 `src/data/` 获取真实数据，场景和 A/B 对比由原型独立加载。

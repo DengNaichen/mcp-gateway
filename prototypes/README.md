@@ -24,7 +24,7 @@ URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dar
 
 原型不自己发明基础数据，全部从仓库里的权威来源派生：
 
-| 内容 | 来源 | 原型中的位置 |
+| 内容 | 来源 | 共享前端中的位置（相对 `cmd/gateway-desktop/frontend/`） |
 | --- | --- | --- |
 | 颜色、阴影、边框 | [internal/sailpalette/palette.go](../internal/sailpalette/palette.go) | `src/lib/tokens.css`（`npm run gen:tokens` 生成，勿手改） |
 | API 数据结构 | [docs/api/openapi.json](../docs/api/openapi.json) | `src/lib/api.d.ts`（`npm run gen:api` 生成，勿手改） |
@@ -56,7 +56,7 @@ scripts/         生成器
 1. 新建 `src/explore/<id>/`，在 `src/explore/index.ts` 登记。
 2. 每个方案一个组件（`A.svelte`、`B.svelte`）；以当前应用为基线时，直接把 `$pages/...` 的组件作为「当前」方案放进去。
 3. `Explore.svelte` 里用 `<Compare variants={[…]} />`；整页方案加 `framed`，会放进按比例缩放的桌面窗口里并排。
-4. 方案要改共享组件时，**先复制到探索目录里改**，不动 `lib/` 与 `pages/`；定稿并落到桌面端之后，再把胜出方案同步回 `pages/`，然后删掉这个探索目录。
+4. 方案要改共享组件时，**先复制到探索目录里改**，不动 `lib/` 与 `pages/`；定稿后把胜出方案移入共享页面，删除探索目录。
 5. `README.md` 写：要解决的问题、每个方案的取舍、结论、需要的后端字段。
 
 ## 设计规范

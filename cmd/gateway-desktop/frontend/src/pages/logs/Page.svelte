@@ -9,7 +9,7 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, mockNow } from '$data/events'
+  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, activityTime } from '$data/events'
   import { reposStore } from '../repos/store.svelte'
   import { servers as serversOf, tools as toolsOf } from '$data/services'
   import type { Approval, Event } from '$data/types'
@@ -183,7 +183,7 @@
     {/snippet}
   </SectionHeader>
 
-  <ApprovalQueue {pending} now={mockNow} onDecide={decide} />
+  <ApprovalQueue {pending} now={activityTime()} onDecide={decide} />
 
   {#if cursor && filtered.length === 0}<Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />

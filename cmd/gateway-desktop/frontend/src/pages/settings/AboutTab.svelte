@@ -3,8 +3,8 @@
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
-  import { platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
-  import { preferences } from './state.svelte'
+  import { setPreference,platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
+  let autoUpdate=$state(platformPreferences().automaticUpdates)
   import Group from './Group.svelte'
   import Row from './Row.svelte'
 
@@ -37,8 +37,8 @@
   <Row label={t('settings.about.auto_update')} hint={info.updatesSupported ? '' : t('settings.about.auto_update_dev')}>
     {#snippet right()}
       {#if info.updatesSupported}
-        <Button size="sm">{t('settings.about.check_update')}</Button>
-        <Toggle bind:checked={preferences.autoUpdate} label={t('settings.about.auto_update')} />
+        <Button size="sm" onclick={()=>setPreference('update','').catch(e=>toast(String(e),'danger'))}>{t('settings.about.check_update')}</Button>
+        <Toggle checked={autoUpdate} onchange={async v=>{try{await setPreference('automaticUpdates',String(v));autoUpdate=v}catch(e){toast(String(e),'danger')}}} label={t('settings.about.auto_update')} />
       {/if}
     {/snippet}
   </Row>

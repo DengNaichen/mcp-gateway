@@ -66,3 +66,8 @@ REST（`skill_id`）、MCP（`X-Gateway-Skill`）和 `/api/cli/exec` 允许调�
 - **环境变量展开限制**。[`internal/gateway/credentials.go`](../../internal/gateway/credentials.go) 中的 `serverProcessEnv` 拒绝展开任何以 `GATEWAY_` 开头的进程环境变量，防止通过配置占位符探测网关自身运行配置。受控 CLI 服务走 `lookupServerSecretOnly`，只读取网关凭据库中的 `GH_TOKEN`，不回退宿主进程环境变量。
 - **脱敏严格早于字段投影**。[`core.Runtime.Invoke`](../../core/invoke.go) 在收到上游响应后，必须先执行 `remote.RedactResponse`（遮盖敏感键名、当前服务展开后的 `headers`/`env` 值、活跃 OAuth 令牌、服务自定义 `redact_fields` 路径与可选 `redact_emails`），再执行 `remote.Project` 字段裁剪。
 - **审计与错误净化**。审计记录写入前经 `upstream.RedactAuditDetail` 遍历全部已配置服务密钥、模型密钥与 CLI 令牌变体；返回给调用方的错误文本经 `Gateway.ErrorDetail` 替换已知密钥为 `[redacted]` 并截断至 4000 字符；`invoke` 失败写入审计日志时仅保留稳定错误码（见 [Core 审计](../../core/audit.go)），不落盘原始下游错误报文或参数值。
+
+
+## 桌面 WebView
+
+桌面窗口从二进制内嵌的 Svelte 静态资源加载应用。窗口拒绝外部页面导航和新窗口请求。可信页面通过 mygo 的 `Gateway` binding 调用桌面操作。Go 宿主根据当前实例创建 `apiclient`，读写网关仍经过已有的 `/api/*` 访问控制。客户端配置、插件和桌面偏好由宿主本地处理。原型由独立的 Vite 入口注入模拟数据。

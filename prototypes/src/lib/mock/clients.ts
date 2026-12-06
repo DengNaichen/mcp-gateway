@@ -351,3 +351,7 @@ export async function changeClients(snap: ClientsSnapshot, kind: string, id = ''
   if (message) throw new Error(message)
   return snap
 }
+
+export async function revealClient(_id:string,_path:string){}
+export const geminiCommand=(snap:ClientsSnapshot)=>`~/.mcp-gateway/bin/mgw mcp-stdio -url '${snap.endpoint}?agent=gemini'`
+export const showGemini=(_snap:ClientsSnapshot)=>true

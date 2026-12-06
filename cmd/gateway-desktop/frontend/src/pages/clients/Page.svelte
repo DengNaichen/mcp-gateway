@@ -8,7 +8,7 @@
   import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$data/scenario.svelte'
   import {
-    changeClients, clientAgents, clientVerificationPrompt,
+    geminiCommand,showGemini,changeClients, clientAgents, clientVerificationPrompt,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$data/clients'
   import { AlertBox, Button, FlushCard } from '$lib/sail'
@@ -130,7 +130,7 @@
       />
     {/each}
   {/if}
-  <div class="gemini-row" class:divided={(snap.pluginsAvailable ? snap.plugins.length : snap.configs.length) > 0}>
+  {#if showGemini(snap)}<div class="gemini-row" class:divided={(snap.pluginsAvailable ? snap.plugins.length : snap.configs.length) > 0}>
     <div class="gemini-identity">
       {#if geminiIcon}<span class="gemini-icon" aria-hidden="true">{@html geminiIcon}</span>{/if}
       <strong>Gemini for Mac</strong>
@@ -140,13 +140,13 @@
       {#if snap.pluginsAvailable}<span class="more-spacer" aria-hidden="true"></span>{/if}
     </div>
   </div>
-</FlushCard>
+{/if}</FlushCard>
 
 <CliCard cli={snap.cli} />
 
 <VerifyModal bind:open={verifyOpen} clientName={verifyName} prompt={clientVerificationPrompt(snap, verifyId)} />
 <HookModal bind:open={hookOpen} bind:agentIdx={hookIdx} />
-<GeminiGuide bind:open={geminiOpen} endpoint={snap.endpoint} name={gatewayName} />
+<GeminiGuide bind:open={geminiOpen} command={geminiCommand(snap)} name={gatewayName} />
 
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 16px; }

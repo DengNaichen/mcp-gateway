@@ -1,7 +1,3 @@
-// Mock data is typed against docs/api/openapi.json (npm run gen:api), so a
-// contract change breaks the prototype build instead of drifting silently.
-// A field a prototype needs that the API lacks is a backend gap: add it to the
-// variant's local type, never here.
 import type { components } from '$lib/api'
 
 export type Schemas = components['schemas']
