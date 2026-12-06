@@ -10,6 +10,7 @@ type Snapshot = {
   theme: string
   lang: string
   login: boolean
+  alwaysShowInDock: boolean
   platform: string
   boot: Bootstrap
   info: { channel: 'dev' | 'stable'; name: string; version: string; cli: string; slug: string }
@@ -28,6 +29,7 @@ export const session = {
       theme: initial.theme,
       lang: initial.lang,
       login: initial.login,
+      alwaysShowInDock: initial.alwaysShowInDock,
       platform: initial.platform,
       automaticUpdates: initial.automaticUpdates,
     }
@@ -64,6 +66,7 @@ export async function refresh() {
 }
 export function updatePreference(key: string, value: string) {
   if (key === 'login') initial.login = value === 'true'
+  if (key === 'alwaysShowInDock') initial.alwaysShowInDock = value === 'true'
   if (key === 'automaticUpdates') initial.automaticUpdates = value === 'true'
   if (key === 'lang') initial.lang = value
   if (key === 'theme') initial.theme = value

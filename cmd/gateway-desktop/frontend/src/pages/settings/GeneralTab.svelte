@@ -6,6 +6,8 @@
   import { platformPreferences, setPreference } from '$data/settings'
   import { toast } from '$lib/toast.svelte'
   let login = $state(platformPreferences().login)
+  let alwaysShowInDock = $state(platformPreferences().alwaysShowInDock)
+  const isMac = $derived(platformPreferences().platform.startsWith('darwin/'))
   import Group from './Group.svelte'
   import Row from './Row.svelte'
 
@@ -17,6 +19,7 @@
     try {
       await setPreference(key,value)
       if (key === 'login') login = value === 'true'
+      else if (key === 'alwaysShowInDock') alwaysShowInDock = value === 'true'
       else route.setParam(key, value === 'system' || value === 'zh-CN' ? null : value)
     } catch (error) { toast(String(error),'danger') }
   }
@@ -38,4 +41,9 @@
   <Row first label={t('settings.general.open_at_login')}>
     {#snippet right()}<Toggle checked={login} onchange={(v) => change('login',String(v))} label={t('settings.general.open_at_login')} />{/snippet}
   </Row>
+  {#if isMac}
+    <Row label={t('settings.general.always_show_in_dock')}>
+      {#snippet right()}<Toggle checked={alwaysShowInDock} onchange={(v) => change('alwaysShowInDock',String(v))} label={t('settings.general.always_show_in_dock')} />{/snippet}
+    </Row>
+  {/if}
 </Group>

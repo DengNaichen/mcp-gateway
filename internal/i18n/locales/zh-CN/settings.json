@@ -65,6 +65,7 @@
   "settings.general.startup": "启动",
   "settings.general.open_at_login": "登录时启动",
   "settings.general.open_at_login_failed": "无法更改登录项：%s",
+  "settings.general.always_show_in_dock": "始终在 Dock 中显示",
 
   "settings.gateway.section": "本机网关",
   "settings.gateway.mcp_url": "MCP 地址",
@@ -77,6 +78,9 @@
   "settings.gateway.copy": "复制",
 
   "settings.about.version": "版本 %s · 插件 %s",
+  "settings.about.github": "GitHub",
+  "settings.about.open_repo": "打开仓库",
+  "settings.about.report_issue": "反馈问题",
   "settings.about.auto_update": "自动检查更新",
   "settings.about.auto_update_dev": "Dev 渠道从源码构建，不提供自动更新",
   "settings.about.check_update": "检查更新",

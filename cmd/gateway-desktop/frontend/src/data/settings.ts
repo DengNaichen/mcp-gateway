@@ -42,6 +42,9 @@ export async function setPreference(key: string, value: string) {
   await call<void>('Preference', key, value)
   updatePreference(key, value)
 }
+export async function openExternal(target: 'github' | 'issues') {
+  await call<void>('Preference', 'openExternal', target)
+}
 export async function pingModel(
   settings: import('./types').Settings,
   id: string,

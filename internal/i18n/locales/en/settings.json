@@ -65,6 +65,7 @@
   "settings.general.startup": "Startup",
   "settings.general.open_at_login": "Open at login",
   "settings.general.open_at_login_failed": "Could not change the login item: %s",
+  "settings.general.always_show_in_dock": "Always show in Dock",
 
   "settings.gateway.section": "Local gateway",
   "settings.gateway.mcp_url": "MCP URL",
@@ -77,6 +78,9 @@
   "settings.gateway.copy": "Copy",
 
   "settings.about.version": "Version %s · plugin %s",
+  "settings.about.github": "GitHub",
+  "settings.about.open_repo": "Open repository",
+  "settings.about.report_issue": "Report issue",
   "settings.about.auto_update": "Check for updates automatically",
   "settings.about.auto_update_dev": "Dev builds come from source and do not auto-update",
   "settings.about.check_update": "Check for updates",

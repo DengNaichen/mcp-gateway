@@ -78,6 +78,6 @@
 
 
 <style>
-  .page { display: flex; flex-direction: column; width: 100%; max-width: 760px; gap: 24px; }
+  .page { display: flex; flex-direction: column; width: 100%; max-width: 760px; margin: 0 auto; gap: 24px; }
   .tabs { display: flex; width: 100%; }
 </style>

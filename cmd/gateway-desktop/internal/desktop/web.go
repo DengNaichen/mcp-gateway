@@ -66,7 +66,8 @@ func (s *desktopService) Snapshot(ctx context.Context) (map[string]any, error) {
 	return map[string]any{
 		"boot": boot, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
 		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(local), "theme": local.ThemeSource(),
-		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "platform": runtime.GOOS + "/" + runtime.GOARCH,
+		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "alwaysShowInDock": local.AlwaysShowInDock(),
+		"platform":         runtime.GOOS + "/" + runtime.GOARCH,
 		"automaticUpdates": buildinfo.Current().Channel == "stable" && updater.AutomaticChecks(),
 	}, nil
 }

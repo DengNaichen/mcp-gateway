@@ -3,7 +3,7 @@
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
-  import { setPreference,platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
+  import { openExternal, setPreference, platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
   let autoUpdate=$state(platformPreferences().automaticUpdates)
   import Group from './Group.svelte'
   import Row from './Row.svelte'
@@ -33,6 +33,12 @@
 <Group>
   <Row first label={info.name} hint={t('settings.about.version', info.version, info.pluginVersion)}>
     {#snippet right()}<Badge tone={info.channel === 'dev' ? 'info' : 'neutral'} label={channelLabel} />{/snippet}
+  </Row>
+  <Row label={t('settings.about.github')} hint="DengNaichen/mcp-gateway">
+    {#snippet right()}
+      <Button size="sm" onclick={() => openExternal('issues')}>{t('settings.about.report_issue')}</Button>
+      <Button size="sm" onclick={() => openExternal('github')}>{t('settings.about.open_repo')}</Button>
+    {/snippet}
   </Row>
   <Row label={t('settings.about.auto_update')} hint={info.updatesSupported ? '' : t('settings.about.auto_update_dev')}>
     {#snippet right()}
