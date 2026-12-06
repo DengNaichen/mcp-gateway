@@ -7,6 +7,10 @@ export function call<T>(method: string, ...args: unknown[]) {
 }
 
 type Snapshot = {
+  theme: string
+  lang: string
+  login: boolean
+  platform: string
   boot: Bootstrap
   info: { channel: 'dev'; name: string; version: string; cli: string; slug: string }
   pluginVersion: string
@@ -19,6 +23,7 @@ type Snapshot = {
 let initial: Snapshot
 let current = $state.raw<Bootstrap>()
 export const session = {
+  get preferences() { return {theme:initial.theme, lang:initial.lang, login:initial.login, platform:initial.platform} },
   get boot() { return current ?? initial.boot },
   get info() { return initial.info },
   get pluginVersion() { return initial.pluginVersion },

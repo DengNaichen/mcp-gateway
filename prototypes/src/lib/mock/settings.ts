@@ -106,8 +106,24 @@ export function health(s: ScenarioId): Health {
  * state of the dialog is reachable: "fail" = transport error, "silent" =
  * model did not answer, anything else = ok.
  */
-export function pingModel(form: Settings): { kind: 'ok'; model: string; durationMs: number } | { kind: 'error'; message: string } | { kind: 'no_answer' } {
+export function pingModel(form: Settings, _id: string, _key: string, _clear: boolean): { kind: 'ok'; model: string; durationMs: number } | { kind: 'error'; message: string } | { kind: 'no_answer' } {
   if (/fail/i.test(form.base_url)) return { kind: 'error', message: 'dial tcp 127.0.0.1:1: connect: connection refused' }
   if (/silent/i.test(form.base_url)) return { kind: 'no_answer' }
   return { kind: 'ok', model: form.model, durationMs: 420 }
+}
+
+export const platformPreferences = () => ({login:false, platform:'darwin/arm64'})
+export async function setPreference(_key: string, _value: string) {}
+export async function changeProfile(action: 'save'|'activate'|'delete', id: string, profiles: ModelProfile[], form?: import('$pages/settings/ProfileDialog.svelte').SaveInput) {
+  if (action === 'activate') return profiles.map(p => ({...p, active:p.id===id}))
+  if (action === 'delete') {
+    const rest = profiles.filter(p=>p.id!==id)
+    if (rest.length && !rest.some(p=>p.active)) rest[0] = {...rest[0], active:true}
+    return rest
+  }
+  if (!form) throw new Error('Missing profile')
+  const old = profiles.find(p=>p.id===id)
+  const {apiKey,clearKey,...settings}=form
+  const saved = {...old, ...settings, id:id||crypto.randomUUID(), active:old?.active??!profiles.length, key_configured:!!apiKey||(!clearKey&&!!old?.key_configured)}
+  return old ? profiles.map(p=>p.id===id?saved:p) : [...profiles,saved]
 }

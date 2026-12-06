@@ -3,7 +3,7 @@
   import { toast } from '$lib/toast.svelte'
   import { Button } from '$lib/sail'
   import { t } from '$lib/i18n'
-  import type { DesktopInfo } from '$data/settings'
+  import { setPreference, type DesktopInfo } from '$data/settings'
   import Group from './Group.svelte'
   import Row from './Row.svelte'
   import MonoValue from './MonoValue.svelte'
@@ -32,7 +32,7 @@
     <Row label={t('settings.gateway.data_dir')} hint={t('settings.gateway.data_dir_hint')}>
       {#snippet right()}
         <MonoValue value={info.dataDir} />
-        <Button size="sm">{t('settings.gateway.reveal')}</Button>
+        <Button size="sm" onclick={() => setPreference('reveal','').catch(e => toast(String(e),'danger'))}>{t('settings.gateway.reveal')}</Button>
       {/snippet}
     </Row>
   {/if}
