@@ -8,10 +8,10 @@
 
 ### Git 提交署名
 
-当提交包含 agent 编写的改动时，遵循现有提交格式，在提交消息末尾空一行，再按实际参与编写的工具添加署名。每条署名单独一行，只出现一次。
+当提交包含 agent 编写的改动时，遵循现有提交格式，在提交消息末尾空一行，再按实际参与编写的工具添加标准 Git `Co-authored-by` trailer。每条署名单独一行，只出现一次。
 
-- Codex：`Co-work with Codex`
-- Antigravity：`Co-work with Antigravity`
+- Codex：`Co-authored-by: Codex <noreply@openai.com>`
+- Antigravity：`Co-authored-by: Antigravity <noreply@google.com>`
 
 如果两者都参与编写，且各自的改动都包含在同一个提交中，保留两行署名。
 
