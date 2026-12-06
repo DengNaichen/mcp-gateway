@@ -53,7 +53,7 @@ var commands = map[string]string{
 	"traces":      "list | show",
 	"maintenance": "status | run | show | artifact | cancel | publish | dismiss | rollback",
 	"mcp-stdio":   "Bridge MCP JSON-RPC over stdio to the gateway HTTP endpoint: mcp-stdio [-url <endpoint>] [-agent <id>]",
-	"tui":         "Open the interactive terminal control plane: tui [-theme auto|dark|light] [-no-color]",
+	"config":      "Open the interactive terminal configuration UI: config [-theme auto|dark|light] [-no-color]",
 }
 
 func printHelp(w io.Writer, globals *flag.FlagSet, group string) error {

@@ -32,6 +32,22 @@ func (m *Model) noteMoved() {
 	}
 }
 
+func (m *Model) attentionCount() int {
+	return len(m.services()[bucketAttention])
+}
+
+func (m *Model) statusDot(r readiness) string {
+	switch r.Bucket() {
+	case bucketAttention:
+		return m.theme.dotError()
+	case bucketPending:
+		return m.theme.dotPending()
+	case bucketDisabled:
+		return m.theme.dotOff()
+	}
+	return m.theme.dotReady()
+}
+
 // serviceList returns the filtered triage buckets and the flat ID order.
 func (m *Model) serviceList() ([bucketCount][]serviceRow, []string) {
 	all := m.services()

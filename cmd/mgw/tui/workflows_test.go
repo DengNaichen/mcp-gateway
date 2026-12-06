@@ -32,7 +32,7 @@ func assertNoSecret(t *testing.T, hs *harness, secret string) {
 
 func openServices(t *testing.T, hs *harness, id string) {
 	t.Helper()
-	hs.keys("2", "home")
+	hs.keys("1", "home")
 	for i := 0; ; i++ {
 		if r, ok := hs.m.selectedService(); ok && r.Server.ID == id {
 			return
@@ -232,77 +232,10 @@ func TestHeadlessOAuthForwardedCallbackAndExpiry(t *testing.T) {
 	}
 }
 
-func TestApprovalSingleSubmitTTLAndConflict(t *testing.T) {
-	g := newFakeGateway(t)
-	hs := newHarness(t, g, harnessOpts{w: 100, h: 30})
-	hs.keys("A")
-	if hs.m.view != viewAudit || hs.m.au.appSel != "apv_1" {
-		t.Fatal("A jumps to the newest pending approval in Audit")
-	}
-	hs.keys("a")
-	am := hs.m.modal.(*approvalModal)
-	hs.typeText("ship it")
-	// Two Enters before the first response: one POST.
-	_, c1 := hs.m.Update(keyMsg("enter"))
-	_, c2 := hs.m.Update(keyMsg("enter"))
-	if c2 != nil {
-		t.Fatal("a second Enter while submitting must do nothing")
-	}
-	hs.run(c1)
-	posts := g.requestsTo(http.MethodPost, "/api/approvals/apv_1/")
-	if len(posts) != 1 || !strings.Contains(posts[0].Body, "ship it") {
-		t.Fatalf("approve posts = %+v", posts)
-	}
-	if hs.m.modal != nil || am.approval.ID != "apv_1" {
-		t.Fatal("modal should close after approval")
-	}
-	if hs.m.pendingCount() != 0 {
-		t.Fatal("queue and badge refresh after the decision")
-	}
-
-	// TTL runs out while the note is being written.
-	g.set(func(g *fakeGateway) {
-		g.approvals = append(g.approvals, apitypes.Approval{ID: "apv_2", Status: "pending", ServiceID: "gh", Action: "pr.merge", ReadOnly: false,
-			CreatedAt: fixedNow.Format(time.RFC3339Nano), PendingExpiresAt: fixedNow.Add(90 * time.Second).Format(time.RFC3339Nano)})
-	})
-	hs.keys("r")
-	hs.keys("A", "d")
-	if _, ok := hs.m.modal.(*approvalModal); !ok {
-		t.Fatal("deny modal did not open")
-	}
-	hs.advance(91 * time.Second)
-	hs.keys("enter")
-	if len(g.requestsTo(http.MethodPost, "/api/approvals/apv_2/")) != 0 {
-		t.Fatal("an expired approval must not be submitted")
-	}
-	if !strings.Contains(stripANSI(hs.view()), "Expired") {
-		t.Fatal("expiry not shown in the modal")
-	}
-	hs.keys("esc")
-
-	// Another admin decides first: reconcile from the authoritative record.
-	g.set(func(g *fakeGateway) {
-		g.approvals = append(g.approvals, apitypes.Approval{ID: "apv_3", Status: "pending", ServiceID: "gh", Action: "pr.merge",
-			CreatedAt: fixedNow.Add(time.Hour).Format(time.RFC3339Nano), PendingExpiresAt: fixedNow.Add(2 * time.Hour).Format(time.RFC3339Nano)})
-	})
-	hs.keys("r", "A", "a")
-	g.set(func(g *fakeGateway) {
-		g.approvals[2].Status, g.approvals[2].DecidedBy = "denied", "other-admin"
-	})
-	hs.keys("enter")
-	am = hs.m.modal.(*approvalModal)
-	if am.approval.Status != "denied" || len(g.requestsTo(http.MethodGet, "/api/approvals/apv_3")) != 1 {
-		t.Fatalf("not reconciled: %+v", am.approval)
-	}
-	if v := stripANSI(hs.view()); !strings.Contains(v, "denied (by other-admin)") || !strings.Contains(v, "(disabled)") {
-		t.Fatalf("reconciled state not shown:\n%s", v)
-	}
-}
-
 func TestScopeCopyOnFirstEditAndExplicitEmptyRule(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("4")
+	hs.keys("2")
 	// mcp-gateway inherits *; grant Linear.
 	hs.m.sc.row, hs.m.sc.col = "repo-1", "linear"
 	hs.keys("space")
@@ -355,18 +288,18 @@ func TestStaleResponsesAreDroppedAndRestartInvalidatesSessions(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 100, h: 30})
 	// Two reads of the same slot: the older answer arrives last and loses.
-	old := hs.m.fetchSlot(slotApprovals)
-	g.set(func(g *fakeGateway) { g.approvals = nil })
-	newer := hs.m.fetchSlot(slotApprovals)
+	old := hs.m.fetchSlot(slotSkills)
+	g.set(func(g *fakeGateway) { g.skills = nil })
+	newer := hs.m.fetchSlot(slotSkills)
 	newMsg := newer()
 	g.set(func(g *fakeGateway) {
-		g.approvals = []apitypes.Approval{{ID: "zombie", Status: "pending", PendingExpiresAt: fixedNow.Add(time.Hour).Format(time.RFC3339Nano)}}
+		g.skills = []apitypes.Skill{{ID: "zombie", Name: "zombie", Enabled: true}}
 	})
 	oldMsg := old()
 	hs.send(newMsg)
 	hs.send(oldMsg)
-	if hs.m.pendingCount() != 0 {
-		t.Fatal("an out-of-order response repainted the inbox")
+	if len(hs.m.data.skills) != 0 {
+		t.Fatal("an out-of-order response repainted skills")
 	}
 
 	// A restart behind the same URL drops the OAuth session and in-flight reads.
@@ -418,66 +351,12 @@ func TestDisconnectKeepsSnapshotAndPausesWrites(t *testing.T) {
 	}
 }
 
-func TestTracesAuditJumpRestoresFilters(t *testing.T) {
-	g := newFakeGateway(t)
-	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	// Audit filtered to Deny hides the held merge.
-	hs.keys("6", "[")
-	if hs.m.au.decision != 3 {
-		t.Fatal("decision filter")
-	}
-	hs.keys("5")
-	hs.m.tr.sel = "turn-1/r1"
-	hs.keys("tab")
-	for hs.m.tr.row != "r4" {
-		before := hs.m.tr.row
-		hs.keys("j")
-		if hs.m.tr.row == before {
-			t.Fatal("merge row not reachable")
-		}
-	}
-	if !strings.Contains(stripANSI(hs.view()), "Held for human approval") {
-		t.Fatal("step inspector should explain the hold")
-	}
-	hs.keys("a")
-	if _, ok := hs.m.modal.(*approvalModal); !ok {
-		t.Fatal("a on a held step opens the decision")
-	}
-	hs.keys("esc", "e")
-	if hs.m.view != viewAudit || hs.m.au.sel != "ev-4" || hs.m.au.decision != 0 {
-		t.Fatalf("jump: view %d sel %s decision %d", hs.m.view, hs.m.au.sel, hs.m.au.decision)
-	}
-	if ev, ok := hs.m.selectedEvent(); !ok || ev.ID != "ev-4" {
-		t.Fatal("jumped event not selected")
-	}
-	hs.keys("esc")
-	if hs.m.view != viewTraces || hs.m.au.decision != 3 || hs.m.tr.row != "r4" {
-		t.Fatalf("esc: view %d decision %d row %s", hs.m.view, hs.m.au.decision, hs.m.tr.row)
-	}
-	// Reverse: Audit event → its turn, selecting the request.
-	hs.keys("6", "]")
-	hs.m.au.zone, hs.m.au.sel = 1, "ev-3"
-	hs.keys("t")
-	if hs.m.view != viewTraces || hs.m.tr.sel != "turn-1/r1" || hs.m.tr.row != "r3" {
-		t.Fatalf("t: view %d turn %s row %s", hs.m.view, hs.m.tr.sel, hs.m.tr.row)
-	}
-	hs.keys("esc")
-	if hs.m.view != viewAudit {
-		t.Fatal("esc returns to Audit")
-	}
-	// An event with no turn ID says why t does nothing.
-	hs.m.au.sel = "ev-8"
-	hs.keys("t")
-	if hs.m.view != viewAudit || !strings.Contains(hs.m.status, "no turn ID") {
-		t.Fatal("t without a turn ID")
-	}
-}
-
 func TestToolGovernanceUsesSingleFieldPatches(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 120, h: 30})
-	hs.keys("3")
-	hs.m.tl.sel = "github.merge_pull_request"
+	openServices(t, hs, "github")
+	hs.keys("tab")
+	hs.m.sv.toolSel = "github.merge_pull_request"
 	hs.keys("space")
 	patches := g.requestsTo(http.MethodPatch, "/api/tools/github.merge_pull_request")
 	if len(patches) != 1 || strings.TrimSpace(patches[0].Body) != `{"enabled":true}` {
@@ -492,22 +371,20 @@ func TestToolGovernanceUsesSingleFieldPatches(t *testing.T) {
 	if strings.TrimSpace(patches[1].Body) != `{"read_only":true}` {
 		t.Fatalf("patch = %s", patches[1].Body)
 	}
-	hs.m.tl.sel = "gh.pr.merge"
+	hs.keys("esc")
+	openServices(t, hs, "gh")
+	hs.keys("tab")
+	hs.m.sv.toolSel = "gh.pr.merge"
 	hs.keys("w")
 	if hs.m.modal != nil || !strings.Contains(hs.m.status, "fixed") {
 		t.Fatal("controlled CLI tools keep their access class")
-	}
-	hs.keys("]")
-	// merge_pull_request is RO now; gh.pr.merge is the one writable tool.
-	if tools, _ := hs.m.toolList(); len(tools) != 1 || tools[0].ID != "gh.pr.merge" {
-		t.Fatalf("writable filter shows %d tools", len(tools))
 	}
 }
 
 func TestModelPingIsKeyedByProfile(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 120, h: 30})
-	hs.keys("7")
+	hs.keys("3")
 	// Start a ping for p1, move to p2 before it answers.
 	_, ping := hs.m.Update(keyMsg("p"))
 	hs.keys("j")
@@ -540,7 +417,7 @@ func TestEscNeverQuitsAndCtrlCDoes(t *testing.T) {
 			}
 		}
 	}
-	hs.keys("2", "c")
+	hs.keys("1", "c")
 	_, cmd := hs.m.Update(keyMsg("ctrl+c"))
 	if _, quit := cmd().(tea.QuitMsg); !quit {
 		t.Fatal("ctrl+c must quit from inside a modal")
@@ -553,47 +430,5 @@ func TestEscNeverQuitsAndCtrlCDoes(t *testing.T) {
 	hs.keys("esc")
 	if hs.m.filtering || hs.m.filters[viewServices] != "" {
 		t.Fatal("esc restores the previous filter")
-	}
-}
-
-func TestTraceRefreshPinsAuditJumpAndRestoredSelection(t *testing.T) {
-	g := newFakeGateway(t)
-	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("6")
-	m := hs.m
-	m.filters[viewTraces] = "GH.PR.MERGE"
-	if tasks, _ := m.tasks(); len(tasks) != 1 || tasks[0].ID != "turn-1/r1" {
-		t.Fatalf("filter by request title returned %v", taskIDs(tasks))
-	}
-	// The saved cursor is on a child of the invoke. Audit opens the schema row.
-	m.tr.sel, m.tr.row = "turn-1/r1", "s5"
-	m.au.zone, m.au.sel = 1, "ev-2"
-	hs.keys("t")
-	if m.view != viewTraces || m.tr.row != "r2" {
-		t.Fatalf("audit jump selected view %d row %q", m.view, m.tr.row)
-	}
-
-	earlier := tracedEvent("earlier", "discover", "first search", "no_match", "turn-1", "rd", fixedNow.Add(-24*time.Hour), time.Second)
-	m.setEvents(append([]apitypes.Event{earlier}, m.data.events...))
-	if m.tr.sel != "turn-1/rd" || m.tr.row != "r2" {
-		t.Fatalf("refresh selected task %q row %q", m.tr.sel, m.tr.row)
-	}
-	hs.keys("esc")
-	if m.view != viewAudit || m.filters[viewTraces] != "GH.PR.MERGE" || m.tr.sel != "turn-1/rd" || m.tr.row != "s5" {
-		t.Fatalf("restored view %d filter %q task %q row %q", m.view, m.filters[viewTraces], m.tr.sel, m.tr.row)
-	}
-}
-
-func TestAuditJumpOutsideTraceWindowStaysInAudit(t *testing.T) {
-	hs := newHarness(t, newFakeGateway(t), harnessOpts{w: 140, h: 40})
-	hs.keys("6")
-	m := hs.m
-	old := tracedEvent("old", "invoke", "gh.pr.view", "success", "turn-1", "old-root", fixedNow.Add(-24*time.Hour), time.Second)
-	m.au.extra = map[string]apitypes.Event{old.ID: old}
-	m.au.zone, m.au.sel = 1, old.ID
-	m.filters[viewTraces], m.tr.sel, m.tr.row = "merge", "turn-1/r1", "r4"
-	hs.keys("t")
-	if m.view != viewAudit || m.jump != nil || m.au.sel != old.ID || m.filters[viewTraces] != "merge" || m.tr.sel != "turn-1/r1" || m.tr.row != "r4" || !strings.Contains(m.status, "outside the loaded traces") {
-		t.Fatalf("missing trace selected view %d task %q row %q, message %q", m.view, m.tr.sel, m.tr.row, m.status)
 	}
 }

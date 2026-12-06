@@ -26,7 +26,7 @@ func TestTUIRefusesPipesBeforeTouchingTheTerminal(t *testing.T) {
 	t.Cleanup(func() { tuiStreams = orig })
 
 	var stdout bytes.Buffer
-	err = runWithArgs([]string{"-url", "http://127.0.0.1:1", "tui", "-theme", "dark"}, &stdout)
+	err = runWithArgs([]string{"-url", "http://127.0.0.1:1", "config", "-theme", "dark"}, &stdout)
 	if !errors.Is(err, errNotTerminal) {
 		t.Fatalf("err = %v, want errNotTerminal", err)
 	}
@@ -42,7 +42,7 @@ func TestTUIRefusesPipesBeforeTouchingTheTerminal(t *testing.T) {
 }
 
 func TestTUISubprocessExitsWithStatusOne(t *testing.T) {
-	out, stderr, code := execGatewayctl(t, []string{"tui"})
+	out, stderr, code := execGatewayctl(t, []string{"config"})
 	if code != 1 {
 		t.Fatalf("exit code %d, want 1 (stderr %q)", code, stderr)
 	}
@@ -55,7 +55,7 @@ func TestTUISubprocessExitsWithStatusOne(t *testing.T) {
 }
 
 func TestTUIFlagValidation(t *testing.T) {
-	for _, args := range [][]string{{"tui", "-theme", "neon"}, {"tui", "extra"}, {"tui", "-bogus"}, {"tui", "-url", "http://127.0.0.1:1"}} {
+	for _, args := range [][]string{{"config", "-theme", "neon"}, {"config", "extra"}, {"config", "-bogus"}, {"config", "-url", "http://127.0.0.1:1"}} {
 		if err := runWithArgs(args, io.Discard); err == nil || errors.Is(err, errNotTerminal) {
 			t.Fatalf("%v: err = %v, want a usage error before the terminal check", args, err)
 		}

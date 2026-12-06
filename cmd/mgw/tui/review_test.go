@@ -29,7 +29,7 @@ func scopePuts(g *fakeGateway) []apitypes.ScopeRule {
 func TestScopeEditsApplyTheTargetStateNotAToggle(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("4")
+	hs.keys("2")
 
 	// The screen shows * × github granted. Another admin revokes it before
 	// the keypress lands: space means "revoke", which is already true, so
@@ -85,7 +85,7 @@ func TestScopeEditsApplyTheTargetStateNotAToggle(t *testing.T) {
 func TestToolAllowlistStaysExplicitUnlessUnrestrictedIsChosen(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("4")
+	hs.keys("2")
 	// * × sentry allows sentry.list_issues, which is every sentry tool today.
 	hs.m.sc.row, hs.m.sc.col = "*", "sentry"
 	hs.keys("enter")
@@ -118,7 +118,7 @@ func TestToolAllowlistStaysExplicitUnlessUnrestrictedIsChosen(t *testing.T) {
 func TestEnforceOffExplainsCompatibilityMode(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("4", "e")
+	hs.keys("2", "e")
 	v := stripANSI(hs.view())
 	if !strings.Contains(v, "compatibility mode") || !strings.Contains(v, "neither the repository's nor the global default") {
 		t.Fatalf("confirmation does not explain compatibility mode:\n%s", v)
@@ -169,7 +169,7 @@ func TestCredentialAndModelKeyErrorsShowNoEscapedValue(t *testing.T) {
 	if cm := hs.m.modal.(*credsModal); cm.err != "gateway returned HTTP 400" {
 		t.Fatalf("credential error = %q", cm.err)
 	}
-	hs.keys("esc", "7", "home", "e")
+	hs.keys("esc", "3", "home", "e")
 	pm := hs.m.modal.(*profileModal)
 	pm.focus = 4
 	hs.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("sk/key 42")})
@@ -204,7 +204,7 @@ func TestSavedEndpointsAndArgumentsAreRedacted(t *testing.T) {
 func TestProfileEditNeverShowsURLCredentialsAndKeepsThem(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 100, h: 30})
-	hs.keys("7", "home", "e")
+	hs.keys("3", "home", "e")
 	pm := hs.m.modal.(*profileModal)
 	if got := pm.fields[0].Value(); got != "https://api.example.com/v1" {
 		t.Fatalf("Base URL field = %q", got)
@@ -239,19 +239,17 @@ func TestProfileEditNeverShowsURLCredentialsAndKeepsThem(t *testing.T) {
 
 // ---- upstream strings cannot inject terminal sequences ----
 
-func TestHostileEventKindAndGrantAccessAreSanitized(t *testing.T) {
+func TestHostileGrantAccessIsSanitized(t *testing.T) {
 	const osc52 = "\x1b]52;c;ZXZpbA==\x07"
 	g := newFakeGateway(t)
 	g.set(func(g *fakeGateway) {
-		g.events = append([]apitypes.Event{{ID: "ev-x", Time: fixedNow.Add(-time.Minute), Kind: "evil" + osc52 + "\x1b[2J", Status: "success", Title: "t"}}, g.events...)
 		g.scopes.Rules[0].Grants[0].Access = "ro" + osc52
 	})
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("5", "6", "home", "enter")
-	hs.keys("4")
+	hs.keys("2")
 	hs.m.sc.row, hs.m.sc.col = "*", "github"
 	hs.keys("1")
-	hs.keys("4")
+	hs.keys("2")
 	if v := stripANSI(hs.view()); !strings.Contains(v, "unknown access") {
 		t.Fatalf("unknown access value not rendered from known values:\n%s", v)
 	}
@@ -259,9 +257,6 @@ func TestHostileEventKindAndGrantAccessAreSanitized(t *testing.T) {
 		if strings.Contains(f, "\x1b]") || strings.Contains(f, "\x07") || strings.Contains(f, "\x1b[2J") {
 			t.Fatalf("frame %d carries a terminal command: %q", i, f)
 		}
-	}
-	if !strings.Contains(stripANSI(strings.Join(hs.frames, "\n")), "evil") {
-		t.Fatal("the unknown kind is not shown at all")
 	}
 }
 
@@ -271,22 +266,21 @@ func TestIdentityChangeClosesEveryDialog(t *testing.T) {
 	open := map[string]func(hs *harness){
 		"credentials": func(hs *harness) { openServices(t, hs, "github"); hs.keys("c"); hs.typeText("half-secret") },
 		"policy delete": func(hs *harness) {
-			hs.keys("4", "p", "x")
+			hs.keys("2", "p", "x")
 		},
 		"tool access": func(hs *harness) { openServices(t, hs, "github"); hs.keys("tab", "w") },
 		"scope subset": func(hs *harness) {
-			hs.keys("4")
+			hs.keys("2")
 			hs.m.sc.row, hs.m.sc.col = "*", "github"
 			hs.keys("enter")
 		},
 		"profile": func(hs *harness) {
-			hs.keys("7", "home", "e")
+			hs.keys("3", "home", "e")
 			pm := hs.m.modal.(*profileModal)
 			pm.focus = 4
 			hs.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("half-secret")})
 		},
-		"oauth":    func(hs *harness) { openServices(t, hs, "linear"); hs.keys("o"); hs.paste("half-secret") },
-		"approval": func(hs *harness) { hs.keys("A", "a") },
+		"oauth": func(hs *harness) { openServices(t, hs, "linear"); hs.keys("o"); hs.paste("half-secret") },
 	}
 	for name, fn := range open {
 		for _, change := range []string{"data", "instance"} {
@@ -333,7 +327,7 @@ func TestIdentityChangeClosesEveryDialog(t *testing.T) {
 func TestDelayedPingAfterDataIdentityResetIsDropped(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("7", "home")
+	hs.keys("3", "home")
 	_, ping := hs.m.Update(keyMsg("p"))
 	if ping == nil {
 		t.Fatal("ping not started")
@@ -369,32 +363,7 @@ func TestStaleOAuthSuccessDoesNotTestTheReplacement(t *testing.T) {
 	}
 }
 
-// ---- approval and form acceptance ----
-
-func TestUncertainApprovalStaysDisabledUntilReadBack(t *testing.T) {
-	g := newFakeGateway(t)
-	g.override["POST /api/approvals/{id}/approve"] = func(w http.ResponseWriter, _ *http.Request) {
-		writeErr(w, 500, "lost", "")
-	}
-	g.override["GET /api/approvals/{id}"] = func(w http.ResponseWriter, _ *http.Request) {
-		writeErr(w, 500, "unavailable", "")
-	}
-	hs := newHarness(t, g, harnessOpts{w: 100, h: 30})
-	hs.keys("A", "a", "enter")
-	am := hs.m.modal.(*approvalModal)
-	if am.actionable(hs.m) || !am.uncertain {
-		t.Fatal("an unconfirmed decision with a failed read-back must stay disabled")
-	}
-	hs.keys("enter")
-	if n := len(g.requestsTo(http.MethodPost, "/api/approvals/apv_1/")); n != 1 {
-		t.Fatalf("%d decisions posted", n)
-	}
-	delete(g.override, "GET /api/approvals/{id}")
-	hs.send(tea.KeyMsg{Type: tea.KeyCtrlR})
-	if am.uncertain || !am.actionable(hs.m) {
-		t.Fatal("a successful read-back of a still-pending approval re-enables it")
-	}
-}
+// ---- form acceptance ----
 
 func TestRefusedWritesNeitherLockFormsNorWipeDrafts(t *testing.T) {
 	g := newFakeGateway(t)
@@ -409,15 +378,6 @@ func TestRefusedWritesNeitherLockFormsNorWipeDrafts(t *testing.T) {
 		t.Fatal("a refused save locked the form or lost the draft")
 	}
 	delete(hs.m.busy, "creds:github")
-	hs.keys("esc")
-
-	hs.keys("A", "a")
-	hs.m.busy["approval:apv_1"] = true
-	hs.keys("enter")
-	if am := hs.m.modal.(*approvalModal); am.submitting {
-		t.Fatal("a refused decision left the dialog submitting")
-	}
-	delete(hs.m.busy, "approval:apv_1")
 	hs.keys("esc")
 
 	openServices(t, hs, "linear")
@@ -450,25 +410,6 @@ func TestModalDropsInFlightListReadsAndRefreshesOnClose(t *testing.T) {
 	}
 }
 
-func TestFollowCursorIsCapturedBeforeHistory(t *testing.T) {
-	g := newFakeGateway(t)
-	// Committed while history loads, with a timestamp older than the newest
-	// displayed event.
-	g.late = []apitypes.Event{{ID: "ev-late", Time: fixedNow.Add(-time.Hour), Kind: "invoke", Status: "success", Title: "late.commit"}}
-	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	if hs.m.data.cursor != "c-head" {
-		t.Fatalf("cursor = %q, want the gateway's follow cursor", hs.m.data.cursor)
-	}
-	hs.advance(3 * time.Second)
-	found := false
-	for _, e := range hs.m.data.events {
-		found = found || e.ID == "ev-late"
-	}
-	if !found {
-		t.Fatal("an event committed during the history read was skipped")
-	}
-}
-
 // ---- layout and input focus ----
 
 func TestShrinkingKeepsFocusOnTheVisiblePane(t *testing.T) {
@@ -490,11 +431,11 @@ func TestShrinkingKeepsFocusOnTheVisiblePane(t *testing.T) {
 func TestSizeHintSuspendsInput(t *testing.T) {
 	g := newFakeGateway(t)
 	hs := newHarness(t, g, harnessOpts{w: 100, h: 30})
-	hs.keys("A", "a")
+	hs.keys("2", "e")
 	hs.send(tea.WindowSizeMsg{Width: 50, Height: 12})
 	hs.keys("enter", "space", "y")
-	if n := len(g.requestsTo(http.MethodPost, "/api/approvals/")); n != 0 {
-		t.Fatalf("an invisible approval was submitted (%d posts)", n)
+	if n := len(g.requestsTo(http.MethodPut, "/api/scopes/mode")); n != 0 {
+		t.Fatalf("an invisible confirmation was submitted (%d puts)", n)
 	}
 	_, cmd := hs.m.Update(keyMsg("q"))
 	if cmd == nil {
@@ -517,7 +458,7 @@ func TestSnippetCopyNeedsTheSelectedAgentsLoadedSnippet(t *testing.T) {
 		writeJSON(w, 200, apitypes.ScopeSnippetResponse{Agent: r.URL.Query().Get("agent"), Snippet: "{\"hook\": \"x\x1b]0;pwn\x07\"}"})
 	}
 	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("4", "s", "y")
+	hs.keys("2", "s", "y")
 	got, _ := base64.StdEncoding.DecodeString(strings.TrimSuffix(strings.TrimPrefix(hs.clipboard.String(), "\x1b]52;c;"), "\x07"))
 	if string(got) != `{"hook": "x"}` {
 		t.Fatalf("copied %q; want the sanitized snippet as displayed", got)
@@ -527,22 +468,5 @@ func TestSnippetCopyNeedsTheSelectedAgentsLoadedSnippet(t *testing.T) {
 	hs.keys("y")
 	if hs.clipboard.Len() != 0 {
 		t.Fatal("the previous agent's snippet was copied")
-	}
-}
-
-// ---- rendering does not change state ----
-
-func TestRenderingDoesNotMoveTheInspectorScroll(t *testing.T) {
-	g := newFakeGateway(t)
-	hs := newHarness(t, g, harnessOpts{w: 140, h: 40})
-	hs.keys("3", "home", "enter")
-	hs.m.tl.scroll = 1000
-	_ = hs.m.View()
-	if hs.m.tl.scroll != 1000 {
-		t.Fatal("View changed the stored scroll offset")
-	}
-	hs.keys("k")
-	if hs.m.tl.scroll >= 1000 || hs.m.tl.scroll < 0 {
-		t.Fatalf("navigation did not clamp: %d", hs.m.tl.scroll)
 	}
 }

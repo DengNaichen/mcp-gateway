@@ -143,7 +143,7 @@ mgw policy rm <rule_id>
 - 批准后（`approved`）有 5 分钟重试窗口，领取执行时持有 2 分钟租约（`executing`），执行完成后记为 `consumed`。
 - 同一 客户端 `agent` 最多同时存在 20 条 `pending` 审批单，超出时返回 `429 rate_limited`。
 
-可通过三种界面裁决待审批请求：
+可通过两种界面裁决待审批请求：
 
 - 桌面端：打开「审计日志」，待审批请求固定置顶显示（侧栏徽标数字即待审批数量），点击批准或拒绝并可填写备注。
 - CLI：使用 `mgw approval` 子命令：
@@ -154,8 +154,6 @@ mgw approval show <approval_id>
 mgw approval approve <approval_id> --note '已核对目标分支'
 mgw approval deny <approval_id> --note '参数有误'
 ```
-
-- 终端控制面：运行 `mgw tui`，切换到审计视图，选中待审批条目后按 `a` 批准或按 `d` 拒绝。
 
 ### 单次重试与严格绑定
 
