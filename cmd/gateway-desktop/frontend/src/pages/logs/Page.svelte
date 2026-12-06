@@ -6,11 +6,11 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, activityTime } from '$data/events'
+  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, activityTime, syncState } from '$data/events'
   import { reposStore } from '../repos/store.svelte'
   import { servers as serversOf, tools as toolsOf } from '$data/services'
   import type { Approval, Event } from '$data/types'
-  import { Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
+  import { AlertBox, Badge, Button, EmptyState, ListCardHeader, QuietStatus, SectionHeader, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { traceVerb } from '../traces/model'
   import ApprovalQueue from './ApprovalQueue.svelte'
@@ -26,6 +26,7 @@
   let remote = $state.raw<Event[] | undefined>()
   let cursor = $state('')
   let loading = $state(false)
+  let queryError = $state('')
   let version = 0
   let paginated = false
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
@@ -111,13 +112,17 @@
     }
     const request = ++version
     loading = true
+    queryError = ''
     try {
       const page = await queryActivity(sc, { ...params, Before: before })
       if (request !== version) return
       remote = before ? [...(remote ?? []), ...(page.items ?? [])] : (page.items ?? [])
       cursor = page.has_more ? page.next_cursor : ''
+      queryError = ''
     } catch (error) {
-      if (request === version) toast(String(error), 'danger')
+      if (request === version) {
+        queryError = error instanceof Error ? error.message : String(error)
+      }
     } finally {
       if (request === version) loading = false
     }
@@ -161,11 +166,16 @@
   })
   async function refreshRows() {
     paginated = false
+    queryError = ''
     try {
       await refreshActivity()
       lastHeadId = local[0]?.id ?? ''
       await fetchRows(s, currentFilter())
-    } catch (error) { toast(String(error), 'danger') }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      queryError = msg
+      toast(msg, 'danger')
+    }
   }
   function more() {
     paginated = true
@@ -222,7 +232,17 @@
   <SectionHeader title={t('ops.logs-title')}>
     {#snippet right()}
       <div class="hright">
-        <QuietStatus label={t('ops.auto-sync')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
+        {#if syncState.status === 'offline'}
+          <span title={syncState.lastError}>
+            <QuietStatus label={t('ops.sync-offline')} dotColor="var(--sail-danger-ink)" textColor="var(--sail-danger-ink)" />
+          </span>
+        {:else if syncState.status === 'retrying'}
+          <span title={syncState.lastError}>
+            <QuietStatus label={t('ops.sync-retrying')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-warning-ink)" />
+          </span>
+        {:else}
+          <QuietStatus label={t('ops.auto-sync')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
+        {/if}
         {#if errCount > 0}<Badge tone="danger" label={t('ops.error-count', errCount)} />{/if}
         <Button size="sm" disabled={loading} onclick={refreshRows}>{t('ops.refresh')}</Button>
       </div>
@@ -234,11 +254,24 @@
   {#if cursor && filtered.length === 0}<Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
 
+  {#if queryError}
+    <AlertBox
+      tone="danger"
+      title={t('ops.logs-query-failed')}
+      detail={queryError}
+      actionLabel={t('common.retry')}
+      actionDisabled={loading}
+      onaction={() => void fetchRows(s, currentFilter())}
+    />
+  {/if}
+
   {#if filtered.length === 0}
-    {#if events.length === 0}
-      <EmptyState title={t('ops.no-requests')} actionLabel={t('ops.goto-playground')} onaction={() => route.go('/app/playground')} />
-    {:else}
-      <EmptyState title={t('ops.no-matching-logs')} actionLabel={st.hasActiveFilters ? t('ops.clear-filters') : ''} onaction={() => st.resetFilters()} />
+    {#if !queryError}
+      {#if events.length === 0}
+        <EmptyState title={t('ops.no-requests')} actionLabel={t('ops.goto-playground')} onaction={() => route.go('/app/playground')} />
+      {:else}
+        <EmptyState title={t('ops.no-matching-logs')} actionLabel={st.hasActiveFilters ? t('ops.clear-filters') : ''} onaction={() => st.resetFilters()} />
+      {/if}
     {/if}
   {:else}
     <div class="split">

@@ -8,6 +8,7 @@
   import { hookSnippet } from '$data/scopes'
   import type { Schemas } from '$data/types'
   import { AlertBox, Button, CodeBlock, KeyValueRow, Modal, Segmented, Spinner, SubtleCard } from '$lib/sail'
+  import { copyWithToast } from '$lib/clipboard'
   import { toast } from '$lib/toast.svelte'
 
   let { open = $bindable(false), agentIdx = $bindable(1) }: { open?: boolean; agentIdx?: number } = $props()
@@ -47,8 +48,7 @@
   })
 
   function copy() {
-    void navigator.clipboard?.writeText(snip?.snippet ?? '')
-    toast(t('ops.copied-hook-config-for', agent.name))
+    void copyWithToast(snip?.snippet ?? '', t('ops.copied-hook-config-for', agent.name))
   }
   const code = $derived(snip?.snippet || (snip ? '' : t('ops.no-hook-snippet')))
 </script>

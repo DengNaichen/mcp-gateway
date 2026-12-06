@@ -1,14 +1,20 @@
 <script lang="ts">
+  import { copyText } from '$lib/clipboard'
   import { t } from '$lib/i18n'
+  import { toast as showToast } from '$lib/toast.svelte'
   let { title = '', code, onCopied }: { title?: string; code: string; onCopied?: () => void } = $props()
-  let toast = $state(false)
+  let copied = $state(false)
 
-  function copy() {
-    void navigator.clipboard?.writeText(code)
+  async function copy() {
+    const ok = await copyText(code)
+    if (!ok) {
+      showToast(t('common.copy_failed'), 'danger')
+      return
+    }
     if (onCopied) onCopied()
     else {
-      toast = true
-      setTimeout(() => (toast = false), 1600)
+      copied = true
+      setTimeout(() => (copied = false), 1600)
     }
   }
 </script>
@@ -16,7 +22,7 @@
 <div class="code">
   <div class="head">
     <span class="title mono">{title || 'JSON'}</span>
-    <button class="copy" type="button" onclick={copy}>{toast ? t('theme.copied') : t('common.copy')}</button>
+    <button class="copy" type="button" onclick={copy}>{copied ? t('theme.copied') : t('common.copy')}</button>
   </div>
   <div class="scroll"><pre>{code}</pre></div>
 </div>

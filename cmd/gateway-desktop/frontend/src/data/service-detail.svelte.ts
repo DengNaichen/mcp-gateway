@@ -1,7 +1,7 @@
 import type { View } from '$pages/services/detail/view'
 import { presentReadiness } from '$pages/services/detail/model'
 import { route } from '$lib/router.svelte'
-import type { Bootstrap, Server, Tool, Schemas, ConnectionCheck } from './types'
+import type { Bootstrap, Server, ServiceReadiness, Tool, Schemas, ConnectionCheck } from './types'
 import { servers, server, tools, readiness, checks } from './services'
 import { call, refresh, session } from './session.svelte'
 
@@ -41,18 +41,29 @@ export function buildView(sc: string, id: string): View | null {
     byKey.set(cacheKey, null)
     return null
   }
-  const source = readiness(sc)[id]
-  const check = checks(sc)[id]
-  if (!source) {
-    byKey.set(cacheKey, null)
-    return null
+  const serviceTools = tools(sc, id)
+  const fallbackSource: ServiceReadiness = {
+    status: row.demo ? 'demo' : row.enabled ? 'unverified' : 'disabled',
+    action: row.demo || !row.enabled ? 'none' : 'test_connection',
+    missing_vars: null,
+    tool_count: serviceTools.length,
+    enabled_tools: serviceTools.filter((item) => item.enabled).length,
+    credentials: {
+      credentials: null,
+      persistent: session.boot.credentials_persistent ?? true,
+      oauth: row.oauth ? { enabled: true, authorized: false } : null,
+      oauth_upgrade: null,
+    },
+    invoke_failure: null,
   }
+  const source = readiness(sc)[id] ?? fallbackSource
+  const check = checks(sc)[id]
   const credentials = source.credentials
   const view: View = {
     key: sc + '|' + id,
     sc,
     server: row,
-    tools: tools(sc, id),
+    tools: serviceTools,
     source,
     check,
     readiness: presentReadiness(row, source, check),
