@@ -56,16 +56,19 @@ func rewriteMCPToolArgs(body, cleanArgs []byte) []byte {
 		return body
 	}
 	var paramsMap map[string]json.RawMessage
-	if json.Unmarshal(envelope["params"], &paramsMap) != nil {
+	if json.Unmarshal(envelope["params"], &paramsMap) != nil || paramsMap == nil {
+		return body
+	}
+	if bytes.Equal(paramsMap["arguments"], cleanArgs) {
 		return body
 	}
 	paramsMap["arguments"] = cleanArgs
-	newParams, err := json.Marshal(paramsMap)
-	if err != nil {
-		return body
+	out := make(map[string]any, len(envelope))
+	for key, value := range envelope {
+		out[key] = value
 	}
-	envelope["params"] = newParams
-	rewritten, err := json.Marshal(envelope)
+	out["params"] = paramsMap
+	rewritten, err := json.Marshal(out)
 	if err != nil {
 		return body
 	}

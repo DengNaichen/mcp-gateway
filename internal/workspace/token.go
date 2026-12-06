@@ -255,30 +255,74 @@ func validateTokenClaims(claims Claims, expected VerifyParams, now time.Time) er
 	return nil
 }
 
-// CanonicalArgsHashJSON parses raw JSON object (treating empty/null as {}) and
-// returns the hex SHA-256 of canonical JSON after removing ONLY channelField,
-// along with the extracted string value of channelField (if present) and whether
-// channelField existed in the object.
+// CanonicalArgsHashJSON returns the canonical hash and the current channel's
+// token, if present. Empty input and JSON null are treated as an empty object.
 func CanonicalArgsHashJSON(raw []byte, channelField string) (hash string, tokenVal string, hasField bool, err error) {
+	obj, err := decodeArgsObject(raw)
+	if err != nil {
+		return "", "", false, err
+	}
+	return hashScopedArgs(obj, channelField)
+}
+
+// VerifyAndStripArgs prepares the argument hash and token for verification, and
+// returns the same arguments with all top-level Gateway context fields removed.
+func VerifyAndStripArgs(raw []byte, channelField string) (hash string, tokenVal string, hasField bool, clean []byte, err error) {
+	obj, err := decodeArgsObject(raw)
+	if err != nil {
+		return "", "", false, nil, err
+	}
+	hash, tokenVal, hasField, err = hashScopedArgs(obj, channelField)
+	if err != nil {
+		return "", "", hasField, nil, err
+	}
+	if obj == nil {
+		return hash, tokenVal, hasField, []byte("{}"), nil
+	}
+
+	changed := false
+	for k := range obj {
+		if argbind.IsReservedContextField(k) {
+			delete(obj, k)
+			changed = true
+		}
+	}
+	if !changed {
+		return hash, tokenVal, hasField, raw, nil
+	}
+
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(obj); err != nil {
+		return "", "", hasField, nil, err
+	}
+	return hash, tokenVal, hasField, bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+}
+
+func decodeArgsObject(raw []byte) (map[string]any, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		h, e := argbind.CanonicalArgsHash(nil, channelField)
-		return h, "", false, e
+		return nil, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.UseNumber()
 	var parsed any
 	if err := dec.Decode(&parsed); err != nil {
-		return "", "", false, fmt.Errorf("decode tool arguments: %w", err)
+		return nil, fmt.Errorf("decode tool arguments: %w", err)
 	}
 	var extra any
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return "", "", false, errors.New("trailing JSON in tool arguments")
+		return nil, errors.New("trailing JSON in tool arguments")
 	}
 	obj, ok := parsed.(map[string]any)
 	if !ok {
-		return "", "", false, errors.New("tool arguments must be a JSON object")
+		return nil, errors.New("tool arguments must be a JSON object")
 	}
+	return obj, nil
+}
+
+func hashScopedArgs(obj map[string]any, channelField string) (hash, tokenVal string, hasField bool, err error) {
 	if channelField != "" {
 		if rawCtx, exists := obj[channelField]; exists {
 			hasField = true
@@ -289,46 +333,8 @@ func CanonicalArgsHashJSON(raw []byte, channelField string) (hash string, tokenV
 			tokenVal = s
 		}
 	}
-	h, err := argbind.CanonicalArgsHash(obj, channelField)
-	if err != nil {
-		return "", "", hasField, err
-	}
-	return h, tokenVal, hasField, nil
-}
-
-// StripContextFieldsJSON removes _gw_ctx and all _gw_ctx_* top-level keys from raw JSON arguments.
-func StripContextFieldsJSON(raw []byte) ([]byte, error) {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return []byte("{}"), nil
-	}
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	dec.UseNumber()
-	var parsed any
-	if err := dec.Decode(&parsed); err != nil {
-		return nil, err
-	}
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return raw, nil
-	}
-	changed := false
-	for k := range obj {
-		if argbind.IsReservedContextField(k) {
-			delete(obj, k)
-			changed = true
-		}
-	}
-	if !changed {
-		return raw, nil
-	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(obj); err != nil {
-		return nil, err
-	}
-	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+	hash, err = argbind.CanonicalArgsHash(obj, channelField)
+	return hash, tokenVal, hasField, err
 }
 
 // DefaultDataDir returns ~/.<slug>/data for the compiled build channel.

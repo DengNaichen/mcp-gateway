@@ -16,7 +16,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
-func runGit(t *testing.T, dir string, args ...string) {
+func runGit(t testing.TB, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = cleanGitEnv(os.Environ())
@@ -342,12 +342,12 @@ func TestScopeKeyTokensAndChannelContextFields(t *testing.T) {
 		t.Fatalf("Dev Gateway rejected token from combined payload: %v", err)
 	}
 
-	stripped, err := StripContextFieldsJSON(combinedJSON)
+	_, _, _, stripped, err := VerifyAndStripArgs(combinedJSON, "_gw_ctx")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(stripped), "_gw_ctx") {
-		t.Fatalf("StripContextFieldsJSON left context field: %s", stripped)
+		t.Fatalf("VerifyAndStripArgs left context field: %s", stripped)
 	}
 
 	now := time.Now()
