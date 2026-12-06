@@ -84,6 +84,28 @@ class JobSelectionTest(unittest.TestCase):
             "github.com/DengNaichen/mcp-gateway/core/mcpserver",
         ])
 
+    def test_profiles_change_selects_buildinfo_and_contract_packages(self):
+        checks, paths = classify(["internal/buildinfo/profiles.json"], "pull_request")
+        self.assertEqual(checks["go"], "changed")
+        packages = [
+            package("internal/buildinfo"),
+            package("internal/api"),
+            package("internal/clientplugin"),
+            package("cmd/mgw"),
+            package("internal/unrelated"),
+        ]
+        self.assertEqual(affected_packages(paths, packages, ROOT), [
+            "github.com/DengNaichen/mcp-gateway/cmd/mgw",
+            "github.com/DengNaichen/mcp-gateway/internal/api",
+            "github.com/DengNaichen/mcp-gateway/internal/buildinfo",
+            "github.com/DengNaichen/mcp-gateway/internal/clientplugin",
+        ])
+
+    def test_release_collect_change_selects_tooling_lane(self):
+        checks, _ = classify(["scripts/release-collect.mjs"], "pull_request")
+        self.assertTrue(checks["tooling"])
+        self.assertEqual(checks["go"], "none")
+
     def test_contracts_select_their_consumer_packages(self):
         contract = "docs/api/openapi.json"
         checks, paths = classify([contract], "pull_request")

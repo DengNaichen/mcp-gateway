@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)] [ValidateSet('dev', 'stable')] [string] $Channel,
+    [ValidateSet('amd64', 'arm64')] [string[]] $Arch = @('amd64', 'arm64'),
     [switch] $Signed,
     [string] $ReleaseAssets
 )
@@ -35,7 +36,8 @@ function Assert-Signed($File) {
     }
 }
 
-foreach ($arch in @('amd64', 'arm64')) {
+$setup = $null
+foreach ($arch in $Arch) {
     $target = Join-Path $build "windows-$arch"
     $machine = if ($arch -eq 'amd64') { 0x8664 } else { 0xaa64 }
     foreach ($name in @("$($profile.name).exe", $cli, $helper)) {
@@ -75,34 +77,36 @@ foreach ($arch in @('amd64', 'arm64')) {
     }
 }
 
-# The Windows x64 CI runner exercises the installer without opening the GUI.
-$app = Join-Path $env:LOCALAPPDATA "Programs/$($profile.name)"
-$remove = Join-Path $app 'Uninstall.exe'
-if (Test-Path -LiteralPath $app) { throw "Smoke test requires a fresh install directory: $app" }
-try {
-    for ($attempt = 0; $attempt -lt 2; $attempt++) {
-        $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
-        $paths = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
-        if (@($paths | Where-Object { $_ -eq $app }).Count -ne 1) {
-            throw 'Installer did not add the CLI to the user PATH exactly once'
+# The Windows x64 CI runner exercises the amd64 installer without opening the GUI.
+if ($setup) {
+    $app = Join-Path $env:LOCALAPPDATA "Programs/$($profile.name)"
+    $remove = Join-Path $app 'Uninstall.exe'
+    if (Test-Path -LiteralPath $app) { throw "Smoke test requires a fresh install directory: $app" }
+    try {
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
+            $paths = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+            if (@($paths | Where-Object { $_ -eq $app }).Count -ne 1) {
+                throw 'Installer did not add the CLI to the user PATH exactly once'
+            }
+            & (Join-Path $app $cli) --help | Out-Null
+            Assert-PeMachine (Join-Path $app $helper) 0x8664
+            Assert-Signed $remove
         }
-        & (Join-Path $app $cli) --help | Out-Null
-        Assert-PeMachine (Join-Path $app $helper) 0x8664
-        Assert-Signed $remove
-    }
-} finally {
-    if (Test-Path -LiteralPath $remove) {
-        $p = Start-Process -FilePath $remove -ArgumentList '/S' -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($p.ExitCode)" }
-        # NSIS can finish from a temporary process after the launcher exits.
-        $deadline = [DateTime]::UtcNow.AddSeconds(15)
-        while ((Test-Path -LiteralPath $app) -and [DateTime]::UtcNow -lt $deadline) {
-            Start-Sleep -Milliseconds 250
+    } finally {
+        if (Test-Path -LiteralPath $remove) {
+            $p = Start-Process -FilePath $remove -ArgumentList '/S' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($p.ExitCode)" }
+            # NSIS can finish from a temporary process after the launcher exits.
+            $deadline = [DateTime]::UtcNow.AddSeconds(15)
+            while ((Test-Path -LiteralPath $app) -and [DateTime]::UtcNow -lt $deadline) {
+                Start-Sleep -Milliseconds 250
+            }
         }
-    }
-    if ((Test-Path -LiteralPath $app) -or
-        ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $app) {
-        throw 'Uninstaller left the app or its PATH entry behind'
+        if ((Test-Path -LiteralPath $app) -or
+            ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $app) {
+            throw 'Uninstaller left the app or its PATH entry behind'
+        }
     }
 }

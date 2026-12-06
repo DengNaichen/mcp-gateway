@@ -18,13 +18,14 @@ DOCS = (
     "landing/README.md", "scripts/check-doc-links.py",
 )
 TOOLING = (
-    "scripts/build-channel.mjs", "scripts/release-policy*.mjs", "mygo.config.ts",
+    "scripts/build-channel.mjs", "scripts/release-policy*.mjs", "scripts/release-collect*.mjs", "mygo.config.ts",
     "scripts/install-windows.nsh", "scripts/verify-*-package*", "scripts/verify-cross-packages.py",
     ".agents/skills/*/scripts/*", "package.json", "Makefile", "start.sh", "scripts/precommit-go",
     "scripts/generate-*.cjs", "scripts/measure-tool-context.py", "evals/*.json", "examples/*",
     ".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json",
 )
 CONTRACT_TEST_PACKAGES = {
+    "internal/buildinfo/profiles.json": ("internal/buildinfo", "internal/api", "internal/clientplugin", "cmd/mgw"),
     "scripts/check-sdk-consumer.sh": ("core/mcpserver",),
     "docs/api/openapi.json": ("internal/api", "internal/apiclient"),
     "plugins/contract/*.json": ("cmd/mgw", "internal/api", "internal/clientplugin"),
