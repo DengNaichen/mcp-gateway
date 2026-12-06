@@ -1,4 +1,4 @@
-// Pages of the current desktop app, in sidebar order (cmd/gateway-desktop/internal/shell/app.go).
+// Pages of the current desktop app, in sidebar order (cmd/gateway-desktop/frontend/src/Application.svelte).
 // Each page folder owns Page.svelte (receives `path`: segments after the page id)
 // and nav.ts (sidebar badge). Keep this list in sync with the desktop sidebar.
 import type { Component } from 'svelte'

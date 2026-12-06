@@ -1,5 +1,4 @@
-// Port of cmd/gateway-desktop/internal/telemetry ComputeGatewayTelemetry (the parts the Overview reads),
-// derived from the same mock events the audit log shows.
+
 import type { Event, Server, Tool } from '$data/types'
 
 export type TopToolItem = { id: string; name: string; serverId: string; serverName: string; readOnly: boolean; hits: number }

@@ -29,8 +29,8 @@ URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dar
 | 颜色、阴影、边框 | [internal/sailpalette/palette.go](../internal/sailpalette/palette.go) | `src/lib/tokens.css`（`npm run gen:tokens` 生成，勿手改） |
 | API 数据结构 | [docs/api/openapi.json](../docs/api/openapi.json) | `src/lib/api.d.ts`（`npm run gen:api` 生成，勿手改） |
 | 界面文案 | `internal/i18n/locales/zh-CN/*.json` | `t('key')`，与 Go `i18n.T` 同 key、同 printf 语义 |
-| 图标 | [theme.go](../cmd/gateway-desktop/internal/theme/theme.go) | `src/lib/icons.ts` + `<Icon name>` |
-| 基础组件 | [theme/components.go](../cmd/gateway-desktop/internal/theme/components.go) | `src/lib/sail/*`（`Card`、`Button`、`Badge`、`Drawer` …） |
+| 图标 | [palette.go](../internal/sailpalette/palette.go) | `src/lib/icons.ts` + `<Icon name>` |
+| 基础组件 | [Sail 组件](../cmd/gateway-desktop/frontend/src/lib/sail) | `src/lib/sail/*`（`Card`、`Button`、`Badge`、`Drawer` …） |
 | 描述清洗 | `internal/uitext/description.go` | `src/lib/description.ts` |
 
 ## Mock 数据与场景

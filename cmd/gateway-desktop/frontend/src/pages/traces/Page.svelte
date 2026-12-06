@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Call traces: port of cmd/gateway-desktop/internal/traces (page.go, traces.go, waterfall.go).
-  // /app/traces                      task list
-  // /app/traces/<group>/<spanId>     open the task containing that request (audit log -> trace jump)
+
   import { untrack } from 'svelte'
   import type { PageProps } from '../index'
   import { t } from '$lib/i18n'

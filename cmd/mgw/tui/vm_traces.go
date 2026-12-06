@@ -12,7 +12,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/tracetask"
 )
 
-// Traces mirror cmd/gateway-desktop/internal/traces/traces.go: requests that carry a
+// Traces mirror cmd/gateway-desktop/frontend/src/pages/traces/model.ts: requests that carry a
 // detail.trace are grouped by trace.group into agent turns and cut into
 // tasks; each task is a waterfall of root requests and their recorded child
 // spans. Only what the

@@ -1,5 +1,4 @@
-// Ports of cmd/gateway-desktop/internal/traces/{traces.go,waterfall.go} and internal/tracetask:
-// group traced requests by turn, cut turns into tasks, lay out the waterfall.
+
 import { t } from '$lib/i18n'
 import type { Event } from '$data/types'
 import { agentName, isErrorStatus, isUnmatchedStatus } from '../logs/parse'

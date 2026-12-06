@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/egoist/mygo/plugins/updater"
+
+	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
+
 	"github.com/egoist/mygo"
 
-	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
@@ -48,12 +51,12 @@ func (s *desktopService) Preference(key, value string) error {
 	if err != nil {
 		return err
 	}
-	platform := mygoPlatform{}
+
 	switch key {
 	case "theme":
-		theme := appstate.ParseThemeSource(value)
+		theme := parseThemeSource(value)
 		page.SetThemeSource(theme)
-		platform.SetThemeSource(theme)
+		mygo.Theme.SetSource(theme)
 	case "lang":
 		lang, ok := i18n.NormalizeLang(value)
 		if !ok {
@@ -62,18 +65,18 @@ func (s *desktopService) Preference(key, value string) error {
 		page.SetLanguage(lang)
 		mygo.RunOnMain(s.desktop.refreshLocalizedMenus)
 	case "login":
-		return platform.SetOpenAtLogin(value == "true")
+		return mygo.App.SetOpenAtLogin(value == "true")
 	case "update", "automaticUpdates":
-		if !platform.UpdatesSupported() {
+		if buildinfo.Current().Channel != "stable" {
 			return errors.New("updates unavailable for this build")
 		}
 		if key == "update" {
-			platform.CheckForUpdates()
+			updater.CheckForUpdates()
 		} else {
-			platform.SetAutomaticUpdateChecks(value == "true")
+			updater.SetAutomaticChecks(value == "true")
 		}
 	case "reveal":
-		platform.ShowInFolder(page.Runtime.DataDir)
+		mygo.Shell.ShowItemInFolder(page.Runtime.DataDir)
 	default:
 		return errors.New("unknown preference")
 	}

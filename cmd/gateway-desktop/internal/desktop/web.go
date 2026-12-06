@@ -9,10 +9,11 @@ import (
 	"slices"
 	"sync"
 
-	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clilink"
 
-	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clients"
 	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
@@ -23,18 +24,18 @@ import (
 type desktopService struct {
 	desktop *desktopApp
 	localMu sync.Mutex
-	local   *clients.Page
+	local   *localServices
 }
 
 func (s *desktopService) client() (*apiclient.Client, error) {
-	page, err := s.localClients()
+	local, err := s.localClients()
 	if err != nil {
 		return nil, err
 	}
-	return page.Client, nil
+	return local.Client, nil
 }
 
-func (s *desktopService) localClients() (*clients.Page, error) {
+func (s *desktopService) localClients() (*localServices, error) {
 	s.localMu.Lock()
 	defer s.localMu.Unlock()
 	if s.local != nil {
@@ -46,34 +47,27 @@ func (s *desktopService) localClients() (*clients.Page, error) {
 	if d.runtime == nil {
 		return nil, errors.New("gateway is starting")
 	}
-	s.local = &clients.Page{Core: appstate.NewCore(&d.runtime.Connection)}
+	s.local = newLocalServices(&d.runtime.Connection)
 	return s.local, nil
 }
 
 func (s *desktopService) Snapshot(ctx context.Context) (map[string]any, error) {
-	d := s.desktop
-	d.mu.Lock()
-	rt := d.runtime
-	d.mu.Unlock()
-	if rt == nil {
-		return nil, errors.New("gateway is starting")
-	}
-	page, err := s.localClients()
+	local, err := s.localClients()
 	if err != nil {
 		return nil, err
 	}
-	core := page.Core
-	boot, err := core.Client.Bootstrap(ctx)
+	rt := local.Runtime
+	boot, err := local.Client.Bootstrap(ctx)
 	if err != nil {
 		return nil, err
 	}
 	info := buildinfo.Current()
-	platform := mygoPlatform{}
+
 	return map[string]any{
 		"boot": boot, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
-		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(core), "theme": core.ThemeSource(),
-		"lang": i18n.Current(), "login": platform.OpenAtLogin(), "platform": runtime.GOOS + "/" + runtime.GOARCH,
-		"automaticUpdates": platform.UpdatesSupported() && platform.AutomaticUpdateChecks(),
+		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(local), "theme": local.ThemeSource(),
+		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "platform": runtime.GOOS + "/" + runtime.GOARCH,
+		"automaticUpdates": buildinfo.Current().Channel == "stable" && updater.AutomaticChecks(),
 	}, nil
 }
 
@@ -129,7 +123,7 @@ func (s *desktopService) BindEventRepository(ctx context.Context, eventID string
 	if err != nil {
 		return apitypes.Repository{}, err
 	}
-	scope := appstate.LogsParseEventDetail(ev, nil).Scope
+	scope := eventRepositoryScope(ev.Detail)
 	if scope == nil || (scope.Root == "" && scope.GitCommonDir == "") {
 		return apitypes.Repository{}, errors.New("event has no repository path")
 	}
@@ -137,21 +131,21 @@ func (s *desktopService) BindEventRepository(ctx context.Context, eventID string
 	if err != nil {
 		return apitypes.Repository{}, err
 	}
-	return c.SaveRepository(ctx, appstate.SaveRepoRequestFromLogScope(&boot, *scope))
+	return c.SaveRepository(ctx, repositoryFromScope(boot.Scopes.Observed, *scope))
 }
 
-func (s *desktopService) clientSnapshot(core *appstate.Core) map[string]any {
+func (s *desktopService) clientSnapshot(local *localServices) map[string]any {
 	info := buildinfo.Current()
 	plugins := []clientplugin.Status{}
 	configs := []map[string]any{}
-	if core.ClientPlugins != nil {
-		plugins = core.ClientPlugins.Statuses(core.Runtime.MCPURL)
+	if local.ClientPlugins != nil {
+		plugins = local.ClientPlugins.Statuses(local.Runtime.MCPURL)
 		for i := range plugins {
 			plugins[i].State = clientStateKey(plugins[i].State)
 		}
 	}
-	if core.ClientConfigs != nil {
-		for _, status := range core.ClientConfigs.Statuses(core.Runtime.MCPURL) {
+	if local.ClientConfigs != nil {
+		for _, status := range local.ClientConfigs.Statuses(local.Runtime.MCPURL) {
 			configs = append(configs, map[string]any{
 				"id": status.ID, "name": status.Name, "path": status.Path,
 				"state": clientStateKey(status.State), "detail": status.Detail, "can_write": status.CanWrite,
@@ -168,9 +162,9 @@ func (s *desktopService) clientSnapshot(core *appstate.Core) map[string]any {
 	_, statErr := os.Stat(src) //nolint:gosec // G703: fixed bundled CLI path below the locally configured client home.
 	link := filepath.Join(home, clilink.LocalBinDir, info.CLI)
 	clients := map[string]any{
-		"slug": info.Slug, "endpoint": core.Runtime.MCPURL, "pluginsAvailable": core.ClientPlugins != nil,
-		"supportsReleaseUpdates": core.ClientPlugins != nil && core.ClientPlugins.SupportsReleaseUpdates(),
-		"geminiCommand":          clientplugin.GeminiSetupCommand(core.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
+		"slug": info.Slug, "endpoint": local.Runtime.MCPURL, "pluginsAvailable": local.ClientPlugins != nil,
+		"supportsReleaseUpdates": local.ClientPlugins != nil && local.ClientPlugins.SupportsReleaseUpdates(),
+		"geminiCommand":          clientplugin.GeminiSetupCommand(local.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
 		"plugins": plugins, "configs": configs,
 		"cli": map[string]any{
 			"name": info.CLI, "relPath": rel, "installed": statErr == nil, "linked": clilink.PointsTo(link, src),
@@ -179,30 +173,30 @@ func (s *desktopService) clientSnapshot(core *appstate.Core) map[string]any {
 	}
 
 	prompts := map[string]string{}
-	if core.ClientPlugins != nil {
+	if local.ClientPlugins != nil {
 		for _, row := range plugins {
-			prompts[row.ID] = core.ClientPlugins.VerificationPrompt(row.ID, core.Runtime.MCPURL)
+			prompts[row.ID] = local.ClientPlugins.VerificationPrompt(row.ID, local.Runtime.MCPURL)
 		}
 	}
 	clients["prompts"] = prompts
 	return clients
 }
 func (s *desktopService) ClientAction(ctx context.Context, kind, id, action string) (map[string]any, error) {
-	page, err := s.localClients()
+	local, err := s.localClients()
 	if err != nil {
 		return nil, err
 	}
-	endpoint := page.Runtime.MCPURL
+	endpoint := local.Runtime.MCPURL
 	switch kind {
 	case "config":
-		err = page.ChangeClientConfig(id, action, endpoint)
+		err = local.ChangeClientConfig(id, action, endpoint)
 	case "plugin":
-		err = page.ChangeClientPlugin(id, action, endpoint)
+		err = local.ChangeClientPlugin(id, action, endpoint)
 	case "updates":
-		if page.ClientPlugins == nil {
+		if local.ClientPlugins == nil {
 			return nil, errors.New("plugin manager unavailable")
 		}
-		_, err = page.ClientPlugins.CheckUpdates(ctx)
+		_, err = local.ClientPlugins.CheckUpdates(ctx)
 	case "refresh":
 	default:
 		return nil, errors.New("unknown client action")
@@ -210,7 +204,7 @@ func (s *desktopService) ClientAction(ctx context.Context, kind, id, action stri
 	if err != nil {
 		return nil, err
 	}
-	return s.clientSnapshot(page.Core), nil
+	return s.clientSnapshot(local), nil
 }
 
 func (s *desktopService) HookSnippet(ctx context.Context, agent string) (apitypes.ScopeSnippetResponse, error) {
@@ -231,21 +225,21 @@ func clientStateKey(label string) string {
 }
 
 func (s *desktopService) RevealClient(id, path string) error {
-	page, err := s.localClients()
+	local, err := s.localClients()
 	if err != nil {
 		return err
 	}
-	if page.ClientConfigs != nil {
-		for _, r := range page.ClientConfigs.Statuses(page.Runtime.MCPURL) {
+	if local.ClientConfigs != nil {
+		for _, r := range local.ClientConfigs.Statuses(local.Runtime.MCPURL) {
 			if r.ID == id && r.Path == path {
-				return appstate.RevealClientConfig(r.Path)
+				return RevealClientConfig(r.Path)
 			}
 		}
 	}
-	if page.ClientPlugins != nil {
-		for _, r := range page.ClientPlugins.Statuses(page.Runtime.MCPURL) {
+	if local.ClientPlugins != nil {
+		for _, r := range local.ClientPlugins.Statuses(local.Runtime.MCPURL) {
 			if r.ID == id && r.Path == path {
-				return appstate.RevealClientConfig(r.Path)
+				return RevealClientConfig(r.Path)
 			}
 		}
 	}

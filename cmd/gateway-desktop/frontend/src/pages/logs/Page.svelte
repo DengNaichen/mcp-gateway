@@ -1,8 +1,5 @@
 <script lang="ts">
-  // Audit log: port of cmd/gateway-desktop/internal/logs (logs.go, logs_audit.go, inspector.go, approvals.go).
-  // /app/logs                    ledger
-  // /app/logs/event/<id>         select an event (trace -> audit jump, Overview blind spots)
-  // /app/logs/approval/<id>      Overview approval handoff: decision=approve + queue selection
+
   import { toast } from '$lib/toast.svelte'
   import { untrack } from 'svelte'
   import type { PageProps } from '../index'

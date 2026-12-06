@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/frontend"
-	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
+
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/chrome"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clilink"
@@ -389,7 +389,7 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	_, savedTheme := appstate.ApplyDesktopPrefs(dataDir)
+	_, savedTheme := ApplyDesktopPrefs(dataDir)
 
 	if mygo.App.IsPackaged() && mygo.App.Name() != buildinfo.Current().Name {
 		return fmt.Errorf("package identity %q does not match compiled channel %q; rebuild using scripts/build-channel.mjs", mygo.App.Name(), buildinfo.Current().Channel)
@@ -427,7 +427,7 @@ func Run() error {
 	removeWindowChrome := chrome.ConfigureWindowChrome()
 	defer removeWindowChrome()
 
-	mygo.Theme.SetSource(themeSource(savedTheme))
+	mygo.Theme.SetSource(savedTheme)
 	if buildinfo.Current().Channel == "stable" {
 		mygo.Use(native.Plugin)
 	}

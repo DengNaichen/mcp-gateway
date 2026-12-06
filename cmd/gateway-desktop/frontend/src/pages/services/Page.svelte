@@ -1,5 +1,5 @@
 <script lang="ts">
-  // /app/services → list; /app/services/<id> → detail (cmd/gateway-desktop/internal/services).
+
   import type { PageProps } from '../index'
   import List from './List.svelte'
   import Detail from './detail/Detail.svelte'

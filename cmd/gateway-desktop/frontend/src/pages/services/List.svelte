@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Services list (cmd/gateway-desktop/internal/services/services_list.go):
-  // header (title, 已接入/市场 tabs, summary, add split button), triaged service
-  // card, demo services, skill allowlist; market tab swaps the body.
+
   import { t } from '$lib/i18n'
   import { Button, EmptyState, FlushCard, GroupHeader, Segmented } from '$lib/sail'
   import { scenario } from '$data/scenario.svelte'

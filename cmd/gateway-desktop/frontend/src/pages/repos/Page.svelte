@@ -1,6 +1,5 @@
 <script lang="ts">
-  // Repository bindings (cmd/gateway-desktop/internal/repos): matrix view +
-  // single-repo detail, extra deny/approve rules, manual hook dialog.
+
   import { untrack } from 'svelte'
   import { t } from '$lib/i18n'
   import { Button, Segmented, SectionHeader, Toggle } from '$lib/sail'

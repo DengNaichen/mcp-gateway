@@ -11,9 +11,8 @@ import (
 	"strings"
 	"time"
 
-	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
-	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clients"
+
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -26,11 +25,11 @@ func writeControlJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func (d *desktopApp) controlSnapshot() (*backend.GatewayRuntime, *mygo.Window, *clients.Page) {
+func (d *desktopApp) controlSnapshot() (*backend.GatewayRuntime, *mygo.Window, *localServices) {
 	d.mu.Lock()
 	rt, win := d.runtime, d.win
 	d.mu.Unlock()
-	var page *clients.Page
+	var page *localServices
 	if rt != nil {
 		page, _ = d.web.localClients()
 	}
@@ -145,10 +144,10 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "window not open"})
 			return
 		}
-		view := appstate.ViewID(in.View)
+		view := in.View
 		switch view {
-		case appstate.ViewOverview, appstate.ViewServices, appstate.ViewRepos, appstate.ViewClients,
-			appstate.ViewTraces, appstate.ViewLogs, appstate.ViewPlayground, appstate.ViewSettings, "market":
+		case "overview", "services", "repos", "clients",
+			"traces", "logs", "playground", "settings", "market":
 		default:
 			writeControlJSON(w, http.StatusBadRequest, map[string]any{"error": "unknown view"})
 			return
