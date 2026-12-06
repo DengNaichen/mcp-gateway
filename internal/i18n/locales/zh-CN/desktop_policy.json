@@ -38,7 +38,6 @@
   "policy.filter-protocol": "协议筛选",
   "policy.global-hint": "对未绑定 / 无凭证调用同样生效",
   "policy.load-older": "加载更早记录",
-  "policy.needs-approval": "需审批",
   "policy.no-rules": "暂无额外限制，所有调用按上方基线授权放行。",
   "policy.reason": "原因",
   "policy.reason-placeholder": "原因（可选，写入审计）",

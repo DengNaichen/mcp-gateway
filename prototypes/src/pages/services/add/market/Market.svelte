@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Market sub-panel aligned with service-detail.html: clean full-width search,
+  // Market sub-panel: clean full-width search,
   // orthogonal All / Cloud SaaS / Local filters, and clean 2-layer market cards.
   import { t } from '$lib/i18n'
   import { AlertBox, Button, Card, EmptyState, QuietStatus, Segmented } from '$lib/sail'

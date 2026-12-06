@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Market card aligned with service-detail.html: 2-layer clean card with
+  // Market card: 2-layer clean card with
   // avatar + title + concise single-line meta + top-right Connect button (or quiet Installed tag, no green dot).
   import '$lib/sail/sail.css'
   import { route } from '$lib/router.svelte'

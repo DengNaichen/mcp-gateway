@@ -364,10 +364,6 @@ func (u *Core) ConsumePendingEventID() string {
 	return u.Nav.consumeEventID()
 }
 
-func (u *Core) OpenClients() {
-	u.Navigate(ViewClients)
-}
-
 func (u *Core) ScrollState(view ViewID) *ui.ScrollState {
 	if u.ScrollStates == nil {
 		u.ScrollStates = make(map[ViewID]*ui.ScrollState)

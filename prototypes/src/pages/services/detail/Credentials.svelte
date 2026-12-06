@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Auth & credentials section aligned with service-detail.html:
+  // Auth & credentials section:
   // external section label over a hairline-divided card-group.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
