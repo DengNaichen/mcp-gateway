@@ -1,0 +1,70 @@
+// Overview helpers: overview.go snapshot, activity.go ovFormatLogSummary, drawers.go labels, protocol.go.
+import { t } from '$lib/i18n'
+import { cleanDescriptionSummary } from '$lib/description'
+import type { Event, Server, Tool } from '$data/types'
+import { agentName, isErrorStatus, isUnmatchedStatus, type ParsedDetail } from '../logs/parse'
+
+/** serverProtocolLabel. */
+export function protocolLabel(s: Server): string {
+  if (s.kind === 'http') return 'HTTP API'
+  if (s.transport === 'stdio') return 'MCP · stdio'
+  return 'MCP · HTTP'
+}
+
+/** countServerTools: total / open / open-and-write. */
+export function countTools(list: Tool[]): { total: number; open: number; openWrite: number } {
+  let total = 0, open = 0, openWrite = 0
+  for (const x of list) {
+    total++
+    if (x.enabled) {
+      open++
+      if (!x.read_only) openWrite++
+    }
+  }
+  return { total, open, openWrite }
+}
+
+const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? ''
+
+/** ovFormatLogSummary. */
+export function logSummary(ev: Event, parsed: ParsedDetail): string {
+  let src = ''
+  const sc = parsed.scope
+  if (sc) {
+    const agentLbl = agentName(sc.agent) || t('overview.detail.client')
+    const repoLbl = sc.repoName || (sc.root ? base(sc.root) : '')
+    src = repoLbl ? `${agentLbl} · ${repoLbl}` : agentLbl
+  }
+  let outcome: string
+  if (isErrorStatus(ev.status)) {
+    outcome = parsed.error ? cleanDescriptionSummary(parsed.error) : ''
+    if (!outcome) outcome = t('overview.event.call_failed')
+  } else if (ev.status === 'selected') {
+    outcome = ev.kind === 'discover' ? t('overview.event.tools_matched', parsed.tools.length) : t('overview.event.executed')
+  } else if (ev.status === 'needs_context') outcome = t('overview.event.needs_context')
+  else if (ev.status === 'no_match') outcome = t('overview.event.no_match')
+  else outcome = ev.status
+  return src ? `${src} · ${outcome}` : outcome
+}
+
+/** ovLogStatusAndKindLabels. */
+export function statusAndKind(ev: Event): { stText: string; kindText: string } {
+  let stText = t('overview.detail.status_matched')
+  if (isErrorStatus(ev.status)) stText = t('overview.event.call_failed')
+  else if (isUnmatchedStatus(ev.status)) stText = t('overview.event.no_match')
+  let kindText = t('overview.detail.kind_tool')
+  if (ev.kind === 'discover') kindText = t('overview.detail.kind_discover')
+  else if (ev.kind === 'agent' || ev.kind === 'agent_tool') kindText = t('overview.detail.kind_agent')
+  return { stText, kindText }
+}
+
+export const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** ovFormatPulseBucket. */
+export function formatPulseBucket(b: { start: string; end: string; total: number; error: number }): string {
+  const hm = (iso: string) => { const d = new Date(iso); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }
+  const slot = `${hm(b.start)}–${hm(b.end)}`
+  if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
+  if (b.error > 0) return t('overview.pulse.bucket_stats', slot, b.total, Math.max(0, b.total - b.error), b.error)
+  return t('overview.pulse.bucket_all_ok', slot, b.total)
+}

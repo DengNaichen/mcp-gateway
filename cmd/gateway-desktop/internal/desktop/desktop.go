@@ -219,6 +219,10 @@ func (d *desktopApp) openSettings() {
 }
 
 func (d *desktopApp) showMainWindow() {
+	if sharedOverviewEnabled() {
+		mygo.RunOnMain(d.showOverviewWindow)
+		return
+	}
 	mygo.RunOnMain(func() {
 		d.mu.Lock()
 		rt := d.runtime
@@ -426,6 +430,9 @@ func Run() error {
 		appCancel:  appCancel,
 	}
 	defer d.cleanup()
+	if sharedOverviewEnabled() {
+		mygo.BindAs("Gateway", &overviewService{desktop: d})
+	}
 
 	removeWindowChrome := chrome.ConfigureWindowChrome()
 	defer removeWindowChrome()

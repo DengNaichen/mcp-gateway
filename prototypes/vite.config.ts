@@ -8,9 +8,11 @@ export default defineConfig({
   base: './',
   plugins: [svelte()],
   resolve: {
+    dedupe: ["svelte"],
     alias: {
-      $lib: r('./src/lib'),
-      $pages: r('./src/pages'),
+      $lib: r('../cmd/gateway-desktop/frontend/src/lib'),
+      $data: r('./src/lib/mock'),
+      $pages: r('../cmd/gateway-desktop/frontend/src/pages'),
       $explore: r('./src/explore'),
       // Desktop copy is read straight from the Go i18n catalog.
       $locales: r('../internal/i18n/locales'),

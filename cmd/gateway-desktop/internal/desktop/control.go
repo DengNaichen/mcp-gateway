@@ -76,7 +76,7 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 		resp := map[string]any{
 			"ready":           rt != nil,
 			"window_exists":   win != nil,
-			"native_ui":       true,
+			"native_ui":       !sharedOverviewEnabled(),
 			"build":           buildinfo.Current(),
 			"updates_enabled": buildinfo.Current().Channel == "stable",
 			"dark":            mygo.Theme.IsDark(),
