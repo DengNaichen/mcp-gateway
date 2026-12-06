@@ -8,13 +8,13 @@ MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向
 
 ### Go SDK 与本地装配
 
-[Core](../../core) 是可嵌入 Go 的无状态数据面。宿主通过 [core.Options](../../core/runtime.go) 提供已验证身份、只读快照、按身份解析的服务凭据、审批后端、审计接收函数与追踪记录器。快照包含目录、仓库或角色授权、策略规则、本次声明的 Skill 准入及路由配置。Core 按请求读取快照，在本次配置视图内判定授权、核对审批绑定并领取租约；随后释放视图，调用上游并在投影前脱敏。SQL、审批状态、凭据存储、文件锁和监听地址归宿主管理。
+[Core](../../core) 是可嵌入 Go 的无状态数据面。导入路径为 `github.com/DengNaichen/mcp-gateway/core`，使用根模块的发布标签或提交固定版本，最低要求 Go 1.27.4。宿主通过 [core.Options](../../core/runtime.go) 提供已验证身份、只读快照、按身份解析的服务凭据、审批后端、审计接收函数与追踪记录器。快照包含目录、仓库或角色授权、策略规则、本次声明的 Skill 准入及路由配置。Core 按请求读取快照，在本次配置视图内判定授权、核对审批绑定并领取租约；随后退出快照回调，调用上游并在投影前脱敏。宿主须让快照及其映射和切片在请求结束前保持不可变。审计函数同步执行，宿主在请求全部结束后关闭追踪记录器。SQL、审批状态、凭据存储、文件锁和监听地址归宿主管理。
 
 | 入口 | 装配与状态 |
 | --- | --- |
 | [cmd/gateway](../../cmd/gateway)、桌面端内嵌后端 | [internal/gateway/runtime.go](../../internal/gateway/runtime.go) 将 SQLite、治理服务、Hook 作用域、模型配置、受控进程及浏览器 OAuth 接入同一个 Runtime。[internal/api](../../internal/api) 提供控制面、本机访问校验与 Hook 中间件。 |
 | [cmd/gateway-core](../../cmd/gateway-core) | 从标准输入读取静态 JSON，按 `GATEWAY_CORE_TOKEN` 验证单个主体，在 `-listen` 地址提供 `/mcp`。支持远程 HTTP、远程 MCP 和服务专属的凭据环境变量映射。需要审批的调用返回 `approval_unavailable`。 |
-| 外部 Go 宿主 | 将 [mcpserver.Handler](../../core/mcpserver/mcp.go) 挂到自己的认证中间件后。IAM 注入主体、角色及属性，宿主可提供用户 OAuth、事务型审批存储及自定义审计。两个独立 Runtime 共享同一审批后端的示例见 [跨实例集成测试](../../core/mcpserver/runtime_test.go)。 |
+| 外部 Go 宿主 | 在认证中间件后挂载 [mcpserver.Handler](../../core/mcpserver/mcp.go)。已有 MCP 服务用 `RegisterTools` 在自建服务器上注册网关工具，用 `HTTPHandler` 保留 W3C 追踪并设置 HTTP 传输选项。IAM 注入主体、角色及属性，宿主可提供用户 OAuth、事务型审批存储及自定义审计。两个独立 Runtime 共享同一审批后端的示例见 [跨实例集成测试](../../core/mcpserver/runtime_test.go)。 |
 
 以下静态快照允许 `support` 角色读取指定 HTTP 服务。启动命令见[源码运行说明](../../README.zh-CN.md)。请求头模板中的 `TOKEN` 仅从该服务映射的 `ISSUES_TOKEN` 环境变量解析。通过反向代理接入时由宿主终止 TLS。
 

@@ -39,6 +39,8 @@ func New(options ...sdktrace.TracerProviderOption) *Recorder {
 	return &Recorder{provider: sdktrace.NewTracerProvider(append(options, sdktrace.WithSpanProcessor(&localSpans{}))...)}
 }
 
+// Close shuts down the trace provider and its processors. The host calls Close
+// after requests using this recorder have finished.
 func (r *Recorder) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

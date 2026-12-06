@@ -6,6 +6,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/core/request"
 )
 
+// DiscoverRequest describes the capability to look up within the verified identity's grants.
 type DiscoverRequest struct {
 	Intent      string   `json:"intent" jsonschema:"Describe the capability needed for the current task, in natural language"`
 	Context     string   `json:"context,omitempty" jsonschema:"Relevant known information and actions already attempted; avoid secrets"`
@@ -13,12 +14,14 @@ type DiscoverRequest struct {
 	IncludeDemo bool     `json:"include_demo,omitempty"`
 }
 
+// Selection includes the registry definition and why the router chose the tool.
 type Selection struct {
 	registry.Tool
 	Reason        string `json:"reason"`
 	NeedsApproval bool   `json:"needs_approval,omitempty"`
 }
 
+// DiscoverResult contains the host-facing selection and audit metrics.
 type DiscoverResult struct {
 	ID           string              `json:"id"`
 	Status       string              `json:"status"`
@@ -34,6 +37,8 @@ type DiscoverResult struct {
 	Scope        *request.EventScope `json:"scope,omitempty"`
 }
 
+// InvokeRequest identifies a tool and its arguments. To retry after approval,
+// supply the original arguments and the returned ApprovalID.
 type InvokeRequest struct {
 	CLIServiceID string         `json:"-"`
 	SkillID      string         `json:"skill_id,omitempty"`
@@ -43,6 +48,8 @@ type InvokeRequest struct {
 	Fields       []string       `json:"fields,omitempty" jsonschema:"Optional dot-separated response fields to retain; arrays are traversed automatically"`
 }
 
+// InvokeResult carries redacted Data after execution or an Approval challenge
+// when operator review is required.
 type InvokeResult struct {
 	Status     string              `json:"status,omitempty"`
 	Approval   *approval.Challenge `json:"approval,omitempty"`

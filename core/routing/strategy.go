@@ -29,6 +29,7 @@ const (
 )
 
 // Options selects the optional stages around the per-tool Decisions call.
+// The zero value selects model routing. ParseOptions("") selects local BM25F.
 type Options struct {
 	Local        bool
 	Hierarchical bool
