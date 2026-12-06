@@ -21,6 +21,7 @@ var apiRoutes = []route{
 		{"status", "string", "Event status"},
 		{"q", "string", "Substring of title, action, or service ID"},
 		{"kind", "string", "Event kind, such as config, discover, invoke or approval"},
+		{"has_trace", "boolean", "Only events that carry a trace payload (discover, schema, invoke)"},
 		{"approval_id", "string", "Approval ID"},
 		{"rule_id", "string", "Policy rule ID"},
 		{"limit", "integer", "Page size. Default 100, maximum 500"},

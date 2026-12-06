@@ -33,6 +33,7 @@ type ActivityRow struct {
 type ActivityFilter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
 	Kind, RuleID, ApprovalID                                              string
+	HasTrace                                                              bool
 	Before                                                                *time.Time
 	BeforeID                                                              string
 	// After and AfterSeq are where Follow starts; Find ignores them.
@@ -173,6 +174,9 @@ func (f ActivityFilter) where(extra ...string) (string, []any) {
 			clauses = append(clauses, field.column+" = ?")
 			args = append(args, field.value)
 		}
+	}
+	if f.HasTrace {
+		clauses = append(clauses, "kind IN ('discover','schema','invoke') AND instr(detail, '\"trace\"') > 0")
 	}
 	if f.Query != "" {
 		clauses = append(clauses, "(instr(lower(title),lower(?)) > 0 OR instr(lower(action),lower(?)) > 0 OR instr(lower(service_id),lower(?)) > 0)")

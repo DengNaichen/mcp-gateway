@@ -21,9 +21,14 @@ func (u *Page) renderGeminiRow(c *ui.Context, st *appstate.ClientsPageState) {
 			ui.Image(c, icon).Size(26, 26).TextColor(theme.SailInkStrong)
 			ui.Text(c, appstate.AgentDisplayName(clientplugin.GeminiAgent)).FontSize(14).Bold().TextColor(theme.SailInkStrong).SingleLine()
 		})
-		if theme.SailSmallButton(c.Key("setup"), i18n.T("ops.gemini-setup")).Clicked() {
-			st.ShowGeminiGuide = true
-		}
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(0).Children(func() {
+			if theme.SailSmallButton(c.Key("setup"), i18n.T("ops.gemini-setup")).Clicked() {
+				st.ShowGeminiGuide = true
+			}
+			if u.ClientPlugins != nil {
+				ui.Box(c).Size(28, 28).Shrink(0)
+			}
+		})
 	})
 }
 

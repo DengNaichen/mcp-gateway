@@ -36,6 +36,9 @@ func (c *Client) QueryEvents(ctx context.Context, filter apitypes.EventFilter) (
 			query.Set(field.key, field.value)
 		}
 	}
+	if filter.HasTrace {
+		query.Set("has_trace", "true")
+	}
 	if filter.Limit != 0 {
 		query.Set("limit", strconv.Itoa(filter.Limit))
 	}

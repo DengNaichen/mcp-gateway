@@ -148,7 +148,10 @@
       {#if geminiIcon}<span class="gemini-icon" aria-hidden="true">{@html geminiIcon}</span>{/if}
       <strong>Gemini for Mac</strong>
     </div>
-    <Button size="sm" onclick={() => (geminiOpen = true)}>{t('ops.gemini-setup')}</Button>
+    <div class="gemini-actions">
+      <Button size="sm" onclick={() => (geminiOpen = true)}>{t('ops.gemini-setup')}</Button>
+      {#if snap.pluginsAvailable}<span class="more-spacer" aria-hidden="true"></span>{/if}
+    </div>
   </div>
 </FlushCard>
 
@@ -171,4 +174,6 @@
   .gemini-identity { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--sail-ink-strong); }
   .gemini-icon { display: inline-flex; width: 26px; height: 26px; }
   .gemini-icon :global(svg) { width: 100%; height: 100%; }
+  .gemini-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .more-spacer { width: 28px; height: 28px; flex-shrink: 0; }
 </style>

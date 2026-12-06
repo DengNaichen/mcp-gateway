@@ -22,6 +22,14 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 			Query: q.Get("q"), Before: q.Get("before"), Action: q.Get("action"), SkillID: q.Get("skill_id"),
 			Kind: q.Get("kind"), RuleID: q.Get("rule_id"), ApprovalID: q.Get("approval_id"), After: q.Get("after"),
 		}
+		if q.Has("has_trace") {
+			hasTrace, err := strconv.ParseBool(q.Get("has_trace"))
+			if err != nil {
+				fail(w, invalid("has_trace 必须为布尔值"))
+				return
+			}
+			filter.HasTrace = hasTrace
+		}
 		if q.Has("limit") {
 			limit, err := strconv.Atoi(q.Get("limit"))
 			if err != nil || limit < 1 {

@@ -31,6 +31,7 @@ var (
 type Filter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
 	Kind, RuleID, ApprovalID, After                                               string
+	HasTrace                                                                      bool
 	Limit                                                                         int
 }
 
@@ -85,7 +86,7 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 		RepoID: f.RepoID, ServiceID: f.ServiceID,
 		Protocol: f.Protocol, Decision: f.Decision, Status: f.Status, Query: f.Query,
 		Action: f.Action, SkillID: f.SkillID,
-		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, Limit: limit,
+		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, HasTrace: f.HasTrace, Limit: limit,
 	}
 	if f.Before != "" {
 		parsed, id, err := parseCursor(f.Before)
