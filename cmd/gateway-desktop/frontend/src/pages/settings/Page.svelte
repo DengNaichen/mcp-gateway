@@ -7,7 +7,7 @@
   import { SectionHeader, Segmented } from '$lib/sail'
   import { t } from '$lib/i18n'
   import { scenario } from '$data/scenario.svelte'
-  import { desktopInfo } from '$data/settings'
+  import { changeProfile, desktopInfo } from '$data/settings'
   import type { ModelProfile } from '$data/types'
   import ModelTab from './ModelTab.svelte'
   import GeneralTab from './GeneralTab.svelte'
@@ -35,37 +35,22 @@
     dlg = { gen: ++gen, profile: p ?? blank }
   }
 
-  function activate(p: ModelProfile) {
-    const current = st
+  async function activate(p: ModelProfile) {
+    if (activating) return
     activating = p.id
-    setTimeout(() => {
-      current.profiles.forEach((x) => (x.active = x.id === p.id))
-      activating = ''
+    try {
+      st.profiles = await changeProfile('activate', p.id, st.profiles)
       toast(t('settings.model.activated', p.model))
-    }, 450)
+    } catch (error) { toast(String(error),'danger') }
+    finally { activating = '' }
   }
-
-  function save(v: SaveInput) {
-    const existing = st.profiles.find((x) => x.id === v.id)
-    if (existing) {
-      Object.assign(existing, { base_url: v.base_url, model: v.model, max_tools: v.max_tools, timeout_seconds: v.timeout_seconds })
-      if (v.apiKey) existing.key_configured = true
-      else if (v.clearKey) existing.key_configured = false
-    } else {
-      // The first profile becomes the active one; others keep the current choice.
-      st.profiles.push({
-        id: `mp-${Date.now()}`, base_url: v.base_url, model: v.model, max_tools: v.max_tools, timeout_seconds: v.timeout_seconds,
-        key_configured: v.apiKey !== '', active: st.profiles.length === 0,
-      })
-    }
+  async function save(v: SaveInput) {
+    st.profiles = await changeProfile('save', v.id, st.profiles, v)
     dlg = null
-    toast(v.apiKey && !st.credentialsPersistent ? t('settings.profile.saved_memory') : t('settings.profile.saved'))
+    toast(t(v.apiKey && !st.credentialsPersistent ? 'settings.profile.saved_memory' : 'settings.profile.saved'))
   }
-
-  function remove(id: string) {
-    const wasActive = st.profiles.find((x) => x.id === id)?.active
-    st.profiles = st.profiles.filter((x) => x.id !== id)
-    if (wasActive && st.profiles.length > 0) st.profiles[0].active = true
+  async function remove(id: string) {
+    st.profiles = await changeProfile('delete', id, st.profiles)
     dlg = null
     toast(t('settings.profile.deleted'))
   }

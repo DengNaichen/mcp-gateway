@@ -13,8 +13,8 @@
   let { profile, credentialsPersistent, onsave, ondelete, onclose }: {
     profile: ModelProfile
     credentialsPersistent: boolean
-    onsave: (v: SaveInput) => void
-    ondelete: (id: string) => void
+    onsave: (v: SaveInput) => Promise<void>
+    ondelete: (id: string) => Promise<void>
     onclose: () => void
   } = $props()
 
@@ -59,36 +59,30 @@
     return { base_url: !isNew && base === shownURL ? profile.base_url : base, model: m, max_tools: nt, timeout_seconds: nto }
   }
 
-  function runPing() {
-    const s = formSettings()
-    if (!s) return
-    ping = { running: true, ok: false, text: '' }
-    setTimeout(() => {
-      if (!alive) return
-      const r = pingModel(s)
-      ping = r.kind === 'error' ? { running: false, ok: false, text: r.message }
-        : r.kind === 'no_answer' ? { running: false, ok: false, text: t('settings.profile.ping_failed') }
-        : { running: false, ok: true, text: t('settings.profile.ping_ok', r.model, r.durationMs) }
-    }, 800)
+  async function runPing() {
+    const settings = formSettings()
+    if (!settings || ping.running) return
+    ping = { running:true, ok:false, text:'' }
+    try {
+      const r = await pingModel(settings, profile.id, apiKey.trim(), clearKey && !apiKey.trim())
+      if (alive) ping = r.kind === 'ok' ? {running:false, ok:true, text:t('settings.profile.ping_ok',r.model,r.durationMs)}
+        : {running:false, ok:false, text:'message' in r ? String(r.message) : t('settings.profile.ping_failed')}
+    } catch (error) { if (alive) ping = {running:false,ok:false,text:String(error)} }
   }
-
-  function save() {
-    const s = formSettings()
-    if (!s) return
+  async function save() {
+    const settings = formSettings()
+    if (!settings || busy) return
     busy = true
-    setTimeout(() => {
-      if (!alive) return
-      busy = false
-      if (/savefail/i.test(s.base_url)) { err = 'save model profile: 502 bad gateway'; return }
-      const key = apiKey.trim()
-      onsave({ id: profile.id, ...s, apiKey: key, clearKey: clearKey && key === '' })
-    }, 500)
+    try { await onsave({id:profile.id,...settings,apiKey:apiKey.trim(),clearKey:clearKey && !apiKey.trim()}) }
+    catch (error) { err = String(error) }
+    finally { busy = false }
   }
-
-  function del() {
+  async function del() {
     if (!confirmDelete) { confirmDelete = true; return }
+    if (busy) return
     busy = true
-    setTimeout(() => { if (alive) { busy = false; ondelete(profile.id) } }, 500)
+    try { await ondelete(profile.id) } catch (error) { err = String(error) }
+    finally { busy = false }
   }
 </script>
 

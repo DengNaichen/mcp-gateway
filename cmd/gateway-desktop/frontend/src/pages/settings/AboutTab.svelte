@@ -3,7 +3,7 @@
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
-  import type { DesktopInfo, SettingsState } from '$data/settings'
+  import { platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
   import { preferences } from './state.svelte'
   import Group from './Group.svelte'
   import Row from './Row.svelte'
@@ -17,7 +17,7 @@
     return [
       `${info.name} ${info.version} (${channelLabel})`,
       `plugin ${info.pluginVersion}`,
-      'os darwin/arm64',
+      `os ${platformPreferences().platform}`,
       `mcp ${info.mcpUrl}`,
       `listen ${info.listenAddr}`,
       `model profiles ${st.profiles.length}, configured ${st.profiles.length > 0}, ready ${st.profiles.some((p) => p.active)}`,

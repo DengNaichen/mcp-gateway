@@ -5,8 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
+
+	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clients"
 
@@ -82,7 +85,7 @@ func (s *overviewService) Snapshot(ctx context.Context) (map[string]any, error) 
 		return nil, err
 	}
 	info := buildinfo.Current()
-	return map[string]any{"boot": boot, "maintenance": maintenance, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr, "pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(core)}, nil
+	return map[string]any{"boot": boot, "maintenance": maintenance, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr, "pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(core), "theme": core.ThemeSource(), "lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "platform": runtime.GOOS + "/" + runtime.GOARCH}, nil
 }
 
 func (s *overviewService) Decide(ctx context.Context, id string, approve bool, note string) (apitypes.Approval, error) {
