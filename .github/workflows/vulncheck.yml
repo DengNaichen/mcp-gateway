@@ -3,8 +3,9 @@ name: Vulncheck
 # New advisories land without code changes, so scan daily; PRs and pushes
 # only scan when dependencies change.
 on:
+  # Nightly at 03:41 UTC+8 (19:41 UTC).
   schedule:
-    - cron: "41 3 * * *"
+    - cron: "41 19 * * *"
   workflow_dispatch:
   pull_request:
     paths:

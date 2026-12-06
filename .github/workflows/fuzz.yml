@@ -1,8 +1,9 @@
 name: Fuzz
 
 on:
+  # Nightly at 03:17 UTC+8 (19:17 UTC).
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 19 * * *"
   workflow_dispatch:
 
 permissions:

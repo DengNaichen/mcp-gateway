@@ -102,7 +102,7 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
 PR 和 `main` 推送先检查 Markdown 链接，再按改动选择 Go 测试、站点、原型、工作流或维护工具检查。Go 源码变更覆盖改动包和依赖它的包，测试文件变更覆盖所在包，契约变更覆盖消费它的包。共享依赖、未知路径或无法定位的包会运行完整的普通 Go 测试。`Checks (Linux)` 汇总结果并作为合并门禁。
 
-夜间和手动 CI 运行全量 Go 测试、race、Stable 渠道、落地页、macOS 交叉打包和 Windows 安装包验收。应用与插件正式发布按各自的 tag 运行发布验证。
+夜间和手动 CI 运行全量 Go 测试（Linux + 原生 macOS）、race、Stable 渠道、落地页、macOS 交叉打包和 Windows 全量编译/核心与运行时测试及安装包验收。应用与插件正式发布按各自的 tag 运行发布验证。
 
 ### Git hooks（lefthook）
 
