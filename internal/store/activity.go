@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -52,18 +53,27 @@ type ActivityTail struct {
 	Next int64
 }
 
-type ActivityRepository struct{ db DBTX }
+type ActivityRepository struct{ read, write DBTX }
 
-func Activity(db DBTX) ActivityRepository { return ActivityRepository{db} }
+func Activity(db DBTX) ActivityRepository {
+	if s, ok := db.(*Store); ok {
+		return ActivityRepository{read: s.reader, write: s.DB}
+	}
+	return ActivityRepository{read: db, write: db}
+}
 
 const activityColumns = "id,time,kind,status,title,duration_ms,detail,repo_id,service_id,protocol,action,decision,rule_id,approval_id,skill_id"
+
+// Retain the legacy HasTrace predicate for both existing and newly inserted events.
+const activityHasTrace = `kind IN ('discover','schema','invoke') AND instr(detail, '"trace"') > 0`
 
 func activityTimestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
 func (r ActivityRepository) Insert(e ActivityRow) error {
-	_, err := r.db.Exec("INSERT INTO activity("+activityColumns+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+	hasTrace := (e.Kind == "discover" || e.Kind == "schema" || e.Kind == "invoke") && bytes.Contains(e.Detail, []byte(`"trace"`))
+	_, err := r.write.Exec("INSERT INTO activity("+activityColumns+",has_trace) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
 		e.ID, activityTimestamp(e.Time), e.Kind, e.Status, e.Title, e.DurationMS, string(e.Detail),
-		e.RepoID, e.ServiceID, e.Protocol, e.Action, e.Decision, e.RuleID, e.ApprovalID, e.SkillID)
+		e.RepoID, e.ServiceID, e.Protocol, e.Action, e.Decision, e.RuleID, e.ApprovalID, e.SkillID, hasTrace)
 	return err
 }
 
@@ -71,8 +81,10 @@ func (r ActivityRepository) Recent(limit int) ([]ActivityRow, error) {
 	return r.Find(ActivityFilter{Limit: limit})
 }
 
+const latestAgentActivity = "SELECT " + activityColumns + " FROM activity WHERE kind='agent' ORDER BY time DESC,id DESC LIMIT 1"
+
 func (r ActivityRepository) LatestAgent() (*ActivityRow, error) {
-	events, err := r.query("SELECT "+activityColumns+" FROM activity WHERE kind='agent' ORDER BY time DESC,id DESC LIMIT 1", nil)
+	events, err := r.query(latestAgentActivity, nil)
 	if err != nil || len(events) == 0 {
 		return nil, err
 	}
@@ -93,8 +105,13 @@ func (r ActivityRepository) ByID(id string) (ActivityRow, error) {
 
 // Find returns the newest matching rows first, optionally older than Before.
 func (r ActivityRepository) Find(f ActivityFilter) ([]ActivityRow, error) {
+	query, args := f.findQuery()
+	return r.query(query, nil, args...)
+}
+
+func (f ActivityFilter) findQuery() (string, []any) {
 	where, args := f.where()
-	return r.query("SELECT "+activityColumns+" FROM activity"+where+" ORDER BY time DESC,id DESC LIMIT ?", nil, append(args, f.Limit)...)
+	return "SELECT " + activityColumns + " FROM activity" + where + " ORDER BY time DESC,id DESC LIMIT ?", append(args, f.Limit)
 }
 
 // Follow returns up to Limit matching rows committed after a position, in
@@ -116,7 +133,7 @@ func (r ActivityRepository) Follow(f ActivityFilter) (ActivityTail, error) {
 	// Read before the page: a row committed in between is then either in the
 	// page or past head, so advancing an exhausted page to head skips nothing.
 	var head int64
-	if err := r.db.QueryRow("SELECT COALESCE(MAX(rowid),0) FROM activity").Scan(&head); err != nil {
+	if err := r.read.QueryRow("SELECT COALESCE(MAX(rowid),0) FROM activity").Scan(&head); err != nil {
 		return ActivityTail{}, labelError("load activity position", err)
 	}
 	start := f.AfterSeq
@@ -126,7 +143,7 @@ func (r ActivityRepository) Follow(f ActivityFilter) (ActivityTail, error) {
 		// rowid order to the first match: all of it when nothing is newer,
 		// which is the usual case for a follower starting from now.
 		var first sql.NullInt64
-		if err := r.db.QueryRow("SELECT MIN(rowid) FROM activity INDEXED BY activity_by_time_id WHERE "+clause, args...).Scan(&first); err != nil {
+		if err := r.read.QueryRow("SELECT MIN(rowid) FROM activity INDEXED BY activity_by_time_id WHERE "+clause, args...).Scan(&first); err != nil {
 			return ActivityTail{}, labelError("load activity position", err)
 		}
 		start = head
@@ -136,7 +153,8 @@ func (r ActivityRepository) Follow(f ActivityFilter) (ActivityTail, error) {
 	}
 	where, args := f.where("rowid > ?")
 	var seqs []int64
-	rows, err := r.query("SELECT rowid,"+activityColumns+" FROM activity"+where+" ORDER BY rowid ASC LIMIT ?", &seqs, append(args, start, f.Limit+1)...)
+	// Walk the rowid range in commit order so filters cannot introduce a sort.
+	rows, err := r.query("SELECT rowid,"+activityColumns+" FROM activity NOT INDEXED"+where+" ORDER BY rowid ASC LIMIT ?", &seqs, append(args, start, f.Limit+1)...)
 	if err != nil {
 		return ActivityTail{}, err
 	}
@@ -176,7 +194,7 @@ func (f ActivityFilter) where(extra ...string) (string, []any) {
 		}
 	}
 	if f.HasTrace {
-		clauses = append(clauses, "kind IN ('discover','schema','invoke') AND instr(detail, '\"trace\"') > 0")
+		clauses = append(clauses, "has_trace = 1")
 	}
 	if f.Query != "" {
 		clauses = append(clauses, "(instr(lower(title),lower(?)) > 0 OR instr(lower(action),lower(?)) > 0 OR instr(lower(service_id),lower(?)) > 0)")
@@ -197,7 +215,7 @@ func (f ActivityFilter) where(extra ...string) (string, []any) {
 // query scans activity rows. With seqs, the first selected column is the
 // rowid of each row.
 func (r ActivityRepository) query(query string, seqs *[]int64, args ...any) ([]ActivityRow, error) {
-	rows, err := r.db.Query(query, args...)
+	rows, err := r.read.Query(query, args...)
 	if err != nil {
 		return nil, labelError("load activity", err)
 	}

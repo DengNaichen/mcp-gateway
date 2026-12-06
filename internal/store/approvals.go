@@ -28,6 +28,18 @@ PRAGMA user_version=10;`)
 	return err
 }
 
+func migrateApprovalsV14(tx DBTX) error {
+	_, err := tx.Exec(`
+DROP INDEX approvals_status_created;
+CREATE INDEX approvals_status_created ON approvals(status,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS approvals_pending_first ON approvals((status='pending') DESC,created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS approvals_pending_expiry ON approvals(pending_expires_at) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS approvals_approved_expiry ON approvals(expires_at) WHERE status='approved';
+CREATE INDEX IF NOT EXISTS approvals_lease_expiry ON approvals(lease_expires_at) WHERE status='executing';
+`)
+	return err
+}
+
 type Approval struct {
 	ID, Status, Agent, RequesterSession                            string
 	RepoID, RepoName, Protocol, ServiceID, Action                  string
@@ -55,18 +67,51 @@ func scanApproval(row interface{ Scan(...any) error }) (ApprovalRow, error) {
 }
 
 // Fixed-width UTC timestamps preserve chronological order in SQLite TEXT comparisons.
+const (
+	pendingApprovalExpired  = "status='pending' AND pending_expires_at <= ?1"
+	approvedApprovalExpired = "status='approved' AND expires_at <= ?1"
+	executionLeaseExpired   = "status='executing' AND lease_expires_at <= ?1"
+	// Use the deadline range even on databases without ANALYZE statistics.
+	hasExpiredApprovalsQuery = `SELECT EXISTS(SELECT 1 FROM approvals INDEXED BY approvals_pending_expiry WHERE ` + pendingApprovalExpired + `)
+OR EXISTS(SELECT 1 FROM approvals INDEXED BY approvals_approved_expiry WHERE ` + approvedApprovalExpired + `)
+OR EXISTS(SELECT 1 FROM approvals INDEXED BY approvals_lease_expiry WHERE ` + executionLeaseExpired + `)`
+)
+
 func expireApprovals(tx DBTX, now string) error {
 	for _, q := range []string{
-		"UPDATE approvals SET status='expired' WHERE status='pending' AND pending_expires_at <= ?1",
-		"UPDATE approvals SET status='expired' WHERE status='approved' AND expires_at <= ?1",
-		`UPDATE approvals SET status='consumed', consumed_at=?1,
-decision_note=trim(decision_note || ' [lease expired]') WHERE status='executing' AND lease_expires_at <= ?1`,
+		"UPDATE approvals INDEXED BY approvals_pending_expiry SET status='expired' WHERE " + pendingApprovalExpired,
+		"UPDATE approvals INDEXED BY approvals_approved_expiry SET status='expired' WHERE " + approvedApprovalExpired,
+		`UPDATE approvals INDEXED BY approvals_lease_expiry SET status='consumed', consumed_at=?1,
+decision_note=trim(decision_note || ' [lease expired]') WHERE ` + executionLeaseExpired,
 	} {
 		if _, err := tx.Exec(q, now); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Read the expiry check and results from the same WAL snapshot. When work is
+// due, release the reader and recheck the expiry predicates in a write
+// transaction to preserve the first recorded consumption time for a lease.
+func (s *Store) readApprovals(now time.Time, read func(DBTX) error) error {
+	ts := activityTimestamp(now)
+	var due bool
+	err := RunTx(s.reader, func(tx DBTX) error {
+		if err := tx.QueryRow(hasExpiredApprovalsQuery, ts).Scan(&due); err != nil || due {
+			return err
+		}
+		return read(tx)
+	})
+	if err != nil || !due {
+		return err
+	}
+	return s.Tx(func(tx DBTX) error {
+		if err := expireApprovals(tx, ts); err != nil {
+			return err
+		}
+		return read(tx)
+	})
 }
 
 func (s *Store) FindOrCreateApproval(a ApprovalRow, now time.Time, pendingTTL time.Duration) (ApprovalRow, error) {
@@ -100,10 +145,7 @@ action,read_only,rule_id,reason,args_redacted,summary,created_at,pending_expires
 
 func (s *Store) ApprovalByID(id string, now time.Time) (ApprovalRow, error) {
 	var a ApprovalRow
-	err := s.Tx(func(tx DBTX) error {
-		if err := expireApprovals(tx, activityTimestamp(now)); err != nil {
-			return err
-		}
+	err := s.readApprovals(now, func(tx DBTX) error {
 		var err error
 		a, err = scanApproval(tx.QueryRow("SELECT "+approvalColumns+" FROM approvals WHERE id=?", id))
 		return err
@@ -111,17 +153,23 @@ func (s *Store) ApprovalByID(id string, now time.Time) (ApprovalRow, error) {
 	return a, err
 }
 
+const (
+	allApprovalsQuery      = "SELECT " + approvalColumns + " FROM approvals ORDER BY (status='pending') DESC,created_at DESC,id DESC LIMIT ?"
+	approvalsByStatusQuery = "SELECT " + approvalColumns + " FROM approvals WHERE status=? ORDER BY created_at DESC,id DESC LIMIT ?"
+)
+
 func (s *Store) ListApprovals(status string, limit int, now time.Time) ([]Approval, int, error) {
 	items := []Approval{}
 	var pending int
-	err := s.Tx(func(tx DBTX) error {
-		if err := expireApprovals(tx, activityTimestamp(now)); err != nil {
-			return err
-		}
+	query, args := allApprovalsQuery, []any{limit}
+	if status != "" {
+		query, args = approvalsByStatusQuery, []any{status, limit}
+	}
+	err := s.readApprovals(now, func(tx DBTX) error {
 		if err := tx.QueryRow("SELECT COUNT(*) FROM approvals WHERE status='pending'").Scan(&pending); err != nil {
 			return err
 		}
-		rows, err := tx.Query("SELECT "+approvalColumns+" FROM approvals WHERE (?1='' OR status=?1) ORDER BY (status='pending') DESC,created_at DESC,id DESC LIMIT ?2", status, limit)
+		rows, err := tx.Query(query, args...)
 		if err != nil {
 			return err
 		}

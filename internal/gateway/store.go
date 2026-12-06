@@ -32,6 +32,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
 	"github.com/DengNaichen/mcp-gateway/internal/market"
 	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
 	"github.com/DengNaichen/mcp-gateway/internal/secrets"
 	"github.com/DengNaichen/mcp-gateway/internal/store"
@@ -50,6 +51,7 @@ type Gateway struct {
 	model               *model.Service
 	credentials         *secrets.Store
 	activity            *activity.Service
+	auditRedactors      remote.AuditRedactorCache
 	tracer              *tooltrace.Recorder
 	dir                 string
 	baseURL             string
@@ -270,7 +272,7 @@ func (g *Gateway) loadEvents() (err error) {
 	if err := backfillAntigravityTraces(g.storage); err != nil {
 		slog.Warn("backfill Antigravity trace groups", "error", err)
 	}
-	g.activity, err = activity.New(store.Activity(g.db), g.redactActivityDetail)
+	g.activity, err = activity.New(store.Activity(g.storage), g.encodeActivityDetail)
 	return err
 }
 

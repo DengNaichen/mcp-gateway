@@ -16,15 +16,23 @@ import (
 )
 
 func (g *Gateway) redactActivityDetail(detail json.RawMessage) (json.RawMessage, error) {
+	return g.auditRedactor().RedactAuditDetail(detail)
+}
+
+func (g *Gateway) encodeActivityDetail(detail any) (json.RawMessage, error) {
+	return g.auditRedactor().MarshalDetail(detail)
+}
+
+func (g *Gateway) auditRedactor() remote.AuditRedactor {
 	_, modelKey := g.model.RuntimeConfig()
 	servers := g.registry.Servers()
-	extraSecrets := []string{modelKey}
+	extraSecrets := append(g.upstream.TokenSecrets(), modelKey)
 	for _, s := range servers {
 		if s.Kind == "cli" {
 			extraSecrets = append(extraSecrets, cliexec.SecretVariants(g.lookupServerSecretOnly(s.ID, "GH_TOKEN"))...)
 		}
 	}
-	return g.upstream.RedactAuditDetail(detail, servers, extraSecrets...)
+	return g.auditRedactors.Redactor(servers, g.serverLookup, extraSecrets)
 }
 
 func (g *Gateway) persistRegistry(r registry.Registry, extra []store.ConfigChange) error {
@@ -60,22 +68,14 @@ func (g *Gateway) configRows(servers []registry.Server) func(store.ConfigChange)
 	}, values)
 	return func(c store.ConfigChange) (store.ActivityRow, error) {
 		// The schema keys, object type and operation are constants. Redact
-		// the object ID and field names together, preserving the wire schema even
+		// the object ID and field names, preserving the wire schema even
 		// if a short credential happens to be a substring of "changed_fields".
-		names := append([]string{c.ID}, c.Fields...)
-		raw, err := json.Marshal(names)
-		if err != nil {
-			return store.ActivityRow{}, err
+		fields := make([]string, len(c.Fields))
+		for i, field := range c.Fields {
+			fields[i] = redactor.RedactString(field)
 		}
-		raw, err = redactor.RedactAuditDetail(raw)
-		if err != nil {
-			return store.ActivityRow{}, err
-		}
-		if err = json.Unmarshal(raw, &names); err != nil {
-			return store.ActivityRow{}, err
-		}
-		c.ID, c.Fields = names[0], names[1:]
-		raw, err = json.Marshal(c)
+		c.ID, c.Fields = redactor.RedactString(c.ID), fields
+		raw, err := json.Marshal(c)
 		if err != nil {
 			return store.ActivityRow{}, err
 		}

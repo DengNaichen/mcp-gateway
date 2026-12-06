@@ -17,7 +17,9 @@ var ErrLocked = errors.New("gateway data directory is already in use")
 var ErrNotFound = errors.New("not found")
 
 type Store struct {
+	// DB is the single-connection writer, including reads within write transactions.
 	*sql.DB
+	reader   *sql.DB
 	dir      string
 	lock     *flock.Flock
 	once     sync.Once
@@ -35,6 +37,10 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	absolute, err = filepath.Abs(absolute)
+	if err != nil {
+		return nil, err
+	}
 	lock := flock.New(filepath.Join(absolute, "gateway.lock"), flock.SetPermissions(0600))
 	ok, err := lock.TryLock()
 	if err != nil {
@@ -43,16 +49,29 @@ func Open(dir string) (*Store, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrLocked, absolute)
 	}
-	db, err := openDatabase(filepath.Join(absolute, "gateway.db"))
+	path := filepath.Join(absolute, "gateway.db")
+	db, err := openDatabase(path)
 	if err != nil {
 		_ = lock.Unlock()
 		return nil, err
 	}
-	return &Store{DB: db, dir: absolute, lock: lock}, nil
+	reader, err := openSQLite(path, true)
+	if err != nil {
+		_ = db.Close()
+		_ = lock.Unlock()
+		return nil, err
+	}
+	if err := reader.Ping(); err != nil {
+		_ = reader.Close()
+		_ = db.Close()
+		_ = lock.Unlock()
+		return nil, fmt.Errorf("connect read-only sqlite pool: %w", err)
+	}
+	return &Store{DB: db, reader: reader, dir: absolute, lock: lock}, nil
 }
 
 func (s *Store) Close() error {
-	s.once.Do(func() { s.closeErr = errors.Join(s.DB.Close(), s.lock.Unlock()) })
+	s.once.Do(func() { s.closeErr = errors.Join(s.reader.Close(), s.DB.Close(), s.lock.Unlock()) })
 	return s.closeErr
 }
 
