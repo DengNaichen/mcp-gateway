@@ -1,4 +1,4 @@
-import { session } from './session.svelte'
+import { session, call } from './session.svelte'
 export type ClientStateKey =
   | 'client.state.installed'
   | 'client.state.not-installed'
@@ -55,6 +55,7 @@ export type ClientCli = {
 }
 
 export type ClientsSnapshot = {
+  prompts: Record<string,string>
   /** buildinfo.Current().Slug and Core.ClientEndpoint(). */
   slug: string
   endpoint: string
@@ -85,6 +86,6 @@ export type PluginAction = 'install' | 'update' | 'remove'
 export type ConfigAction = 'write' | 'update' | 'revoke'
 export const clientsSnapshot = (_: string) => session.clients
 export const clientsNavCount = (_: string) => session.clients.plugins.length || session.clients.configs.length
-export const applyPluginAction = (_snap: ClientsSnapshot, _id: string, _action: PluginAction) => '请在原生窗口中管理客户端'
-export const applyConfigAction = (_snap: ClientsSnapshot, _id: string, _action: ConfigAction) => '请在原生窗口中管理客户端'
-export const clientVerificationPrompt = (snap: ClientsSnapshot, id: string) => [id, snap.endpoint].join(' · ')
+export const clientVerificationPrompt = (snap: ClientsSnapshot, id: string) => snap.prompts[id] ?? ''
+export const changeClients = (_snap: ClientsSnapshot, kind: string, id = '', action = '') =>
+  call<ClientsSnapshot>('ClientAction', kind, id, action)

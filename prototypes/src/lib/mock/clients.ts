@@ -342,3 +342,12 @@ export function clientVerificationPrompt(snap: ClientsSnapshot, id: string): str
     '3. Report the discovered tool IDs and whether workspace scope signing succeeded, or stop and report any exact error (`scope_required`, auth, or connection failure).'
   )
 }
+
+export async function changeClients(snap: ClientsSnapshot, kind: string, id = '', action = '') {
+  let message = ''
+  if (kind === 'plugin') message = applyPluginAction(snap, id, action as PluginAction)
+  if (kind === 'config') message = applyConfigAction(snap, id, action as ConfigAction)
+  if (kind === 'updates') message = snap.failures.check ?? ''
+  if (message) throw new Error(message)
+  return snap
+}
