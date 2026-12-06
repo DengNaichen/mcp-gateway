@@ -1,8 +1,9 @@
 <script lang="ts">
-  // RenderServerCredentials (services/credentials.go).
+  // Auth & credentials section aligned with service-detail.html:
+  // external section label over a hairline-divided card-group.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Card, CardTitle, QuietStatus } from '$lib/sail'
+  import { AlertBox, Button, QuietStatus } from '$lib/sail'
   import { credentialEntryStatus, isCLI } from './model'
   import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
@@ -71,78 +72,98 @@
   }
 </script>
 
-<Card>
-  <CardTitle title={t('services.conn.auth_title')} />
-  {#if error}<AlertBox tone="danger" title={t('ops.credential-action-failed')} detail={error} />{/if}
-
-  {#if cs.oauth_upgrade}
-    <div class="upgrade">
-      <div class="ut">
-        <span class="uh">{t('ops.oauth-switch-title', cs.oauth_upgrade.title)}</span>
-        <span class="ud">{t('ops.oauth-switch-desc', cs.oauth_upgrade.endpoint)}</span>
+<section class="config-section">
+  <div class="section-label">{t('services.conn.auth_title')}</div>
+  <div class="card-group">
+    {#if error}
+      <div class="cfg-row">
+        <AlertBox tone="danger" title={t('ops.credential-action-failed')} detail={error} />
       </div>
-      <span class="pri"><Button variant="primary" disabled={busy.credential || busy.conn} onclick={onswitch}>{busy.conn ? t('ops.oauth-switch-busy') : t('ops.oauth-switch-btn')}</Button></span>
-    </div>
-  {/if}
+    {/if}
 
-  {#if isOAuth}
-    <div class="row">
-      <span class="name mono">OAuth 2.0</span>
-      <div class="status">
-        {#if hasAuthHeader}
-          <QuietStatus label={t('ops.oauth-header-override')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" />
-        {:else if authorized}
-          <QuietStatus label={t('ops.oauth-authorized')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
-        {:else}
-          <QuietStatus label={t('ops.oauth-unauthorized')} dotColor="var(--sail-danger-ink)" textColor="var(--sail-danger-ink)" />
+    {#if cs.oauth_upgrade}
+      <div class="cfg-row upgrade-row">
+        <div class="ut">
+          <span class="uh">{t('ops.oauth-switch-title', cs.oauth_upgrade.title)}</span>
+          <span class="ud">{t('ops.oauth-switch-desc', cs.oauth_upgrade.endpoint)}</span>
+        </div>
+        <Button size="sm" variant="primary" disabled={busy.credential || busy.conn} onclick={onswitch}>
+          {busy.conn ? t('ops.oauth-switch-busy') : t('ops.oauth-switch-btn')}
+        </Button>
+      </div>
+    {/if}
+
+    {#if isOAuth}
+      <div class="cfg-row">
+        <div class="oauth-left">
+          <span class="cfg-key">OAuth 2.0</span>
+          {#if hasAuthHeader}
+            <QuietStatus label={t('ops.oauth-header-override')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" />
+          {:else if authorized}
+            <QuietStatus label={t('ops.oauth-authorized')} dotColor="var(--sail-success-dot)" textColor="var(--sail-success-ink)" />
+          {:else}
+            <QuietStatus label={t('ops.oauth-unauthorized')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-warning-ink)" />
+          {/if}
+        </div>
+        {#if !hasAuthHeader}
+          <div class="row-actions">
+            {#if authorized}
+              <Button size="sm" disabled={busy.credential || busy.conn} onclick={reauth}>{t('ops.oauth-reauth')}</Button>
+              <button type="button" class="danger-ghost" disabled={busy.credential || busy.conn} onclick={clearOAuth}>{t('ops.oauth-clear')}</button>
+            {:else}
+              <Button size="sm" variant="primary" disabled={busy.credential || busy.conn} onclick={onprobe}>{busy.conn ? t('ops.oauth-waiting') : t('ops.oauth-login')}</Button>
+            {/if}
+          </div>
         {/if}
       </div>
-      {#if !hasAuthHeader}
-        {#if authorized}
-          <Button disabled={busy.credential || busy.conn} onclick={reauth}>{t('ops.oauth-reauth')}</Button>
-          <Button disabled={busy.credential || busy.conn} onclick={clearOAuth}>{t('ops.oauth-clear')}</Button>
-        {:else}
-          <Button variant="primary" disabled={busy.credential || busy.conn} onclick={onprobe}>{busy.conn ? t('ops.oauth-waiting') : t('ops.oauth-login')}</Button>
-        {/if}
-      {/if}
-    </div>
-  {/if}
+    {/if}
 
-  {#if cs.credentials.length === 0 && !busy.credential && !isOAuth && !cs.oauth_upgrade}
-    <span class="none">{t('ops.credentials-not-referenced')}</span>
-  {/if}
+    {#if cs.credentials.length === 0 && !busy.credential && !isOAuth && !cs.oauth_upgrade}
+      <div class="cfg-row"><span class="none">{t('ops.credentials-not-referenced')}</span></div>
+    {/if}
 
-  {#each cs.credentials as e (e.name)}
-    {@const st = credentialEntryStatus(e, cs.persistent, cli)}
-    <div class="row">
-      <span class="name mono">{e.name}</span>
-      <div class="grow">
-        <Input type="password" disabled={busy.credential} placeholder={t('ops.credential-placeholder')} bind:value={() => values[e.name] ?? "", (x) => (values[e.name] = x)} />
+    {#each cs.credentials as e (e.name)}
+      {@const st = credentialEntryStatus(e, cs.persistent, cli)}
+      <div class="cfg-row cred-row">
+        <span class="name mono">{e.name}</span>
+        <div class="grow">
+          <Input type="password" disabled={busy.credential} placeholder={t('ops.credential-placeholder')} bind:value={() => values[e.name] ?? "", (x) => (values[e.name] = x)} />
+        </div>
+        <QuietStatus label={st.label} dotColor={st.dot} textColor={st.text} />
+        <button type="button" class="danger-ghost" disabled={busy.credential || !e.saved} onclick={() => save({ [e.name]: '' }, false)}>{t('ops.clear')}</button>
       </div>
-      <QuietStatus label={st.label} dotColor={st.dot} textColor={st.text} />
-      <Button disabled={busy.credential || !e.saved} onclick={() => save({ [e.name]: '' }, false)}>{t('ops.clear')}</Button>
-    </div>
-  {/each}
+    {/each}
 
-  {#if cs.credentials.length > 0}
-    <div class="acts">
-      <Button disabled={busy.credential || pendingCount === 0} onclick={() => save(pending, false)}>{t('ops.save-credentials')}</Button>
-      <Button variant="primary" disabled={busy.credential || busy.conn || pendingCount === 0} onclick={() => save(pending, true)}>{busy.credential && busy.conn ? t('ops.verifying-connection') : t('ops.save-and-test')}</Button>
-    </div>
-  {/if}
-</Card>
+    {#if cs.credentials.length > 0}
+      <div class="cfg-row acts">
+        <Button size="sm" disabled={busy.credential || pendingCount === 0} onclick={() => save(pending, false)}>{t('ops.save-credentials')}</Button>
+        <Button size="sm" variant="primary" disabled={busy.credential || busy.conn || pendingCount === 0} onclick={() => save(pending, true)}>{busy.credential && busy.conn ? t('ops.verifying-connection') : t('ops.save-and-test')}</Button>
+      </div>
+    {/if}
+  </div>
+</section>
 
 <style>
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .upgrade { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; gap: 12px; border-radius: 7px; background: var(--sail-bg-subtle); border: 1px solid var(--sail-border); }
+  .config-section { display: flex; flex-direction: column; width: 100%; }
+  .section-label { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); margin-bottom: 8px; }
+  .card-group { border: 1px solid var(--sail-surface-border); border-radius: 10px; background: var(--sail-bg-surface); box-shadow: var(--sail-card-shadow); overflow: hidden; }
+  .cfg-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; padding: 13px 16px; }
+  .cfg-row + .cfg-row { border-top: 1px solid var(--sail-divider); }
+  .cfg-key { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
+  .oauth-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .danger-ghost { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--sail-danger-ink); font-size: 12.5px; font-weight: 500; }
+  .danger-ghost:hover:not(:disabled) { background: var(--sail-danger-bg); }
+  .danger-ghost:disabled { opacity: 0.4; cursor: default; }
+
+  .upgrade-row { background: var(--sail-bg-subtle); }
   .ut { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
   .uh { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); }
   .ud { font-size: 11.5px; color: var(--sail-ink-muted); overflow-wrap: anywhere; }
-  .pri :global(.btn) { height: auto; padding: 5px 11px; font-size: 12px; }
-  .row { display: flex; align-items: center; width: 100%; gap: 10px; }
-  .name { width: 220px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .status { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+
+  .cred-row { gap: 10px; }
+  .name { width: 200px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grow { flex: 1 1 0; min-width: 0; }
-  .none { font-size: 12px; color: var(--sail-ink-muted); }
-  .acts { display: flex; align-items: center; justify-content: flex-end; width: 100%; gap: 8px; }
+  .none { font-size: 12.5px; color: var(--sail-ink-muted); }
+  .acts { justify-content: flex-end; gap: 8px; }
 </style>

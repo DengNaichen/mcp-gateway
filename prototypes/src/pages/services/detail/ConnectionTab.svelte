@@ -1,9 +1,12 @@
 <script lang="ts">
-  // renderServiceConnectionTab (services/connection.go).
+  // Connection & sync configuration aligned with service-detail.html:
+  // external section labels, hairline-divided card-groups, subtle field hints,
+  // full-width collapsible Advanced bar, and floating sticky dirty save bar.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Card, CardTitle, KeyValueRow, Toggle } from '$lib/sail'
+  import { AlertBox, Button, KeyValueRow, Toggle } from '$lib/sail'
   import type { Server } from '$lib/mock/types'
+  import { serviceProtocolTag } from '../list/format'
   import { isCLI, isStdio, targetText } from './model'
   import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
@@ -121,76 +124,142 @@
 
 <Credentials {v} {busy} {onprobe} {onswitch} />
 
-<Card>
-  <CardTitle title={t('services.conn.sync_title')} />
-  <div class="two">
-    <div class="f g"><span class="fl">{t('services.field.display_name')}</span><Input label={t('services.field.display_name')} bind:value={name} disabled={busy.conn} /></div>
-    {#if !isCLI(s) && !isStdio(s)}
-      <div class="f g"><span class="fl">Endpoint URL</span><Input label="Endpoint URL" mono bind:value={endpoint} disabled={busy.conn} /></div>
+<section class="config-section">
+  <div class="section-label">{t('services.conn.sync_title')}</div>
+  <div class="card-group">
+    <div class="cfg-row stack">
+      <div class="grid-2" class:single={isCLI(s) || isStdio(s)}>
+        <div class="f">
+          <span class="cfg-key">{t('services.field.display_name')}</span>
+          <Input label={t('services.field.display_name')} bind:value={name} disabled={busy.conn} />
+        </div>
+        {#if !isCLI(s) && !isStdio(s)}
+          <div class="f">
+            <span class="cfg-key">Endpoint URL</span>
+            <Input label="Endpoint URL" mono bind:value={endpoint} disabled={busy.conn} />
+          </div>
+        {/if}
+      </div>
+    </div>
+
+    <div class="cfg-row stack">
+      <span class="cfg-key">{t('services.field.description')}</span>
+      <Input label={t('services.field.description')} height={58} bind:value={desc} disabled={busy.conn} />
+    </div>
+
+    {#if isCLI(s)}
+      <div class="cfg-row stack">
+        <div class="kv">
+          <KeyValueRow key={t('services.cli.command_label')} value={targetText(s)} mono />
+          <KeyValueRow key="SHA-256" value={(s.command_sha256 ?? '').toLowerCase()} mono />
+          <KeyValueRow key={t('services.field.env')} value={'GH_TOKEN = ${GH_TOKEN}'} mono />
+        </div>
+      </div>
+    {:else if isStdio(s)}
+      <div class="cfg-row stack">
+        <div class="grid-even">
+          <div class="f"><span class="cfg-key">{t('services.field.command')}</span><Input label={t('services.field.command')} mono bind:value={command} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.workdir')}</span><Input label={t('services.field.workdir')} mono bind:value={workDir} disabled={busy.conn} /></div>
+        </div>
+      </div>
+      <div class="cfg-row stack">
+        <div class="grid-even">
+          <div class="f"><span class="cfg-key">{t('services.field.args')}</span><Input label={t('services.field.args')} mono size={12} height={76} bind:value={argsText} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.env')}</span><Input label={t('services.field.env')} mono size={12} height={76} bind:value={envText} disabled={busy.conn} /></div>
+        </div>
+      </div>
+    {:else if s.kind === 'mcp'}
+      <div class="cfg-row">
+        <span class="cfg-key">{t('services.conn.oauth_checkbox')}</span>
+        <Toggle checked={oauth} label={t('services.conn.oauth_checkbox')} onchange={(checked) => (oauth = checked)} disabled={busy.conn} />
+      </div>
+    {/if}
+
+    {#if s.kind === 'mcp'}
+      <div class="cfg-row">
+        <div class="copy">
+          <span class="cfg-key">{t('services.conn.auto_sync')}</span>
+          <span class="cfg-hint">{t('services.conn.auto_sync_hint')}</span>
+        </div>
+        <Toggle checked={autoSync} label={t('services.conn.auto_sync')} onchange={(checked) => (autoSync = checked)} disabled={busy.conn} />
+      </div>
     {/if}
   </div>
-  <div class="f"><span class="fl">{t('services.field.description')}</span><Input label={t('services.field.description')} height={54} bind:value={desc} disabled={busy.conn} /></div>
+</section>
 
-  {#if isCLI(s)}
-    <div class="kv">
-      <KeyValueRow key={t('services.cli.command_label')} value={targetText(s)} mono />
-      <KeyValueRow key="SHA-256" value={(s.command_sha256 ?? '').toLowerCase()} mono />
-      <KeyValueRow key={t('services.field.env')} value={'GH_TOKEN = ${GH_TOKEN}'} mono />
-    </div>
-  {:else if isStdio(s)}
-    <div class="two">
-      <div class="f g"><span class="fl">{t('services.field.command')}</span><Input label={t('services.field.command')} mono bind:value={command} disabled={busy.conn} /></div>
-      <div class="f g"><span class="fl">{t('services.field.workdir')}</span><Input label={t('services.field.workdir')} mono bind:value={workDir} disabled={busy.conn} /></div>
-    </div>
-    <div class="two">
-      <div class="f g"><span class="fl">{t('services.field.args')}</span><Input label={t('services.field.args')} mono size={12} height={76} bind:value={argsText} disabled={busy.conn} /></div>
-      <div class="f g"><span class="fl">{t('services.field.env')}</span><Input label={t('services.field.env')} mono size={12} height={76} bind:value={envText} disabled={busy.conn} /></div>
-    </div>
-  {:else if s.kind === 'mcp'}
-    {@render setting(t('services.conn.oauth_checkbox'), oauth, (checked) => (oauth = checked))}
-  {/if}
-  {#if s.kind === 'mcp'}
-    {@render setting(t('services.conn.auto_sync'), autoSync, (checked) => (autoSync = checked))}
-  {/if}
-</Card>
+<section class="config-section">
+  <button type="button" class="advanced-toggle" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>
+    <span>{t('services.conn.advanced_summary')}</span>
+    <span class="caret" aria-hidden="true">{advanced ? '▾' : '▸'}</span>
+  </button>
 
-<Card>
-  <div>
-    <Button size="sm" onclick={() => (advanced = !advanced)}>{advanced ? '⌄' : '›'}  {t('services.conn.advanced')}</Button>
-  </div>
   {#if advanced}
-    {#if !isCLI(s) && !isStdio(s)}
-      <div class="f"><span class="fl">{t('services.field.headers')}</span><Input label={t('services.field.headers')} mono size={12} height={76} bind:value={headersText} disabled={busy.conn} /></div>
-    {/if}
-    {@render setting(t('services.conn.redact_emails'), redactEmails, (checked) => (redactEmails = checked))}
-    <div class="f"><span class="fl">{t('services.conn.redact_fields')}</span><Input label={t('services.conn.redact_fields')} mono placeholder="user.ssn, token" bind:value={redactFields} disabled={busy.conn} /></div>
-    <div class="row"><span>{t('services.conn.raw_json')}</span><Button size="sm" onclick={copyJSON}>{t('services.conn.copy_json')}</Button></div>
+    <div class="card-group advanced-body">
+      {#if !isCLI(s) && !isStdio(s)}
+        <div class="cfg-row stack">
+          <div class="copy">
+            <span class="cfg-key">{t('services.field.headers')}</span>
+            <span class="cfg-hint">{t('services.conn.headers_hint')}</span>
+          </div>
+          <Input label={t('services.field.headers')} mono size={12} height={76} bind:value={headersText} disabled={busy.conn} />
+        </div>
+      {/if}
+      <div class="cfg-row">
+        <span class="cfg-key">{t('services.conn.redact_emails')}</span>
+        <Toggle checked={redactEmails} label={t('services.conn.redact_emails')} onchange={(checked) => (redactEmails = checked)} disabled={busy.conn} />
+      </div>
+      <div class="cfg-row stack">
+        <span class="cfg-key">{t('services.conn.redact_fields')}</span>
+        <Input label={t('services.conn.redact_fields')} mono placeholder="user.ssn, token" bind:value={redactFields} disabled={busy.conn} />
+      </div>
+      <div class="cfg-row">
+        <div class="copy">
+          <span class="cfg-key">{t('services.conn.raw_json')}</span>
+          <span class="cfg-hint mono">{t('services.conn.raw_json_meta', s.id, serviceProtocolTag(s))}</span>
+        </div>
+        <Button size="sm" onclick={copyJSON}>{t('services.conn.copy_json')}</Button>
+      </div>
+    </div>
   {/if}
-</Card>
+</section>
 
 {#if error}<AlertBox tone="danger" title={t('services.conn.error_title')} detail={error} />{/if}
 {#if pendingTargetChange}
   <AlertBox tone="warning" title={t('services.conn.target_change_title')} detail={t('services.conn.target_change_body')} />
 {/if}
+
 {#if dirty}
-  <div class="foot">
-    <span>{t('services.conn.unsaved')}</span>
-    <Button disabled={busy.conn} onclick={hydrate}>{t('services.conn.discard')}</Button>
-    <Button variant="primary" disabled={busy.conn} onclick={save}>{t('services.tool.save')}</Button>
+  <div class="save-bar">
+    <span class="save-text">{t('services.conn.unsaved')}</span>
+    <div class="save-acts">
+      <Button size="sm" disabled={busy.conn} onclick={hydrate}>{t('services.conn.discard')}</Button>
+      <Button size="sm" variant="primary" disabled={busy.conn} onclick={save}>{t('services.tool.save')}</Button>
+    </div>
   </div>
 {/if}
 
-{#snippet setting(label: string, checked: boolean, onchange: (checked: boolean) => void)}
-  <div class="row"><span>{label}</span><Toggle {checked} {label} {onchange} disabled={busy.conn} /></div>
-{/snippet}
-
 <style>
-  .two { display: flex; width: 100%; gap: 14px; }
-  .f { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 5px; }
-  .f.g { flex: 1 1 0; }
-  .fl { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
+  .config-section { display: flex; flex-direction: column; width: 100%; }
+  .section-label { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); margin-bottom: 8px; }
+  .card-group { border: 1px solid var(--sail-surface-border); border-radius: 10px; background: var(--sail-bg-surface); box-shadow: var(--sail-card-shadow); overflow: hidden; }
+  .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 16px; }
+  .cfg-row + .cfg-row { border-top: 1px solid var(--sail-divider); }
+  .cfg-row.stack { flex-direction: column; align-items: stretch; gap: 6px; }
+  .cfg-key { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
+  .cfg-hint { font-size: 12px; color: var(--sail-ink-muted); }
+  .copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .grid-2 { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; width: 100%; }
+  .grid-2.single { grid-template-columns: 1fr; }
+  .grid-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
   .kv { display: flex; flex-direction: column; width: 100%; gap: 2px; }
-  .row, .foot { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--sail-ink-body); }
-  .foot { position: sticky; bottom: 0; z-index: 2; padding: 10px 24px; border-top: 1px solid var(--sail-divider); background: var(--sail-bg-surface); }
-  .foot span { flex: 1; color: var(--sail-ink-muted); }
+
+  .advanced-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border: 1px solid var(--sail-border); border-radius: 8px; background: var(--sail-bg-subtle); color: var(--sail-ink-muted); font-size: 13px; font-weight: 500; text-align: left; }
+  .advanced-toggle:hover { color: var(--sail-ink-strong); background: var(--sail-bg-hover); }
+  .caret { flex-shrink: 0; }
+  .advanced-body { margin-top: 10px; }
+
+  .save-bar { position: sticky; bottom: 16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--sail-bg-surface); border: 1px solid var(--sail-surface-border); box-shadow: var(--sail-floating-shadow); }
+  .save-text { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
+  .save-acts { display: flex; align-items: center; gap: 8px; }
 </style>

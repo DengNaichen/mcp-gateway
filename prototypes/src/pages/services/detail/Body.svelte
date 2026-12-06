@@ -136,6 +136,7 @@
             <button type="button" disabled={busy.conn || busy.syncing} onclick={() => choose(probe)}>{t('common.test_connection')}</button>
             <button type="button" disabled={!server.endpoint} onclick={() => choose(() => copy(server?.endpoint ?? '', 'services.toast.endpoint_copied'))}>{t('services.detail.copy_endpoint')}</button>
             <button type="button" onclick={() => choose(() => copy(id, 'services.detail.id_copied'))}>{t('services.detail.copy_id')}</button>
+            <div class="menu-sep" role="separator"></div>
             <button type="button" class="danger" disabled={busy.conn || busy.syncing} onclick={() => choose(() => (confirmDelete = true))}>{t('services.detail.delete')}</button>
           </div>
         </details>
@@ -166,7 +167,7 @@
     </div>
   {/if}
   <div class="tab-content" hidden={config}>
-    <ToolsTab {v} onadd={() => (addHttpOpen = true)} onsync={sync} />
+    <ToolsTab {v} selectedId={selected ? selected.id : ''} onadd={() => (addHttpOpen = true)} onsync={sync} />
   </div>
   {#if selected}
     {#key selected.id}
@@ -192,11 +193,15 @@
   .menu button:hover { background: var(--sail-bg-hover); }
   .menu button:disabled { opacity: .45; }
   .menu .danger { color: var(--sail-danger-ink); }
+  .menu .danger:hover { background: var(--sail-danger-bg); }
+  .menu-sep { height: 1px; background: var(--sail-divider); margin: 4px 0; }
   .tab-content:not([hidden]) { display: contents; }
-  .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--sail-divider); }
-  .tabs button { padding: 8px 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sail-ink-muted); font-size: 13px; font-weight: 600; }
-  .tabs button[aria-selected="true"] { color: var(--sail-accent); border-bottom-color: var(--sail-accent); }
-  small { margin-left: 4px; color: var(--sail-ink-muted); font-size: 11.5px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sail-border); }
+  .tabs button { padding: 9px 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sail-ink-muted); font-size: 13.5px; font-weight: 500; }
+  .tabs button:hover { color: var(--sail-ink-strong); }
+  .tabs button[aria-selected="true"] { color: var(--sail-ink-strong); font-weight: 600; border-bottom-color: var(--sail-accent); }
+  small { margin-left: 4px; color: var(--sail-ink-faint); font-size: 12px; }
+  .tabs button[aria-selected="true"] small { color: var(--sail-ink-muted); }
   h2, p { margin: 0; }
   h2 { font-size: 16px; color: var(--sail-ink-strong); }
   p { font-size: 12.5px; color: var(--sail-ink-body); }
