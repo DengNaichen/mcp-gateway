@@ -66,7 +66,7 @@ type Service struct {
 	events  []Event
 	history []pulseEntry
 	repo    Repository
-	redact  func(json.RawMessage) (json.RawMessage, error)
+	encode  func(any) (json.RawMessage, error)
 }
 
 func eventFromRow(row store.ActivityRow) Event {
@@ -75,13 +75,16 @@ func eventFromRow(row store.ActivityRow) Event {
 	return ev
 }
 
-func New(repo Repository, redact func(json.RawMessage) (json.RawMessage, error)) (*Service, error) {
+func New(repo Repository, encode func(any) (json.RawMessage, error)) (*Service, error) {
 	rows, err := repo.Recent(pulseLoadLimit)
 	if err != nil {
 		return nil, err
 	}
 	cutoff := time.Now().Add(-pulseWindow - time.Duration(PulseBucketMinutes)*time.Minute)
-	s := &Service{repo: repo, redact: redact, events: make([]Event, 0, min(len(rows), recentEventLimit))}
+	if encode == nil {
+		encode = func(detail any) (json.RawMessage, error) { return json.Marshal(detail) }
+	}
+	s := &Service{repo: repo, encode: encode, events: make([]Event, 0, min(len(rows), recentEventLimit))}
 	for i, row := range rows {
 		if i < recentEventLimit {
 			s.events = append(s.events, eventFromRow(row))
@@ -150,17 +153,10 @@ func (s *Service) Record(kind, status, title string, started time.Time, detail a
 }
 
 func (s *Service) RecordAudit(kind, status, title string, started time.Time, meta request.AuditMeta, detail any) {
-	b, err := json.Marshal(detail)
+	b, err := s.encode(detail)
 	if err != nil {
 		slog.Error("encode activity", "error", err)
 		return
-	}
-	if s.redact != nil {
-		b, err = s.redact(b)
-		if err != nil {
-			slog.Error("redact activity detail", "error", err)
-			b = []byte("null")
-		}
 	}
 
 	now := time.Now().UTC()

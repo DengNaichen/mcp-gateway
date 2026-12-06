@@ -61,6 +61,8 @@ func TestV12PreservesApprovalRows(t *testing.T) {
 	// Recreate the v11 approval schema in a disposable database.
 	if _, err := s.Exec(`
 DROP INDEX approvals_agent_status;
+DROP INDEX activity_by_trace_time_id;
+ALTER TABLE activity DROP COLUMN has_trace;
 ALTER TABLE activity ADD COLUMN actor TEXT NOT NULL DEFAULT 'developer';
 ALTER TABLE approvals ADD COLUMN actor TEXT NOT NULL DEFAULT 'developer';
 CREATE INDEX approvals_actor_status ON approvals(actor,status);
@@ -76,5 +78,60 @@ PRAGMA user_version=11;
 	got, err := s.ApprovalByID("apv_history", time.Now())
 	if err != nil || got.Status != "consumed" || got.Agent != "codex" || got.DecidedBy != "local" || got.Summary != "saved approval" {
 		t.Fatalf("historical approval changed: %+v, %v", got, err)
+	}
+}
+
+func TestListApprovalsOrderAndExpiry(t *testing.T) {
+	s := openTestStore(t)
+	now := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
+	add := func(id string, created time.Time, ttl time.Duration) {
+		t.Helper()
+		_, err := s.FindOrCreateApproval(ApprovalRow{Approval: Approval{ID: id, ArgsRedacted: "{}"}, RequestHash: id}, created, ttl)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("expired-pending", now, 2*time.Minute)
+	add("pending-a", now, 10*time.Minute)
+	add("pending-z", now, 10*time.Minute)
+	add("expired-approved", now.Add(time.Minute), 10*time.Minute)
+	add("denied", now.Add(time.Minute), 10*time.Minute)
+	if _, err := s.Decide("expired-approved", "approved", "local", "", now.Add(time.Minute), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Decide("denied", "denied", "local", "", now.Add(time.Minute), 0); err != nil {
+		t.Fatal(err)
+	}
+
+	boundary := now.Add(2 * time.Minute)
+	row, err := s.ApprovalByID("expired-pending", boundary)
+	if err != nil || row.Status != "expired" {
+		t.Fatalf("point lookup at deadline: %v, %v", row.Status, err)
+	}
+	// A later caller supplying an earlier timestamp still sees the materialized expiration.
+	row, err = s.ApprovalByID("expired-approved", now)
+	if err != nil || row.Status != "expired" {
+		t.Fatalf("expiration did not persist: %v, %v", row.Status, err)
+	}
+
+	for _, tc := range []struct {
+		status string
+		limit  int
+		ids    []string
+	}{
+		{"", 4, []string{"pending-z", "pending-a", "expired-approved", "denied"}},
+		{"", 1, []string{"pending-z"}},
+		{"pending", 5, []string{"pending-z", "pending-a"}},
+		{"expired", 5, []string{"expired-approved", "expired-pending"}},
+	} {
+		rows, pending, err := s.ListApprovals(tc.status, tc.limit, boundary)
+		if err != nil || pending != 2 || len(rows) != len(tc.ids) {
+			t.Fatalf("status %q, limit %d: %v, pending %d, %v", tc.status, tc.limit, rows, pending, err)
+		}
+		for i, row := range rows {
+			if row.ID != tc.ids[i] {
+				t.Fatalf("status %q, item %d: got %q, want %q", tc.status, i, row.ID, tc.ids[i])
+			}
+		}
 	}
 }

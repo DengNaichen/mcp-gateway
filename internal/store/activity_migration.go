@@ -53,6 +53,16 @@ PRAGMA user_version=9;
 	return err
 }
 
+func migrateActivityV14(tx DBTX) error {
+	_, err := tx.Exec(`
+ALTER TABLE activity ADD COLUMN has_trace INTEGER NOT NULL DEFAULT 0;
+UPDATE activity SET has_trace=1 WHERE ` + activityHasTrace + `;
+CREATE INDEX IF NOT EXISTS activity_by_kind_time_id ON activity(kind,time DESC,id DESC);
+CREATE INDEX IF NOT EXISTS activity_by_trace_time_id ON activity(has_trace,time DESC,id DESC);
+`)
+	return err
+}
+
 type activityTimeRow struct {
 	id    int64
 	stamp string

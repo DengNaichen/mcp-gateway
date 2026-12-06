@@ -7,28 +7,14 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
-	"path/filepath"
 	"time"
 )
 
 func openDatabase(path string) (*sql.DB, error) {
-	absolute, err := filepath.Abs(path)
+	db, err := openSQLite(path, false)
 	if err != nil {
-		return nil, fmt.Errorf("resolve sqlite path: %w", err)
+		return nil, err
 	}
-	path = absolute
-	u := url.URL{Scheme: "file", Path: path}
-	query := u.Query()
-	query.Add("_pragma", "busy_timeout(5000)")
-	query.Add("_pragma", "foreign_keys(1)")
-	// Config audit compares changed definitions in a transaction-local temporary table.
-	query.Add("_pragma", "temp_store(MEMORY)")
-	u.RawQuery = query.Encode()
-	db, err := sql.Open("sqlite", u.String())
-	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
-	}
-	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS servers (id TEXT PRIMARY KEY, definition TEXT NOT NULL CHECK(json_valid(definition)));
 CREATE TABLE IF NOT EXISTS tools (id TEXT PRIMARY KEY, server_id TEXT NOT NULL REFERENCES servers(id), definition TEXT NOT NULL CHECK(json_valid(definition)));
@@ -58,6 +44,32 @@ CREATE INDEX IF NOT EXISTS maintenance_pending_deliveries ON maintenance_deliver
 		}
 		return nil, fmt.Errorf("restrict sqlite file permissions: %w", err)
 	}
+	return db, nil
+}
+
+func openSQLite(path string, readOnly bool) (*sql.DB, error) {
+	u := url.URL{Scheme: "file", Path: path}
+	query := u.Query()
+	query.Add("_pragma", "busy_timeout(5000)")
+	query.Add("_pragma", "foreign_keys(1)")
+	query.Add("_pragma", "synchronous(NORMAL)")
+	query.Add("_pragma", "cache_size(-16000)")
+	// Config audit compares changed definitions in a transaction-local temporary table.
+	query.Add("_pragma", "temp_store(MEMORY)")
+	if readOnly {
+		query.Set("mode", "ro")
+	}
+	u.RawQuery = query.Encode()
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	connections := 1
+	if readOnly {
+		connections = 4
+	}
+	db.SetMaxOpenConns(connections)
+	db.SetMaxIdleConns(connections)
 	return db, nil
 }
 
@@ -252,6 +264,20 @@ PRAGMA user_version=13;
 			return err
 		}); err != nil {
 			return fmt.Errorf("migrate v13: %w", err)
+		}
+	}
+	if version < 14 {
+		if err := RunTx(db, func(tx DBTX) error {
+			if err := migrateActivityV14(tx); err != nil {
+				return err
+			}
+			if err := migrateApprovalsV14(tx); err != nil {
+				return err
+			}
+			_, err := tx.Exec("PRAGMA user_version=14")
+			return err
+		}); err != nil {
+			return fmt.Errorf("migrate v14: %w", err)
 		}
 	}
 	return nil

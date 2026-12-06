@@ -251,7 +251,7 @@ func TestLegacyMigrationRetainsRegistryAndScopeData(t *testing.T) {
 		t.Fatalf("migration reordered data: %+v %v", got, err)
 	}
 	var version int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 13 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 14 {
 		t.Fatalf("version=%d, %v", version, err)
 	}
 	rules, err := ScopeRules[map[string]any](db.DB).List()
@@ -387,7 +387,7 @@ PRAGMA user_version=8;
 		t.Fatal(err)
 	}
 	defer db.Close()
-	repo := Activity(db.DB)
+	repo := Activity(db)
 	rows, err := repo.Find(ActivityFilter{Limit: 2})
 	if err != nil || len(rows) != 2 || rows[0].ID != "c" || rows[1].ID != "b" {
 		t.Fatalf("newest rows: %+v, %v", rows, err)
@@ -405,7 +405,7 @@ PRAGMA user_version=8;
 }
 
 func TestActivityLookupAndFilters(t *testing.T) {
-	repo := Activity(openTestStore(t).DB)
+	repo := Activity(openTestStore(t))
 	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	// b and c share a timestamp, so only the (time, id) cursor separates them.
 	for _, row := range []ActivityRow{
@@ -466,7 +466,7 @@ func TestActivityLookupAndFilters(t *testing.T) {
 // insert, so a row can commit after one that carries a later time; a reader
 // paging by time would be past it already and never see it.
 func TestActivityFollowIsCommitOrdered(t *testing.T) {
-	repo := Activity(openTestStore(t).DB)
+	repo := Activity(openTestStore(t))
 	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	insert := func(id string, offset time.Duration, serviceID string) {
 		t.Helper()

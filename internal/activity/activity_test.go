@@ -74,7 +74,7 @@ func TestRecordRetentionAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	s, err := New(store.Activity(db.DB), nil)
+	s, err := New(store.Activity(db), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestRecordRetentionAndReload(t *testing.T) {
 		}
 		seen[e.ID] = true
 	}
-	reloaded, err := New(store.Activity(db.DB), nil)
+	reloaded, err := New(store.Activity(db), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestQueryCapsPageSizeAndContinuesPastRecentCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	repo := store.Activity(db.DB)
+	repo := store.Activity(db)
 	now := time.Now()
 	for i := range 501 {
 		e := store.ActivityRow{ID: uuid.NewString(), Time: now.Add(time.Duration(i) * time.Nanosecond), Detail: []byte("null")}
@@ -188,7 +188,7 @@ func TestFollowDeliversAnEventCommittedAfterALaterOne(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			repo := &delayedRepository{ActivityRepository: store.Activity(db.DB), hold: "first", entered: make(chan struct{}), release: make(chan struct{})}
+			repo := &delayedRepository{ActivityRepository: store.Activity(db), hold: "first", entered: make(chan struct{}), release: make(chan struct{})}
 			s, err := New(repo, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -246,7 +246,7 @@ func TestQueryCursorForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	s, err := New(store.Activity(db.DB), nil)
+	s, err := New(store.Activity(db), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
