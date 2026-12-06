@@ -8,13 +8,15 @@ import (
 	"os"
 )
 
+var ErrTooLarge = errors.New("input exceeds limit")
+
 func ReadBounded(r io.Reader, limit int64) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("read bounded input: %w", err)
 	}
 	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("input exceeds %d bytes", limit)
+		return nil, fmt.Errorf("%w: %d bytes", ErrTooLarge, limit)
 	}
 	return b, nil
 }

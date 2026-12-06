@@ -214,10 +214,12 @@ func (o Options) toolError(err error) (*mcp.CallToolResult, error) {
 	if o.ErrorPayload != nil {
 		body = o.ErrorPayload(err)
 	} else {
+		var publicMessage string
 		status := http.StatusInternalServerError
 		body = map[string]any{}
 		if e, ok := errors.AsType[*fault.Error](err); ok {
 			status = httpfault.Status(e.Kind)
+			publicMessage = e.RecoveryMessage()
 			if e.Code != "" {
 				body["code"] = e.Code
 			}
@@ -225,7 +227,10 @@ func (o Options) toolError(err error) (*mcp.CallToolResult, error) {
 				body["retry_after_seconds"] = int(math.Ceil(e.RetryAfter.Seconds()))
 			}
 		}
-		body["status"], body["error"] = status, http.StatusText(status)
+		if publicMessage == "" {
+			publicMessage = http.StatusText(status)
+		}
+		body["status"], body["error"] = status, publicMessage
 	}
 	b, err := json.Marshal(body)
 	if err != nil {

@@ -1,6 +1,9 @@
 package approval
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type Challenge struct {
 	ApprovalID string `json:"approval_id"`
@@ -41,4 +44,11 @@ type Backend interface {
 	Claim(ctx context.Context, id, binding string) (string, error)
 	Revoke(ctx context.Context, id, binding string) error
 	Consume(ctx context.Context, id, lease string) error
+}
+
+// TimedBackend bounds execution by its lease lifetime, measured conservatively
+// from immediately before Claim. Backends without expiring leases need only Backend.
+type TimedBackend interface {
+	Backend
+	ExecutionLeaseDuration() time.Duration
 }

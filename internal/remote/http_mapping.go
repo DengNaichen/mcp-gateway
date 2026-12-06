@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
-	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 var forbiddenHeaders = []string{
@@ -311,29 +310,4 @@ func MappedResponse(t Tool, status int, b []byte) (any, error) {
 		return map[string]any{"text": data}, nil
 	}
 	return data, nil
-}
-func callMappedHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
-	if lookup == nil {
-		lookup = func(string) string { return "" }
-	}
-	if err := CheckEnvironment(s, lookup); err != nil {
-		return nil, err
-	}
-	req, err := BuildMappedRequest(ctx, s, t, args, lookup)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := (&http.Client{Transport: transport, CheckRedirect: noRedirect}).Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("send mapped request: %w", err)
-	}
-	defer closeBody(resp)
-	b, err := input.ReadBounded(resp.Body, 8<<20)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("downstream returned http %d", resp.StatusCode)
-	}
-	return MappedResponse(t, resp.StatusCode, b)
 }

@@ -109,7 +109,7 @@ sequenceDiagram
 - **服务故障标记（`detail.service_failure`）**。失败的调用事件保存布尔标记，供控制面判定服务就绪。调用方拒绝记为 `false`。旧事件缺少标记时，后端用失败的 `upstream.call` span 识别仍可判断的服务故障。事件错误描述用于展示。
 - **历史补写**。升级后的首次启动会用本地 Antigravity 会话里的工具计划，按时间、工具和目标匹配旧调用。只有能唯一确定回合的记录才补写 `trace.group`。有匹配时先在数据目录创建 SQLite 备份，再通过同一事务写入分组键和完成标记，随后加载审计记录。补写失败时网关继续启动，并在下次启动重试。
 - **单次请求快照与导出**。每次元工具调用生成一个 Root Span，连同按开始时间排序的子 Steps 写入 SQLite `activity.detail.trace`。配置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，通过 OTLP/HTTP 异步批量导出。
-- **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
+- **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gateway.attempts`、`gateway.retries`、`gateway.retry_wait_ms`、`gateway.retry_outcome`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
 
 | 环节 | 是否进入 Trace | Span 名称 | 当前记录的主要属性 |
 | --- | --- | --- | --- |
@@ -125,5 +125,9 @@ sequenceDiagram
 | 传输边界被拒（Scope 失败或参数解码失败） | 是（Root，无 Child） | 原元工具名 | 通过 `RecordRejectedTool` 写入 `error` 状态；`invoke_tool` 仅持久化稳定错误码 |
 
 桌面端 `frontend/src/pages/traces/model.ts` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合为回合，再由 `internal/tracetask` 按「找工具」意图与执行服务切成任务逐条展示。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。
+
+一次执行只产生一个 `upstream.call`。握手、只读补试和退避都计入同一个耗时，OTLP 的 `upstream.retry` 事件与本地 `detail.upstream` 仅记录尝试次数、受控原因等诊断信息。网关默认最多尝试两次。嵌入宿主可设置 `core.Options.UpstreamRetry`，环境变量 `GATEWAY_UPSTREAM_MAX_ATTEMPTS` 在该选项为零时生效。设为 1 可关闭补试，最大值为 10。使用前置代理时应关闭代理对整个 `invoke_tool` 请求的自动重放。
+
+收到 `upstream_outcome_unknown` 表示写可能已经生效，应先查询上游记录。握手补试和工具执行共用一次审批，返回该错误时已成功核销的审批单不能再次使用。stdio 会话默认包含进程状态，进程中断后，只有宿主明确声明能跨进程读取的工具可以自动恢复执行。
 
 自托管采集配置与并发查询见[工具调用遥测](../../examples/call-telemetry/README.md)。

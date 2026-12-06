@@ -11,18 +11,55 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 func CallHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool, args map[string]any, lookup func(string) string) (any, error) {
+
 	if lookup == nil {
 		lookup = func(string) string { return "" }
-	}
-	if t.HTTP != nil {
-		return callMappedHTTP(ctx, transport, s, t, args, lookup)
 	}
 	if err := CheckEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
+	build := buildHTTPRequest
+	if t.HTTP != nil {
+		build = BuildMappedRequest
+	}
+	return schedule(ctx, operation{server: s.ID, write: !t.ReadOnly}, func(ctx context.Context) (any, error) {
+		req, err := build(ctx, s, t, args, lookup)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := httpResponse(req, transport, !t.ReadOnly, false)
+		if err != nil {
+			return nil, err
+		}
+		defer closeBody(resp)
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, statusFailure(resp, false)
+		}
+		b, err := input.ReadBounded(resp.Body, 8<<20)
+		if err != nil {
+			return nil, readFailure(err, !t.ReadOnly)
+		}
+		if t.HTTP != nil {
+			data, err := MappedResponse(t, resp.StatusCode, b)
+			if err != nil && !t.ReadOnly {
+				return nil, &CallError{Reason: "unknown_delivery"}
+			}
+			return data, err
+		}
+		var data any
+		if err := json.Unmarshal(b, &data); err != nil {
+			return map[string]any{"text": string(b)}, nil
+		}
+		return data, nil
+	})
+}
+
+func buildHTTPRequest(ctx context.Context, s Server, t Tool, args map[string]any, lookup func(string) string) (*http.Request, error) {
 	endpoint := strings.TrimRight(s.Endpoint, "/") + "/" + strings.TrimLeft(t.Path, "/")
 	method := t.Method
 	if method == "" {
@@ -63,26 +100,7 @@ func CallHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool
 	for k, v := range s.Headers {
 		req.Header.Set(k, os.Expand(v, lookup))
 	}
-	resp, err := (&http.Client{Transport: transport, CheckRedirect: noRedirect}).Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("send downstream request: %w", err)
-	}
-	defer closeBody(resp)
-	b, err := io.ReadAll(io.LimitReader(resp.Body, (8<<20)+1))
-	if err != nil {
-		return nil, fmt.Errorf("read downstream response: %w", err)
-	}
-	if len(b) > 8<<20 {
-		return nil, fmt.Errorf("downstream response exceeds 8 mb")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("downstream returned http %d", resp.StatusCode)
-	}
-	var data any
-	if err := json.Unmarshal(b, &data); err != nil {
-		return map[string]any{"text": string(b)}, nil
-	}
-	return data, nil
+	return req, nil
 }
 
 // project applies nested field paths to objects and each item of an array.

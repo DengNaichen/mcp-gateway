@@ -2,6 +2,7 @@ package fault
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -75,4 +76,35 @@ func WithRetryAfter(err error, retryAfter time.Duration) error {
 		return &copyErr
 	}
 	return &Error{Kind: RateLimited, Message: err.Error(), RetryAfter: retryAfter, Cause: err}
+}
+
+// RecoveryMessage returns only protocol-defined public text, even when an
+// embedding host supplies its own fault with one of these codes.
+func (e *Error) RecoveryMessage() string {
+	var msg string
+	switch e.Code {
+	case "upstream_outcome_unknown":
+		msg = "写操作可能已执行。请先用只读工具核实上游状态，确认前不要重复提交。"
+	case "upstream_not_dispatched":
+		msg = "工具请求尚未发送到上游。请检查上游连接和授权。"
+	case "upstream_retries_exhausted":
+		msg = "上游暂时不可达，网关已停止本次尝试。"
+	case "upstream_rate_limited":
+		msg = "上游要求稍后再试。"
+	case "upstream_session_lost":
+		msg = "上游会话已中断，请先恢复原会话状态。"
+	default:
+		return ""
+	}
+	const consumed = " 原审批已核销。"
+	if strings.HasSuffix(e.Message, consumed) {
+		msg += consumed
+	}
+	return msg
+}
+
+func NewRecovery(kind Kind, code string, after time.Duration) *Error {
+	e := &Error{Kind: kind, Code: code, RetryAfter: after}
+	e.Message = e.RecoveryMessage()
+	return e
 }

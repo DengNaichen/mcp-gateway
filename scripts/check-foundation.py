@@ -23,9 +23,9 @@ allowed = {
     "github.com/DengNaichen/mcp-gateway/core/tooltrace": set(),
     "github.com/DengNaichen/mcp-gateway/internal/tracetask": set(),
     "github.com/DengNaichen/mcp-gateway/internal/antigravitytrace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
-    "github.com/DengNaichen/mcp-gateway/internal/upstream": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette"},
+    "github.com/DengNaichen/mcp-gateway/internal/upstream": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/retry"},
 }
-remote_deps = {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"}
+remote_deps = {"github.com/DengNaichen/mcp-gateway/internal/retry", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"}
 runtime_deps = remote_deps | {"github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/policy", "github.com/DengNaichen/mcp-gateway/core/request",
                              "github.com/DengNaichen/mcp-gateway/core/routing", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"}
 allowed.update({
@@ -182,7 +182,7 @@ while output.strip():
         unexpected = {p for p in deps if p in forbidden or
                       (p.startswith("github.com/DengNaichen/mcp-gateway/") and not p.startswith("github.com/DengNaichen/mcp-gateway/core/") and
                        p not in {"github.com/DengNaichen/mcp-gateway/core", "github.com/DengNaichen/mcp-gateway/internal/httpfault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/mcputil",
-                                 "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"})}
+                                 "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/internal/retry"})}
         assert not unexpected, f"{name} links a local control-plane dependency: {sorted(unexpected)}"
     if "github.com/DengNaichen/mcp-gateway/internal/api" in imports:
         assert name.startswith("github.com/DengNaichen/mcp-gateway/cmd/"), f"only commands may import api: {name}"

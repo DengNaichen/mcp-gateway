@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"time"
 
+	"errors"
+
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/internal/input"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 // FetchDocument downloads a definition document (such as an OpenAPI spec) of
@@ -19,21 +22,26 @@ func FetchDocument(ctx context.Context, rawURL string, limit int64) ([]byte, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create document request: %w", err)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, failure("下载文档失败", err)
-	}
-	defer closeBody(resp)
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, failure(fmt.Sprintf("下载文档失败: HTTP %d", resp.StatusCode), nil)
-	}
-	b, err := input.ReadBounded(resp.Body, limit)
-	if err != nil {
-		return nil, invalidImport(fmt.Sprintf("文档超过 %d MB 上限", limit>>20))
-	}
-	return b, nil
+	return remote.Read(ctx, "", false, func(ctx context.Context) ([]byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		if err != nil {
+			return nil, fmt.Errorf("create document request: %w", err)
+		}
+		resp, err := remote.GetResponse(req, true)
+		if err != nil {
+			return nil, failure("下载文档失败", err)
+		}
+		defer closeBody(resp)
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, failure(fmt.Sprintf("下载文档失败: HTTP %d", resp.StatusCode), remote.StatusError(resp))
+		}
+		b, err := input.ReadBounded(resp.Body, limit)
+		if err != nil {
+			if errors.Is(err, input.ErrTooLarge) {
+				return nil, invalidImport(fmt.Sprintf("文档超过 %d MB 上限", limit>>20))
+			}
+			return nil, err
+		}
+		return b, nil
+	})
 }

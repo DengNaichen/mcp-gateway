@@ -96,6 +96,9 @@ type Options struct {
 	// UpstreamTimeout limits tool execution after authorization and credential lookup.
 	// Non-positive values use 45 seconds. A shorter caller deadline takes precedence.
 	UpstreamTimeout time.Duration
+	// UpstreamRetry sets the maximum total attempts, including the first. One disables retries.
+	// Zero uses GATEWAY_UPSTREAM_MAX_ATTEMPTS, defaulting to two.
+	UpstreamRetry int
 
 	ResolveIdentity func(context.Context) (Identity, error)
 	ReadSnapshot    SnapshotReader

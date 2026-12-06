@@ -9,7 +9,9 @@ import (
 )
 
 type Config struct {
-	BeforeOAuthStart func(serverID string) error
+	// StatelessStdioRead may attest that a read can be repeated in a replacement process.
+	StatelessStdioRead func(Server, Tool) bool
+	BeforeOAuthStart   func(serverID string) error
 
 	OAuthSessionTTL time.Duration
 	LookupEnv       func(string, string) string
@@ -19,7 +21,10 @@ type Config struct {
 	SaveOAuth       func(string, string) error
 }
 type Service struct {
-	beforeOAuthStart func(string) error
+	statelessStdioRead func(Server, Tool) bool
+	closed             bool // protected by sessionMu
+	startupTimeout     time.Duration
+	beforeOAuthStart   func(string) error
 
 	attemptsMu     sync.Mutex
 	attempts       map[string]*oauthAttempt // keyed by server ID
@@ -48,7 +53,9 @@ func New(config Config) *Service {
 		config.OAuthSessionTTL = 5 * time.Minute
 	}
 	return &Service{
-		beforeOAuthStart: config.BeforeOAuthStart,
+		statelessStdioRead: config.StatelessStdioRead,
+		startupTimeout:     8 * time.Second,
+		beforeOAuthStart:   config.BeforeOAuthStart,
 
 		lookupEnv:    config.LookupEnv,
 		lookupSecret: config.LookupSecret,

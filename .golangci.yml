@@ -34,6 +34,7 @@ linters:
             - github.com/DengNaichen/mcp-gateway/internal/mcputil$
             - github.com/DengNaichen/mcp-gateway/internal/httpfault$
             - github.com/DengNaichen/mcp-gateway/internal/remote$
+            - github.com/DengNaichen/mcp-gateway/internal/retry$
           deny:
             - pkg: github.com/DengNaichen/mcp-gateway/internal
               desc: "the SDK and the headless host obtain local capabilities through core.Options"

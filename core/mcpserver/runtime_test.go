@@ -1,15 +1,18 @@
 package mcpserver_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -435,5 +438,90 @@ func TestHostServer(t *testing.T) {
 	call("invoke_tool", map[string]any{"tool_id": "docs.write", "arguments": map[string]any{}}, true, &denied)
 	if denied.Code != "policy_denied" {
 		t.Fatal(denied)
+	}
+}
+
+type timedApprovals struct {
+	approvals
+	claimed, consumed atomic.Int32
+}
+
+func (*timedApprovals) ExecutionLeaseDuration() time.Duration { return 4 * time.Second }
+func (a *timedApprovals) Claim(ctx context.Context, id, binding string) (string, error) {
+	lease, err := a.approvals.Claim(ctx, id, binding)
+	if err == nil {
+		a.claimed.Add(1)
+	}
+	return lease, err
+}
+func (a *timedApprovals) Consume(ctx context.Context, id, lease string) error {
+	a.consumed.Add(1)
+	return a.approvals.Consume(ctx, id, lease)
+}
+
+func TestApprovedMCPWriteRecoversHandshakeWithinLease(t *testing.T) {
+	tickets := new(timedApprovals)
+	tracer := tooltrace.New()
+	defer tracer.Close()
+	var opens, writes atomic.Int32
+	upstream := mcp.NewServer(&mcp.Implementation{Name: "issues", Version: "1"}, nil)
+	upstream.AddTool(&mcp.Tool{Name: "create", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		writes.Add(1)
+		return &mcp.CallToolResult{}, nil
+	})
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return upstream }, nil)
+	transport := transport(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "POST" {
+			raw, err := io.ReadAll(r.Body)
+			if err != nil {
+				return nil, err
+			}
+			r.Body = io.NopCloser(bytes.NewReader(raw))
+			var req struct{ Method string }
+			_ = json.Unmarshal(raw, &req)
+			if req.Method == "server/discover" {
+				opens.Add(1)
+			}
+			if opens.Load() == 1 {
+				w := httptest.NewRecorder()
+				w.WriteHeader(503)
+				return w.Result(), nil
+			}
+			if req.Method == "tools/call" {
+				deadline, ok := r.Context().Deadline()
+				if !ok || time.Until(deadline) > tickets.ExecutionLeaseDuration() {
+					t.Error("execution exceeded lease deadline")
+				}
+			}
+		}
+		return serve(handler, "upstream.example", "").RoundTrip(r)
+	})
+	catalog := registry.Registry{Servers: []registry.Server{{ID: "issues", Kind: "mcp", Endpoint: "https://upstream.example/mcp", Enabled: true}}, Tools: []registry.Tool{{ID: "issues.create", ServerID: "issues", Name: "create", Enabled: true, InputSchema: map[string]any{"type": "object"}}}}
+	snap := core.Snapshot{Catalog: catalog, Mode: policy.ScopeBypass, Rules: []policy.Rule{{ID: "review", RepoKey: "*", Enabled: true, Effect: policy.EffectApprove, ServiceID: "issues", Access: "rw"}}}
+	runtime, err := core.New(core.Options{ResolveIdentity: func(context.Context) (core.Identity, error) { return core.Identity{}, nil }, Credentials: func(context.Context, core.Identity, registry.Server) (core.Credentials, error) {
+		return core.Credentials{Transport: transport}, nil
+	}, ReadSnapshot: func(ctx context.Context, _ core.Identity, _ string, use func(context.Context, core.Snapshot) error) error {
+		return use(ctx, snap)
+	}, Audit: func(context.Context, core.Event) {}, Tracer: tracer, Approvals: tickets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := core.InvokeRequest{ToolID: "issues.create"}
+	challenge, err := runtime.Invoke(t.Context(), req)
+	if err != nil || challenge.Approval == nil {
+		t.Fatalf("challenge=%+v err=%v", challenge, err)
+	}
+	tickets.Lock()
+	tickets.state = "approved"
+	tickets.Unlock()
+	req.ApprovalID = challenge.Approval.ApprovalID
+	if _, err = runtime.Invoke(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = runtime.Invoke(t.Context(), req); err == nil {
+		t.Fatal("consumed approval reused")
+	}
+	if opens.Load() != 2 || writes.Load() != 1 || tickets.claimed.Load() != 1 || tickets.consumed.Load() != 1 {
+		t.Fatalf("opens=%d writes=%d claims=%d consumes=%d", opens.Load(), writes.Load(), tickets.claimed.Load(), tickets.consumed.Load())
 	}
 }
