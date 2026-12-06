@@ -1,5 +1,8 @@
 # Git hooks managed by lefthook (pinned in tools/go.mod; installed by .agents/skills/git-workflow/scripts/setup-worktree).
 # Bypass in emergencies: LEFTHOOK=0 git commit ...
+# This repository does not use Git LFS. Avoid its automatic remote checks on push.
+skip_lfs: true
+
 pre-commit:
   parallel: false
   jobs:
