@@ -104,8 +104,6 @@ MyGo 原生桌面端（`cmd/gateway-desktop`）侧栏包含 8 个顶层页面：
 
 ## 文档导航
 
-完整索引（含 UI 原型与路由评测）及文档分层规则见 [docs/README.md](docs/README.md)。
-
 ### 使用指南（`docs/guides/`）
 
 - [客户端、CLI 与 TUI](docs/guides/clients-and-cli.md)：6 大客户端插件、MCP 接入、`mgw`、TUI 与 Decisions 模型档案。
