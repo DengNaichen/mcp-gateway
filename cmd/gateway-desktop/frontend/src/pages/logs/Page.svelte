@@ -9,7 +9,7 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { decideApproval, approvals as approvalsOf, events as eventsOf, mockNow } from '$data/events'
+  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, mockNow } from '$data/events'
   import { reposStore } from '../repos/store.svelte'
   import { servers as serversOf, tools as toolsOf } from '$data/services'
   import type { Approval, Event } from '$data/types'
@@ -26,7 +26,12 @@
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  const events = $derived(eventsOf(s))
+  let remote = $state<Event[] | undefined>()
+  let cursor = $state('')
+  let loading = $state(false)
+  let version = 0
+  const local = $derived(eventsOf(s))
+  const events = $derived(remote ?? local)
   const repos = $derived(reposStore(s).repositories)
   const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
 
@@ -86,6 +91,42 @@
     return hay.includes(q)
   }
 
+  const filter = $derived({
+    Query: st.query.trim(), Protocol: PROTOCOLS[st.protocolIdx] ?? '', Decision: DECISIONS[st.decisionIdx] ?? '',
+    RepoID: (repoOpts.get(st.repoLabel) ?? '').replace(REPO_UNBOUND, ''), ServiceID: serviceOpts.get(st.serviceLabel) ?? '',
+    Kind: st.configOnly ? 'config' : '', Limit: DEFAULT_LIMIT,
+  })
+  async function fetchRows(sc: typeof s, params: typeof filter, before = '') {
+    const request = ++version
+    loading = true
+    try {
+      const page = await queryActivity(sc, { ...params, Before: before })
+      if (request !== version) return
+      remote = before ? [...(remote ?? []), ...(page.items ?? [])] : (page.items ?? [])
+      cursor = page.has_more ? page.next_cursor : ''
+    } catch (error) {
+      if (request === version) toast(String(error), 'danger')
+    } finally {
+      if (request === version) loading = false
+    }
+  }
+  $effect(() => {
+    const sc = s
+    const params = filter
+    local[0]?.id
+    cursor = ''
+    remote = undefined
+    const timer = setTimeout(() => fetchRows(sc, params), 160)
+    return () => { clearTimeout(timer); version++ }
+  })
+  async function refreshRows() {
+    try { await refreshActivity(); await fetchRows(s, filter) } catch (error) { toast(String(error), 'danger') }
+  }
+  function more() {
+    st.limit += DEFAULT_LIMIT
+    if (cursor) void fetchRows(s, filter, cursor)
+  }
+
   const filtered = $derived(events.filter(matches))
   const errCount = $derived(events.filter((e) => isErrorStatus(e.status)).length)
   const active = $derived(filtered.find((e) => e.id === st.selectedId) ?? filtered[0])
@@ -93,7 +134,7 @@
     if (active && active.id !== st.selectedId) st.selectedId = active.id
   })
   const visible = $derived(filtered.slice(0, st.limit))
-  const hasMore = $derived(filtered.length > visible.length)
+  const hasMore = $derived(filtered.length > visible.length || cursor !== '')
 
   // Cross-page handoff arrives as path segments; apply once, then clean the URL.
   $effect(() => {
@@ -137,13 +178,14 @@
       <div class="hright">
         <QuietStatus label={t('ops.auto-sync')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
         {#if errCount > 0}<Badge tone="danger" label={t('ops.error-count', errCount)} />{/if}
-        <Button size="sm">{t('ops.refresh')}</Button>
+        <Button size="sm" disabled={loading} onclick={refreshRows}>{t('ops.refresh')}</Button>
       </div>
     {/snippet}
   </SectionHeader>
 
   <ApprovalQueue {pending} now={mockNow} onDecide={decide} />
 
+  {#if cursor && filtered.length === 0}<Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   <FilterBar repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
 
   {#if filtered.length === 0}
@@ -181,7 +223,7 @@
             </button>
           {/each}
           {#if hasMore}
-            <div class="more"><Button size="sm" onclick={() => (st.limit += DEFAULT_LIMIT)}>{t('ops.load-more', filtered.length - visible.length)}</Button></div>
+            <div class="more"><Button size="sm" disabled={loading} onclick={more}>{t('ops.load-more', Math.max(cursor ? DEFAULT_LIMIT : 0, filtered.length - visible.length))}</Button></div>
           {/if}
         </div>
       </div>

@@ -448,3 +448,7 @@ export async function bindEventRepository(_id: string, scope: { repoName: string
 export async function tracePage(s: ScenarioId, _before: string) {
   return { items: events(s), next_cursor: '', has_more: false }
 }
+export async function refreshActivity() {}
+export async function queryActivity(s: ScenarioId, _filter: Record<string, string | number>) {
+  return { items: events(s), next_cursor: '', has_more: false }
+}
