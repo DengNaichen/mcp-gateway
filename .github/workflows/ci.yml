@@ -5,9 +5,9 @@ on:
   push:
     branches:
       - main
-  # Nightly full run with the test result cache bypassed (see GOFLAGS below).
+  # Nightly full run at 02:23 UTC+8 (18:23 UTC) with the test result cache bypassed (see GOFLAGS below).
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -259,6 +259,33 @@ jobs:
             ~/go/pkg/mod
           key: go-${{ runner.os }}-package-${{ hashFiles('go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+  macos:
+    name: Test (macOS)
+    needs: changes
+    if: needs.changes.outputs.extended == 'true'
+    runs-on: macos-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Set up Node.js for Go integration tests
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Run full Go test suite on macOS
+        run: go test -count=1 ./...
+
   windows:
     name: Test and package (Windows)
     needs: changes
@@ -274,9 +301,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-      - name: Test Windows runtime paths
+      - name: Compile all packages and tests for Windows
+        run: go test -run='^$' ./...
+      - name: Test core packages and Windows runtime paths
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
+          $core = go test -count=1 ./core/... 2>&1
+          $coreStatus = $LASTEXITCODE
+          $core | Out-Host
+          if ($coreStatus -ne 0) {
+            $failure = ($core | Select-Object -Last 60 | Out-String).Trim()
+            $message = $failure.Replace('%', '%25').Replace([string][char]13, '%0D').Replace([string][char]10, '%0A')
+            Write-Output "::error title=Windows core tests::$message"
+            exit $coreStatus
+          }
           $tests = go test -count=1 -run '^(TestWindows|TestSyncBundledTools)' ./cmd/mgw ./internal/secrets ./internal/workspace ./internal/clientplugin ./internal/cliexec ./internal/procutil ./internal/maintenance/sandbox 2>&1
           $status = $LASTEXITCODE
           $tests | Out-Host
@@ -306,7 +344,7 @@ jobs:
   # Single required status check (main-ci ruleset), even when jobs are skipped.
   checks:
     name: Checks (Linux)
-    needs: [changes, landing, test, package, windows]
+    needs: [changes, landing, test, package, macos, windows]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -318,6 +356,7 @@ jobs:
           LANDING_CI: ${{ needs.changes.outputs.landing }}
           TEST_RESULT: ${{ needs.test.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           LANDING_RESULT: ${{ needs.landing.result }}
         run: |
@@ -337,5 +376,6 @@ jobs:
           }
           require_job "Test (Linux)" "$go_ci" "$TEST_RESULT"
           require_job "Package (macOS cross-build)" "$EXTENDED_CI" "$PACKAGE_RESULT"
+          require_job "Test (macOS)" "$EXTENDED_CI" "$MACOS_RESULT"
           require_job "Test and package (Windows)" "$EXTENDED_CI" "$WINDOWS_RESULT"
           require_job "Check landing page" "$LANDING_CI" "$LANDING_RESULT"
