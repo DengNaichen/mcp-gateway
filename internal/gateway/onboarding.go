@@ -134,7 +134,7 @@ func (g *Gateway) loadCheck(id, fingerprint string) (*ConnectionCheck, error) {
 }
 
 func (g *Gateway) Setup() (SetupStatus, error) {
-	return g.setup(g.registry.Snapshot())
+	return g.setup(g.registry.ReadOnly().View())
 }
 
 // SetupSnapshot pairs readiness with the registry used to evaluate it.

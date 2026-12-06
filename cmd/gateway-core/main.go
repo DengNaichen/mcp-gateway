@@ -22,6 +22,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/mcpserver"
 	"github.com/DengNaichen/mcp-gateway/core/policy"
@@ -71,6 +72,7 @@ func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, 
 			return nil, err
 		}
 	}
+	prepared := catalog.NewSnapshot(c.Catalog)
 	runtime, err := core.New(core.Options{
 		ResolveIdentity: func(ctx context.Context) (core.Identity, error) {
 			p, ok := ctx.Value(principalKey{}).(policy.Principal)
@@ -80,7 +82,7 @@ func handler(c config, token string, tracer *tooltrace.Recorder) (http.Handler, 
 			return core.Identity{Principal: p}, nil
 		},
 		ReadSnapshot: func(ctx context.Context, _ core.Identity, _ string, use func(context.Context, core.Snapshot) error) error {
-			return use(ctx, core.Snapshot{Catalog: c.Catalog, Rules: c.Rules, Grants: c.Grants, Routing: routing.Options{Local: true}, MaxTools: c.MaxTools})
+			return use(ctx, core.Snapshot{PreparedCatalog: prepared, Rules: c.Rules, Grants: c.Grants, Routing: routing.Options{Local: true}, MaxTools: c.MaxTools})
 		},
 		Credentials: func(_ context.Context, _ core.Identity, s registry.Server) (core.Credentials, error) {
 			return core.Credentials{Lookup: func(k string) string { return os.Getenv(c.CredentialEnv[s.ID][k]) }}, nil

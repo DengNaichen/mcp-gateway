@@ -16,19 +16,17 @@ import (
 )
 
 func (g *Gateway) ImportMCP(ctx context.Context, id string) (int, error) {
-	r := g.registry.Snapshot()
-	i := slices.IndexFunc(r.Servers, func(s registry.Server) bool { return s.ID == id })
-	if i < 0 {
+	s, err := g.oauthServer(id)
+	if err != nil {
 		return 0, ServerNotFound()
 	}
-	switch r.Servers[i].Kind {
+	switch s.Kind {
 	case "mcp":
 	case "http", "cli":
 		return 0, invalid("仅 MCP 服务支持工具同步")
 	default:
 		return 0, invalid("未知服务协议")
 	}
-	s := r.Servers[i]
 	fingerprint, err := upstream.Fingerprint(s, g.serverLookup(s))
 	if err != nil {
 		return 0, err

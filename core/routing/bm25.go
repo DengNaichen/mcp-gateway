@@ -160,6 +160,26 @@ type bm25Document struct {
 	localName         []string
 }
 
+// BM25Index stores the tokenized documents for one immutable catalog.
+// Its methods accept subsets of those same tool definitions.
+type BM25Index struct {
+	documents map[string]bm25Document
+}
+
+func NewBM25Index(tools []Tool) *BM25Index {
+	idx := &BM25Index{documents: make(map[string]bm25Document, len(tools))}
+	for _, tool := range tools {
+		if _, exists := idx.documents[tool.ID]; exists {
+			// A standalone registry can contain duplicate IDs. Their distinct
+			// documents cannot be addressed by ID alone.
+			idx.documents[tool.ID] = bm25Document{}
+			continue
+		}
+		idx.documents[tool.ID] = indexBM25(tool)
+	}
+	return idx
+}
+
 func indexBM25(tool Tool) bm25Document {
 	local := tool.Name
 	if i := strings.LastIndex(local, "__"); i >= 0 {
@@ -193,6 +213,12 @@ func indexBM25(tool Tool) bm25Document {
 // RecallBM25 ranks the eligible tools for this request. Only descriptions use
 // length normalization. Field presence elsewhere counts once per query term.
 func RecallBM25(req Request, tools []Tool, limit int) []Tool {
+	return (*BM25Index)(nil).Recall(req, tools, limit)
+}
+
+// Recall ranks a subset of the indexed catalog. A nil index builds documents
+// for the request, as in RecallBM25.
+func (idx *BM25Index) Recall(req Request, tools []Tool, limit int) []Tool {
 	if limit <= 0 || len(tools) == 0 {
 		return nil
 	}
@@ -206,13 +232,30 @@ func RecallBM25(req Request, tools []Tool, limit int) []Tool {
 	}
 	query := slices.Sorted(maps.Keys(weights)) // stable floating-point addition order
 	docs := make([]bm25Document, len(tools))
-	df := map[string]int{}
+	df := make(map[string]int, len(query))
 	totalLength := 0
 	for i, tool := range tools {
-		docs[i] = indexBM25(tool)
-		totalLength += docs[i].descriptionLength
-		for term := range docs[i].terms {
-			df[term]++
+		var doc bm25Document
+		if idx != nil {
+			doc = idx.documents[tool.ID]
+		}
+		if doc.terms == nil {
+			doc = indexBM25(tool)
+		}
+		docs[i] = doc
+		totalLength += doc.descriptionLength
+		if len(query) > len(doc.terms) {
+			for term := range doc.terms {
+				if weights[term] != 0 {
+					df[term]++
+				}
+			}
+			continue
+		}
+		for _, term := range query {
+			if _, ok := doc.terms[term]; ok {
+				df[term]++
+			}
 		}
 	}
 	avgLength := float64(totalLength) / float64(len(tools))
@@ -225,10 +268,11 @@ func RecallBM25(req Request, tools []Tool, limit int) []Tool {
 		// Terms missing from every tool or present in every candidate (such as
 		// the service ID in a single-service pool) carry no discriminating power
 		// and must not suppress fallback.
-		if df[term] == 0 || (len(tools) > 1 && df[term] == len(tools)) {
+		frequency := df[term]
+		if frequency == 0 || (len(tools) > 1 && frequency == len(tools)) {
 			continue
 		}
-		termWeight[term] = math.Log1p((float64(len(tools)-df[term]) + 0.5) / (float64(df[term]) + 0.5))
+		termWeight[term] = math.Log1p((float64(len(tools)-frequency) + 0.5) / (float64(frequency) + 0.5))
 		if weights[term] == 1 {
 			intentIDF += termWeight[term]
 		} else {

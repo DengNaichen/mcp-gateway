@@ -54,12 +54,9 @@ func (g *Gateway) EvaluatePolicy(ctx context.Context, req PolicyEvalRequest) (po
 		ctx = scope.WithRequestScope(ctx, resolved)
 	}
 
-	reg := g.registry.Snapshot()
-	for _, tool := range reg.Tools {
-		if tool.ID != req.ToolID {
-			continue
-		}
-		tool.Enabled = tool.Enabled && slices.ContainsFunc(reg.Servers, func(s registry.Server) bool {
+	catalog := g.registry.ReadOnly()
+	if tool, ok := catalog.Tool(req.ToolID); ok {
+		tool.Enabled = tool.Enabled && slices.ContainsFunc(catalog.View().Servers, func(s registry.Server) bool {
 			return s.ID == tool.ServerID && s.Enabled
 		})
 		return g.policySnapshot(ctx, "").Authorize(g.identity(ctx), tool, ""), nil

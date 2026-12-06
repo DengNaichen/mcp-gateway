@@ -302,23 +302,21 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 	// Validate against the latest registry while holding the credential write lock.
 	// This mutation never writes a previously read server configuration back.
 	return g.credentials.UpdateKeysWithCommit(func([]string) (map[string]string, error) { return changes, nil }, func(keys secrets.KeyChanges) error {
-		for _, s := range g.registry.Snapshot().Servers {
-			if s.ID != id {
-				continue
-			}
-			refs := serverReferences(s)
-			for name := range values {
-				if !slices.Contains(refs, name) {
-					return invalid("凭据名称必须对应此服务引用的环境变量")
-				}
-			}
-			extra := credentialChanges(id, keys, false)
-			if len(extra) == 0 {
-				extra = []store.ConfigChange{{Object: "server_credentials", ID: id, Operation: "update"}}
-			}
-			return g.configAudit.Run(g.db, nil, extra, nil)
+		s, ok := g.registry.ReadOnly().Server(id)
+		if !ok {
+			return ServerNotFound()
 		}
-		return ServerNotFound()
+		refs := serverReferences(s)
+		for name := range values {
+			if !slices.Contains(refs, name) {
+				return invalid("凭据名称必须对应此服务引用的环境变量")
+			}
+		}
+		extra := credentialChanges(id, keys, false)
+		if len(extra) == 0 {
+			extra = []store.ConfigChange{{Object: "server_credentials", ID: id, Operation: "update"}}
+		}
+		return g.configAudit.Run(g.db, nil, extra, nil)
 	})
 }
 
@@ -330,10 +328,7 @@ type CredentialStatus struct {
 }
 
 func (g *Gateway) ServerCredentials(id string) ([]CredentialStatus, error) {
-	for _, s := range g.registry.Snapshot().Servers {
-		if s.ID != id {
-			continue
-		}
+	if s, ok := g.registry.ReadOnly().Server(id); ok {
 		return g.credentialStatuses(s), nil
 	}
 	return nil, ServerNotFound()
@@ -383,10 +378,7 @@ type OAuthStatus struct {
 }
 
 func (g *Gateway) ServerOAuthInfo(id string) (*OAuthStatus, *market.OAuthRemoteTarget, error) {
-	for _, s := range g.registry.Snapshot().Servers {
-		if s.ID != id {
-			continue
-		}
+	if s, ok := g.registry.ReadOnly().Server(id); ok {
 		switch s.Kind {
 		case "mcp":
 			var oauth *OAuthStatus
@@ -404,10 +396,8 @@ func (g *Gateway) ServerOAuthInfo(id string) (*OAuthStatus, *market.OAuthRemoteT
 }
 
 func (g *Gateway) oauthServer(id string) (registry.Server, error) {
-	for _, s := range g.registry.Servers() {
-		if s.ID == id {
-			return s, nil
-		}
+	if s, ok := g.registry.ReadOnly().Server(id); ok {
+		return registry.CloneServer(s), nil
 	}
 	return registry.Server{}, fault.New(fault.NotFound, "未找到指定的上游服务", nil)
 }

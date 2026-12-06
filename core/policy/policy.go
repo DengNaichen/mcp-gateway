@@ -113,22 +113,30 @@ func Evaluate(in Input, rules []Rule) Decision {
 	if in.SkillID != "" {
 		stages++
 	}
-	trace := make([]Step, 0, stages)
+	return evaluate(in, rules, make([]Step, 0, stages))
+}
+
+// EvaluateWithoutTrace returns the same policy decision without recording steps.
+func EvaluateWithoutTrace(in Input, rules []Rule) Decision {
+	return evaluate(in, rules, nil)
+}
+
+func evaluate(in Input, rules []Rule, trace []Step) Decision {
 	if !in.Available {
 		return finish(trace, "availability", EffectDeny, "availability", "Tool or service is disabled")
 	}
-	trace = append(trace, Step{Stage: "availability", Matched: true, Effect: EffectAllow, RuleID: "availability"})
+	trace = step(trace, Step{Stage: "availability", Matched: true, Effect: EffectAllow, RuleID: "availability"})
 	if in.SkillID != "" {
 		ruleID := "skill:" + in.SkillID
 		if !in.Skill.Enabled || !admits(in.Skill.AllowedRepos, in.RepoID) || !admits(in.Skill.AllowedServices, in.ServiceID) {
 			return finish(trace, "skill", EffectDeny, ruleID, "Declared skill is not admitted for this repository and service")
 		}
-		trace = append(trace, Step{Stage: "skill", Matched: true, Effect: EffectAllow, RuleID: ruleID})
+		trace = step(trace, Step{Stage: "skill", Matched: true, Effect: EffectAllow, RuleID: ruleID})
 	}
 	if rule := firstMatch(in, rules, EffectDeny); rule != nil {
 		return finish(trace, "deny", EffectDeny, "policy:"+rule.ID, rule.Reason)
 	}
-	trace = append(trace, Step{Stage: "deny"})
+	trace = step(trace, Step{Stage: "deny"})
 
 	ruleID := "default"
 	if in.BaselineRuleKey != "" {
@@ -138,20 +146,27 @@ func Evaluate(in Input, rules []Rule) Decision {
 		if !baselineAllows(in) {
 			return finish(trace, "baseline", EffectDeny, "scope:"+in.BaselineRuleKey, "Repository grants do not allow this tool")
 		}
-		trace = append(trace, Step{Stage: "baseline", Matched: true, Effect: EffectAllow, RuleID: ruleID})
+		trace = step(trace, Step{Stage: "baseline", Matched: true, Effect: EffectAllow, RuleID: ruleID})
 	} else {
-		trace = append(trace, Step{Stage: "baseline", Reason: string(in.ScopeMode)})
+		trace = step(trace, Step{Stage: "baseline", Reason: string(in.ScopeMode)})
 	}
 
 	if rule := firstMatch(in, rules, EffectApprove); rule != nil {
 		return finish(trace, "approve", EffectApprove, "policy:"+rule.ID, rule.Reason)
 	}
-	trace = append(trace, Step{Stage: "approve"})
+	trace = step(trace, Step{Stage: "approve"})
 	return finish(trace, "allow", EffectAllow, ruleID, "")
 }
 
 func finish(trace []Step, stage, effect, ruleID, reason string) Decision {
-	return Decision{effect, ruleID, reason, append(trace, Step{stage, true, effect, ruleID, reason})}
+	return Decision{effect, ruleID, reason, step(trace, Step{stage, true, effect, ruleID, reason})}
+}
+
+func step(trace []Step, value Step) []Step {
+	if trace == nil {
+		return nil
+	}
+	return append(trace, value)
 }
 
 func firstMatch(in Input, rules []Rule, effect string) *Rule {

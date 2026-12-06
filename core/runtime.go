@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/core/policy"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/request"
@@ -27,20 +29,53 @@ type Identity struct {
 // Snapshot is an immutable view for one principal and declared skill.
 // The zero scope mode enforces the supplied grants.
 type Snapshot struct {
-	Catalog  registry.Registry
-	Rules    []policy.Rule
-	Mode     policy.ScopeMode
-	RuleKey  string
-	Grants   []policy.BaselineGrant
-	Skill    policy.SkillAdmission
-	Routing  routing.Options
-	Model    string
-	Client   routing.Client
-	MaxTools int
+	Catalog registry.Registry
+	// PreparedCatalog replaces Catalog when supplied. Reuse it across requests
+	// until the tool or service configuration changes.
+	PreparedCatalog *catalog.Snapshot
+	Rules           []policy.Rule
+	Mode            policy.ScopeMode
+	RuleKey         string
+	Grants          []policy.BaselineGrant
+	Skill           policy.SkillAdmission
+	Routing         routing.Options
+	Model           string
+	Client          routing.Client
+	MaxTools        int
+}
+
+func (s Snapshot) tool(id string) (registry.Tool, bool) {
+	if s.PreparedCatalog != nil {
+		return s.PreparedCatalog.Tool(id)
+	}
+	i := slices.IndexFunc(s.Catalog.Tools, func(t registry.Tool) bool { return t.ID == id })
+	if i < 0 {
+		return registry.Tool{}, false
+	}
+	return s.Catalog.Tools[i], true
+}
+
+func (s Snapshot) server(id string) (registry.Server, bool) {
+	if s.PreparedCatalog != nil {
+		return s.PreparedCatalog.Server(id)
+	}
+	i := slices.IndexFunc(s.Catalog.Servers, func(server registry.Server) bool { return server.ID == id })
+	if i < 0 {
+		return registry.Server{}, false
+	}
+	return s.Catalog.Servers[i], true
 }
 
 func (s Snapshot) Authorize(id Identity, t registry.Tool, skill string) policy.Decision {
-	return policy.Evaluate(policy.Input{
+	return policy.Evaluate(s.policyInput(id, t, skill), s.Rules)
+}
+
+func (s Snapshot) AuthorizeWithoutTrace(id Identity, t registry.Tool, skill string) policy.Decision {
+	return policy.EvaluateWithoutTrace(s.policyInput(id, t, skill), s.Rules)
+}
+
+func (s Snapshot) policyInput(id Identity, t registry.Tool, skill string) policy.Input {
+	return policy.Input{
 		Principal:       id.Principal,
 		Available:       t.Enabled,
 		ScopeMode:       s.Mode,
@@ -52,7 +87,7 @@ func (s Snapshot) Authorize(id Identity, t registry.Tool, skill string) policy.D
 		ReadOnly:        t.ReadOnly,
 		SkillID:         skill,
 		Skill:           s.Skill,
-	}, s.Rules)
+	}
 }
 
 // SnapshotReader calls use synchronously once and returns its error. The view

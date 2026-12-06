@@ -10,35 +10,44 @@ func Clone(r Registry) Registry {
 	r.Servers = slices.Clone(r.Servers)
 	r.Tools = slices.Clone(r.Tools)
 	for i := range r.Servers {
-		s := &r.Servers[i]
-		s.Headers = maps.Clone(s.Headers)
-		s.Env = maps.Clone(s.Env)
-		s.Args = slices.Clone(s.Args)
-		s.RedactFields = slices.Clone(s.RedactFields)
+		r.Servers[i] = CloneServer(r.Servers[i])
 	}
 	for i := range r.Tools {
-		t := &r.Tools[i]
-		t.Tags = slices.Clone(t.Tags)
-		t.InputSchema = cloneMap(t.InputSchema)
-		t.OutputSchema = cloneMap(t.OutputSchema)
-		t.Example = cloneMap(t.Example)
-		if t.Defaults != nil {
-			defaults := *t.Defaults
-			t.Defaults = &defaults
-		}
-		if t.HTTP != nil {
-			h := *t.HTTP
-			h.Parameters = slices.Clone(h.Parameters)
-			h.Responses = maps.Clone(h.Responses)
-			for k, v := range h.Responses {
-				v.Schema = cloneMap(v.Schema)
-				h.Responses[k] = v
-			}
-			t.HTTP = &h
-		}
+		r.Tools[i] = CloneTool(r.Tools[i])
 	}
 	return r
 }
+
+func CloneServer(s Server) Server {
+	s.Headers = maps.Clone(s.Headers)
+	s.Env = maps.Clone(s.Env)
+	s.Args = slices.Clone(s.Args)
+	s.RedactFields = slices.Clone(s.RedactFields)
+	return s
+}
+
+func CloneTool(t Tool) Tool {
+	t.Tags = slices.Clone(t.Tags)
+	t.InputSchema = cloneMap(t.InputSchema)
+	t.OutputSchema = cloneMap(t.OutputSchema)
+	t.Example = cloneMap(t.Example)
+	if t.Defaults != nil {
+		defaults := *t.Defaults
+		t.Defaults = &defaults
+	}
+	if t.HTTP != nil {
+		h := *t.HTTP
+		h.Parameters = slices.Clone(h.Parameters)
+		h.Responses = maps.Clone(h.Responses)
+		for k, v := range h.Responses {
+			v.Schema = cloneMap(v.Schema)
+			h.Responses[k] = v
+		}
+		t.HTTP = &h
+	}
+	return t
+}
+
 func cloneMap(m map[string]any) map[string]any {
 	if m == nil {
 		return nil

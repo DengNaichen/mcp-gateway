@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	corecatalog "github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 )
 
@@ -16,21 +17,25 @@ import (
 // serialize here; readers never acquire the writer mutex or a gateway lock.
 type Service struct {
 	mu      sync.Mutex
-	current atomic.Pointer[registry.Registry]
+	current atomic.Pointer[corecatalog.Snapshot]
 	persist func(registry.Registry) error
 }
 
 func New(initial registry.Registry, persist func(registry.Registry) error) *Service {
 	s := &Service{persist: persist}
-	value := registry.Clone(initial)
-	s.current.Store(&value)
+	s.current.Store(corecatalog.NewSnapshot(initial))
 	return s
 }
-func (s *Service) Snapshot() registry.Registry { return registry.Clone(*s.current.Load()) }
+
+// ReadOnly acquires the published catalog without copying it.
+func (s *Service) ReadOnly() *corecatalog.Snapshot { return s.current.Load() }
+
+// Snapshot gives callers an independent, mutable copy.
+func (s *Service) Snapshot() registry.Registry { return registry.Clone(s.ReadOnly().View()) }
 
 // Servers snapshots service configuration without copying the tool schemas.
 func (s *Service) Servers() []registry.Server {
-	return registry.Clone(registry.Registry{Servers: s.current.Load().Servers}).Servers
+	return registry.Clone(registry.Registry{Servers: s.ReadOnly().View().Servers}).Servers
 }
 
 // Update also supports use cases whose callback persists multiple tables in one
@@ -45,7 +50,7 @@ func (s *Service) UpdateWithCommit(change func(registry.Registry) (registry.Regi
 func (s *Service) updateWithCommit(change func(registry.Registry) (registry.Registry, error), commit func(registry.Registry) error, cliServiceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	current := *s.current.Load()
+	current := s.ReadOnly().View()
 	next, err := change(registry.Clone(current))
 	if err != nil {
 		return err
@@ -53,19 +58,18 @@ func (s *Service) updateWithCommit(change func(registry.Registry) (registry.Regi
 	if err := protectCLITools(current, next, cliServiceID); err != nil {
 		return err
 	}
-	next = registry.Clone(next)
 	if commit != nil {
+		// The persistence callback may use its own copy. Keep its references
+		// separate from the change callback and from the published snapshot.
+		next = registry.Clone(next)
 		if err := commit(next); err != nil {
 			return err
 		}
 	}
-	published := registry.Clone(next)
-	s.current.Store(&published)
+	s.current.Store(corecatalog.NewSnapshot(next))
 	return nil
 }
 
-// registry.Clone preserves JSON-native values and typed slices used by deterministic
-// importers, while preventing callers from mutating a published snapshot.
 // protectCLITools covers catalog updates from all producers, including imports
 // and maintenance publication. Ordinary edits can only toggle enablement.
 func protectCLITools(current, next registry.Registry, cliServiceID string) error {

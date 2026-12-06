@@ -6,12 +6,14 @@ import re
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
+catalog_deps = {"github.com/DengNaichen/mcp-gateway/core/catalog", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/routing"}
 output = subprocess.check_output(
     ["go", "list", "-json", "./core/...", "./internal/catalog", "./internal/argbind", "./internal/httpfault", "./internal/remote", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/governance", "./internal/cliexec", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
     "github.com/DengNaichen/mcp-gateway/core/registry": set(),
+    "github.com/DengNaichen/mcp-gateway/core/catalog": catalog_deps - {"github.com/DengNaichen/mcp-gateway/core/catalog"},
     "github.com/DengNaichen/mcp-gateway/internal/store": {"github.com/DengNaichen/mcp-gateway/core/registry"},
     "github.com/DengNaichen/mcp-gateway/core/policy": set(),
     "github.com/DengNaichen/mcp-gateway/internal/governance": {
@@ -23,17 +25,17 @@ allowed = {
     "github.com/DengNaichen/mcp-gateway/core/tooltrace": set(),
     "github.com/DengNaichen/mcp-gateway/internal/tracetask": set(),
     "github.com/DengNaichen/mcp-gateway/internal/antigravitytrace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
-    "github.com/DengNaichen/mcp-gateway/internal/upstream": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/retry"},
+    "github.com/DengNaichen/mcp-gateway/internal/upstream": catalog_deps | {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/retry"},
 }
 remote_deps = {"github.com/DengNaichen/mcp-gateway/internal/retry", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"}
-runtime_deps = remote_deps | {"github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/policy", "github.com/DengNaichen/mcp-gateway/core/request",
-                             "github.com/DengNaichen/mcp-gateway/core/routing", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"}
+runtime_deps = remote_deps | catalog_deps | {"github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/policy", "github.com/DengNaichen/mcp-gateway/core/request",
+                                           "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"}
 allowed.update({
     "github.com/DengNaichen/mcp-gateway/core": runtime_deps,
     "github.com/DengNaichen/mcp-gateway/core/mcpserver": runtime_deps | {"github.com/DengNaichen/mcp-gateway/internal/httpfault", "github.com/DengNaichen/mcp-gateway/core", "github.com/DengNaichen/mcp-gateway/internal/mcputil"},
     "github.com/DengNaichen/mcp-gateway/core/approval": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/argbind"},
     "github.com/DengNaichen/mcp-gateway/core/request": set(),
-    "github.com/DengNaichen/mcp-gateway/internal/catalog": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/internal/catalog": catalog_deps,
     "github.com/DengNaichen/mcp-gateway/internal/argbind": set(),
     "github.com/DengNaichen/mcp-gateway/internal/httpfault": {"github.com/DengNaichen/mcp-gateway/core/fault"},
     "github.com/DengNaichen/mcp-gateway/internal/remote": remote_deps,
@@ -56,7 +58,7 @@ allowed.update({
 })
 allowed.update({
     "github.com/DengNaichen/mcp-gateway/internal/access": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/secrets"},
-    "github.com/DengNaichen/mcp-gateway/internal/market": {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/i18n"},
+    "github.com/DengNaichen/mcp-gateway/internal/market": catalog_deps | {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/i18n"},
     "github.com/DengNaichen/mcp-gateway/internal/demo": {"github.com/DengNaichen/mcp-gateway/core/registry"},
     "github.com/DengNaichen/mcp-gateway/internal/procutil": set(),
     "github.com/DengNaichen/mcp-gateway/internal/input": set(),
