@@ -121,3 +121,9 @@ mgw plugin status
 - [路由策略](docs/design/routing.md)：本地 BM25F 默认发现与 Decisions 三步路由策略。
 - [安全模型](docs/design/security-model.md)：本机回环、`scope.key`、策略 / Skill / 受控 CLI 信任边界与脱敏不变量。
 - [控制面 HTTP API](docs/api/README.md)：REST 接口说明与受契约测试守护的 [OpenAPI 3.1 规范](docs/api/openapi.json)。
+
+## 参与贡献与安全反馈
+
+- [贡献指南（Contributing）](CONTRIBUTING.md)：本地开发环境、分层规范、提交前检查与 PR 约定。
+- [安全策略（Security Policy）](SECURITY.md)：安全漏洞私密上报方式与支持范围。
+- [行为准则（Code of Conduct）](CODE_OF_CONDUCT.md) · [开源协议（GPL-3.0）](LICENSE)

@@ -1,0 +1,86 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in MCP Gateway
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please **do not** open a public issue—use [Private Vulnerability Reporting](https://github.com/DengNaichen/mcp-gateway/security/advisories/new) instead.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps to reproduce the issue.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+        - Windows (x64)
+        - Windows (ARM64)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: MCP Gateway Version & Channel
+      description: Output of `mgw version`, desktop Settings version, or git commit SHA, plus Stable vs Dev channel.
+      placeholder: "e.g., v0.3.21 (Stable) or commit abc1234 (Dev)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Client / Surface
+      options:
+        - Desktop App (cmd/gateway-desktop)
+        - CLI / TUI (mgw)
+        - Claude Code plugin
+        - Codex CLI plugin
+        - Cursor plugin
+        - OpenCode plugin
+        - Pi plugin
+        - Antigravity plugin
+        - Gemini for Mac (mgw mcp-stdio)
+        - Headless Server / Go SDK (core)
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or trace output
+      description: Please redact any API keys, tokens, cookies, or private URLs before pasting.
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,44 @@
+name: Feature Request
+description: Suggest a new feature or improvement for MCP Gateway
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the workflow or limitation you are trying to solve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, API, or UX you have in mind.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tool Discovery & Routing (BM25F / Decisions)
+        - Upstream Adapters (MCP / OpenAPI / CLI / OAuth)
+        - Repository Scopes, Policies & Approvals
+        - Desktop Console UI
+        - CLI & TUI (mgw)
+        - Client Plugins & Hooks
+        - Go SDK / Headless Core
+        - Documentation
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or context
+      description: Any workarounds, trade-offs, or related issues you considered.
+    validations:
+      required: false

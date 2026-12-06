@@ -121,3 +121,9 @@ In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`,
 - [Routing Strategy](docs/design/routing.md): Default local BM25F discovery and three-step Decisions routing strategy.
 - [Security Model](docs/design/security-model.md): Local loopback, `scope.key`, trust boundaries for policies / Skills / controlled CLI, and redaction invariants.
 - [Control Plane HTTP API](docs/api/README.md): REST endpoint documentation and contract-tested [OpenAPI 3.1 spec](docs/api/openapi.json).
+
+## Contributing & Security
+
+- [Contributing Guide](CONTRIBUTING.md): local setup, architecture boundaries, pre-PR checks, and commit conventions.
+- [Security Policy](SECURITY.md): how to privately report security vulnerabilities.
+- [Code of Conduct](CODE_OF_CONDUCT.md) · [License (GPL-3.0)](LICENSE)
