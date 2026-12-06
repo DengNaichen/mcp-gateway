@@ -1,6 +1,6 @@
 # 系统架构总览
 
-本文档描述 MCP Gateway 的运行时拓扑、包分层依赖、核心运行不变量、SQLite 数据模型与双渠道隔离机制。调用时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，工具路由策略见 [工具路由策略](routing.md)，安全与信任边界见 [安全模型与信任边界](security-model.md)，控制面契约见 [HTTP API 契约](../api/README.md)。
+本文档描述 MCP Gateway 的运行时拓扑、包分层依赖、核心运行不变量、SQLite 数据模型与双渠道隔离机制。调用时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，工具路由策略见 [工具路由策略](routing.md)，安全与信任边界见 [安全模型与信任边界](security-model.md)，性能不变量见 [性能不变量与热点约束](performance-invariants.md)，控制面契约见 [HTTP API 契约](../api/README.md)。
 
 ## 1. 系统定位与三面拓扑
 
