@@ -402,11 +402,7 @@ func (m *Manager) renderCursorPlugin(endpoint, hookBin, dataDir string) (rendere
 	}, nil
 }
 
-func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (renderedBundle, error) {
-	if m.activeRelease != nil {
-		return renderReleasedBundle(m.activeRelease, releaseRender{ClientOpenCode, endpoint, hookBin, dataDir, ""})
-	}
-	agentURL := clientconfig.ClientEndpoint(endpoint, ClientOpenCode)
+func (m *Manager) renderJSPluginAsset(assetPath, defaultURL, extraArgsDecl, agentURL, hookBin, dataDir string) ([]byte, error) {
 	var extraArgs []string
 	if dataDir != "" {
 		extraArgs = []string{"--data", dataDir}
@@ -415,16 +411,22 @@ func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (rende
 	urlJSON, _ := json.Marshal(agentURL)
 	binJSON, _ := json.Marshal(hookBin)
 	extraJSON, _ := json.Marshal(extraArgs)
-	toolRegex := workspace.PluginToolRegexLiteral(m.slug)
-
-	src, err := renderTemplateAsset(
-		"opencode/index.js",
+	return renderTemplateAsset(
+		assetPath,
 		templateReplacement{old: `const DEFAULT_SLUG = "mcp-gateway";`, new: `const DEFAULT_SLUG = ` + string(slugJSON) + `;`},
-		templateReplacement{old: `const DEFAULT_MCP_URL = "http://127.0.0.1:8788/mcp?agent=opencode";`, new: `const DEFAULT_MCP_URL = ` + string(urlJSON) + `;`},
+		templateReplacement{old: `const DEFAULT_MCP_URL = "` + defaultURL + `";`, new: `const DEFAULT_MCP_URL = ` + string(urlJSON) + `;`},
 		templateReplacement{old: `const DEFAULT_HOOK_BIN = "";`, new: `const DEFAULT_HOOK_BIN = ` + string(binJSON) + `;`},
-		templateReplacement{old: `const DEFAULT_EXTRA_ARGS = [];`, new: `const DEFAULT_EXTRA_ARGS = ` + string(extraJSON) + `;`},
-		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
+		templateReplacement{old: extraArgsDecl + ` = [];`, new: extraArgsDecl + ` = ` + string(extraJSON) + `;`},
+		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;`, new: `const TOOL_RE = ` + workspace.PluginToolRegexLiteral(m.slug) + `;`},
 	)
+}
+
+func (m *Manager) renderOpenCodePlugin(endpoint, hookBin, dataDir string) (renderedBundle, error) {
+	if m.activeRelease != nil {
+		return renderReleasedBundle(m.activeRelease, releaseRender{ClientOpenCode, endpoint, hookBin, dataDir, ""})
+	}
+	agentURL := clientconfig.ClientEndpoint(endpoint, ClientOpenCode)
+	src, err := m.renderJSPluginAsset("opencode/index.js", "http://127.0.0.1:8788/mcp?agent=opencode", "const DEFAULT_EXTRA_ARGS", agentURL, hookBin, dataDir)
 	if err != nil {
 		return renderedBundle{}, err
 	}
@@ -450,24 +452,7 @@ func (m *Manager) renderPiPackage(endpoint, hookBin, dataDir string) (renderedBu
 		return renderReleasedBundle(m.activeRelease, releaseRender{ClientPi, endpoint, hookBin, dataDir, ""})
 	}
 	agentURL := clientconfig.ClientEndpoint(endpoint, ClientPi)
-	var extraArgs []string
-	if dataDir != "" {
-		extraArgs = []string{"--data", dataDir}
-	}
-	slugJSON, _ := json.Marshal(m.slug)
-	urlJSON, _ := json.Marshal(agentURL)
-	binJSON, _ := json.Marshal(hookBin)
-	extraJSON, _ := json.Marshal(extraArgs)
-	toolRegex := workspace.PluginToolRegexLiteral(m.slug)
-
-	extSrc, err := renderTemplateAsset(
-		"pi/extensions/mcp-gateway.ts",
-		templateReplacement{old: `const DEFAULT_SLUG = "mcp-gateway";`, new: `const DEFAULT_SLUG = ` + string(slugJSON) + `;`},
-		templateReplacement{old: `const DEFAULT_MCP_URL = "http://127.0.0.1:8788/mcp?agent=pi";`, new: `const DEFAULT_MCP_URL = ` + string(urlJSON) + `;`},
-		templateReplacement{old: `const DEFAULT_HOOK_BIN = "";`, new: `const DEFAULT_HOOK_BIN = ` + string(binJSON) + `;`},
-		templateReplacement{old: `const DEFAULT_EXTRA_ARGS: string[] = [];`, new: `const DEFAULT_EXTRA_ARGS: string[] = ` + string(extraJSON) + `;`},
-		templateReplacement{old: `const TOOL_RE = /^(?:mcp__(?:plugin_[A-Za-z0-9_-]+?_)?)?(?:mcp[-_]gateway)[-_]{1,2}(discover_tools|invoke_tool)$/;`, new: `const TOOL_RE = ` + toolRegex + `;`},
-	)
+	extSrc, err := m.renderJSPluginAsset("pi/extensions/mcp-gateway.ts", "http://127.0.0.1:8788/mcp?agent=pi", "const DEFAULT_EXTRA_ARGS: string[]", agentURL, hookBin, dataDir)
 	if err != nil {
 		return renderedBundle{}, err
 	}

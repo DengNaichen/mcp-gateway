@@ -280,7 +280,7 @@ func (m *Model) auditKey(msg tea.KeyMsg) tea.Cmd {
 		m.au.zone = 1
 	}
 	if m.focus[viewAudit] == 1 {
-		if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+		if d, nav := m.navDelta(msg, 10); nav {
 			m.au.scroll += d
 			m.clampScrolls()
 			return nil

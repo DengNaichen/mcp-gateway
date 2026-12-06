@@ -275,7 +275,7 @@ func (m *Model) overviewKey(msg tea.KeyMsg) tea.Cmd {
 	for i, ev := range acts {
 		ids[i] = ev.ID
 	}
-	if d, ok := m.navDelta(msg, 10); ok && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+	if d, ok := m.navDelta(msg, 10); ok {
 		m.ov.sel = moveSel(ids, m.ov.sel, d)
 		return nil
 	}

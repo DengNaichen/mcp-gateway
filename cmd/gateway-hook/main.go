@@ -442,26 +442,26 @@ func injectSignedToken(req tokenInjection) (map[string]any, error) {
 	return updated, nil
 }
 
-func matchNativeMetaTool(toolName string) (string, bool) {
-	re, err := regexp.Compile(workspace.NativePreToolMatcher(buildinfo.Current().Slug))
-	if err != nil {
-		return "", false
+var (
+	nativeMetaToolRe       = regexp.MustCompile(workspace.NativePreToolMatcher(buildinfo.Current().Slug))
+	cursorMetaToolRe       = regexp.MustCompile(workspace.CursorPreToolMatcher())
+	antigravityEagerToolRe = regexp.MustCompile(workspace.AntigravityEagerToolMatcher(buildinfo.Current().Slug))
+	pluginToolRe           = regexp.MustCompile(workspace.PluginToolMatcher(buildinfo.Current().Slug))
+)
+
+func matchSubmatch(re *regexp.Regexp, toolName string) (string, bool) {
+	if m := re.FindStringSubmatch(strings.TrimSpace(toolName)); len(m) == 2 {
+		return m[1], true
 	}
-	m := re.FindStringSubmatch(strings.TrimSpace(toolName))
-	if len(m) != 2 {
-		return "", false
-	}
-	return m[1], true
+	return "", false
 }
 
-var cursorMetaToolRe = regexp.MustCompile(workspace.CursorPreToolMatcher())
+func matchNativeMetaTool(toolName string) (string, bool) {
+	return matchSubmatch(nativeMetaToolRe, toolName)
+}
 
 func matchCursorMetaTool(toolName string) (string, bool) {
-	m := cursorMetaToolRe.FindStringSubmatch(strings.TrimSpace(toolName))
-	if len(m) != 2 {
-		return "", false
-	}
-	return m[1], true
+	return matchSubmatch(cursorMetaToolRe, toolName)
 }
 
 const antigravityHostToolSummaryKey = "toolSummary"
@@ -502,14 +502,8 @@ func extractAntigravityMetaTool(toolName string, args map[string]any) (string, m
 	return op, stripAntigravityHostArgs(arguments), true
 }
 
-var antigravityEagerToolRe = regexp.MustCompile(workspace.AntigravityEagerToolMatcher(buildinfo.Current().Slug))
-
 func matchAntigravityMetaTool(toolName string) (string, bool) {
-	m := antigravityEagerToolRe.FindStringSubmatch(strings.TrimSpace(toolName))
-	if len(m) != 2 {
-		return "", false
-	}
-	return m[1], true
+	return matchSubmatch(antigravityEagerToolRe, toolName)
 }
 
 func normalizeMetaToolOp(raw string) (string, bool) {
@@ -517,19 +511,9 @@ func normalizeMetaToolOp(raw string) (string, bool) {
 	if workspace.IsMetaTool(s) {
 		return s, true
 	}
-	if op, ok := matchNativeMetaTool(s); ok {
-		return op, true
-	}
-	if op, ok := matchAntigravityMetaTool(s); ok {
-		return op, true
-	}
-	if op, ok := matchCursorMetaTool(s); ok {
-		return op, true
-	}
-	re, err := regexp.Compile(workspace.PluginToolMatcher(buildinfo.Current().Slug))
-	if err == nil {
-		if m := re.FindStringSubmatch(s); len(m) == 2 {
-			return m[1], true
+	for _, re := range []*regexp.Regexp{nativeMetaToolRe, antigravityEagerToolRe, cursorMetaToolRe, pluginToolRe} {
+		if op, ok := matchSubmatch(re, s); ok {
+			return op, true
 		}
 	}
 	return "", false
@@ -589,11 +573,8 @@ func resolveWorkspaceWithRoots(ctx context.Context, event map[string]any, rootKe
 				matchedRoots++
 			}
 		}
-		if matchedRoots == 1 {
-			return rawCwd, false
-		}
-		if matchedRoots > 1 {
-			// Nested workspace roots: cwd itself resolves to the innermost repo/dir.
+		if matchedRoots > 0 {
+			// Single match or nested workspace roots: cwd resolves to the innermost repo/dir.
 			return rawCwd, false
 		}
 	}

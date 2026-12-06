@@ -277,7 +277,7 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 	}
 	m.inflight[msg.slot] = false
 	if msg.err != nil {
-		if errorsIsCanceled(msg.err) {
+		if errors.Is(msg.err, context.Canceled) {
 			return nil
 		}
 		if isTransportError(msg.err) {
@@ -435,5 +435,3 @@ func (m *Model) onRestart(restarted, newData bool) {
 	}
 	m.flash("Gateway restarted", true)
 }
-
-func errorsIsCanceled(err error) bool { return errors.Is(err, context.Canceled) }

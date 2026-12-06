@@ -260,7 +260,7 @@ func (m *Model) servicesHints() string {
 func (m *Model) servicesKey(msg tea.KeyMsg) tea.Cmd {
 	r, ok := m.selectedService()
 	_, ids := m.serviceList()
-	if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+	if d, nav := m.navDelta(msg, 10); nav {
 		if m.focus[viewServices] == 1 && ok {
 			tools := sortedTools(r.Tools)
 			tids := make([]string, len(tools))

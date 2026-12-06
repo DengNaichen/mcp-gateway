@@ -17,12 +17,7 @@ func (m *Manager) agyPluginDir() string {
 	return filepath.Join(m.hostConfigDir(ClientAntigravity), "plugins", m.slug)
 }
 
-func (m *Manager) agyEnv() []string {
-	return []string{
-		"HOME=" + m.homeDir,
-		"USERPROFILE=" + m.homeDir,
-	}
-}
+func (m *Manager) agyEnv() []string { return m.hostEnv("", "") }
 
 func (m *Manager) observeAntigravity(endpoint string, legacy bool) Status {
 	cfgDir := m.hostConfigDir(ClientAntigravity)

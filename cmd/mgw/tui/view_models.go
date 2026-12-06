@@ -161,7 +161,7 @@ func (m *Model) modelsDetail(w, h int) []string {
 func (m *Model) modelsKey(msg tea.KeyMsg) tea.Cmd {
 	ps := m.profiles()
 	ids := profileIDs(ps)
-	if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+	if d, nav := m.navDelta(msg, 10); nav {
 		m.md.sel = moveSel(ids, m.md.sel, d)
 		return nil
 	}

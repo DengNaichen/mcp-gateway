@@ -465,7 +465,7 @@ func (m *Model) policyKey(msg tea.KeyMsg) tea.Cmd {
 	for i, r := range rules {
 		ids[i] = r.ID
 	}
-	if d, nav := m.navDelta(msg, 5); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+	if d, nav := m.navDelta(msg, 5); nav {
 		m.sc.polSel = moveSel(ids, m.sc.polSel, d)
 		return nil
 	}
