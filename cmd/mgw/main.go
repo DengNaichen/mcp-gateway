@@ -73,6 +73,9 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 	if group == "plugin" {
 		return runPluginCommand(argsLeft[1:], *endpoint, stdout)
 	}
+	if group == "mcp-stdio" {
+		return runMCPStdioCommand(ctx, argsLeft[1:], *endpoint, *agent, stdin, stdout, stderr)
+	}
 	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
 	if group == "tui" {
 		return c.tui(argsLeft[1:])

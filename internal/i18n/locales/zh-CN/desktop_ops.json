@@ -1,7 +1,6 @@
 {
   "ops.gemini-setup": "查看教程",
   "ops.gemini-setup-title": "连接 Gemini for Mac",
-  "ops.gemini-node-required": "需要 Node.js 22 或更新版本，并可使用 npx。",
   "ops.gemini-open-local-mcp": "在 Gemini for Mac 中打开 More → Customize → Connectors → + Custom → Local MCP。",
   "ops.gemini-paste-command": "名称填写 %s，描述填写 Local Gateway tools。将下方命令粘贴到 Command，再点击 Next 和 Connect。",
   "ops.gemini-command": "启动命令",

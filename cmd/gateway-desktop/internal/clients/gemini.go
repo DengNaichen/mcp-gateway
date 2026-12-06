@@ -46,7 +46,6 @@ func (u *Page) renderGeminiGuide(c *ui.Context, st *appstate.ClientsPageState) {
 			}
 		})
 		ui.Column(c).FillWidth().Padding(18, 20).Gap(12).Children(func() {
-			ui.Text(c, i18n.T("ops.gemini-node-required")).FontSize(12.5).TextColor(theme.SailInkMuted)
 			ui.Text(c, i18n.T("ops.gemini-open-local-mcp")).FontSize(13).LineHeight(1.5).TextColor(theme.SailInkStrong)
 			ui.Text(c, i18n.T("ops.gemini-paste-command", name)).FontSize(13).LineHeight(1.5).TextColor(theme.SailInkStrong)
 			if command != "" {

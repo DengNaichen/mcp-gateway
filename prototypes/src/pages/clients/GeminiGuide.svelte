@@ -3,7 +3,7 @@
   import { Button, CodeBlock, Modal } from '$lib/sail'
 
   let { open = $bindable(false), endpoint, name }: { open?: boolean; endpoint: string; name: string } = $props()
-  const command = $derived(`/usr/bin/env 'PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin' npx --yes mcp-remote@0.17.2 '${endpoint}?agent=gemini' --transport http-only`)
+  const command = $derived(`~/.mcp-gateway/bin/mgw mcp-stdio -url '${endpoint}?agent=gemini'`)
 </script>
 
 <Modal bind:open width={600} padded={false}>
@@ -12,7 +12,6 @@
     <Button size="sm" onclick={() => (open = false)}>{t('ops.close')}</Button>
   </div>
   <div class="body">
-    <p class="muted">{t('ops.gemini-node-required')}</p>
     <p>{t('ops.gemini-open-local-mcp')}</p>
     <p>{t('ops.gemini-paste-command', name)}</p>
     <CodeBlock title={t('ops.gemini-command')} code={command} />
