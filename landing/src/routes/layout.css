@@ -15,6 +15,11 @@
 	--color-accent-border: #cfc8fe;
 	--color-warning-bg: #fef3c7;
 	--color-warning-ink: #b45309;
+	--color-success-bg: #ecfdf5;
+	--color-success-border: #a7f3d0;
+	--color-success-ink: #047857;
+	--color-danger-bg: #fef2f2;
+	--color-danger-border: #fecaca;
 	--color-danger-ink: #b91c1c;
 
 	--font-sans:

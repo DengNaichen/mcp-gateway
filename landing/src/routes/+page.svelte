@@ -19,7 +19,7 @@
 	const NAV = 56;
 	// Scroll progress thresholds inside the pinned 3-act stage.
 	const ROUTE_AT = 0.54;
-	const TRACE_AT = 0.76;
+	const TRACE_AT = 0.78;
 
 	let task = $state(0);
 	let repo = $state(0);
@@ -67,6 +67,17 @@
 	};
 
 	const t = $derived(messages[i18n.lang]);
+
+	const hubPill = $derived.by(() => {
+		if (!routed) return { tone: 'neutral', label: t.topology.hubLocalEntry } as const;
+		if (tracing) {
+			if (approval === 'approved') return { tone: 'approved', label: t.topology.hubApproved } as const;
+			if (approval === 'denied') return { tone: 'denied', label: t.topology.hubDenied } as const;
+			return { tone: 'live', label: t.topology.hubLiveTrace } as const;
+		}
+		if (blockedN) return { tone: 'accent', label: t.topology.hubRepoScoped } as const;
+		return { tone: 'accent', label: t.topology.hubOnDemand } as const;
+	});
 
 	async function switchLang(next: Lang) {
 		if (next === i18n.lang) return;
@@ -252,7 +263,12 @@
 				{ autoAlpha: 1, duration: 0.28, delay: 0.08, ease: 'power2.out' }
 			);
 		} else {
-			gsap.set([promptCard, lineIn], { autoAlpha: 1, x: 0 });
+			gsap.set(lineIn, { autoAlpha: 1 });
+			gsap.fromTo(
+				promptCard,
+				{ autoAlpha: 0.45, y: 6, x: 0 },
+				{ autoAlpha: 1, y: 0, x: 0, duration: 0.28, ease: 'power2.out' }
+			);
 		}
 		gsap.fromTo(
 			linesOut,
@@ -316,7 +332,16 @@
 		startPacketLoop();
 	}
 
+	let userPickedTaskInAct2 = false;
+
+	function scrollTaskIndex(progress: number): number {
+		const span = TRACE_AT - ROUTE_AT;
+		const ratio = Math.min(0.999, Math.max(0, (progress - ROUTE_AT) / span));
+		return Math.min(tasks.length - 1, Math.floor(ratio * tasks.length));
+	}
+
 	function pickTask(i: number) {
+		if (actMode === 'act2') userPickedTaskInAct2 = true;
 		if (i === task) return;
 		task = i;
 		if (animated && actMode === 'act2') showRouteTopology(true);
@@ -569,7 +594,7 @@
 						scrollTrigger: {
 							trigger: stage,
 							start: 'top top',
-							end: '+=360%',
+							end: '+=400%',
 							pin: true,
 							scrub: 0.4,
 							invalidateOnRefresh: true,
@@ -581,10 +606,23 @@
 										: self.progress >= ROUTE_AT
 											? 'act2'
 											: 'act1';
-								if (next === actMode) return;
-								const prev = actMode;
-								actMode = next;
-								enterMode(prev, next);
+								if (next !== actMode) {
+									const prev = actMode;
+									actMode = next;
+									userPickedTaskInAct2 = false;
+									if (next === 'act2') {
+										task = scrollTaskIndex(self.progress);
+									}
+									enterMode(prev, next);
+									return;
+								}
+								if (next === 'act2' && !userPickedTaskInAct2) {
+									const nextTask = scrollTaskIndex(self.progress);
+									if (nextTask !== task) {
+										task = nextTask;
+										showRouteTopology(true);
+									}
+								}
 							}
 						}
 					});
@@ -839,7 +877,7 @@
 							<ClientIcon name="Claude Code" />
 							<span>Claude Code</span>
 						</div>
-						<p class="topo-prompt-say">“{tasks[task].say}”</p>
+						<p class="topo-prompt-say">“{tasks[task].say[i18n.lang]}”</p>
 						<span class="topo-prompt-repo">{repos[repo].path}</span>
 					</div>
 				</div>
@@ -865,22 +903,11 @@
 						</svg>
 					</div>
 					<span class="topo-hub-name">MCP Gateway</span>
-					<span class="topo-hub-pill" class:is-active={routed}>
-						{#if !routed}
-							{t.topology.hubLocalEntry}
-						{:else if tracing}
-							{#if approval === 'approved'}
-								{t.topology.hubApproved}
-							{:else if approval === 'denied'}
-								{t.topology.hubDenied}
-							{:else}
-								{t.topology.hubLiveTrace}
-							{/if}
-						{:else if blockedN}
-							{t.topology.hubRepoScoped}
-						{:else}
-							{t.topology.hubOnDemand}
+					<span class="topo-hub-pill" data-tone={hubPill.tone}>
+						{#if hubPill.tone === 'live'}
+							<i class="topo-hub-dot" aria-hidden="true"></i>
 						{/if}
+						{hubPill.label}
 					</span>
 				</div>
 
@@ -1310,15 +1337,14 @@
 	}
 	.control {
 		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 8px 14px;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
 	}
 	.control-label {
-		flex: none;
-		width: 4.6em;
 		font-size: 13px;
 		color: var(--color-muted);
+		white-space: nowrap;
 	}
 	.chips {
 		display: flex;
@@ -1554,15 +1580,53 @@
 		margin-top: 4px;
 		padding: 3px 10px;
 		border-radius: 999px;
+		border: 1px solid var(--color-ink);
 		background: var(--color-ink);
 		color: #fff;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		font-size: 11px;
-		font-weight: 500;
+		font-weight: 600;
 		line-height: 1.4;
-		transition: background-color 220ms ease;
+		transition:
+			background-color 220ms ease,
+			border-color 220ms ease,
+			color 220ms ease;
 	}
-	.topo-hub-pill.is-active {
-		background: var(--color-accent);
+	.topo-hub-pill[data-tone='accent'] {
+		background: var(--color-accent-soft);
+		border-color: var(--color-accent-border);
+		color: var(--color-accent-hover);
+	}
+	.topo-hub-pill[data-tone='live'],
+	.topo-hub-pill[data-tone='approved'] {
+		background: var(--color-success-bg);
+		border-color: var(--color-success-border);
+		color: var(--color-success-ink);
+	}
+	.topo-hub-pill[data-tone='denied'] {
+		background: var(--color-danger-bg);
+		border-color: var(--color-danger-border);
+		color: var(--color-danger-ink);
+	}
+	.topo-hub-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+		animation: topo-dot-pulse 1.4s ease-in-out infinite;
+	}
+	@keyframes topo-dot-pulse {
+		0%,
+		100% {
+			opacity: 1;
+			transform: scale(1);
+		}
+		50% {
+			opacity: 0.45;
+			transform: scale(0.8);
+		}
 	}
 	.topo-service {
 		height: 38px;
@@ -2110,9 +2174,6 @@
 		}
 		.act2 .lede {
 			display: none;
-		}
-		.control-label {
-			width: 100%;
 		}
 		.seg button {
 			height: 38px;
