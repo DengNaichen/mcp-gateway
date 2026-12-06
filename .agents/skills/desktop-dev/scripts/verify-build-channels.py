@@ -51,7 +51,7 @@ try:
             assert processes[channel].poll() is None, (channel, "app exited", ARTIFACTS)
             try:
                 states[channel] = control(channel, "/status")
-                if states[channel].get("ready") and states[channel].get("window_exists"): break
+                if states[channel].get("ready") and states[channel].get("current_view") == "overview": break
             except (subprocess.CalledProcessError, json.JSONDecodeError): pass
             time.sleep(.1)
         else: raise AssertionError((channel, "startup timed out", ARTIFACTS))
