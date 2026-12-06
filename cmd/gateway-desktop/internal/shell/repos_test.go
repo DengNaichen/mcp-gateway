@@ -820,3 +820,215 @@ func TestReposPolicyRulesSectionCRUD(t *testing.T) {
 		t.Fatalf("deleted = %v, want [pol-repo]", deleted)
 	}
 }
+
+func TestReposDetailToolAccessAlignment(t *testing.T) {
+	var stateMu sync.Mutex
+	boot := apitypes.Bootstrap{
+		MCPURL: "http://127.0.0.1:8788/mcp",
+		Registry: apitypes.Registry{
+			Servers: []apitypes.Server{
+				{ID: "github", Name: "GitHub MCP", Description: "Pull request and issue operations", Enabled: true},
+				{ID: "docs", Name: "Docs", Description: "Read-only documentation search", Enabled: true},
+				{ID: "vercel", Name: "Vercel", Description: "Deployments and projects", Enabled: true},
+				{ID: "linear", Name: "Linear", Description: "Issue tracker", Enabled: true},
+			},
+			Tools: []apitypes.Tool{
+				{ID: "github.list_prs", ServerID: "github", Name: "list_prs", Description: "List PRs", Enabled: true, ReadOnly: true},
+				{ID: "github.merge_pr", ServerID: "github", Name: "merge_pr", Description: "Merge PR", Enabled: true, ReadOnly: false},
+				{ID: "docs.search", ServerID: "docs", Name: "search", Description: "Search docs", Enabled: true, ReadOnly: true},
+				{ID: "vercel.list_deployments", ServerID: "vercel", Name: "list_deployments", Description: "List deploys", Enabled: true, ReadOnly: true},
+				{ID: "vercel.deploy", ServerID: "vercel", Name: "deploy", Description: "Create deploy", Enabled: true, ReadOnly: false},
+				{ID: "linear.list_issues", ServerID: "linear", Name: "list_issues", Description: "List issues", Enabled: true, ReadOnly: true},
+			},
+		},
+		Scopes: apitypes.ScopeOverview{
+			Enforce: true,
+			Repositories: []apitypes.Repository{
+				{ID: "repo-custom", Name: "custom-repo", RootPaths: []string{"/work/custom-repo"}},
+				{ID: "repo-inherit", Name: "inherit-repo", RootPaths: []string{"/work/inherit-repo"}},
+			},
+			Rules: []apitypes.ScopeRule{
+				{
+					RepoKey: "*",
+					Grants: []apitypes.ServiceGrant{
+						{ServerID: "docs", Access: "ro"},
+					},
+				},
+				{
+					RepoKey: "repo-custom",
+					Grants: []apitypes.ServiceGrant{
+						{ServerID: "github", Access: "rw"},
+						{ServerID: "docs", Access: "rw"},
+						{ServerID: "vercel", Access: "ro"},
+					},
+				},
+			},
+		},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		stateMu.Lock()
+		defer stateMu.Unlock()
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/bootstrap":
+			_ = json.NewEncoder(w).Encode(boot)
+		case r.Method == http.MethodPut && r.URL.Path == "/api/scopes/rules":
+			var rule apitypes.ScopeRule
+			_ = json.Unmarshal(raw, &rule)
+			replaced := false
+			for i := range boot.Scopes.Rules {
+				if boot.Scopes.Rules[i].RepoKey == rule.RepoKey {
+					boot.Scopes.Rules[i] = rule
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				boot.Scopes.Rules = append(boot.Scopes.Rules, rule)
+			}
+			_ = json.NewEncoder(w).Encode(rule)
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+
+	uiApp := NewDesktopUI(appstate.NewCore(&instance.Connection{UIURL: srv.URL, MCPURL: boot.MCPURL, Mode: instance.ModeAttached}))
+	stateMu.Lock()
+	bootCopy := boot
+	stateMu.Unlock()
+	uiApp.State = &bootCopy
+	uiApp.Loading = false
+	uiApp.ViewMode = appstate.ViewRepos
+
+	tester := ui.NewTester(uiApp.View, 1400, 920)
+	waitAsyncIdle(t, tester, uiApp)
+
+	if err := tester.Click("单仓库详情"); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+	tester.Frame()
+
+	// Global default (`*`) shows header label "全局默认" for the rule column.
+	if !tester.HasText("实际可用") || !tester.HasText("1 读 · 上游无写") {
+		t.Fatalf("expected global default actual capability row, texts=%v", tester.Texts())
+	}
+
+	// Switch to custom-repo.
+	if err := tester.Click("custom-repo"); err != nil {
+		t.Fatalf("select custom-repo: %v", err)
+	}
+	tester.Frame()
+	tester.Frame()
+
+	for _, want := range []string{"服务", "实际可用", "仓库授权", "1 读 · 1 写", "1 读 · 上游无写", "1 读 · 仓库限制"} {
+		if !tester.HasText(want) {
+			t.Fatalf("expected %q in custom-repo detail, texts=%v", want, tester.Texts())
+		}
+	}
+	// Service description stays hidden until the tool drawer is expanded.
+	if tester.HasText("Pull request and issue operations") {
+		t.Fatal("service description should only render inside the expanded tool subset drawer")
+	}
+	// Distinct server_id ("github") is shown; identical case-insensitive id ("docs") is hidden.
+	if !tester.HasText("github") {
+		t.Fatal("expected distinct server_id github under GitHub MCP")
+	}
+	if tester.HasText("docs") {
+		t.Fatal("did not expect duplicate server_id docs when name matches case-insensitively")
+	}
+
+	// Column headers align with data cells across rows.
+	hdrActual, ok1 := tester.Find("实际可用")
+	hdrRule, ok2 := tester.Find("仓库授权")
+	rowName1, ok3 := tester.Find("GitHub MCP")
+	rowName2, ok4 := tester.Find("Docs")
+	rowDetail1, ok5 := tester.Find("1 读 · 1 写")
+	rowDetail2, ok6 := tester.Find("1 读 · 上游无写")
+	rowBtn1, ok7 := tester.Access("全部工具 (2)")
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 || !ok7 {
+		t.Fatalf("missing bounds for alignment check: %v %v %v %v %v %v %v", ok1, ok2, ok3, ok4, ok5, ok6, ok7)
+	}
+	if diff := rowName1.X - rowName2.X; diff < -1 || diff > 1 {
+		t.Fatalf("service column misaligned across rows: row1X=%.1f row2X=%.1f", rowName1.X, rowName2.X)
+	}
+	if diff := hdrActual.X - rowDetail1.X; diff < -1 || diff > 1 {
+		t.Fatalf("actual column misaligned: headerX=%.1f row1X=%.1f", hdrActual.X, rowDetail1.X)
+	}
+	if diff := hdrActual.X - rowDetail2.X; diff < -1 || diff > 1 {
+		t.Fatalf("actual column misaligned on row 2: headerX=%.1f row2X=%.1f", hdrActual.X, rowDetail2.X)
+	}
+	if diff := hdrRule.X - rowBtn1.Bounds.X; diff < -1 || diff > 1 {
+		t.Fatalf("rule column misaligned: headerX=%.1f btnX=%.1f", hdrRule.X, rowBtn1.Bounds.X)
+	}
+
+	// Expand GitHub MCP tool subset drawer: service description appears inside drawer.
+	if err := tester.Click("全部工具 (2)"); err != nil {
+		t.Fatalf("expand github drawer: %v", err)
+	}
+	tester.Frame()
+	if !tester.HasText("Pull request and issue operations") {
+		t.Fatal("expected service description inside expanded drawer")
+	}
+	if err := tester.Click("仅选只读工具"); err != nil {
+		t.Fatalf("click 仅选只读工具: %v", err)
+	}
+	if err := tester.Click("保存"); err != nil {
+		t.Fatalf("click 保存: %v", err)
+	}
+	waitAsyncIdle(t, tester, uiApp)
+	if !tester.HasText("1 读 · 未选写工具") {
+		t.Fatalf("expected actual access to update to 1 读 · 未选写工具 after save, texts=%v", tester.Texts())
+	}
+
+	// Add an unsaved service (Linear): shows pending status until saved.
+	if err := tester.Click("+ 添加服务"); err != nil {
+		t.Fatalf("open add-service menu: %v", err)
+	}
+	if err := tester.ChooseMenuItem("Linear (linear)"); err != nil {
+		t.Fatalf("choose Linear: %v", err)
+	}
+	tester.Frame()
+	if !tester.HasText("待生效") || !tester.HasText("保存后生效") {
+		t.Fatalf("expected pending state for newly added unsaved service, texts=%v", tester.Texts())
+	}
+	if err := tester.Click("保存"); err != nil {
+		t.Fatalf("save added service: %v", err)
+	}
+	waitAsyncIdle(t, tester, uiApp)
+	if tester.HasText("待生效") || tester.HasText("保存后生效") {
+		t.Fatalf("did not expect pending state after saving, texts=%v", tester.Texts())
+	}
+
+	// Select inherit-repo: shows inherited global grants in read-only mode.
+	if err := tester.Click("inherit-repo"); err != nil {
+		t.Fatalf("select inherit-repo: %v", err)
+	}
+	tester.Frame()
+	tester.Frame()
+	if !tester.HasText("未单独设置 · 继承全局默认") || !tester.HasText("Docs") || !tester.HasText("1 读 · 上游无写") {
+		t.Fatalf("expected inherited global service rows on inherit-repo, texts=%v", tester.Texts())
+	}
+	if _, hasRemove := tester.Access("移除"); hasRemove || tester.HasText("全部工具 (1)") {
+		t.Fatalf("inherited repo rows must not show inline edit controls, texts=%v", tester.Texts())
+	}
+
+	// Narrow viewport (<= 570px right column) hides 3rd column header and folds controls below row.
+	if err := tester.Click("custom-repo"); err != nil {
+		t.Fatalf("reselect custom-repo: %v", err)
+	}
+	narrowTester := ui.NewTester(uiApp.View, 900, 920)
+	narrowTester.Frame()
+	narrowTester.Frame()
+	if narrowTester.HasText("仓库授权") {
+		t.Fatalf("expected 3rd header label to hide below 570px right column width, texts=%v", narrowTester.Texts())
+	}
+	nameRect, okN := narrowTester.Find("GitHub MCP")
+	rmRect, okR := narrowTester.Find("移除")
+	if !okN || !okR || rmRect.Y <= nameRect.Y {
+		t.Fatalf("expected narrow layout to fold controls below service row: name=%v(%v) remove=%v(%v)", nameRect, okN, rmRect, okR)
+	}
+}
