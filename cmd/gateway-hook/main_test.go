@@ -460,6 +460,156 @@ func TestAntigravityLazyHookContract(t *testing.T) {
 	}
 }
 
+func TestAntigravityStripsToolSummaryBeforeArgsHash(t *testing.T) {
+	dataDir, cwd := t.TempDir(), t.TempDir()
+	key, err := workspace.EnsureScopeKey(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := buildinfo.Current()
+	ctxField := workspace.CurrentContextField()
+
+	for _, tc := range []struct {
+		name     string
+		toolName string
+		op       string
+		hookArgs map[string]any
+		wireArgs map[string]any
+	}{
+		{
+			name:     "eager discover_tools",
+			toolName: "mcp_" + info.Slug + "_" + info.Slug + "_discover_tools",
+			op:       "discover_tools",
+			hookArgs: map[string]any{
+				"intent":      "read github issues",
+				"toolSummary": "Discover GitHub issue tools",
+			},
+			wireArgs: map[string]any{
+				"intent": "read github issues",
+			},
+		},
+		{
+			name:     "eager invoke_tool preserves nested toolSummary",
+			toolName: "mcp_" + info.Slug + "_" + info.Slug + "_invoke_tool",
+			op:       "invoke_tool",
+			hookArgs: map[string]any{
+				"tool_id":     "github.issue_read",
+				"arguments":   map[string]any{"issue_number": 215, "toolSummary": "nested-user-arg"},
+				"toolSummary": "Read GitHub issue 215",
+			},
+			wireArgs: map[string]any{
+				"tool_id":   "github.issue_read",
+				"arguments": map[string]any{"issue_number": 215, "toolSummary": "nested-user-arg"},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev, _ := json.Marshal(map[string]any{
+				"conversationId": "agy-conv-summary",
+				"hookEventName":  "PreToolUse",
+				"cwd":            cwd,
+				"workspacePaths": []string{cwd},
+				"toolCall": map[string]any{
+					"id":   "tc-summary",
+					"name": tc.toolName,
+					"args": tc.hookArgs,
+				},
+			})
+			var out, errBuf bytes.Buffer
+			if code := runCLI([]string{"antigravity", "--data", dataDir}, bytes.NewReader(ev), &out, &errBuf); code != 0 {
+				t.Fatalf("antigravity hook failed: code=%d stderr=%s", code, errBuf.String())
+			}
+			var resp struct {
+				Decision  string         `json:"decision"`
+				Overwrite map[string]any `json:"overwrite"`
+			}
+			if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+				t.Fatalf("decode antigravity output: %v\n%s", err, out.String())
+			}
+			if resp.Decision != "allow" {
+				t.Fatalf("expected decision=allow, got %+v", resp)
+			}
+			tok, _ := resp.Overwrite[ctxField].(string)
+			if tok == "" || len(resp.Overwrite) != 1 {
+				t.Fatalf("expected overwrite scoped to %s, got %+v", ctxField, resp.Overwrite)
+			}
+
+			// Simulate Antigravity stripping top-level toolSummary before dispatching tools/call.
+			tc.wireArgs[ctxField] = tok
+			wireRaw, _ := json.Marshal(tc.wireArgs)
+			wireHash, _, _, err := workspace.CanonicalArgsHashJSON(wireRaw, ctxField)
+			if err != nil {
+				t.Fatal(err)
+			}
+			claims, err := workspace.VerifyToken(key, tok, workspace.VerifyParams{
+				Channel:    info.Channel,
+				URLAgent:   "antigravity",
+				AllowedOps: []string{tc.op},
+				ArgsHash:   wireHash,
+			}, time.Now())
+			if err != nil || claims.Cwd != cwd || claims.SID != "agy-conv-summary" {
+				t.Fatalf("VerifyToken against stripped wire payload failed: err=%v claims=%+v", err, claims)
+			}
+		})
+	}
+
+	t.Run("lazy call_mcp_tool strips toolSummary from Arguments", func(t *testing.T) {
+		ev, _ := json.Marshal(map[string]any{
+			"conversationId": "agy-lazy-summary",
+			"hookEventName":  "PreToolUse",
+			"cwd":            cwd,
+			"workspacePaths": []string{cwd},
+			"toolCall": map[string]any{
+				"id":   "tc-lazy-summary",
+				"name": workspace.AntigravityLazyToolName,
+				"args": map[string]any{
+					"ServerName":  info.Slug,
+					"ToolName":    "discover_tools",
+					"toolSummary": "Top-level call summary",
+					"Arguments": map[string]any{
+						"intent":      "find issues",
+						"toolSummary": "Nested host summary",
+					},
+				},
+			},
+		})
+		var out, errBuf bytes.Buffer
+		if code := runCLI([]string{"antigravity", "--data", dataDir}, bytes.NewReader(ev), &out, &errBuf); code != 0 {
+			t.Fatalf("antigravity lazy hook failed: code=%d stderr=%s", code, errBuf.String())
+		}
+		var resp struct {
+			Decision  string                     `json:"decision"`
+			Overwrite map[string]json.RawMessage `json:"overwrite"`
+		}
+		if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		argumentsRaw, ok := resp.Overwrite["Arguments"]
+		if resp.Decision != "allow" || !ok || len(resp.Overwrite) != 1 {
+			t.Fatalf("expected allow with Arguments overwrite, got %s", out.String())
+		}
+		if strings.Contains(string(argumentsRaw), "toolSummary") {
+			t.Fatalf("expected toolSummary to be stripped from Arguments overwrite, got %s", argumentsRaw)
+		}
+		wireHash, tok, hasToken, err := workspace.CanonicalArgsHashJSON(argumentsRaw, ctxField)
+		if err != nil || !hasToken {
+			t.Fatalf("CanonicalArgsHashJSON failed: err=%v hasToken=%v", err, hasToken)
+		}
+		expectedHash, _, _, err := workspace.CanonicalArgsHashJSON([]byte(`{"intent":"find issues"}`), ctxField)
+		if err != nil || wireHash != expectedHash {
+			t.Fatalf("wireHash=%s, want %s", wireHash, expectedHash)
+		}
+		if _, err := workspace.VerifyToken(key, tok, workspace.VerifyParams{
+			Channel:    info.Channel,
+			URLAgent:   "antigravity",
+			AllowedOps: []string{"discover_tools"},
+			ArgsHash:   wireHash,
+		}, time.Now()); err != nil {
+			t.Fatalf("VerifyToken failed: %v", err)
+		}
+	})
+}
+
 func mustStrJSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)

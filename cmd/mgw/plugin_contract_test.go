@@ -62,6 +62,7 @@ func globalFlags(t *testing.T) map[string]string {
 // TestPluginContractGatewayctl snapshots the mgw surface plugin skills
 // document: global flags, the plugin commands and the requests they send.
 func TestPluginContractGatewayctl(t *testing.T) {
+	clearCallerEnvironment(t)
 	type recorded struct {
 		Method string              `json:"method"`
 		Path   string              `json:"path"`

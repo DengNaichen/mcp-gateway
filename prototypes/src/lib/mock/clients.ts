@@ -280,11 +280,10 @@ export function clientsSnapshot(s: ScenarioId): ClientsSnapshot {
   return build(s)
 }
 
-/** app.ClientsPageState.ClientsNavBadge: plugin rows, else legacy config rows; "" hides it. */
+/** macOS app.ClientsPageState.ClientsNavBadge, including the manual Gemini row. */
 export function clientsNavCount(s: ScenarioId): number {
   const snap = build(s)
-  if (snap.plugins.length > 0) return snap.plugins.length
-  return snap.configs.length
+  return (snap.plugins.length || snap.configs.length) + 1
 }
 
 // ------------------------------------------------------------ simulated actions

@@ -70,12 +70,18 @@ func alwaysLoadMeta() mcp.Meta {
 }
 
 func New(runtime *core.Runtime, opts Options) *mcp.Server {
+	discoverAnnotations := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
+	var invokeAnnotations *mcp.ToolAnnotations
+	if opts.NonDestructiveHint {
+		discoverAnnotations.DestructiveHint = new(false)
+		invokeAnnotations = &mcp.ToolAnnotations{DestructiveHint: new(false)}
+	}
 	s := mcp.NewServer(&opts.Implementation, nil)
 	s.AddTool(&mcp.Tool{
 		Name:        "discover_tools",
 		Meta:        alwaysLoadMeta(),
 		Description: "Find authorized tools by action and subject, scoped to known service IDs when available. Request related lookup and action tools together. Returns tool IDs and full input schemas for invoke_tool.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true},
+		Annotations: discoverAnnotations,
 		InputSchema: metaToolSchema(map[string]any{
 			"intent":   map[string]any{"type": "string", "description": "Use concise English keywords or a short phrase for the action and subject, such as \"list deployment logs\". Use Chinese when the target tools have Chinese descriptions."},
 			"context":  map[string]any{"type": "string", "description": "Relevant known facts or previous attempts. Do not include secrets."},
@@ -103,6 +109,7 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 	})
 	s.AddTool(&mcp.Tool{
 		Name:        "invoke_tool",
+		Annotations: invokeAnnotations,
 		Meta:        alwaysLoadMeta(),
 		Description: "Execute an authorized tool returned by discover_tools with arguments matching its input_schema.",
 		InputSchema: metaToolSchema(map[string]any{
@@ -135,8 +142,9 @@ func New(runtime *core.Runtime, opts Options) *mcp.Server {
 }
 
 type Options struct {
-	Implementation mcp.Implementation
-	PrepareCall    func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
+	NonDestructiveHint bool
+	Implementation     mcp.Implementation
+	PrepareCall        func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
 
 	ErrorPayload func(error) map[string]any
 }

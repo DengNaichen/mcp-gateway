@@ -3,6 +3,7 @@ package clients
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"time"
 
@@ -109,6 +110,7 @@ func (u *Page) RenderClients(c *ui.Context) {
 	st := u.ClientsState()
 	u.RenderHookSnippetModal(c)
 	u.renderClientVerifyModal(c, st)
+	u.renderGeminiGuide(c, st)
 
 	note := ""
 	installedCount := st.InstalledPluginCount()
@@ -158,10 +160,13 @@ func (u *Page) RenderClients(c *ui.Context) {
 				legacy, hasLegacy := legacyMap[row.ID]
 				u.renderPluginRow(c.Key("client-"+row.ID), st, row, legacy, hasLegacy, i > 0)
 			}
-			return
+		} else {
+			for i, row := range st.ClientStatuses {
+				u.renderClientRow(c.Key("client-"+row.ID), row, i > 0)
+			}
 		}
-		for i, row := range st.ClientStatuses {
-			u.renderClientRow(c.Key("client-"+row.ID), row, i > 0)
+		if runtime.GOOS == "darwin" {
+			u.renderGeminiRow(c.Key("client-gemini"), st)
 		}
 	})
 

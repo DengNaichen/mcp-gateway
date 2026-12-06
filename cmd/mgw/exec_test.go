@@ -37,6 +37,7 @@ func TestGatewayctlExecSubprocess(t *testing.T) {
 }
 
 func TestGatewayctlExecScopeAndApprovalExit(t *testing.T) {
+	clearCallerEnvironment(t)
 	dataDir := t.TempDir()
 	t.Setenv(buildinfo.EnvironmentKey("GATEWAY_DATA_DIR"), dataDir)
 	t.Setenv("GATEWAY_TOKEN", "test-gateway-token")
@@ -141,6 +142,7 @@ func TestGatewayctlExecScopeOff(t *testing.T) {
 }
 
 func TestGatewayctlRESTCommandsSignScope(t *testing.T) {
+	clearCallerEnvironment(t)
 	dataDir := t.TempDir()
 	t.Setenv(buildinfo.EnvironmentKey("GATEWAY_DATA_DIR"), dataDir)
 	key, err := workspace.EnsureScopeKey(dataDir)

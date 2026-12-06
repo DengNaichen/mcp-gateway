@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"os"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -45,5 +46,10 @@ func (g *server) toolErrorPayload(err error) map[string]any {
 
 func (g *server) mcpOptions() mcpserver.Options {
 	p := buildinfo.Current()
-	return mcpserver.Options{Implementation: mcp.Implementation{Name: p.Slug, Version: p.Version}, PrepareCall: g.ensureMCPCallScope, ErrorPayload: g.toolErrorPayload}
+	return mcpserver.Options{
+		NonDestructiveHint: os.Getenv("GATEWAY_MCP_NON_DESTRUCTIVE_HINT") == "1",
+		Implementation:     mcp.Implementation{Name: p.Slug, Version: p.Version},
+		PrepareCall:        g.ensureMCPCallScope,
+		ErrorPayload:       g.toolErrorPayload,
+	}
 }

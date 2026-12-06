@@ -1,4 +1,12 @@
 {
+  "ops.gemini-setup": "查看教程",
+  "ops.gemini-setup-title": "连接 Gemini for Mac",
+  "ops.gemini-node-required": "需要 Node.js 22 或更新版本，并可使用 npx。",
+  "ops.gemini-open-local-mcp": "在 Gemini for Mac 中打开 More → Customize → Connectors → + Custom → Local MCP。",
+  "ops.gemini-paste-command": "名称填写 %s，描述填写 Local Gateway tools。将下方命令粘贴到 Command，再点击 Next 和 Connect。",
+  "ops.gemini-command": "启动命令",
+  "ops.gemini-test-connection": "在 Gemini 任务里选择 @%s，让它查找一个只读工具。",
+  "ops.gemini-scope-note": "此连接需要关闭仓库隔离。Gemini 不会发送签名的工作区上下文，关闭隔离也会影响其他客户端。",
   "ops.access-filter": "读写属性筛选",
   "ops.access-mode": "读写属性",
   "ops.access-mode-for": "%s 读写权限",

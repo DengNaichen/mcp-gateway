@@ -55,6 +55,36 @@ func TestReplayCacheConcurrentConsumeExpiryAndCapacity(t *testing.T) {
 	}
 }
 
+func TestManualGeminiMCPAttributionDoesNotBypassEnforcement(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s, err := New(Options{DB: db.DB, Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	args := []byte(`{"intent":"list GitHub branches"}`)
+	ctx, _, err := s.ResolveMCPToolCallScope(context.Background(), workspace.GeminiAgent, "discover_tools", args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := EventForContext(ctx); got.Agent != workspace.GeminiAgent || got.Status != "unscoped" {
+		t.Fatalf("Gemini event scope = %+v", got)
+	}
+	if err := s.SetScopeMode(true); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = s.ResolveMCPToolCallScope(context.Background(), workspace.GeminiAgent, "discover_tools", args)
+	var scopeErr *Error
+	if !errors.As(err, &scopeErr) || scopeErr.Code != "scope_required" {
+		t.Fatalf("Gemini call with enforced scope = %v, want scope_required", err)
+	}
+}
+
 func TestVerifiedScopePersistsRulesAndRejectsReplay(t *testing.T) {
 	dir := t.TempDir()
 	repoDir := t.TempDir()

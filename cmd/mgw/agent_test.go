@@ -26,6 +26,7 @@ func TestCallApprovalExit(t *testing.T) {
 }
 
 func TestDataCommandsPreserveWireJSON(t *testing.T) {
+	clearCallerEnvironment(t)
 	const body = `{"id":"item","data":{"issue":9007199254740993},"extension":["kept"]}`
 	for _, tc := range []struct{ args, method, path string }{
 		{"list", "GET", "/catalog?agent=gatewayctl"},
