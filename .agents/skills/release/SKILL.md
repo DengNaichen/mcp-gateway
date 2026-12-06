@@ -67,13 +67,13 @@ python3 scripts/check-foundation.py
 
 Tag 推送触发 [.github/workflows/release.yml](../../../.github/workflows/release.yml)（仓库内串行执行，不取消进行中的发布），跟进该工作流运行状态直至发布完成。
 
-流水线按以下 job 构建和发布：
-1. `draft-release`（`ubuntu-latest`）：核对 tag 与 `profiles.json` 版本一致，运行 `node scripts/release-policy.mjs`，创建 Draft Release（版本号含 `-` 时自动加 `--prerelease`）。
-2. `build`（`macos-latest`，默认 `darwin/arm64,darwin/amd64`）：运行 Go 测试；若配置全部签名/公证 Secrets（`MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_PASSWORD`）则导入临时 keychain 签名与公证，否则回退为 ad-hoc 未签名构建并保持 Draft；配置 `MYGO_UPDATER_PRIVATE_KEY` 时，mygo 用 `-upload` 生成并上传更新归档、Ed25519 清单及校验和。签名且已上传时，使用临时 HOME 和本地归档实际运行该版本的安装脚本，验证应用替换、CLI、Hook 和卸载。
-3. `linux-cli`（`ubuntu-latest`）构建 amd64 和 arm64 的 Linux CLI 归档，渲染统一的 `install.sh`，并在本地归档上验证安装、升级与卸载。
-4. `windows-desktop`（`windows-latest`）构建 Windows amd64 和 arm64 的 NSIS 安装器，验证 PE 架构，并在 x64 runner 上验证安装、重复安装、CLI 和卸载。配置了 `WINDOWS_CERTIFICATE`（Base64 编码的 PFX）、所需的 `WINDOWS_CERTIFICATE_PASSWORD` 和 `MYGO_UPDATER_PRIVATE_KEY` 时，验证 Authenticode 后交付安装器、更新清单和归档。缺少证书或更新密钥时仅保留未签名的工作流产物。
-5. `collect` 收集 Linux 与已签名的 Windows 产物，上传到草稿，并统一合并 macOS、Linux 和 Windows 的 `SHA256SUMS`。
-6. `publish` 在 tag 推送、macOS 已签名并上传、产物汇总成功后正式发布。
+流水线按以下 job 并行构建和发布：
+1. `draft-release`（`ubuntu-latest`）：核对 tag 与 `profiles.json` 版本一致、校验 macOS 目标架构列表，运行 `node scripts/release-policy.mjs`，创建 Draft Release（版本号含 `-` 时自动加 `--prerelease`）。
+2. `build`（`macos-latest`，按 `darwin/arm64`、`darwin/amd64` 拆为并行 matrix）：校验 `internal/buildinfo`；若配置全部签名/公证 Secrets（`MACOS_CERTIFICATE`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_PASSWORD`）则导入临时 keychain 签名与公证，否则回退为 ad-hoc 未签名构建并保持 Draft；配置 `MYGO_UPDATER_PRIVATE_KEY` 时生成更新归档、Ed25519 清单与增量包，并在临时 HOME 中对当前架构本地归档实际运行安装脚本验证应用替换、CLI、Hook 和卸载，最后上传工作流产物交由 `collect` 汇总。
+3. `linux-cli`（`ubuntu-latest`，与 macOS/Windows 并行）：构建 amd64 和 arm64 的 Linux CLI 归档，渲染统一的 `install.sh`，并在本地归档上验证安装、升级与卸载。
+4. `windows-desktop`（`windows-latest`，按 `amd64`、`arm64` 拆为并行 matrix）：构建 Windows NSIS 安装器，验证 PE 架构，并在 `amd64` job 上验证安装、重复安装、CLI 和卸载。配置了 `WINDOWS_CERTIFICATE`（Base64 编码的 PFX）、所需的 `WINDOWS_CERTIFICATE_PASSWORD` 和 `MYGO_UPDATER_PRIVATE_KEY` 时，验证 Authenticode 后交付安装器、更新清单和归档。缺少证书或更新密钥时仅保留未签名的工作流产物。
+5. `collect`（`ubuntu-latest`）：汇总 macOS、Linux 与已签名的 Windows 工作流产物，通过 [release-collect.mjs](../../../scripts/release-collect.mjs) 校验跨架构共享脚本一致性、合并 `SHA256SUMS`，并按“安装包/归档/校验和优先、`update-*.json` 清单在后”的顺序一次性上传到 Draft Release。
+6. `publish` 在 tag 推送、macOS 已签名、产物汇总上传成功后正式发布。
 
 若需对已存在的未发布 tag 手动补跑构建，可在 GitHub Actions 触发 `workflow_dispatch`（传入 `git_ref` 与可选 `platform`）；`workflow_dispatch` 不会自动运行 `publish`，构建完成后仍为 Draft，需人工核对产物后再发布。
 

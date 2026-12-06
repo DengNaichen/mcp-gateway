@@ -85,7 +85,7 @@ jobs:
       - name: Test repository tooling
         if: steps.scope.outputs.tooling == 'true'
         run: |
-          node --test scripts/release-policy.test.mjs .agents/skills/git-workflow/scripts/worktree-runtime.test.mjs
+          node --test scripts/release-policy.test.mjs scripts/release-collect.test.mjs .agents/skills/git-workflow/scripts/worktree-runtime.test.mjs
           python3 -B .agents/skills/git-workflow/scripts/test-clean-build-artifacts.py
           for manifest in package.json .agents/plugins/marketplace.json .claude-plugin/marketplace.json .cursor-plugin/marketplace.json; do
             python3 -m json.tool "$manifest" > /dev/null
