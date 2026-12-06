@@ -79,7 +79,7 @@ Gateway 请求 Claude Code 和 Antigravity 直接加载 `discover_tools` 与 `in
 
 ### 手动连接 Gemini for Mac
 
-在 macOS 版 Gateway 的「连接客户端」里，打开 Gemini for Mac 的「查看教程」。教程提供当前渠道和端口对应的命令。在 Gemini 里打开 **More → Customize → Connectors → + Custom → Local MCP**，填入名称、描述和命令后连接。本机需要 Node.js 22 或更新版本及 `npx`，命令通过 `mcp-remote` 接入本机 Gateway。
+在 macOS 版 Gateway 的「连接客户端」里，打开 Gemini for Mac 的「查看教程」。教程提供当前渠道和端口对应的命令。在 Gemini 里打开 **More → Customize → Connectors → + Custom → Local MCP**，填入名称、描述和命令后连接。命令直接通过随附的 `mgw mcp-stdio`（Dev 渠道为 `mgw-dev mcp-stdio`）将 stdio 桥接到本机 Gateway 的 Streamable HTTP `/mcp` 端点，不依赖 Node.js 或外部代理。
 
 此连接通过 `?agent=gemini` 在审计日志标注来源，标识由客户端声明。针对 `?agent=gemini` 连接，网关默认在 `discover_tools` 与 `invoke_tool` 上返回 `destructiveHint: false` 以免 Gemini 每次调用前重复弹窗（网关自身的权限与审批规则仍照常生效；如需关闭可设 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=0`）。Gemini 不会发送签名工作区上下文，因此仓库隔离开启时会收到 `scope_required`。仓库隔离开关作用于当前 Gateway 实例的所有客户端。
 

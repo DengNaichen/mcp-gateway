@@ -52,6 +52,7 @@ var commands = map[string]string{
 	"events":      "list | show | follow",
 	"traces":      "list | show",
 	"maintenance": "status | run | show | artifact | cancel | publish | dismiss | rollback",
+	"mcp-stdio":   "Bridge MCP JSON-RPC over stdio to the gateway HTTP endpoint: mcp-stdio [-url <endpoint>] [-agent <id>]",
 	"tui":         "Open the interactive terminal control plane: tui [-theme auto|dark|light] [-no-color]",
 }
 
