@@ -4,4 +4,8 @@ export type MarketInput = Schemas['MarketInput']
 export type MarketSearchResult = Schemas['MarketSearchResult']
 
 
-export const marketItems = (_: string, query = ''): MarketSearchResult => ({ items: [], registry_error: '请在原生窗口中搜索服务' })
+import { call } from './session.svelte'
+import { mutate } from './service-detail.svelte'
+export const marketItems = (_s:string,query='') => call<MarketSearchResult>('Market',query)
+export const installMarket = (_s:string,item:MarketServer,inputs:Record<string,string>) =>
+  mutate<Schemas['InstallMarketResult']>('InstallMarket',{id:item.id,server:item,inputs})

@@ -1,9 +1,8 @@
 // MarketPageState + FetchMarket / installFromMarket from market.go, over the mock market.
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
-import { marketItems, type MarketServer } from '$data/market'
-import type { Server } from '$data/types'
-import { addService, buildView } from '../../detail/store.svelte'
+import { installMarket, marketItems, type MarketServer } from '$data/market'
+import { buildView } from '../../detail/store.svelte'
 import { toast } from '$lib/toast.svelte'
 
 export type MarketFilter = 'all' | 'http' | 'stdio'
@@ -25,7 +24,6 @@ export const mk = $state({
   modalErr: '',
 })
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export async function fetchMarket(s: ScenarioId, query: string) {
   if (mk.loading) return
@@ -33,13 +31,14 @@ export async function fetchMarket(s: ScenarioId, query: string) {
   mk.fetchErr = ''
   mk.registryErr = ''
   mk.registryQuery = query
-  await sleep(450)
-  const res = marketItems(s, query)
-  mk.items = res.items ?? []
-  mk.registryErr = res.registry_error ?? ''
-  mk.loaded = true
-  mk.loadedFor = s
-  mk.loading = false
+  try {
+    const res=await marketItems(s,query)
+    mk.items=res.items??[]
+    mk.registryErr=res.registry_error??''
+    mk.loadedFor=s
+  } catch(error) { mk.fetchErr=String(error) }
+  finally { mk.loaded=true;mk.loading=false }
+
 }
 
 export const hasRequiredInputs = (item: MarketServer) => (item.inputs ?? []).some((i) => i.required)
@@ -93,19 +92,15 @@ export async function installFromMarket(s: ScenarioId, item: MarketServer) {
   if (mk.installingId) return
   mk.installingId = item.id
   if (item.sign_in) toast(t('services.toast.oauth_opened', item.title))
-  await sleep(item.sign_in ? 1400 : 900)
-  const toolCount = 6
-  const server = {
-    id: item.server_id, name: item.title, description: item.description, kind: 'mcp', enabled: true,
-    transport: item.transport === 'stdio' ? 'stdio' : 'streamable-http',
-    endpoint: item.endpoint ?? '', command: item.command, args: item.args ?? undefined, oauth: item.sign_in || undefined,
-  } as Server
-  addService(s, server, toolCount)
-  mk.installingId = ''
-  mk.showModal = false
-  mk.modalItem = null
-  mk.modalInputs = {}
-  toast(t('market.toast.installed', item.title, toolCount))
+  try {
+    const result=await installMarket(s,item,{...mk.modalInputs})
+    mk.showModal=false
+    mk.modalItem=null
+    mk.modalInputs={}
+    toast(result.sync_error || t('market.toast.installed',item.title,result.tool_count),result.sync_error?'danger':'default')
+  } catch(error) { mk.modalErr=mk.fetchErr=String(error) }
+  finally { mk.installingId='' }
+
 }
 
 export const isInstalled = (s: ScenarioId, item: MarketServer) => !!buildView(s, item.server_id)

@@ -34,64 +34,48 @@
   let menu = $state<HTMLDetailsElement>()
   const busy: Busy = $state({ conn: false, credential: false, syncing: false })
 
-  function probe() {
+  async function probe() {
     if (!v || busy.conn) return
-    busy.conn = true
-    const snapshot = v
-    if (snapshot.server.oauth) toast(t('services.toast.oauth_opened', snapshot.server.name))
-    setTimeout(() => {
-      const result = actions.probe(snapshot)
-      actions.applyProbe(snapshot, result)
-      busy.conn = false
-      toast(result.ok ? result.message : t('services.err.probe_failed', result.message))
-    }, 700)
+    busy.conn=true
+    try {
+      const result=await actions.probe(v)
+      toast(result.ok ? result.message : t('services.err.probe_failed',result.message))
+    } catch(error){toast(String(error),'danger')}
+    finally{busy.conn=false}
   }
-
-  function sync() {
-    if (!v || busy.syncing) return
-    busy.syncing = true
-    setTimeout(() => {
-      busy.syncing = false
-      toast(t('services.toast.synced', tools.length))
-    }, 700)
+  async function sync() {
+    if(!v || busy.syncing)return
+    busy.syncing=true
+    try{toast(t('services.toast.synced',await actions.sync(v)))}catch(error){toast(String(error),'danger')}
+    finally{busy.syncing=false}
   }
-
-  function bannerAction() {
-    if (!v) return
-    switch (v.readiness.alertAction) {
-      case 'fill_credentials': route.go(`${basePath}/config`); break
-      case 'oauth_sign_in':
-      case 'test_connection': probe(); break
+  async function bannerAction(){
+    if(!v)return
+    switch(v.readiness.alertAction){
+      case 'fill_credentials': route.go(basePath+'/config'); break
+      case 'oauth_sign_in': case 'test_connection': await probe();break
       case 'open_read_only_tools':
-        actions.setWhitelist(v, v.tools.filter((tool) => tool.read_only).map((tool) => tool.id))
-        toast(t('services.toast.opened_read_only'))
-        break
+        try { await actions.setWhitelist(v,v.tools.filter(t=>t.read_only).map(t=>t.id));toast(t('services.toast.opened_read_only')) }
+        catch(error){toast(String(error),'danger')}
     }
   }
-
-  function switchToOAuth() {
-    if (!v || busy.conn || busy.credential) return
-    const upgrade = v.creds.oauth_upgrade
-    if (!upgrade) return
-    const snapshot = v
-    busy.conn = busy.credential = true
-    toast(t('ops.oauth-switch-started', upgrade.title))
-    setTimeout(() => {
-      actions.switchToOAuth(snapshot)
-      busy.conn = busy.credential = false
-      toast(t('ops.oauth-switch-ok', upgrade.title))
-    }, 1000)
+  async function switchToOAuth(){
+    if(!v || busy.conn || busy.credential || !v.creds.oauth_upgrade)return
+    const upgrade=v.creds.oauth_upgrade
+    busy.conn=busy.credential=true
+    try{await actions.switchToOAuth(v);toast(t('ops.oauth-switch-ok',upgrade.title))}
+    catch(error){toast(String(error),'danger')}
+    finally{busy.conn=busy.credential=false}
   }
-
-  function remove() {
-    if (!v) return
-    actions.deleteService(v)
-    confirmDelete = false
-    ls.subtab = 0
-    route.go('/app/services')
-    toast(t('services.detail.deleted', v.server.name))
+  async function remove(){
+    if(!v)return
+    const name=v.server.name
+    try{await actions.deleteService(v);confirmDelete=false;ls.subtab=0;route.go('/app/services');toast(t('services.detail.deleted',name))}
+    catch(error){toast(String(error),'danger')}
   }
-
+  async function setEnabled(enabled:boolean){
+    if(v)try{await actions.setServerEnabled(v,enabled)}catch(error){toast(String(error),'danger')}
+  }
   function choose(action: () => void) {
     if (menu) menu.open = false
     action()
@@ -124,7 +108,7 @@
       <div class="actions">
         <span class="meta">{t(server.enabled ? 'common.enabled' : 'common.disabled')}</span>
         <Toggle checked={server.enabled} label={t('services.detail.enable_label')} disabled={busy.conn}
-          onchange={(checked) => v && actions.setServerEnabled(v, checked)} />
+          onchange={setEnabled} />
         {#if server.kind === 'mcp'}
           <Button size="sm" disabled={busy.syncing || busy.conn} onclick={sync}>{t(busy.syncing ? 'common.syncing' : 'services.detail.sync_tools')}</Button>
         {:else if server.kind === 'http'}

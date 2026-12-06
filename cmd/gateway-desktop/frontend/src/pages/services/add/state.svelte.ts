@@ -3,7 +3,8 @@
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Server } from '$data/types'
-import { addService } from '../detail/store.svelte'
+import { connectService,registerCLI,importSpec } from '$data/register'
+import { route } from '$lib/router.svelte'
 import { cliDigestShort } from '../list/format'
 import { toast } from '$lib/toast.svelte'
 
@@ -140,7 +141,7 @@ function buildCLI(): Server {
   if (sum && !isHexDigest(sum)) throw new Error(t('services.cli.err_sha'))
   return {
     id, name, description: add.description.trim(), kind: 'cli', endpoint: '', command: cmd,
-    command_sha256: sum || 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+    command_sha256: sum,
     env: { GH_TOKEN: '${GH_TOKEN}' }, enabled: true,
   } as Server
 }
@@ -236,40 +237,31 @@ function applyMCPServersPaste(raw: Record<string, unknown>) {
 
 // ------------------------------------------------------------ submit (mock)
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-async function finish(s: ScenarioId, server: Server, toolCount: number, msg: string) {
-  addService(s, server, toolCount)
-  add.busy = false
-  add.show = false
-  resetForm()
-  toast(msg)
-}
-
 export async function submit(s: ScenarioId) {
   if (add.busy) return
-  add.errMsg = ''
+  add.busy=true
+  add.errMsg=''
   try {
-    if (add.tab === TAB_STDIO || add.tab === TAB_REMOTE) {
-      const server = buildMCP()
-      add.busy = true
-      if (server.oauth) toast(t('services.toast.oauth_opened', server.name))
-      await sleep(server.oauth ? 1400 : 900)
-      await finish(s, server, 5, t('services.toast.connected'))
-    } else if (add.tab === TAB_OPENAPI) {
-      const { server, ops } = buildOpenAPI()
-      add.busy = true
-      await sleep(900)
-      const imported = ops.length || 12
-      await finish(s, server, imported, t('services.toast.openapi_imported', imported, server.name))
-    } else if (add.tab === TAB_CLI) {
-      const server = buildCLI()
-      add.busy = true
-      await sleep(900)
-      await finish(s, server, 3, t('services.cli.toast_registered', cliDigestShort(server.command_sha256 ?? '')))
+    let server: Server
+    let message: string
+    if (add.tab===TAB_OPENAPI) {
+      const req=buildOpenAPI()
+      server=req.server
+      const count=await importSpec(s,server,add.openAPISpecText.trim(),add.openAPISpecURL.trim(),req.ops)
+      message=t('services.toast.openapi_imported',count,server.name)
+    } else if (add.tab===TAB_CLI) {
+      server=buildCLI()
+      const digest=await registerCLI(s,server,add.cliToken)
+      message=t('services.cli.toast_registered',cliDigestShort(digest))
+    } else {
+      server=buildMCP()
+      if(server.oauth) toast(t('services.toast.oauth_opened',server.name))
+      message=await connectService(s,server) || t('services.toast.connected')
     }
-  } catch (e) {
-    add.busy = false
-    add.errMsg = (e as Error).message
-  }
+    add.show=false
+    resetForm()
+    route.go('/app/services/'+encodeURIComponent(server.id))
+    toast(message)
+  } catch(error) { add.errMsg=String(error) }
+  finally { add.busy=false }
 }

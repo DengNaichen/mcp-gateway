@@ -22,53 +22,35 @@
   const pendingCount = $derived(Object.keys(pending).length)
   const hasAuthHeader = $derived((s.headers?.Authorization ?? '').trim() !== '')
   const authorized = $derived(!!cs.oauth?.authorized)
-  const later = (ms: number, fn: () => void) => setTimeout(fn, ms)
-
-  function save(vals: Record<string, string>, testAfter: boolean) {
-    busy.credential = true
-    if (testAfter) busy.conn = true
-    error = ''
-    later(500, () => {
-      actions.saveCredentials(v, vals)
-      values = {}
-      busy.credential = false
-      if (!testAfter) {
-        const isClear = Object.keys(vals).length === 1 && Object.values(vals).every((x) => x === '')
-        toast(t(isClear ? 'ops.credentials-cleared' : 'ops.service-credentials-saved'))
-        return
-      }
-      later(800, () => {
-        const r = actions.probe(v)
-        actions.applyProbe(v, r)
-        busy.conn = false
-        if (r.ok) toast(r.message || t('ops.credentials-saved-probe-passed'))
-        else error = t('ops.credentials-saved-probe-failed', r.message)
-      })
-    })
+  async function save(vals:Record<string,string>,testAfter:boolean){
+    if(busy.credential||busy.conn)return
+    busy.credential=true
+    busy.conn=testAfter
+    error=''
+    try {
+      await actions.saveCredentials(v,vals)
+      values={}
+      if(testAfter){
+        const result=await actions.probe(v)
+        if(!result.ok)throw new Error(result.message)
+        toast(result.message)
+      }else toast(t(Object.values(vals).every(value=>value==='')?'ops.credentials-cleared':'ops.service-credentials-saved'))
+    }catch(cause){error=String(cause)}
+    finally{busy.credential=busy.conn=false}
   }
-
-  function reauth() {
-    if (busy.credential || busy.conn) return
-    busy.credential = busy.conn = true
-    error = ''
-    toast(t('services.toast.oauth_opened', s.name))
-    later(1400, () => {
-      actions.clearOAuth(v)
-      const r = actions.probe(v)
-      actions.applyProbe(v, r)
-      busy.credential = busy.conn = false
-      toast(r.ok ? (r.message || t('ops.oauth-reauth-ok')) : t('ops.oauth-incomplete', r.message))
-    })
-  }
-
-  function clearOAuth() {
-    if (busy.credential || busy.conn) return
-    busy.credential = true
-    later(500, () => {
-      actions.clearOAuth(v)
-      busy.credential = false
-      toast(t('ops.oauth-cleared'))
-    })
+  async function clearOAuth(reauthorize=false){
+    if(busy.conn||busy.credential)return
+    busy.credential=true
+    error=''
+    try{
+      await actions.clearOAuth(v)
+      if(reauthorize){
+        const result=await actions.probe(v)
+        if(!result.ok)throw new Error(result.message)
+        toast(result.message)
+      }else toast(t('ops.oauth-cleared'))
+    }catch(cause){error=String(cause)}
+    finally{busy.credential=false}
   }
 </script>
 
@@ -108,8 +90,8 @@
         {#if !hasAuthHeader}
           <div class="row-actions">
             {#if authorized}
-              <Button size="sm" disabled={busy.credential || busy.conn} onclick={reauth}>{t('ops.oauth-reauth')}</Button>
-              <button type="button" class="danger-ghost" disabled={busy.credential || busy.conn} onclick={clearOAuth}>{t('ops.oauth-clear')}</button>
+              <Button size="sm" disabled={busy.credential || busy.conn} onclick={() => clearOAuth(true)}>{t('ops.oauth-reauth')}</Button>
+              <button type="button" class="danger-ghost" disabled={busy.credential || busy.conn} onclick={() => clearOAuth()}>{t('ops.oauth-clear')}</button>
             {:else}
               <Button size="sm" variant="primary" disabled={busy.credential || busy.conn} onclick={onprobe}>{busy.conn ? t('ops.oauth-waiting') : t('ops.oauth-login')}</Button>
             {/if}
