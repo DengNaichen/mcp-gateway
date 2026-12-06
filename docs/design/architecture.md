@@ -185,7 +185,7 @@ flowchart TD
 
 ### 4.1 SQLite 存储模型
 
-所有持久化均由 [`internal/store`](../../internal/store) 统一管理，完整表结构与 `PRAGMA user_version` 迁移定义以 [`internal/store/database.go`](../../internal/store/database.go) 为准。数据库位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、外键约束与 `busy_timeout(5000)`，单连接写入串行化），按领域分为五组：
+所有持久化均由 [`internal/store`](../../internal/store) 统一管理，完整表结构与 `PRAGMA user_version` 迁移定义以 [`internal/store/database.go`](../../internal/store/database.go) 为准。数据库位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、`synchronous=NORMAL`、外键约束与 `busy_timeout(5000)`，单连接写入串行化并配只读连接池服务并发活动/审批查询），按领域分为五组：
 
 - **注册表与模型配置**：`servers`、`tools`、`settings`、`model_profiles`（仅存 `${ENV_VAR}` 占位符与元数据，不落明文密钥）。
 - **审计、检查与迁移记录**：`activity`（固定宽度 UTC 时间、脱敏详情与结构化索引列）、`connection_checks`（带配置指纹的最近检查）、`data_migrations`（一次性数据回填与迁移状态）。
