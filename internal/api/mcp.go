@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -37,12 +40,16 @@ func (g *server) toolErrorPayload(err error) map[string]any {
 	app := httpError(err)
 	switch {
 	case app == nil:
-		slog.Error("gateway tool call failed", "error", err)
+		slog.Error("gateway tool call failed", "detail", g.gw.ErrorDetail(err))
 		app = &appError{status: 500}
 	case app.cause != nil:
-		slog.Warn("gateway tool call failed", "status", app.status, "error", err)
+		slog.Warn("gateway tool call failed", "status", app.status, "code", app.code)
 	}
-	payload := app.payload(g.gw.ErrorDetail(err))
+	message := g.gw.ErrorDetail(err)
+	if e, ok := errors.AsType[*fault.Error](err); ok && e.RecoveryMessage() != "" {
+		message = e.RecoveryMessage()
+	}
+	payload := app.payload(message)
 	payload["status"] = app.status
 	return payload
 }

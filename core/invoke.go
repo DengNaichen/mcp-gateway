@@ -37,6 +37,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
 	}
 	serviceFailure := false
+	var recovery *remote.Report
 	ctx, span := g.opts.Tracer.Start(ctx, "invoke_tool", started, id.Trace)
 	defer func() {
 		status := "success"
@@ -52,6 +53,9 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			status = "error"
 			detail["error"] = auditError(retErr)
 			detail["service_failure"] = serviceFailure
+		}
+		if recovery != nil {
+			detail["upstream"] = map[string]any{"attempts": recovery.Attempts, "retries": max(0, recovery.Attempts-1), "retry_wait_ms": recovery.Wait.Milliseconds(), "retry_outcome": recovery.Outcome, "reasons": recovery.Reasons()}
 		}
 		detail["trace"] = span.Finish(status, time.Now())
 		g.opts.Audit(ctx, Event{Subject: id.Principal.Subject, Kind: "invoke", Status: status, Title: req.ToolID, Started: started, Meta: audit, Detail: detail})
@@ -73,7 +77,13 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	serviceFailure = plan.serviceFailure
 	if plan.lease != "" {
 		defer func() {
-			retErr = errors.Join(retErr, g.opts.Approvals.Consume(context.WithoutCancel(ctx), req.ApprovalID, plan.lease))
+			consumeErr := g.opts.Approvals.Consume(context.WithoutCancel(ctx), req.ApprovalID, plan.lease)
+			if fe, ok := errors.AsType[*fault.Error](retErr); ok && consumeErr == nil && (fe.Code == "upstream_outcome_unknown" || fe.Code == "upstream_not_dispatched") {
+				copyErr := *fe
+				copyErr.Message += " 原审批已核销。"
+				retErr = &copyErr
+			}
+			retErr = errors.Join(retErr, consumeErr)
 		}()
 	}
 	if err != nil {
@@ -128,12 +138,34 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		}
 		return InvokeResult{ToolID: tool.ID, Protocol: srv.Kind, Status: prompt.Status, Approval: &prompt.Challenge}, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, g.opts.UpstreamTimeout)
+	deadline := time.Now().Add(g.opts.UpstreamTimeout)
+	if !plan.leaseDeadline.IsZero() && plan.leaseDeadline.Before(deadline) {
+		deadline = plan.leaseDeadline
+	}
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	ctx, recovery = remote.Observe(ctx, g.opts.UpstreamRetry)
 	defer cancel()
 	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
-	data, err := g.call(callCtx, id, srv, tool, req.Arguments, credentials)
+	var data any
+	if err = callCtx.Err(); err == nil {
+		data, err = g.call(callCtx, id, srv, tool, req.Arguments, credentials)
+	} else {
+		recovery.Outcome = "budget_exceeded"
+		err = fault.NewRecovery(fault.Timeout, "upstream_not_dispatched", 0)
+	}
 	if err != nil {
 		upspan.SetStatus(codes.Error, "")
+	}
+	if recovery.Attempts == 0 && recovery.Outcome == "none" {
+		recovery.Attempts = 1
+
+		if err != nil {
+			recovery.Outcome = "non_retryable"
+		}
+	}
+	upspan.SetAttributes(attribute.Int("gateway.attempts", recovery.Attempts), attribute.Int("gateway.retries", max(0, recovery.Attempts-1)), attribute.Int64("gateway.retry_wait_ms", recovery.Wait.Milliseconds()), attribute.String("gateway.retry_outcome", recovery.Outcome))
+	for _, failure := range recovery.Failures {
+		upspan.AddEvent("upstream.retry", trace.WithAttributes(attribute.Int("gateway.attempt", failure.Attempt), attribute.String("gateway.phase", failure.Phase), attribute.String("gateway.reason", failure.Reason)))
 	}
 	upspan.End()
 	if err != nil {
@@ -161,6 +193,7 @@ type invocation struct {
 	server         registry.Server
 	decision       policy.Decision
 	hash, lease    string
+	leaseDeadline  time.Time
 	result         InvokeResult
 	arguments      map[string]any
 	serviceFailure bool
@@ -281,12 +314,13 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 	if err := remote.CheckEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
-	session, err := remote.ConnectMCP(ctx, transport, s, mcp.NewClient(&g.opts.UpstreamImplementation, nil), nil, lookup)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = session.Close() }()
-	return remote.CallMCP(ctx, session, t, args)
+	return remote.InvokeMCP(ctx, s, t, args, false, func(ctx context.Context) (remote.SessionHandle, error) {
+		session, err := remote.ConnectMCP(ctx, transport, s, mcp.NewClient(&g.opts.UpstreamImplementation, nil), nil, lookup)
+		if err != nil {
+			return remote.SessionHandle{}, err
+		}
+		return remote.SessionHandle{Session: session, Release: func() { _ = session.Close() }}, nil
+	})
 }
 
 func (g *Runtime) retry(ctx context.Context, id string, plan *invocation, audit *request.AuditMeta) error {
@@ -317,6 +351,9 @@ func (g *Runtime) retry(ctx context.Context, id string, plan *invocation, audit 
 	if a.Status == "pending" {
 		plan.result = InvokeResult{ToolID: plan.tool.ID, Protocol: plan.server.Kind, Status: "approval_pending", Approval: &a.Challenge}
 		return nil
+	}
+	if timed, ok := g.opts.Approvals.(approval.TimedBackend); ok {
+		plan.leaseDeadline = time.Now().Add(timed.ExecutionLeaseDuration())
 	}
 	lease, err := g.opts.Approvals.Claim(ctx, id, plan.hash)
 	if err == nil && lease == "" {

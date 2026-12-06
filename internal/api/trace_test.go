@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -61,8 +63,23 @@ func TestMCPToolTraces(t *testing.T) {
 	}()
 	useKeywordModel(t, g, svcs)
 	registerMultiServiceUpstream(t, svcs.Registry)
+	var upstreamCalls atomic.Int32
+	const privateBody = "private response must not enter trace"
+	flaky := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if upstreamCalls.Add(1) == 1 {
+			http.Error(w, privateBody, http.StatusServiceUnavailable)
+			return
+		}
+		respond(w, 200, map[string]bool{"ok": true})
+	}))
+	defer flaky.Close()
 	// Give the selected service enough tools for discovery to record local recall.
 	if err := svcs.Registry.Update(func(r registry.Registry) (registry.Registry, error) {
+		for i, s := range r.Servers {
+			if s.ID == "github" {
+				r.Servers[i].Endpoint = flaky.URL
+			}
+		}
 		for idx, tool := range r.Tools {
 			if tool.ID == "github.list" {
 				r.Tools[idx].Description = "Find a GitHub tool"
@@ -150,6 +167,9 @@ func TestMCPToolTraces(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, event := range events {
+		if strings.Contains(string(event.Detail), privateBody) {
+			t.Fatal("raw retry failure in audit")
+		}
 		if event.Kind == "agent" && workspace.IsMetaTool(event.Title) {
 			t.Fatalf("meta-tool call also recorded a transport-level agent event: %+v", event)
 		}
@@ -179,7 +199,9 @@ func TestMCPToolTraces(t *testing.T) {
 			discovery = snapshot
 		case "invoke":
 			if snapshot.Root.Attributes["gen_ai.tool.call.id"] == "invoke_tool@first" {
-				invocation = snapshot
+				if len(snapshot.Steps) == 1 && snapshot.Steps[0].Attributes["gateway.retry_outcome"] == "recovered" {
+					invocation = snapshot
+				}
 			}
 		}
 	}
@@ -205,17 +227,29 @@ func TestMCPToolTraces(t *testing.T) {
 	if len(invocation.Steps) != 1 || invocation.Steps[0].Name != "upstream.call" || invocation.Steps[0].ParentID != invocation.Root.ID {
 		t.Fatalf("missing upstream span: %+v", invocation)
 	}
+	up := invocation.Steps[0]
+	if up.Attributes["gateway.attempts"] != float64(2) || up.Attributes["gateway.retries"] != float64(1) {
+		t.Fatalf("retry summary: %+v", up)
+	}
 	closed = true
 	if err := g.Close(); err != nil {
 		t.Fatal(err)
 	}
 	found := false
-	var selected, invoked, grouped bool
+	var selected, invoked, grouped, retried bool
 	for len(exported) > 0 {
 		for _, resource := range (<-exported).ResourceSpans {
 			for _, scope := range resource.ScopeSpans {
 				for _, span := range scope.Spans {
 					found = found || span.Name == "routing.score_tools"
+					for _, e := range span.Events {
+						if e.Name == "upstream.retry" && span.Name == "upstream.call" {
+							retried = true
+						}
+					}
+					if strings.Contains(span.String(), privateBody) {
+						t.Fatal("raw response in OTLP span")
+					}
 					for _, attribute := range span.Attributes {
 						switch attribute.Key {
 						case "gateway.selected_tools":
@@ -237,6 +271,9 @@ func TestMCPToolTraces(t *testing.T) {
 	}
 	if !selected || !invoked || !grouped {
 		t.Fatalf("OTLP call correlation missing: selected=%t invoked=%t grouped=%t", selected, invoked, grouped)
+	}
+	if !retried {
+		t.Fatal("OTLP retry event missing")
 	}
 	if !found {
 		t.Fatal("OTLP export is missing routing spans")

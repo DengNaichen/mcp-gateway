@@ -222,3 +222,18 @@ func TestConcurrentOAuthRestoreSharesRefreshSource(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryCannotSwitchOAuthAccounts(t *testing.T) {
+	s := Server{ID: "protected", Endpoint: "https://mcp.example", Kind: "mcp", OAuth: true}
+	u := New(Config{})
+	key := oauthSessionKey(s)
+	u.oauthTokens[key] = oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "first"})
+	ctx, interactive, err := u.bindOAuth(t.Context(), s)
+	if err != nil || interactive {
+		t.Fatalf("interactive=%v err=%v", interactive, err)
+	}
+	u.oauthTokens[key] = oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "replacement"})
+	if _, _, err := u.oauthHandlerForServer(ctx, s); !errors.Is(err, errOAuthExpired) {
+		t.Fatalf("switched token source: %v", err)
+	}
+}

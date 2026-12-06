@@ -150,6 +150,8 @@ func (s *Service) Lookup(_ context.Context, id string) (approval.Record, error) 
 	}
 	return record, nil
 }
+func (*Service) ExecutionLeaseDuration() time.Duration { return executionLease }
+
 func (s *Service) Claim(_ context.Context, id, hash string) (string, error) {
 	lease := uuid.NewString()
 	err := s.opts.Storage.ClaimApprovedForExecution(id, hash, time.Now(), lease, executionLease)

@@ -96,7 +96,11 @@ func errorCode(err error, fallback string) string {
 func failWithMessage(w http.ResponseWriter, message, detail, code string, err error) {
 	if app := httpError(err); app != nil {
 		if app.cause != nil {
-			slog.Warn("gateway operation failed", "status", app.status, "error", err)
+			if fe, ok := errors.AsType[*fault.Error](err); ok && fe.Kind == fault.Upstream {
+				slog.Warn("upstream operation failed", "status", app.status, "code", app.code)
+			} else {
+				slog.Warn("gateway operation failed", "status", app.status, "error", err)
+			}
 		}
 		msg := app.message
 		if message != "" {

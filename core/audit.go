@@ -42,6 +42,9 @@ func auditError(err error) string {
 	}
 	var fe *fault.Error
 	if errors.As(err, &fe) {
+		if fe.RecoveryMessage() != "" {
+			return "Upstream tool call failed"
+		}
 		if fe.Code != "" {
 			return fe.Code
 		}

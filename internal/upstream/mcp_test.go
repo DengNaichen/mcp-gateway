@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -50,6 +52,19 @@ func TestStdioFixtureProcess(t *testing.T) {
 	mcp.AddTool(server, &mcp.Tool{Name: "count", Description: "Count calls"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, counterResult, error) {
 		return nil, counterResult{Count: count.Add(1), PID: os.Getpid(), Marker: os.Getenv("COUNTER_MARKER")}, nil
 	})
+	if marker := os.Getenv("CRASH_ONCE_FILE"); marker != "" {
+		server.AddTool(&mcp.Tool{Name: "crash_once", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			data, _ := os.ReadFile(marker)
+			data = append(data, 'x')
+			if err := os.WriteFile(marker, data, 0600); err != nil {
+				return nil, err
+			}
+			if len(data) == 1 {
+				os.Exit(3)
+			}
+			return &mcp.CallToolResult{}, nil
+		})
+	}
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		os.Exit(2)
 	}
@@ -187,8 +202,18 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	if err := current.Close(); err != nil {
 		t.Fatal(err)
 	}
-	service.ForgetClosedSession(server.ID, current, mcp.ErrConnectionClosed)
-	if restarted := call(); restarted.Count != 1 || restarted.PID == reconfigured.PID {
+	stale := current
+	var evictions sync.WaitGroup
+	for range 8 {
+		evictions.Go(func() { service.ForgetClosedSession(server.ID, stale, mcp.ErrConnectionClosed) })
+	}
+	evictions.Wait()
+	restarted := call()
+	service.ForgetClosedSession(server.ID, stale, mcp.ErrConnectionClosed)
+	if next := call(); next.PID != restarted.PID || next.Count != 2 {
+		t.Fatalf("stale eviction removed replacement: %+v", next)
+	}
+	if restarted.Count != 1 || restarted.PID == reconfigured.PID {
 		t.Fatalf("closed session not discarded: %+v", restarted)
 	}
 	current, release, err = service.Session(context.Background(), server, service.serverLookup(server))
@@ -357,5 +382,131 @@ func TestCallMCPForwardsXMCPHeader(t *testing.T) {
 	defer mu.Unlock()
 	if gotOwnerHeader != "DengNaichen" || gotRepoHeader != "mcp-gateway" || gotAuth != "Bearer test-token" {
 		t.Fatalf("unexpected headers: owner=%q repo=%q auth=%q", gotOwnerHeader, gotRepoHeader, gotAuth)
+	}
+}
+
+func TestImportRestartsPagination(t *testing.T) {
+	s := mcp.NewServer(&mcp.Implementation{Name: "pages", Version: "1"}, &mcp.ServerOptions{PageSize: 1})
+	for _, name := range []string{"alpha", "beta"} {
+		s.AddTool(&mcp.Tool{Name: name, InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{}, nil
+		})
+	}
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{JSONResponse: true})
+	var first, second atomic.Int32
+	var failAlways atomic.Bool
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			raw, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(raw))
+			var msg struct {
+				Method string
+				Params struct{ Cursor string }
+			}
+			_ = json.Unmarshal(raw, &msg)
+			if msg.Method == "tools/list" {
+				if msg.Params.Cursor == "" {
+					first.Add(1)
+				} else if second.Add(1) == 1 || failAlways.Load() {
+					w.WriteHeader(503)
+					return
+				}
+			}
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	defer host.Close()
+	u := New(Config{})
+	defer u.Close()
+	srv := Server{ID: "pages", Kind: "mcp", Endpoint: host.URL}
+	ts, err := u.ImportTools(t.Context(), srv)
+	if err != nil || len(ts) != 2 || ts[0].Name == ts[1].Name || first.Load() != 2 || second.Load() != 2 {
+		t.Fatalf("tools=%v first=%d second=%d err=%v", ts, first.Load(), second.Load(), err)
+	}
+	failAlways.Store(true)
+	ts, err = u.ImportTools(t.Context(), srv)
+	if err == nil || len(ts) != 0 {
+		t.Fatalf("partial list escaped: %v %v", ts, err)
+	}
+}
+
+func TestStdioHungStartupIsReaped(t *testing.T) {
+	gate, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Close()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := New(Config{})
+	defer u.Close()
+	u.startupTimeout = time.Second
+	s := Server{ID: "hung", Transport: "stdio", Command: executable, Args: []string{"-test.run=^TestStdioFixtureProcess$"}, Env: map[string]string{"GATEWAY_B2_STDIO_HELPER": "1", "HANDSHAKE_GATE": gate.Addr().String()}}
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, _, err := u.Session(ctx, s, u.serverLookup(s)); done <- err }()
+	if err := gate.(*net.TCPListener).SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := gate.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := <-done; !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("startup error=%v parent=%v", err, ctx.Err())
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var b [1]byte
+	if _, err := conn.Read(b[:]); err != io.EOF {
+		t.Fatalf("hung subprocess still connected: %v", err)
+	}
+	u.sessionMu.Lock()
+	cached := u.sessions[s.ID]
+	u.sessionMu.Unlock()
+	if cached != nil {
+		t.Fatal("hung generation still cached")
+	}
+}
+
+func TestCrashedStdioDispatch(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		read, portable bool
+		count          int
+		code           string
+	}{
+		{"write", false, false, 1, "upstream_outcome_unknown"},
+		{"session_bound", true, false, 1, "upstream_session_lost"},
+		{"stateless", true, true, 2, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "calls")
+			u := New(Config{StatelessStdioRead: func(Server, Tool) bool { return tc.portable }})
+			defer u.Close()
+			s := Server{ID: "crash" + tc.name, Kind: "mcp", Transport: "stdio", Command: exe, Args: []string{"-test.run=^TestStdioFixtureProcess$"}, Env: map[string]string{"GATEWAY_B2_STDIO_HELPER": "1", "CRASH_ONCE_FILE": path}}
+			_, err = u.CallMCP(t.Context(), s, Tool{Name: "crash_once", ReadOnly: tc.read}, u.serverLookup(s), nil)
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil || len(raw) != tc.count {
+				t.Fatalf("dispatches=%d read=%v err=%v", len(raw), readErr, err)
+			}
+			if tc.code != "" {
+				e, ok := errors.AsType[*fault.Error](err)
+				if !ok || e.Code != tc.code {
+					t.Fatalf("err=%v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

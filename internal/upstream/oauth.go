@@ -69,6 +69,14 @@ type oauthHandler struct {
 	err          error
 	githubScopes *githubOAuthScopes
 	revoke       func() error
+	rejectWrite  func() error
+}
+
+func (h *oauthHandler) RejectWrite(status int) error {
+	if status == http.StatusUnauthorized && h.rejectWrite != nil {
+		return h.rejectWrite()
+	}
+	return errors.New("upstream authorization rejected")
 }
 
 func (h *oauthHandler) Authorize(ctx context.Context, req *http.Request, resp *http.Response) error {
@@ -105,9 +113,42 @@ func WithoutInteractiveOAuth(ctx context.Context) context.Context {
 	return context.WithValue(ctx, backgroundOAuthKey{}, true)
 }
 
+type oauthBindingKey struct{}
+type oauthBinding struct {
+	key    string
+	source oauth2.TokenSource
+}
+
+// Freeze the token source across attempts. Refresh may rotate tokens on this
+// source; a concurrent logout or a new login must not change the account used.
+func (u *Service) bindOAuth(ctx context.Context, s Server) (context.Context, bool, error) {
+	if s.Transport == "stdio" || !s.OAuth || s.Headers["Authorization"] != "" {
+		return ctx, false, nil
+	}
+	key := oauthSessionKey(s)
+	source, err := u.cachedOAuth(key, oauthHTTPClient(s))
+	if err != nil {
+		return ctx, false, err
+	}
+	interactive := ctx.Value(backgroundOAuthKey{}) == nil && (source == nil || catalog.IsBuiltinGitHub(s))
+	return context.WithValue(ctx, oauthBindingKey{}, oauthBinding{key, source}), interactive, nil
+}
+func (u *Service) boundOAuth(ctx context.Context, key string, s Server) (oauth2.TokenSource, error) {
+	bound, ok := ctx.Value(oauthBindingKey{}).(oauthBinding)
+	if !ok {
+		return u.cachedOAuth(key, oauthHTTPClient(s))
+	}
+	u.oauthMu.RLock()
+	defer u.oauthMu.RUnlock()
+	if bound.key != key || u.oauthTokens[key] != bound.source {
+		return nil, errOAuthExpired
+	}
+	return bound.source, nil
+}
+
 func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (auth.OAuthHandler, func(), error) {
 	serverID := oauthSessionKey(server)
-	existing, err := u.cachedOAuth(serverID, oauthHTTPClient(server))
+	existing, err := u.boundOAuth(ctx, serverID, server)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -125,6 +166,9 @@ func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (aut
 		h, err := newOAuthHandler(server, "http://127.0.0.1/callback", existing, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 			return nil, expired(existing)
 		}, nil)
+		if err == nil {
+			h.rejectWrite = func() error { return expired(existing) }
+		}
 		return h, func() {}, err
 	}
 	cb, cleanup, err := listenOAuthCallback(server)
@@ -137,6 +181,7 @@ func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (aut
 		return nil, nil, err
 	}
 	if existing != nil {
+		h.rejectWrite = func() error { return expired(existing) }
 		h.revoke = func() error {
 			source, _ := h.TokenSource(context.Background())
 			return expired(source)

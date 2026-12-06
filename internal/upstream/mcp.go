@@ -96,6 +96,10 @@ func (u *Service) Session(ctx context.Context, s Server, lookup func(string) str
 		return nil, nil, err
 	}
 	u.sessionMu.Lock()
+	if u.closed {
+		u.sessionMu.Unlock()
+		return nil, nil, context.Canceled
+	}
 	current := u.sessions[s.ID]
 	if current == nil || current.fingerprint != fingerprint {
 		previous := current
@@ -128,7 +132,14 @@ func (u *Service) startSession(ctx context.Context, s Server, lookup func(string
 			slog.Debug("close replaced stdio session", "error", err)
 		}
 	}
-	session, _, err := u.connectMCP(ctx, ctx, s, lookup)
+	startup, stop := context.WithTimeout(ctx, u.startupTimeout)
+	stopKill := context.AfterFunc(startup, flight.cancel)
+	session, _, err := u.connectMCP(startup, ctx, s, lookup)
+	stopKill()
+	if startup.Err() != nil {
+		err = startup.Err()
+	}
+	stop()
 	u.sessionMu.Lock()
 	if u.sessions[s.ID] != flight {
 		err = context.Canceled
@@ -158,7 +169,7 @@ func (s *stdioSession) close() error {
 }
 
 func (u *Service) ForgetClosedSession(id string, session *mcp.ClientSession, err error) {
-	if session == nil || !errors.Is(err, mcp.ErrConnectionClosed) {
+	if session == nil || !remote.ClosedStdio(err) {
 		return
 	}
 	u.sessionMu.Lock()
@@ -179,6 +190,7 @@ func (u *Service) Close() error {
 	u.sessionMu.Lock()
 	sessions := u.sessions
 	u.sessions = nil
+	u.closed = true
 	u.sessionMu.Unlock()
 	var result error
 	for id, current := range sessions {
@@ -190,14 +202,20 @@ func (u *Service) Close() error {
 }
 
 func (u *Service) CallMCP(ctx context.Context, s Server, t Tool, lookup func(string) string, args map[string]any) (any, error) {
-	session, release, err := u.Session(ctx, s, lookup)
+	ctx, interactive, err := u.bindOAuth(ctx, s)
 	if err != nil {
 		return nil, err
 	}
-	defer release()
-	data, err := remote.CallMCP(ctx, session, t, args)
+	return remote.InvokeMCP(ctx, s, t, args, interactive, func(ctx context.Context) (remote.SessionHandle, error) {
+		h, err := u.openSession(ctx, s, lookup)
+		h.SessionBound = s.Transport == "stdio" && (u.statelessStdioRead == nil || !u.statelessStdioRead(s, t))
+		return h, err
+	})
+}
+func (u *Service) openSession(ctx context.Context, s Server, lookup func(string) string) (remote.SessionHandle, error) {
+	session, release, err := u.Session(ctx, s, lookup)
 	if err != nil {
-		u.ForgetClosedSession(s.ID, session, err)
+		return remote.SessionHandle{}, err
 	}
-	return data, err
+	return remote.SessionHandle{Session: session, Release: release, ForgetClosed: func(err error) { u.ForgetClosedSession(s.ID, session, err) }}, nil
 }
