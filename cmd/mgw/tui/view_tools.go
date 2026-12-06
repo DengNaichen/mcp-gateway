@@ -220,7 +220,7 @@ func (m *Model) clampScrolls() {
 func (m *Model) toolsKey(msg tea.KeyMsg) tea.Cmd {
 	tools, _ := m.toolList()
 	ids := toolIDs(tools)
-	if d, nav := m.navDelta(msg, 10); nav && msg.String() != "h" && msg.String() != "l" && msg.Type != tea.KeyLeft && msg.Type != tea.KeyRight {
+	if d, nav := m.navDelta(msg, 10); nav {
 		if m.focus[viewTools] == 1 {
 			m.tl.scroll += d
 			m.clampScrolls()

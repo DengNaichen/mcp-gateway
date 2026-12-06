@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -494,21 +495,13 @@ func (m *Model) openTurn(ev apitypes.Event, spanID string) tea.Cmd {
 		return nil
 	}
 	m.pinTraceSelection()
-	m.jump = &jumpFrame{from: m.view, target: viewTraces, trSel: m.tr.sel, trRow: m.tr.row, trFilter: m.filters[viewTraces], trCollapsed: cloneMap(m.tr.collapsed)}
+	m.jump = &jumpFrame{from: m.view, target: viewTraces, trSel: m.tr.sel, trRow: m.tr.row, trFilter: m.filters[viewTraces], trCollapsed: maps.Clone(m.tr.collapsed)}
 	m.filters[viewTraces] = ""
 	m.tr.sel = tasks[i].ID
 	m.tr.row = cmp(spanID, req.Trace.Root.ID)
 	delete(m.tr.collapsed, req.Trace.Root.ID)
 	m.view, m.focus[viewTraces] = viewTraces, 1
 	return m.enterView()
-}
-
-func cloneMap(in map[string]bool) map[string]bool {
-	out := make(map[string]bool, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
 }
 
 func newTracesState() tracesState {

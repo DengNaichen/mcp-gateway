@@ -228,7 +228,7 @@ func validateTokenClaims(claims Claims, expected VerifyParams, now time.Time) er
 	if len(expected.AllowedOps) > 0 && !slices.Contains(expected.AllowedOps, claims.Op) {
 		return fmt.Errorf("%w: operation mismatch", ErrTokenInvalid)
 	}
-	if expected.ArgsHash != "" && subtleCompareStrings(claims.ArgsHash, expected.ArgsHash) != 1 {
+	if expected.ArgsHash != "" && !hmac.Equal([]byte(claims.ArgsHash), []byte(expected.ArgsHash)) {
 		return fmt.Errorf("%w: arguments hash mismatch", ErrTokenInvalid)
 	}
 	if len(claims.SID) > MaxHostIDLength || len(claims.Turn) > MaxHostIDLength || len(claims.CallID) > MaxHostIDLength {
@@ -253,16 +253,6 @@ func validateTokenClaims(claims Claims, expected VerifyParams, now time.Time) er
 		}
 	}
 	return nil
-}
-
-func subtleCompareStrings(a, b string) int {
-	if len(a) != len(b) {
-		return 0
-	}
-	if hmac.Equal([]byte(a), []byte(b)) {
-		return 1
-	}
-	return 0
 }
 
 // CanonicalArgsHashJSON parses raw JSON object (treating empty/null as {}) and

@@ -16,29 +16,17 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
-func (m *Manager) claudeEnv() []string {
-	return []string{
-		"HOME=" + m.homeDir,
-		"USERPROFILE=" + m.homeDir,
-		"CLAUDE_CONFIG_DIR=" + m.hostConfigDir(ClientClaude),
+func (m *Manager) hostEnv(envKey, clientID string) []string {
+	env := []string{"HOME=" + m.homeDir, "USERPROFILE=" + m.homeDir}
+	if envKey != "" {
+		env = append(env, envKey+"="+m.hostConfigDir(clientID))
 	}
+	return env
 }
 
-func (m *Manager) codexEnv() []string {
-	return []string{
-		"HOME=" + m.homeDir,
-		"USERPROFILE=" + m.homeDir,
-		"CODEX_HOME=" + m.hostConfigDir(ClientCodex),
-	}
-}
-
-func (m *Manager) piEnv() []string {
-	return []string{
-		"HOME=" + m.homeDir,
-		"USERPROFILE=" + m.homeDir,
-		"PI_CODING_AGENT_DIR=" + m.hostConfigDir(ClientPi),
-	}
-}
+func (m *Manager) claudeEnv() []string { return m.hostEnv("CLAUDE_CONFIG_DIR", ClientClaude) }
+func (m *Manager) codexEnv() []string  { return m.hostEnv("CODEX_HOME", ClientCodex) }
+func (m *Manager) piEnv() []string     { return m.hostEnv("PI_CODING_AGENT_DIR", ClientPi) }
 
 func (m *Manager) pluginID() string {
 	return m.slug + "@" + m.slug
