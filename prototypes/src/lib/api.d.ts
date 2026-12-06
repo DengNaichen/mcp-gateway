@@ -2539,6 +2539,8 @@ export interface operations {
                 q?: string;
                 /** @description Event kind, such as config, discover, invoke or approval */
                 kind?: string;
+                /** @description Only events that carry a trace payload (discover, schema, invoke) */
+                has_trace?: boolean;
                 /** @description Approval ID */
                 approval_id?: string;
                 /** @description Policy rule ID */
