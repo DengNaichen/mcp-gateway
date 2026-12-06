@@ -115,7 +115,7 @@ func TestNoTerminalQueryAtStartup(t *testing.T) {
 	}
 
 	start := time.Now()
-	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-theme", "dark")
+	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "config", "-theme", "dark")
 	run.waitFor(t, "\x1b[?1049h", 3*time.Second)
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("startup took %v", elapsed)
@@ -123,7 +123,7 @@ func TestNoTerminalQueryAtStartup(t *testing.T) {
 	if out := run.output(); bytes.Contains(out, []byte("\x1b]11;?")) {
 		t.Fatalf("explicit theme still queried the terminal: %q", out)
 	}
-	run.waitFor(t, "Request pulse", 3*time.Second)
+	run.waitFor(t, "2 Repos", 3*time.Second)
 	_, _ = master.Write([]byte("q"))
 	waitExit(t, run.cmd, 3*time.Second)
 	out := run.output()
@@ -136,9 +136,9 @@ func TestNoTerminalQueryAtStartup(t *testing.T) {
 }
 
 func TestTUICtrlCRestoresTerminal(t *testing.T) {
-	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-no-color")
-	run.waitFor(t, "Request pulse", 3*time.Second)
-	_, _ = master.Write([]byte("2c\x03"))
+	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "config", "-no-color")
+	run.waitFor(t, "2 Repos", 3*time.Second)
+	_, _ = master.Write([]byte("c\x03"))
 	waitExit(t, run.cmd, 3*time.Second)
 	out := run.output()
 	if !bytes.Contains(out, []byte("\x1b[?1049l")) || bytes.LastIndex(out, []byte("\x1b[?25h")) < bytes.LastIndex(out, []byte("\x1b[?25l")) {
@@ -160,8 +160,8 @@ func exitedCleanly(t *testing.T, cmd *exec.Cmd) {
 // Tea's own handler must not race the exiting event loop.
 func TestTUISIGTERMRestoresTerminal(t *testing.T) {
 	for i := 0; i < 3; i++ {
-		run, _ := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-no-color")
-		run.waitFor(t, "Request pulse", 3*time.Second)
+		run, _ := startOnPTY(t, "-url", "http://127.0.0.1:1", "config", "-no-color")
+		run.waitFor(t, "2 Repos", 3*time.Second)
 		if err := run.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,7 @@ func TestTUISIGTERMRestoresTerminal(t *testing.T) {
 // off echo and canonical input; a SIGINT while it waits for the terminal
 // must not exit with them still off.
 func TestTUISIGINTDuringThemeProbeRestoresTermios(t *testing.T) {
-	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "tui", "-theme", "auto")
+	run, master := startOnPTY(t, "-url", "http://127.0.0.1:1", "config", "-theme", "auto")
 	run.waitFor(t, "\x1b]11;?", 3*time.Second)
 	if err := run.cmd.Process.Signal(syscall.SIGINT); err != nil {
 		t.Fatal(err)

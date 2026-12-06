@@ -17,19 +17,19 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 )
 
-// errNotTerminal stops `mgw tui` before it touches the terminal when
+// errNotTerminal stops `mgw config` before it touches the terminal when
 // stdin or stdout is a pipe or file.
-var errNotTerminal = errors.New("tui needs an interactive terminal on stdin and stdout; " +
-	"run it directly in a terminal or over `ssh -t`, and use the JSON commands (list, search, schema, call) in scripts and pipes")
+var errNotTerminal = errors.New("config needs an interactive terminal on stdin and stdout; " +
+	"run it directly in a terminal or over `ssh -t`, and use the JSON commands (list, search, schema, call, server, scope, model) in scripts and pipes")
 
 // tuiStreams are the terminal streams; tests replace them.
 var tuiStreams = func() (in, out *os.File) { return os.Stdin, os.Stdout }
 
-// tui runs the terminal control plane against c.endpoint.
-func (c *command) tui(args []string) error {
+// configTUI runs the terminal configuration UI against c.endpoint.
+func (c *command) configTUI(args []string) error {
 	name := commandName()
-	usage := "usage: " + name + " [global flags] tui [-theme auto|dark|light] [-no-color]"
-	fs := flag.NewFlagSet(name+" tui", flag.ContinueOnError)
+	usage := "usage: " + name + " [global flags] config [-theme auto|dark|light] [-no-color]"
+	fs := flag.NewFlagSet(name+" config", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	theme := fs.String("theme", "auto", "Palette: auto, dark or light (or $GATEWAY_TUI_THEME)")
 	noColor := fs.Bool("no-color", false, "Disable colors (also NO_COLOR)")

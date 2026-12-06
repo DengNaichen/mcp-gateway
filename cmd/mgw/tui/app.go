@@ -1,6 +1,7 @@
-// Package tui is the mgw terminal control plane: seven views over the
-// gateway's /api HTTP contract, built for operators on SSH. It talks to the
-// gateway only through GatewayAPI (internal/apiclient).
+// Package tui is the mgw terminal configuration UI: Services, Repos, and
+// Models over the gateway's /api HTTP contract, built for operators on SSH or
+// headless machines. It talks to the gateway only through GatewayAPI
+// (internal/apiclient).
 package tui
 
 import (
@@ -28,12 +29,8 @@ import (
 type viewID int
 
 const (
-	viewOverview viewID = iota
-	viewServices
-	viewTools
-	viewScopes
-	viewTraces
-	viewAudit
+	viewServices viewID = iota
+	viewRepos
 	viewModels
 	viewCount
 )
@@ -98,46 +95,12 @@ type Model struct {
 	statusAt  time.Time
 	warning   string // persistent banner (restart, volatile credentials)
 
-	ov ovState
 	sv svcState
-	tl toolsState
 	sc scopesState
-	tr tracesState
-	au auditState
 	md modelsState
 
-	jump    *jumpFrame
 	spinner spinner.Model
 	tick    func() tea.Cmd
-	derived derivedCache
-}
-
-// derivedCache holds values computed from the activity window. They are
-// recomputed only when the window changes (eventsGen), not on every frame.
-type derivedCache struct {
-	tasksGen  int
-	tasks     []traceTask
-	ungrouped int
-}
-
-// setEvents replaces the activity window and invalidates derived values.
-func (m *Model) setEvents(events []apitypes.Event) {
-	if m.view == viewTraces {
-		m.pinTraceSelection()
-	}
-	m.data.events = events
-	m.data.eventsGen++
-	if m.tr.sel != "" {
-		m.restoreTraceSelection()
-	}
-}
-
-func (m *Model) allTasks() ([]traceTask, int) {
-	if m.derived.tasksGen != m.data.eventsGen+1 {
-		m.derived.tasks, m.derived.ungrouped = buildTraceTasks(m.data.events)
-		m.derived.tasksGen = m.data.eventsGen + 1
-	}
-	return m.derived.tasks, m.derived.ungrouped
 }
 
 // services groups non-demo services by the gateway readiness assessment.
@@ -153,11 +116,6 @@ type snapshot struct {
 	tools      []apitypes.Tool
 	setup      apitypes.SetupStatus
 	skills     []apitypes.Skill
-	approvals  []apitypes.Approval
-	events     []apitypes.Event
-	eventsGen  int
-	cursor     string
-	pulse      []apitypes.PulseBucket
 	persistent *bool
 	scopes     apitypes.ScopeOverview
 	policies   apitypes.PolicyOverview
@@ -187,7 +145,6 @@ func New(ctx context.Context, api GatewayAPI, theme *Theme, opts Options) *Model
 		tick: tickCmd,
 	}
 	m.data.loaded = map[slot]bool{}
-	m.tr = newTracesState()
 	m.md = newModelsState()
 	return m
 }
@@ -224,14 +181,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.clampScrolls()
 		return nil
 	case tickMsg:
 		cmds := []tea.Cmd{m.tick(), m.pollDue()}
 		if m.modal != nil {
 			cmds = append(cmds, m.modal.Update(m, msg))
 		}
-		cmds = append(cmds, m.au.reconcileExpired(m))
 		return tea.Batch(cmds...)
 	case resultMsg:
 		m.pinSelections()
@@ -325,7 +280,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, m.keys.Chord):
 		m.chord = true
 		return nil
-	case len(s) == 1 && s[0] >= '1' && s[0] <= '7':
+	case len(s) == 1 && s[0] >= '1' && s[0] <= '3':
 		return m.switchView(viewID(s[0] - '1'))
 	case key.Matches(msg, m.keys.Theme):
 		m.theme.Toggle()
@@ -337,9 +292,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case key.Matches(msg, m.keys.Refresh):
 		m.flash("Refreshing…", false)
 		return m.refreshVisible()
-	case key.Matches(msg, m.keys.Approvals):
-		return m.jumpToNewestApproval()
-	case key.Matches(msg, m.keys.Filter) && m.view != viewOverview && m.view != viewModels:
+	case key.Matches(msg, m.keys.Filter) && m.view == viewServices:
 		m.filtering = true
 		m.prevFilter = m.filters[m.view]
 		m.filter.SetValue(m.filters[m.view])
@@ -352,18 +305,16 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	return m.viewKey(msg)
 }
 
-// back peels one layer: help, zoom, a cross-view jump, detail focus (a
-// pushed detail in the narrow layout). It never quits.
+// back peels one layer: zoom, detail focus (a pushed detail in the narrow
+// layout), or policy sub-zone in Repos. It never quits.
 func (m *Model) back() {
 	switch {
 	case m.zoom:
 		m.zoom = false
-	case m.jump != nil && m.jump.target == m.view:
-		m.restoreJump()
 	case m.focus[m.view] != 0:
 		m.focus[m.view] = 0
-	case m.view == viewTraces || m.view == viewAudit || m.view == viewScopes:
-		m.viewBack()
+	case m.view == viewRepos && m.sc.zone == 1:
+		m.sc.zone = 0
 	}
 }
 
@@ -414,15 +365,11 @@ func (m *Model) guardWrite() bool {
 type slot string
 
 const (
-	slotHealth    slot = "health"
-	slotBootstrap slot = "bootstrap"
-	slotRegistry  slot = "registry"
-	slotApprovals slot = "approvals"
-	slotEvents    slot = "events"
-	slotScopes    slot = "scopes"
-	slotModels    slot = "models"
-	slotSkills    slot = "skills"
-	slotEvent     slot = "event"
+	slotHealth   slot = "health"
+	slotRegistry slot = "registry"
+	slotScopes   slot = "scopes"
+	slotModels   slot = "models"
+	slotSkills   slot = "skills"
 )
 
 type resultMsg struct {
@@ -500,8 +447,8 @@ func (m *Model) openModal(build func(id int) modal) tea.Cmd {
 		m.modal.close()
 	}
 	for s, cancel := range m.cancels {
-		// Liveness keeps running; a single event read by ID is not a list.
-		if s != slotHealth && s != slotEvent && m.inflight[s] {
+		// Liveness keeps running while a dialog is open.
+		if s != slotHealth && m.inflight[s] {
 			cancel()
 			m.seq[s]++
 			m.inflight[s] = false
@@ -646,18 +593,10 @@ func (m *Model) helpBox(w, h int) []string {
 
 func (m *Model) renderBody(w, h int) []string {
 	switch m.view {
-	case viewOverview:
-		return m.viewOverview(w, h)
 	case viewServices:
 		return m.viewServices(w, h)
-	case viewTools:
-		return m.viewTools(w, h)
-	case viewScopes:
+	case viewRepos:
 		return m.viewScopes(w, h)
-	case viewTraces:
-		return m.viewTraces(w, h)
-	case viewAudit:
-		return m.viewAudit(w, h)
 	case viewModels:
 		return m.viewModels(w, h)
 	}
@@ -666,18 +605,10 @@ func (m *Model) renderBody(w, h int) []string {
 
 func (m *Model) viewKey(msg tea.KeyMsg) tea.Cmd {
 	switch m.view {
-	case viewOverview:
-		return m.overviewKey(msg)
 	case viewServices:
 		return m.servicesKey(msg)
-	case viewTools:
-		return m.toolsKey(msg)
-	case viewScopes:
+	case viewRepos:
 		return m.scopesKey(msg)
-	case viewTraces:
-		return m.tracesKey(msg)
-	case viewAudit:
-		return m.auditKey(msg)
 	case viewModels:
 		return m.modelsKey(msg)
 	}
@@ -686,18 +617,10 @@ func (m *Model) viewKey(msg tea.KeyMsg) tea.Cmd {
 
 func (m *Model) viewHints() string {
 	switch m.view {
-	case viewOverview:
-		return m.keyHints("a", "approvals", "enter", "inspect", "v", "panel", "r", "refresh", "?", "keys")
 	case viewServices:
 		return m.servicesHints()
-	case viewTools:
-		return m.keyHints("[ ]", "filter", "space", "enable", "w", "RO/RW", "/", "search", "?", "keys")
-	case viewScopes:
+	case viewRepos:
 		return m.keyHints("space", "grant", "w", "ro/rw", "enter", "tools", "b", "bind", "e", "enforce", "s", "snippet", "?", "keys")
-	case viewTraces:
-		return m.keyHints("enter", "expand", "x", "time axis", "e", "audit event", "a", "decide", "?", "keys")
-	case viewAudit:
-		return m.keyHints("a", "approve", "d", "deny", "[ ]", "decision", "H", "handshakes", "t", "task", "?", "keys")
 	case viewModels:
 		return m.keyHints("enter", "activate", "p", "ping", "n", "new", "e", "edit", "?", "keys")
 	}
@@ -752,19 +675,6 @@ func paneWidths(w int) (lw, rw int) {
 	return splitWidths(w)
 }
 
-// detailSize is the size masterDetail gives the detail pane of a body of
-// height h at the current terminal width.
-func (m *Model) detailSize(h int) (int, int) {
-	switch {
-	case m.zoom:
-		return m.width, h
-	case layoutFor(m.width) == layoutNarrow:
-		return m.width, h - 1
-	}
-	_, rw := paneWidths(m.width)
-	return rw, h
-}
-
 // ---- selection by resource ID ----
 
 // pinSelections records the row the visible list shows as selected by its
@@ -780,12 +690,6 @@ func (m *Model) pinSelections() {
 	case viewServices:
 		_, svc := m.serviceList()
 		pin(&m.sv.sel, svc)
-	case viewTools:
-		tools, _ := m.toolList()
-		pin(&m.tl.sel, toolIDs(tools))
-	case viewAudit:
-		pin(&m.au.sel, eventIDs(m.ledger()))
-		pin(&m.au.appSel, approvalIDs(pendingApprovals(m.data.approvals)))
 	case viewModels:
 		pin(&m.md.sel, profileIDs(m.profiles()))
 	}

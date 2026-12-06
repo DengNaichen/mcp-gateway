@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"time"
 
@@ -26,7 +25,6 @@ const (
 // package.
 type GatewayAPI interface {
 	Health(ctx context.Context) (apitypes.Health, error)
-	Bootstrap(ctx context.Context) (apitypes.Bootstrap, error)
 	SetupStatus(ctx context.Context) (apitypes.SetupStatus, error)
 
 	ListServers(ctx context.Context) ([]apitypes.Server, error)
@@ -42,13 +40,6 @@ type GatewayAPI interface {
 	SaveServerCredentials(ctx context.Context, id string, values map[string]string) error
 	StartServerOAuth(ctx context.Context, serverID string) (apitypes.OAuthStartResponse, error)
 	CompleteServerOAuth(ctx context.Context, serverID string, req apitypes.OAuthCompleteRequest) (apitypes.OAuthCompleteResponse, error)
-
-	Approvals(ctx context.Context, status string, limit int) ([]apitypes.Approval, error)
-	GetApproval(ctx context.Context, id string) (apitypes.Approval, error)
-	Approve(ctx context.Context, id string, req apitypes.ApprovalDecisionRequest) (apitypes.Approval, error)
-	Deny(ctx context.Context, id string, req apitypes.ApprovalDecisionRequest) (apitypes.Approval, error)
-	QueryEvents(ctx context.Context, filter apitypes.EventFilter) (apitypes.EventPage, error)
-	GetEvent(ctx context.Context, id string) (apitypes.Event, error)
 
 	GetScopes(ctx context.Context) (apitypes.ScopeOverview, error)
 	SetScopeMode(ctx context.Context, enforce bool) error
@@ -114,9 +105,6 @@ func (b bounded) guard(err error) error {
 func (b bounded) Health(ctx context.Context) (apitypes.Health, error) {
 	return call(b, ctx, readTimeout, b.c.Health)
 }
-func (b bounded) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
-	return call(b, ctx, readTimeout, b.c.Bootstrap)
-}
 func (b bounded) SetupStatus(ctx context.Context) (apitypes.SetupStatus, error) {
 	return call(b, ctx, readTimeout, b.c.SetupStatus)
 }
@@ -157,24 +145,6 @@ func (b bounded) CompleteServerOAuth(ctx context.Context, id string, r apitypes.
 	return call(b, ctx, slowTimeout, func(ctx context.Context) (apitypes.OAuthCompleteResponse, error) {
 		return b.c.CompleteServerOAuth(ctx, id, r)
 	})
-}
-func (b bounded) Approvals(ctx context.Context, status string, limit int) ([]apitypes.Approval, error) {
-	return call(b, ctx, readTimeout, func(ctx context.Context) ([]apitypes.Approval, error) { return b.c.Approvals(ctx, status, limit) })
-}
-func (b bounded) GetApproval(ctx context.Context, id string) (apitypes.Approval, error) {
-	return call(b, ctx, readTimeout, func(ctx context.Context) (apitypes.Approval, error) { return b.c.GetApproval(ctx, id) })
-}
-func (b bounded) Approve(ctx context.Context, id string, r apitypes.ApprovalDecisionRequest) (apitypes.Approval, error) {
-	return call(b, ctx, writeTimeout, func(ctx context.Context) (apitypes.Approval, error) { return b.c.Approve(ctx, id, r) })
-}
-func (b bounded) Deny(ctx context.Context, id string, r apitypes.ApprovalDecisionRequest) (apitypes.Approval, error) {
-	return call(b, ctx, writeTimeout, func(ctx context.Context) (apitypes.Approval, error) { return b.c.Deny(ctx, id, r) })
-}
-func (b bounded) QueryEvents(ctx context.Context, f apitypes.EventFilter) (apitypes.EventPage, error) {
-	return call(b, ctx, readTimeout, func(ctx context.Context) (apitypes.EventPage, error) { return b.c.QueryEvents(ctx, f) })
-}
-func (b bounded) GetEvent(ctx context.Context, id string) (apitypes.Event, error) {
-	return call(b, ctx, readTimeout, func(ctx context.Context) (apitypes.Event, error) { return b.c.GetEvent(ctx, id) })
 }
 func (b bounded) GetScopes(ctx context.Context) (apitypes.ScopeOverview, error) {
 	return call(b, ctx, readTimeout, b.c.GetScopes)
@@ -237,11 +207,6 @@ func apiStatus(err error) (int, string) {
 		return apiErr.Status, apiErr.Code
 	}
 	return 0, ""
-}
-
-func isForbidden(err error) bool {
-	status, _ := apiStatus(err)
-	return status == http.StatusForbidden || apiclient.IsUnauthorized(err)
 }
 
 // errText renders a gateway error for display: sanitized, single line.

@@ -207,13 +207,20 @@ type tabSpec struct {
 }
 
 var tabs = [viewCount]tabSpec{
-	{"1", "Overview", "Over"},
-	{"2", "Services", "Svc"},
-	{"3", "Tools", "Tools"},
-	{"4", "Scopes", "Scope"},
-	{"5", "Traces", "Trace"},
-	{"6", "Audit", "Audit"},
-	{"7", "Models", "Model"},
+	{"1", "Services", "Svc"},
+	{"2", "Repos", "Repos"},
+	{"3", "Models", "Model"},
+}
+
+// nonEmpty filters out empty or slash-only strings.
+func nonEmpty(parts ...string) []string {
+	var out []string
+	for _, p := range parts {
+		if strings.Trim(p, " /") != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // renderTabs draws the single-row top bar with badges and the connection
@@ -235,13 +242,8 @@ func (m *Model) renderTabs(w int) string {
 			}
 		}
 		s := style.Render(text)
-		switch viewID(i) {
-		case viewServices:
+		if viewID(i) == viewServices {
 			if n := m.attentionCount(); n > 0 {
-				s += " " + m.theme.Danger.Render(fmt.Sprintf("●%d", n))
-			}
-		case viewAudit:
-			if n := m.pendingCount(); n > 0 {
 				s += " " + m.theme.Danger.Render(fmt.Sprintf("●%d", n))
 			}
 		}

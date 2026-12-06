@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo WebView 承载共享 Svelte 前端，远程或无界面环境提供 `mgw tui`。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
+一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo WebView 承载共享 Svelte 前端，远程或无界面环境提供 `mgw config` 终端配置界面。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
 
 ## 安装正式版
 
@@ -80,7 +80,7 @@ mgw plugin install -client claude
 mgw plugin status
 ```
 
-客户端配置细节、CLI 子命令、`mgw tui` 与 Decisions 模型档案见 [客户端与 CLI 使用指南](docs/guides/clients-and-cli.md)。
+客户端配置细节、CLI 子命令、`mgw config` 与 Decisions 模型档案见 [客户端与 CLI 使用指南](docs/guides/clients-and-cli.md)。
 
 ## 控制台概览
 
@@ -103,7 +103,7 @@ mgw plugin status
 
 - **设置**：管理路由模型档案（切换、编辑、连通性测试与凭据状态）、主题、语言、开机启动、本机网关地址、版本与更新检查。
 
-无界面或 SSH 场景可运行 `mgw tui`，在终端内操作概览（Overview）、服务（Services）、工具（Tools）、作用域（Scopes）、调用追踪（Traces）、审计（Audit）与模型（Models）7 个视图。
+无界面或 SSH 场景可运行 `mgw config`，在终端内交互式配置服务（Services）、仓库授权（Repos）与模型（Models）。
 
 ## 文档导航
 

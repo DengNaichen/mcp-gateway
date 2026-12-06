@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,10 +11,8 @@ import (
 )
 
 // Polling is tiered: one 1 s tick decides which reads are due for the view
-// on screen, with at most one read in flight per resource. /api/bootstrap is
-// read once at startup and then at most once a minute while Overview is
-// visible, for the request pulse only. While a modal is open only the
-// liveness check runs, so lists never shift under the operator.
+// on screen, with at most one read in flight per resource. While a modal is
+// open only the liveness check runs, so lists never shift under the operator.
 
 type connState struct {
 	ok           bool
@@ -33,31 +30,17 @@ func (m *Model) interval(s slot) time.Duration {
 	switch s {
 	case slotHealth:
 		return 5 * time.Second
-	case slotApprovals:
-		if v == viewAudit {
-			return 2 * time.Second
-		}
-		return 5 * time.Second
-	case slotEvents:
-		if v == viewOverview || v == viewTraces || v == viewAudit {
-			return 3 * time.Second
-		}
-		return 15 * time.Second
 	case slotRegistry:
-		if v == viewOverview || v == viewServices || v == viewTools {
+		if v == viewServices {
 			return 15 * time.Second
 		}
 		return time.Minute
-	case slotBootstrap:
-		if v == viewOverview {
-			return time.Minute
-		}
 	case slotSkills:
 		if v == viewServices {
 			return time.Minute
 		}
 	case slotScopes:
-		if v == viewScopes {
+		if v == viewRepos {
 			return 30 * time.Second
 		}
 	case slotModels:
@@ -68,22 +51,14 @@ func (m *Model) interval(s slot) time.Duration {
 	return 0
 }
 
-var pollOrder = []slot{slotHealth, slotApprovals, slotEvents, slotRegistry, slotBootstrap, slotSkills, slotScopes, slotModels}
+var pollOrder = []slot{slotHealth, slotRegistry, slotSkills, slotScopes, slotModels}
 
 func viewSlots(v viewID) []slot {
 	switch v {
-	case viewOverview:
-		return []slot{slotBootstrap, slotRegistry, slotEvents, slotApprovals}
 	case viewServices:
-		return []slot{slotRegistry, slotSkills, slotEvents}
-	case viewTools:
-		return []slot{slotRegistry}
-	case viewScopes:
+		return []slot{slotRegistry, slotSkills}
+	case viewRepos:
 		return []slot{slotScopes, slotRegistry}
-	case viewTraces:
-		return []slot{slotEvents, slotApprovals}
-	case viewAudit:
-		return []slot{slotEvents, slotApprovals}
 	case viewModels:
 		return []slot{slotModels}
 	}
@@ -113,15 +88,10 @@ func (m *Model) pollDue() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// refreshAll loads every resource the console shows on its first screen and
-// those of the current view.
+// refreshAll loads health and the configuration resources so every tab and
+// storage status is warm on first render.
 func (m *Model) refreshAll() tea.Cmd {
-	slots := []slot{slotHealth, slotBootstrap, slotRegistry, slotApprovals, slotEvents}
-	for _, s := range viewSlots(m.view) {
-		if !slices.Contains(slots, s) {
-			slots = append(slots, s)
-		}
-	}
+	slots := []slot{slotHealth, slotRegistry, slotSkills, slotScopes, slotModels}
 	var cmds []tea.Cmd
 	for _, s := range slots {
 		cmds = append(cmds, m.fetchSlot(s))
@@ -149,11 +119,9 @@ func (m *Model) refreshVisible() tea.Cmd {
 	if m.conn.down {
 		return m.fetchSlot(slotHealth)
 	}
-	cmds := []tea.Cmd{m.fetchSlot(slotHealth), m.fetchSlot(slotApprovals)}
+	cmds := []tea.Cmd{m.fetchSlot(slotHealth)}
 	for _, s := range viewSlots(m.view) {
-		if s != slotApprovals {
-			cmds = append(cmds, m.fetchSlot(s))
-		}
+		cmds = append(cmds, m.fetchSlot(s))
 	}
 	return tea.Batch(cmds...)
 }
@@ -179,17 +147,6 @@ type registryVal struct {
 	setup   apitypes.SetupStatus
 }
 
-type eventsVal struct {
-	page        apitypes.EventPage
-	incremental bool
-	// head is the gateway's follow cursor captured before the history read.
-	head string
-}
-
-// followHead is a timestamp after the whole log: the gateway answers with
-// an empty page whose NextCursor is its current commit position.
-const followHead = "9999-12-31T23:59:59Z"
-
 type scopesVal struct {
 	scopes   apitypes.ScopeOverview
 	policies apitypes.PolicyOverview
@@ -201,14 +158,10 @@ type modelsVal struct {
 	profiles apitypes.ModelProfileList
 }
 
-const eventCap = 1000
-
 func (m *Model) fetchSlot(s slot) tea.Cmd {
 	switch s {
 	case slotHealth:
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Health(ctx) })
-	case slotBootstrap:
-		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Bootstrap(ctx) })
 	case slotRegistry:
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) {
 			servers, err := api.ListServers(ctx)
@@ -221,29 +174,6 @@ func (m *Model) fetchSlot(s slot) tea.Cmd {
 			}
 			setup, err := api.SetupStatus(ctx)
 			return registryVal{servers, tools, setup}, err
-		})
-	case slotApprovals:
-		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Approvals(ctx, "pending", 100) })
-	case slotEvents:
-		cursor := m.data.cursor
-		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) {
-			if cursor == "" {
-				// Capture the commit position before reading history, so an
-				// event committed while history loads is still followed;
-				// starting after the newest displayed timestamp could skip
-				// it, and the local clock is not the gateway's.
-				head, err := api.QueryEvents(ctx, apitypes.EventFilter{After: followHead, Limit: 1})
-				if err != nil {
-					return nil, err
-				}
-				if head.NextCursor == "" {
-					return nil, errors.New("gateway did not return a follow cursor")
-				}
-				page, err := api.QueryEvents(ctx, apitypes.EventFilter{Limit: 300})
-				return eventsVal{page: page, head: head.NextCursor}, err
-			}
-			page, err := api.QueryEvents(ctx, apitypes.EventFilter{After: cursor, Limit: 200})
-			return eventsVal{page: page, incremental: true}, err
 		})
 	case slotSkills:
 		return m.fetch(s, func(ctx context.Context, api GatewayAPI) (any, error) { return api.Skills(ctx) })
@@ -302,22 +232,10 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 	switch msg.slot {
 	case slotHealth:
 		return m.applyHealth(msg.val.(apitypes.Health))
-	case slotBootstrap:
-		b := msg.val.(apitypes.Bootstrap)
-		m.data.pulse = b.Pulse
-		p := b.CredentialsPersistent
-		m.data.persistent = &p
-		if len(m.data.skills) == 0 {
-			m.data.skills = b.Skills
-		}
 	case slotRegistry:
 		r := msg.val.(registryVal)
 		m.data.servers, m.data.tools, m.data.setup = r.servers, r.tools, r.setup
 		m.noteMoved()
-	case slotApprovals:
-		m.data.approvals = msg.val.([]apitypes.Approval)
-	case slotEvents:
-		return m.applyEvents(msg.val.(eventsVal))
 	case slotSkills:
 		m.data.skills = msg.val.([]apitypes.Skill)
 	case slotScopes:
@@ -331,40 +249,6 @@ func (m *Model) applyResult(msg resultMsg) tea.Cmd {
 		m.data.settings, m.data.profiles = v.settings, v.profiles
 		p := v.settings.CredentialsPersistent
 		m.data.persistent = &p
-	}
-	return nil
-}
-
-func (m *Model) applyEvents(v eventsVal) tea.Cmd {
-	page := v.page
-	if !v.incremental {
-		m.setEvents(page.Items)
-		// Events committed between the head capture and the history read
-		// come back once more in the first follow page; the merge below
-		// drops them by ID.
-		m.data.cursor = v.head
-		return nil
-	}
-	if page.NextCursor != "" {
-		m.data.cursor = page.NextCursor
-	}
-	if len(page.Items) > 0 {
-		seen := make(map[string]bool, len(m.data.events))
-		for _, ev := range m.data.events {
-			seen[ev.ID] = true
-		}
-		var fresh []apitypes.Event
-		for i := len(page.Items) - 1; i >= 0; i-- {
-			if !seen[page.Items[i].ID] {
-				fresh = append(fresh, page.Items[i])
-			}
-		}
-		merged := append(fresh, m.data.events...)
-		slices.SortStableFunc(merged, func(a, b apitypes.Event) int { return b.Time.Compare(a.Time) })
-		m.setEvents(merged[:min(len(merged), eventCap)])
-	}
-	if page.HasMore {
-		return m.fetchSlot(slotEvents)
 	}
 	return nil
 }
@@ -401,9 +285,9 @@ func (m *Model) applyHealth(h apitypes.Health) tea.Cmd {
 
 // onRestart handles a new gateway instance or data set behind the same URL:
 // responses and writes still in flight are dropped, every open dialog (they
-// all name a target by ID: a service's credentials, an OAuth session, an
-// approval, a policy rule, a tool, a profile) is closed and its draft wiped,
-// and cached readiness is invalidated. Nothing replays.
+// all name a target by ID: a service's credentials, an OAuth session, a policy
+// rule, a tool, a profile) is closed and its draft wiped, and cached readiness
+// is invalidated. Nothing replays.
 func (m *Model) onRestart(restarted, newData bool) {
 	m.epoch++
 	for s, cancel := range m.cancels {
@@ -416,20 +300,17 @@ func (m *Model) onRestart(restarted, newData bool) {
 	m.busy = map[string]bool{}
 	m.closeModal()
 	m.data.setup = apitypes.SetupStatus{}
-	m.data.cursor = ""
 	if newData {
-		m.data = snapshot{loaded: map[slot]bool{}, health: m.data.health, persistent: m.data.persistent, eventsGen: m.data.eventsGen + 1}
-		m.sv, m.tl, m.sc, m.au = svcState{}, toolsState{}, scopesState{}, auditState{}
+		m.data = snapshot{loaded: map[slot]bool{}, health: m.data.health, persistent: m.data.persistent}
+		m.sv, m.sc = svcState{}, scopesState{}
 		m.md = newModelsState()
-		m.tr = newTracesState()
-		m.jump = nil
 	}
 	if !restarted {
-		m.warning = "Gateway data changed: open dialogs and pending decisions from before were discarded"
+		m.warning = "Gateway data changed: open dialogs from before were discarded"
 		m.flash("Gateway data changed", true)
 		return
 	}
-	m.warning = "Gateway restarted (new instance): OAuth sessions and pending decisions from before were discarded"
+	m.warning = "Gateway restarted (new instance): open dialogs and OAuth sessions from before were discarded"
 	if m.data.persistent != nil && !*m.data.persistent {
 		m.warning += "; credentials kept only in gateway memory were lost — re-enter them in Services (c)"
 	}

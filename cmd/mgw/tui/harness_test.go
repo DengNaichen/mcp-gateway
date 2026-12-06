@@ -41,9 +41,6 @@ type fakeGateway struct {
 	readiness   map[string]apitypes.ServiceReadiness
 	creds       map[string]apitypes.ServerCredentials
 	saved       map[string]map[string]string
-	approvals   []apitypes.Approval
-	events      []apitypes.Event
-	pulse       []apitypes.PulseBucket
 	scopes      apitypes.ScopeOverview
 	policies    apitypes.PolicyOverview
 	settings    apitypes.SettingsStatus
@@ -55,32 +52,12 @@ type fakeGateway struct {
 	override    map[string]http.HandlerFunc
 	srv         *httptest.Server
 	checkResult func(id string) apitypes.ConnectionCheck
-	// late is returned by the first follow page: events committed after
-	// the follow cursor was captured, whatever their timestamps.
-	late []apitypes.Event
 }
 
 var fixedNow = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
-func traceDetail(group, rootID string, start time.Time, dur time.Duration, steps []traceSpan, extra map[string]any) json.RawMessage {
-	trace := map[string]any{"trace_id": "t-" + rootID, "group": group,
-		"root":  traceSpan{ID: rootID, Name: "root", Start: start, End: start.Add(dur), Attributes: map[string]any{"gateway.agent": "claude", "gen_ai.tool.call.id": "toolu_" + rootID}},
-		"steps": steps}
-	d := map[string]any{"trace": trace, "scope": map[string]any{"agent": "claude", "repo_name": "mcp-gateway"}}
-	for k, v := range extra {
-		d[k] = v
-	}
-	b, _ := json.Marshal(d)
-	return b
-}
-
-func span(id, name string, start time.Time, dur time.Duration, attrs map[string]any) traceSpan {
-	return traceSpan{ID: id, ParentID: "root", Name: name, Start: start, End: start.Add(dur), Attributes: attrs}
-}
-
 func newFakeGateway(t *testing.T) *fakeGateway {
 	now := fixedNow
-	t0 := now.Add(-20 * time.Minute)
 	g := &fakeGateway{
 		now:    now,
 		health: apitypes.Health{Status: "ok", Version: "0.9.0", Channel: "dev", InstanceID: "inst-1", DataIdentity: "data-1"},
@@ -129,11 +106,6 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 			"demo":     {Status: apitypes.ReadinessDemo, Action: apitypes.ReadinessNoAction},
 		},
 		saved: map[string]map[string]string{},
-		approvals: []apitypes.Approval{{
-			ID: "apv_1", Status: "pending", Agent: "claude", RepoName: "mcp-gateway", ServiceID: "gh", Action: "pr.merge",
-			RuleID: "pol-merge", Reason: "merges need a human", ArgsRedacted: `{"number":48}`,
-			CreatedAt: now.Add(-2 * time.Minute).Format(time.RFC3339Nano), PendingExpiresAt: now.Add(27*time.Minute + 42*time.Second).Format(time.RFC3339Nano),
-		}},
 		scopes: apitypes.ScopeOverview{
 			Enforce:      true,
 			Repositories: []apitypes.Repository{{ID: "repo-1", Name: "mcp-gateway"}, {ID: "repo-2", Name: "payments"}},
@@ -155,38 +127,6 @@ func newFakeGateway(t *testing.T) *fakeGateway {
 	}
 	g.checkResult = func(id string) apitypes.ConnectionCheck {
 		return apitypes.ConnectionCheck{Status: "ok", CheckedAt: g.now, ToolCount: 1}
-	}
-	// Turn 1: discover → schema → execute → held merge.
-	ev := func(id, kind, title, status string, at time.Time, dur time.Duration, detail json.RawMessage) apitypes.Event {
-		return apitypes.Event{ID: id, Time: at.Add(dur), Kind: kind, Status: status, Title: title, DurationMS: dur.Milliseconds(), Detail: detail, ServiceID: strings.Split(title, ".")[0]}
-	}
-	d0 := t0
-	discover := ev("ev-1", "discover", "PR #48 diff and merge", "success", d0, 412*time.Millisecond, traceDetail("turn-1", "r1", d0, 412*time.Millisecond, []traceSpan{
-		span("s1", "routing.bm25", d0, 3*time.Millisecond, map[string]any{"gateway.candidates": 84.0, "gateway.selected": 24.0}),
-		span("s2", "routing.select_services", d0.Add(4*time.Millisecond), 118*time.Millisecond, nil),
-		span("s3", "routing.score_tools", d0.Add(123*time.Millisecond), 196*time.Millisecond, map[string]any{"gen_ai.request.model": "claude-haiku", "gen_ai.usage.input_tokens": 607.0}),
-		span("s4", "routing.refine", d0.Add(320*time.Millisecond), 91*time.Millisecond, nil),
-	}, map[string]any{"tools": []map[string]string{{"id": "gh.pr.view", "server_id": "gh"}}}))
-	schema := ev("ev-2", "schema", "gh.pr.view", "success", d0.Add(5*time.Second), 6*time.Millisecond, traceDetail("turn-1", "r2", d0.Add(5*time.Second), 6*time.Millisecond, nil, nil))
-	view := ev("ev-3", "invoke", "gh.pr.view", "success", d0.Add(8*time.Second), 648*time.Millisecond, traceDetail("turn-1", "r3", d0.Add(8*time.Second), 648*time.Millisecond, []traceSpan{
-		span("s5", "upstream.call", d0.Add(8*time.Second+5*time.Millisecond), 639*time.Millisecond, nil),
-	}, nil))
-	merge := ev("ev-4", "invoke", "gh.pr.merge", "pending", d0.Add(15*time.Second), 14*time.Millisecond, traceDetail("turn-1", "r4", d0.Add(15*time.Second), 14*time.Millisecond, nil, map[string]any{"args_redacted": map[string]any{"number": 48}}))
-	merge.Decision, merge.ApprovalID, merge.RuleID = "approve", "apv_1", "pol-merge"
-	// Turn 2: an upstream failure and a caller mistake.
-	d1 := now.Add(-5 * time.Minute)
-	fail := ev("ev-5", "invoke", "sentry.list_issues", "error", d1, 1200*time.Millisecond, traceDetail("turn-2", "r5", d1, 1200*time.Millisecond, []traceSpan{
-		span("s6", "upstream.call", d1, 1190*time.Millisecond, nil),
-	}, map[string]any{"error": "upstream: connection refused"}))
-	// Untraced turn ID and handshake records.
-	loose := ev("ev-6", "discover", "recent 500s in checkout", "success", now.Add(-4*time.Minute), 228*time.Millisecond, traceDetail("", "r6", now.Add(-4*time.Minute), 228*time.Millisecond, nil, nil))
-	hs := apitypes.Event{ID: "ev-7", Time: now.Add(-3 * time.Minute), Kind: "agent", Status: "success", Title: "initialize"}
-	esc := apitypes.Event{ID: "ev-8", Time: now.Add(-2 * time.Minute), Kind: "invoke", Status: "error", Title: "evil\x1b]8;;http://x\x07link\x1b]8;;\x07.tool\x1b[5m", Detail: json.RawMessage(`{"error":"bad \u001b[31m arguments: bad schema"}`)}
-	g.events = []apitypes.Event{esc, hs, loose, fail, merge, view, schema, discover}
-	slices.SortFunc(g.events, func(a, b apitypes.Event) int { return b.Time.Compare(a.Time) })
-	for i := 0; i < 48; i++ {
-		start := now.Add(-12*time.Hour + time.Duration(i)*15*time.Minute)
-		g.pulse = append(g.pulse, apitypes.PulseBucket{Start: start, End: start.Add(15 * time.Minute), Total: (i * 7) % 23, Error: map[bool]int{true: 1}[i%11 == 0]})
 	}
 	g.srv = httptest.NewServer(g.routes())
 	t.Cleanup(g.srv.Close)
@@ -236,9 +176,6 @@ func (g *fakeGateway) routes() http.Handler {
 	}
 	decode := func(r *http.Request, v any) { _ = json.NewDecoder(r.Body).Decode(v) }
 	h("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, g.health) })
-	h("GET /api/bootstrap", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, 200, apitypes.Bootstrap{Pulse: g.pulse, Skills: g.skills, CredentialsPersistent: false})
-	})
 	h("GET /api/setup/status", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, g.setupStatus())
 	})
@@ -342,68 +279,6 @@ func (g *fakeGateway) routes() http.Handler {
 		c.OAuth = &apitypes.OAuthStatus{Enabled: true, Authorized: true}
 		g.creds[id] = c
 		writeJSON(w, 200, apitypes.OAuthCompleteResponse{Authorized: true, ServerID: id})
-	})
-	h("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
-		var out []apitypes.Approval
-		for _, a := range g.approvals {
-			if s := r.URL.Query().Get("status"); s == "" || a.Status == s {
-				out = append(out, a)
-			}
-		}
-		writeJSON(w, 200, out)
-	})
-	h("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
-		for _, a := range g.approvals {
-			if a.ID == r.PathValue("id") {
-				writeJSON(w, 200, a)
-				return
-			}
-		}
-		writeErr(w, 404, "approval not found", "approval_not_found")
-	})
-	decide := func(status string) func(http.ResponseWriter, *http.Request) {
-		return func(w http.ResponseWriter, r *http.Request) {
-			var req apitypes.ApprovalDecisionRequest
-			decode(r, &req)
-			for i, a := range g.approvals {
-				if a.ID == r.PathValue("id") {
-					if a.Status != "pending" {
-						writeErr(w, 403, "approval already decided", "approval_invalid")
-						return
-					}
-					g.approvals[i].Status, g.approvals[i].DecidedBy, g.approvals[i].DecisionNote = status, "admin", req.Note
-					writeJSON(w, 200, g.approvals[i])
-					return
-				}
-			}
-			writeErr(w, 404, "approval not found", "approval_not_found")
-		}
-	}
-	h("POST /api/approvals/{id}/approve", decide("approved"))
-	h("POST /api/approvals/{id}/deny", decide("denied"))
-	h("GET /api/events/query", func(w http.ResponseWriter, r *http.Request) {
-		switch after := r.URL.Query().Get("after"); after {
-		case "":
-		case followHead:
-			writeJSON(w, 200, apitypes.EventPage{Items: []apitypes.Event{}, NextCursor: "c-head"})
-			return
-		case "c-head":
-			writeJSON(w, 200, apitypes.EventPage{Items: append([]apitypes.Event{}, g.late...), NextCursor: "c-1"})
-			return
-		default:
-			writeJSON(w, 200, apitypes.EventPage{Items: []apitypes.Event{}, NextCursor: after})
-			return
-		}
-		writeJSON(w, 200, apitypes.EventPage{Items: g.events})
-	})
-	h("GET /api/events/{id}", func(w http.ResponseWriter, r *http.Request) {
-		for _, e := range g.events {
-			if e.ID == r.PathValue("id") {
-				writeJSON(w, 200, e)
-				return
-			}
-		}
-		writeErr(w, 404, "event not found", "event_not_found")
 	})
 	h("GET /api/scopes", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, g.scopes) })
 	h("PUT /api/scopes/rules", func(w http.ResponseWriter, r *http.Request) {

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A local MCP gateway for coding agents. Built with a Go + SQLite backend, a MyGo WebView desktop console (Svelte frontend), and `mgw tui` for remote or headless environments. By default, the gateway retrieves candidate tools in-process via BM25F from authorized tools (with optional Decisions routing), exposes a fixed pair of MCP meta-tools (`discover_tools` and `invoke_tool`), and enforces tool access through `gateway-hook` repository scoping, static policies, human approvals, controlled CLI execution, plugins for 6 major clients, native OpenAPI mapping, browser OAuth 2.0, and Pi auto-maintenance.
+A local MCP gateway for coding agents. Built with a Go + SQLite backend, a MyGo WebView desktop console (Svelte frontend), and `mgw config` for remote or headless configuration. By default, the gateway retrieves candidate tools in-process via BM25F from authorized tools (with optional Decisions routing), exposes a fixed pair of MCP meta-tools (`discover_tools` and `invoke_tool`), and enforces tool access through `gateway-hook` repository scoping, static policies, human approvals, controlled CLI execution, plugins for 6 major clients, native OpenAPI mapping, browser OAuth 2.0, and Pi auto-maintenance.
 
 ## Install Release
 
@@ -80,7 +80,7 @@ mgw plugin install -client claude
 mgw plugin status
 ```
 
-For client config details, CLI subcommands, `mgw tui`, and Decisions model profiles, see [Clients, CLI & TUI Guide](docs/guides/clients-and-cli.md).
+For client config details, CLI subcommands, `mgw config`, and Decisions model profiles, see [Clients, CLI & Config TUI Guide](docs/guides/clients-and-cli.md).
 
 ## Console Overview
 
@@ -103,7 +103,7 @@ The desktop app (`cmd/gateway-desktop`, Svelte frontend hosted in a MyGo WebView
 
 - **Settings**: Routing model profiles (switch, edit, test, credential status), theme, language, open at login, local gateway addresses, version, and update checks.
 
-In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`, `Tools`, `Scopes`, `Traces`, `Audit`, and `Models` across 7 terminal views.
+In headless or SSH environments, run `mgw config` to configure `Services`, `Repos`, and `Models` interactively in the terminal.
 
 ## Documentation
 

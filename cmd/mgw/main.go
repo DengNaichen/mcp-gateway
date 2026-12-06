@@ -77,8 +77,8 @@ func execute(ctx context.Context, rawArgs []string, stdin io.Reader, stdout, std
 		return runMCPStdioCommand(ctx, argsLeft[1:], *endpoint, *agent, stdin, stdout, stderr)
 	}
 	c := &command{ttyOutput: output == "auto" && terminal(stdout), ctx: ctx, input: bufio.NewReader(stdin), stdin: stdin, out: stdout, errOut: stderr, endpoint: *endpoint, format: output}
-	if group == "tui" {
-		return c.tui(argsLeft[1:])
+	if group == "config" {
+		return c.configTUI(argsLeft[1:])
 	}
 	c.client = apiclient.New(*endpoint)
 	var runErr error

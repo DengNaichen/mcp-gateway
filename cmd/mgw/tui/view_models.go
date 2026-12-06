@@ -29,6 +29,17 @@ type modelsState struct {
 
 func newModelsState() modelsState { return modelsState{pings: map[string]pingResult{}} }
 
+func fmtMS(ms int64) string {
+	switch {
+	case ms >= 1000:
+		return fmt.Sprintf("%.2fs", float64(ms)/1000)
+	case ms <= 0:
+		return "<1ms"
+	default:
+		return fmt.Sprintf("%dms", ms)
+	}
+}
+
 // safeEndpoint drops userinfo, query and fragment from a URL. A value that
 // does not parse as a URL with a host is shown only if it carries no auth
 // material.

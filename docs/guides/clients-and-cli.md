@@ -239,17 +239,17 @@ mgw server import-openapi \
 
 命令会输出导入的工具数量和最终保存的 `endpoint`。远程文档中的相对 `servers` 地址以文档 URL 为基准解析，省略 `servers` 时采用文档所在站点的根路径。若 `--server-id` 指向已存在的 `http` 服务，会保留原有请求头与凭据配置，仅更新本次指定的字段。HTTP 参数映射与响应校验规则见 [上游服务接入指南](upstreams.md)。
 
-### 终端控制面 `mgw tui`
+### 终端配置界面 `mgw config`
 
-`mgw tui` 在终端内打开交互式控制面，包含概览、上游服务、工具、仓库授权、调用追踪、审计、模型 7 个视图，适合在无桌面环境的 Linux 主机或 `ssh -t` 会话中日常管理：
+`mgw config` 在终端内打开交互式配置界面，包含服务（Services）、仓库授权（Repos）、模型（Models）3 个配置视图，适合在无桌面环境的 Linux 主机或 `ssh -t` 会话中完成凭据填写、Headless OAuth 登录、仓库授权与模型档案配置（脚本与 Agent 请直接使用 `mgw server` / `scope` / `model` 等非交互子命令）：
 
 ```sh
-mgw -url http://127.0.0.1:8788 tui -theme auto
+mgw -url http://127.0.0.1:8788 config -theme auto
 ```
 
-- 全局参数 `-url` 放在 `tui` 之前。
-- `tui` 子命令支持 `-theme auto|dark|light`（也可用环境变量 `GATEWAY_TUI_THEME`）和 `-no-color`（也尊重 `NO_COLOR`）。
-- 当 stdin 或 stdout 不是交互终端时，`mgw tui` 会直接报错退出，防止破坏脚本管道。
+- 全局参数 `-url` 放在 `config` 之前。
+- `config` 子命令支持 `-theme auto|dark|light`（也可用环境变量 `GATEWAY_TUI_THEME`）和 `-no-color`（也尊重 `NO_COLOR`）。
+- 当 stdin 或 stdout 不是交互终端时，`mgw config` 会直接报错退出，防止破坏脚本管道。
 
 ## 4. 路由模式与 Decisions 模型配置
 
