@@ -10,3 +10,6 @@ export async function decideApproval(id: string, approve: boolean, note: string)
 }
 
 export const bindEventRepository = (id: string, _scope: import('../pages/logs/parse').ParsedScope) => call<import('./types').Repository>('BindEventRepository', id)
+
+export const tracePage = (_scenario: string, before: string) =>
+  call<import('./types').Schemas['EventPage']>('QueryEvents', { HasTrace: true, Limit: 200, Before: before })
