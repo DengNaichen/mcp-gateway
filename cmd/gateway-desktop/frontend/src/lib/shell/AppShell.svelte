@@ -61,5 +61,5 @@
   .sep { color: var(--sail-ink-faint); }
   .crumb-current { font-weight: 600; color: var(--sail-ink-strong); }
   .viewport { flex: 1; overflow-y: auto; padding: 28px 32px; }
-  .content { max-width: 1200px; display: flex; flex-direction: column; gap: 24px; }
+  .content { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
 </style>

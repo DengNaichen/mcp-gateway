@@ -46,3 +46,30 @@ func TestThemeAndLanguagePrefsDoNotOverwriteEachOther(t *testing.T) {
 		}
 	})
 }
+
+func TestAlwaysShowInDockPref(t *testing.T) {
+	dir := t.TempDir()
+	u := &localServices{Runtime: &instance.Connection{DataDir: dir}}
+
+	if !u.AlwaysShowInDock() {
+		t.Fatal("default AlwaysShowInDock = false, want true")
+	}
+	u.SetThemeSource(mygo.ThemeDark)
+	u.SetAlwaysShowInDock(false)
+
+	got := LoadDesktopPrefs(dir)
+	if got.AlwaysShowInDockEnabled() {
+		t.Fatal("AlwaysShowInDockEnabled = true after setting false, want false")
+	}
+	if got.Theme != string(mygo.ThemeDark) {
+		t.Fatalf("Theme = %q after updating dock pref, want dark", got.Theme)
+	}
+	if u.AlwaysShowInDock() {
+		t.Fatal("u.AlwaysShowInDock() = true, want false")
+	}
+
+	u.SetAlwaysShowInDock(true)
+	if !u.AlwaysShowInDock() {
+		t.Fatal("u.AlwaysShowInDock() = false after restoring true, want true")
+	}
+}

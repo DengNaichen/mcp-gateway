@@ -50,8 +50,9 @@ type desktopApp struct {
 	releaseNap  func()
 	stopControl func()
 
-	quitting    atomic.Bool
-	cleanupOnce sync.Once
+	quitting         atomic.Bool
+	alwaysShowInDock atomic.Bool
+	cleanupOnce      sync.Once
 }
 
 func (d *desktopApp) setupMenus() {
@@ -218,6 +219,13 @@ func (d *desktopApp) emit(kind, value string) {
 		}
 	}
 }
+func (d *desktopApp) setAlwaysShowInDock(show bool) {
+	d.alwaysShowInDock.Store(show)
+	if show {
+		mygo.RunOnMain(mygo.App.Dock.Show)
+	}
+}
+
 func (d *desktopApp) showMainWindow() { d.openWindow("") }
 func (d *desktopApp) openWindow(view string) {
 	mygo.RunOnMain(func() {
@@ -227,6 +235,7 @@ func (d *desktopApp) openWindow(view string) {
 		if rt == nil {
 			return
 		}
+		mygo.App.Dock.Show()
 		if win != nil {
 			if win.IsMinimized() {
 				win.Restore()
@@ -257,6 +266,9 @@ func (d *desktopApp) openWindow(view string) {
 			if !d.quitting.Load() {
 				e.PreventDefault()
 				win.Hide()
+				if !d.alwaysShowInDock.Load() {
+					mygo.App.Dock.Hide()
+				}
 			}
 		})
 		win.OnClosed(func() {
@@ -415,6 +427,7 @@ func Run() error {
 		appCtx:     appCtx,
 		appCancel:  appCancel,
 	}
+	d.alwaysShowInDock.Store(LoadDesktopPrefs(dataDir).AlwaysShowInDockEnabled())
 	defer d.cleanup()
 	assets, err := frontend.Assets()
 	if err != nil {

@@ -46,6 +46,11 @@ func (s *desktopService) PingProfile(ctx context.Context, req apitypes.PingModel
 	return c.PingModel(ctx, req.Settings, req.ProfileID, req.APIKey, req.ClearKey)
 }
 
+var externalURLs = map[string]string{
+	"github": "https://github.com/DengNaichen/mcp-gateway",
+	"issues": "https://github.com/DengNaichen/mcp-gateway/issues",
+}
+
 func (s *desktopService) Preference(key, value string) error {
 	page, err := s.localClients()
 	if err != nil {
@@ -66,6 +71,16 @@ func (s *desktopService) Preference(key, value string) error {
 		mygo.RunOnMain(s.desktop.refreshLocalizedMenus)
 	case "login":
 		return mygo.App.SetOpenAtLogin(value == "true")
+	case "alwaysShowInDock":
+		show := value == "true"
+		page.SetAlwaysShowInDock(show)
+		s.desktop.setAlwaysShowInDock(show)
+	case "openExternal":
+		target, ok := externalURLs[value]
+		if !ok {
+			return errors.New("unknown external link")
+		}
+		return mygo.Shell.OpenExternal(target)
 	case "update", "automaticUpdates":
 		if buildinfo.Current().Channel != "stable" {
 			return errors.New("updates unavailable for this build")

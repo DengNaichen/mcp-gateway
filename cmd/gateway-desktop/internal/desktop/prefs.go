@@ -17,8 +17,13 @@ const desktopPrefsFilename = "desktop-prefs.json"
 // desktopPrefs are desktop-only preferences kept in the channel's data
 // directory, so Dev and Stable never share them.
 type desktopPrefs struct {
-	Lang  string `json:"lang"`
-	Theme string `json:"theme,omitempty"`
+	Lang             string `json:"lang"`
+	Theme            string `json:"theme,omitempty"`
+	AlwaysShowInDock *bool  `json:"alwaysShowInDock,omitempty"`
+}
+
+func (p desktopPrefs) AlwaysShowInDockEnabled() bool {
+	return p.AlwaysShowInDock == nil || *p.AlwaysShowInDock
 }
 
 func (p desktopPrefs) normalized() desktopPrefs {
@@ -108,6 +113,19 @@ func (u *localServices) ThemeSource() mygo.ThemeSource {
 func (u *localServices) SetThemeSource(src mygo.ThemeSource) {
 	src = parseThemeSource(string(src))
 	u.updateDesktopPrefs(func(p *desktopPrefs) { p.Theme = string(src) })
+}
+
+// AlwaysShowInDock returns whether the macOS Dock icon stays visible when the window is closed.
+func (u *localServices) AlwaysShowInDock() bool {
+	return LoadDesktopPrefs(u.Runtime.DataDir).AlwaysShowInDockEnabled()
+}
+
+// SetAlwaysShowInDock persists whether the macOS Dock icon stays visible when the window is closed.
+func (u *localServices) SetAlwaysShowInDock(show bool) {
+	u.updateDesktopPrefs(func(p *desktopPrefs) {
+		v := show
+		p.AlwaysShowInDock = &v
+	})
 }
 
 func parseThemeSource(raw string) mygo.ThemeSource {
