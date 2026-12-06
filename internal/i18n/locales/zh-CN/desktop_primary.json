@@ -136,7 +136,7 @@
   "overview.pulse.no_requests": "近 12 小时暂无请求",
   "overview.pulse.peak": "峰值 %s",
   "overview.pulse.subtitle": "近 12 小时 · 每 15 分钟",
-  "overview.pulse.title": "请求脉冲",
+  "overview.pulse.title": "请求趋势",
   "overview.recent.all_logs": "全部日志",
   "overview.recent.empty": "暂无网关请求记录",
   "overview.recent.title": "最近请求",

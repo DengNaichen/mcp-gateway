@@ -24,7 +24,12 @@
     return t('overview.pulse.no_requests')
   })
 
-  const barH = (total: number) => Math.max(8, Math.min(42, Math.round((total / stats.max) * 42)))
+  const barH = (total: number) => {
+    if (total <= 0) return 3
+    if (stats.max <= 1) return 42
+    const ratio = Math.sqrt(total) / Math.sqrt(stats.max)
+    return Math.max(6, Math.min(42, Math.round(6 + ratio * 36)))
+  }
   const errH = (b: Schemas['PulseBucket'], h: number) => Math.max(3, Math.min(h - 3, Math.round(h * (b.error / b.total))))
 </script>
 

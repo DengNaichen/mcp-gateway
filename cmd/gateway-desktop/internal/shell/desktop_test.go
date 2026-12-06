@@ -343,7 +343,7 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	tester := ui.NewTester(uiApp.View, 1360, 860)
 
 	// 1. Overview (KPIs, 12h Pulse, Recent Requests / Upstream Switcher, Slide Drawer).
-	if !tester.HasText("概览") || !tester.HasText("请求脉冲") {
+	if !tester.HasText("概览") || !tester.HasText("请求趋势") {
 		t.Fatal("expected overview heading and 12h pulse card")
 	}
 	if !tester.HasText("GitHub MCP") || !tester.HasText("refund customer invoice") {
