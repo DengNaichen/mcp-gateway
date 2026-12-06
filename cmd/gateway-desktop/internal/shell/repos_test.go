@@ -645,24 +645,7 @@ func TestReposRuleEditingAndEnforceToggle(t *testing.T) {
 
 func waitAsyncIdle(t *testing.T, tester *ui.Tester, uiApp *DesktopUI) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		tester.Frame()
-		done := func() bool {
-			leave := uiApp.EnterHeadlessFrame()
-			defer leave()
-			return uiApp.BusyCount == 0
-		}()
-		if done {
-			tester.Frame()
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for async UI work to settle")
-		}
-		time.Sleep(2 * time.Millisecond)
-		tester.Advance(10 * time.Millisecond)
-	}
+	waitForUI(t, tester, uiApp, func() bool { return uiApp.BusyCount == 0 })
 }
 
 func slicesDeleteObserved(in []apitypes.ObservedRepo, name string) []apitypes.ObservedRepo {

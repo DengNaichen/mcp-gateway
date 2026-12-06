@@ -285,8 +285,6 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/bootstrap":
 			_ = json.NewEncoder(w).Encode(boot)
-		case r.URL.Path == "/api/auth/me":
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		case r.URL.Path == "/api/market":
 			_ = json.NewEncoder(w).Encode(apitypes.MarketSearchResult{
 				Items: []apitypes.MarketServer{

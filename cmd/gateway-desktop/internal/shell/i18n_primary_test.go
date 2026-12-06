@@ -114,8 +114,6 @@ func newPrimaryI18nTester(t *testing.T) (*DesktopUI, *ui.Tester) {
 		switch r.URL.Path {
 		case "/api/bootstrap":
 			_ = json.NewEncoder(w).Encode(boot)
-		case "/api/auth/me":
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
 		case "/api/market":
 			_ = json.NewEncoder(w).Encode(apitypes.MarketSearchResult{Items: []apitypes.MarketServer{
 				{
