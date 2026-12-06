@@ -1,6 +1,7 @@
 <script lang="ts">
   // settings.go renderAbout: version + channel badge, auto update, diagnostics.
   import { copyWithToast } from '$lib/clipboard'
+  import Icon from '$lib/Icon.svelte'
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
@@ -55,8 +56,14 @@
   </Row>
   <Row label={t('settings.about.github')} hint="DengNaichen/mcp-gateway">
     {#snippet right()}
-      <Button size="sm" onclick={() => void openExternal('issues').catch((e) => toast(String(e), 'danger'))}>{t('settings.about.report_issue')}</Button>
-      <Button size="sm" onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}>{t('settings.about.open_repo')}</Button>
+      <Button size="sm" onclick={() => void openExternal('issues').catch((e) => toast(String(e), 'danger'))}>
+        <span>{t('settings.about.report_issue')}</span>
+        <Icon name="arrowUpRight" size={12} />
+      </Button>
+      <Button size="sm" onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}>
+        <span>{t('settings.about.open_repo')}</span>
+        <Icon name="arrowUpRight" size={12} />
+      </Button>
     {/snippet}
   </Row>
   <Row label={t('settings.about.auto_update')} hint={info.updatesSupported ? '' : t('settings.about.auto_update_dev')}>

@@ -6,10 +6,10 @@
   import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$data/scenario.svelte'
   import {
-    geminiCommand, showGemini, changeClients, clientAgents, clientVerificationPrompt,
+    geminiCommand, showGemini, changeClients, clientAgents, clientVerificationPrompt, revealClient,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$data/clients'
-  import { AlertBox, Button, FlushCard, Spinner } from '$lib/sail'
+  import { AlertBox, Button, FlushCard, Modal, Spinner } from '$lib/sail'
   import type { PageProps } from '../index'
   import CliCard from './CliCard.svelte'
   import GeminiGuide from './GeminiGuide.svelte'
@@ -38,6 +38,9 @@
   let hookOpen = $state(false)
   let hookIdx = $state(1)
   let geminiOpen = $state(false)
+  let inspectedLocation = $state<{ kind: 'plugin' | 'config'; id: string; path: string } | null>(null)
+  let pendingDanger = $state<{ kind: 'plugin' | 'config'; id: string; name: string; action: 'remove' | 'revoke' } | null>(null)
+  let confirmingDanger = $state(false)
   const geminiIcon = clientIcon('gemini')
   const gatewayName = $derived(snap.slug === 'mcp-gateway-dev' ? 'MCP Gateway Dev' : 'MCP Gateway')
 
@@ -69,10 +72,38 @@
   const configToast: Record<ConfigAction, string> = {
     write: 'ops.config-written', update: 'ops.config-updated', revoke: 'ops.config-revoked',
   }
-  const runPlugin = (id: string, action: PluginAction) =>
-    run('plugin', id, action, t(pluginToast[action]))
-  const runConfig = (id: string, action: ConfigAction) =>
-    run('config', id, action, t(configToast[action]))
+  const runPlugin = (id: string, name: string, action: PluginAction) => {
+    if (action === 'remove') {
+      pendingDanger = { kind: 'plugin', id, name, action: 'remove' }
+      return
+    }
+    return run('plugin', id, action, t(pluginToast[action]))
+  }
+  const runConfig = (id: string, name: string, action: ConfigAction) => {
+    if (action === 'revoke') {
+      pendingDanger = { kind: 'config', id, name, action: 'revoke' }
+      return
+    }
+    return run('config', id, action, t(configToast[action]))
+  }
+  async function confirmDangerAction() {
+    if (!pendingDanger || confirmingDanger) return
+    confirmingDanger = true
+    const target = pendingDanger
+    try {
+      if (target.kind === 'plugin') {
+        await run('plugin', target.id, 'remove', t(pluginToast.remove))
+      } else {
+        await run('config', target.id, 'revoke', t(configToast.revoke))
+      }
+      pendingDanger = null
+    } finally {
+      confirmingDanger = false
+    }
+  }
+  function openConfigLocation(loc: { id: string; path: string }) {
+    void revealClient(loc.id, loc.path).catch((e) => toast(String(e), 'danger'))
+  }
 
   function openHook(id: string) {
     hookIdx = Math.max(0, clientAgents.findIndex((a) => a.id === id))
@@ -106,8 +137,24 @@
   </div>
 </div>
 
-{#if st.pluginError}<AlertBox tone="danger" title={t('ops.plugin-action-failed')} detail={st.pluginError} />{/if}
-{#if st.configError}<AlertBox tone="danger" title={t('ops.config-action-failed')} detail={st.configError} />{/if}
+{#if st.pluginError}
+  <AlertBox
+    tone="danger"
+    title={t('ops.plugin-action-failed')}
+    detail={st.pluginError}
+    actionLabel={inspectedLocation?.kind === 'plugin' && inspectedLocation.path ? t('ops.open-config-location') : ''}
+    onaction={() => inspectedLocation && openConfigLocation(inspectedLocation)}
+  />
+{/if}
+{#if st.configError}
+  <AlertBox
+    tone="danger"
+    title={t('ops.config-action-failed')}
+    detail={st.configError}
+    actionLabel={inspectedLocation?.kind === 'config' && inspectedLocation.path ? t('ops.open-config-location') : ''}
+    onaction={() => inspectedLocation && openConfigLocation(inspectedLocation)}
+  />
+{/if}
 
 <FlushCard>
   {#if snap.loaded === false}
@@ -119,12 +166,12 @@
         legacy={legacyMap.get(row.id)}
         busyKey={st.busyKey}
         divider={i > 0}
-        onplugin={(a) => runPlugin(row.id, a)}
-        onconfig={(a) => runConfig(row.id, a)}
+        onplugin={(a) => runPlugin(row.id, row.name, a)}
+        onconfig={(a) => runConfig(row.id, row.name, a)}
         onverify={() => openVerify(row.id)}
         oncopyprompt={() => copyPrompt(row.id, row.name)}
         onhook={() => openHook(row.id)}
-        oninspect={() => (st.pluginError = t('ops.client-error-detail', row.name, row.detail ?? ''))}
+        oninspect={() => { st.pluginError = t('ops.client-error-detail', row.name, row.detail ?? ''); inspectedLocation = { kind: 'plugin', id: row.id, path: row.path } }}
       />
     {/each}
   {:else}
@@ -133,9 +180,9 @@
         {row}
         busyKey={st.busyKey}
         divider={i > 0}
-        onconfig={(a) => runConfig(row.id, a)}
+        onconfig={(a) => runConfig(row.id, row.name, a)}
         onhook={() => openHook(row.id)}
-        oninspect={() => (st.configError = t('ops.client-error-detail', row.name, row.detail))}
+        oninspect={() => { st.configError = t('ops.client-error-detail', row.name, row.detail); inspectedLocation = { kind: 'config', id: row.id, path: row.path } }}
       />
     {/each}
   {/if}
@@ -156,6 +203,27 @@
 <VerifyModal bind:open={verifyOpen} clientName={verifyName} prompt={clientVerificationPrompt(snap, verifyId)} />
 <HookModal bind:open={hookOpen} bind:agentIdx={hookIdx} />
 <GeminiGuide bind:open={geminiOpen} command={geminiCommand(snap)} name={gatewayName} />
+
+<Modal open={pendingDanger !== null} width={440} onclose={() => { if (!confirmingDanger) pendingDanger = null }}>
+  {#if pendingDanger}
+    <span class="confirm-title">
+      {pendingDanger.action === 'remove'
+        ? t('ops.remove-plugin-confirm-title', pendingDanger.name)
+        : t('ops.revoke-config-confirm-title', pendingDanger.name)}
+    </span>
+    <span class="confirm-body">
+      {pendingDanger.action === 'remove'
+        ? t('ops.remove-plugin-confirm-body')
+        : t('ops.revoke-config-confirm-body')}
+    </span>
+    <div class="confirm-foot">
+      <Button disabled={confirmingDanger} onclick={() => (pendingDanger = null)}>{t('ops.cancel')}</Button>
+      <Button variant="danger" loading={confirmingDanger} onclick={confirmDangerAction}>
+        {pendingDanger.action === 'remove' ? t('ops.remove-plugin') : t('ops.revoke-config')}
+      </Button>
+    </div>
+  {/if}
+</Modal>
 
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-4); }
@@ -182,4 +250,7 @@
   .gemini-actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
   .more-spacer { width: var(--sail-control-h-sm); height: var(--sail-control-h-sm); flex-shrink: 0; }
   .loading-row { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-2); padding: var(--sail-space-6); color: var(--sail-ink-muted); font-size: var(--sail-text-xs); }
+  .confirm-title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .confirm-body { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); }
+  .confirm-foot { display: flex; justify-content: flex-end; gap: var(--sail-space-2); }
 </style>

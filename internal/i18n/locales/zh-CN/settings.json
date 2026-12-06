@@ -79,7 +79,7 @@
 
   "settings.about.version": "版本 %s · 插件 %s",
   "settings.about.github": "GitHub",
-  "settings.about.open_repo": "打开仓库",
+  "settings.about.open_repo": "GitHub 仓库",
   "settings.about.report_issue": "反馈问题",
   "settings.about.auto_update": "自动检查更新",
   "settings.about.auto_update_dev": "Dev 渠道从源码构建，不提供自动更新",

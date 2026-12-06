@@ -200,7 +200,12 @@
         </div>
         <StepCard task={active} spanId={activeSpan} />
         {#if active.state === 'pending'}
-          <AlertBox tone="warning" detail={t('ops.trace-ending-pending', active.pendingApprovalId)} />
+          <AlertBox
+            tone="warning"
+            detail={t('ops.trace-ending-pending', active.pendingApprovalId)}
+            actionLabel={t('ops.goto-approval')}
+            onaction={() => route.go(active.pendingApprovalId ? `/app/logs/approval/${encodeURIComponent(active.pendingApprovalId)}` : '/app/logs')}
+          />
         {:else if active.state === 'failed'}
           <AlertBox tone="danger" detail={t('ops.trace-ending-failed')} />
         {/if}

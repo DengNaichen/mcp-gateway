@@ -54,7 +54,6 @@
 
   {#if store.viewMode === 0}
     <Matrix {store} />
-    <Policy {store} />
   {:else}
     {#key sel?.id ?? '*'}
       <div class="split">
@@ -63,6 +62,8 @@
       </div>
     {/key}
   {/if}
+
+  <Policy {store} />
 
   <HookModal bind:open={store.hookOpen} />
   <ConfirmDialog

@@ -1,8 +1,12 @@
 import type { NavBadge } from '../index'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { pendingApprovals } from '$data/events'
+import { t } from '$lib/i18n'
 
-// Surface pending approvals as a quiet danger dot without numeric counters.
+// Surface pending approvals as a semantic count badge with a descriptive tooltip.
 export function badge(s: ScenarioId): NavBadge {
-  return pendingApprovals(s) > 0 ? { kind: 'dot', tone: 'danger' } : null
+  const count = pendingApprovals(s)
+  return count > 0
+    ? { kind: 'count', tone: 'danger', count, title: t('ops.pending-approvals-tooltip', count) }
+    : null
 }

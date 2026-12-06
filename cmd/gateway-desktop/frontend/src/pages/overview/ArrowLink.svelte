@@ -6,7 +6,7 @@
 
 <button class="link" type="button" {onclick}>
   <span>{label}</span>
-  <Icon name="arrowUpRight" size={12} />
+  <Icon name="arrowRight" size={12} />
 </button>
 
 <style>
@@ -24,9 +24,9 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .link:hover { background: var(--sail-accent-soft); color: var(--sail-accent); }
+  .link:hover { background: var(--sail-accent-soft); color: var(--sail-accent); transition-duration: 0ms; }
   .link:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
 </style>

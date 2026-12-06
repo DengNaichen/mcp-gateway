@@ -24,7 +24,7 @@
     {:else if row.can_revoke}
       <span class="done" title={t('ops.config-up-to-date')}>{t('ops.configured-check')}</span>
     {:else}
-      <span class="tip" title={row.detail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
+      <span class="tip" title={row.detail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.view-reason')}</Button></span>
     {/if}
     {#if row.can_revoke}
       <OverflowMenu
@@ -32,7 +32,8 @@
         disabled={rowBusy}
         items={[
           { label: t('ops.view-hook-config'), onselect: onhook },
-          { label: t('ops.revoke-config'), onselect: () => onconfig('revoke') },
+          { separator: true },
+          { label: t('ops.revoke-config'), danger: true, onselect: () => onconfig('revoke') },
         ]}
       />
     {/if}

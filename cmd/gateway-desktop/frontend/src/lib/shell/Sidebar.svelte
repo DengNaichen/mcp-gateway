@@ -24,8 +24,10 @@
   <button class="nav-item" class:active={active === p.id} onclick={() => onnavigate(p.id)}>
     <span class="nav-icon"><Icon name={p.icon} /></span>
     <span class="label ellipsis">{t(p.labelKey)}</span>
-    {#if badge?.kind === 'dot'}
-      <span class="badge-dot {badge.tone}" aria-hidden="true"></span>
+    {#if badge?.kind === 'count'}
+      <span class="badge-count tnum {badge.tone}" title={badge.title} aria-label={badge.title}>{badge.count > 99 ? '99+' : badge.count}</span>
+    {:else if badge?.kind === 'dot'}
+      <span class="badge-dot {badge.tone}" title={badge.title} aria-hidden={!badge.title || undefined}></span>
     {:else if badge?.kind === 'shortcut'}
       <span class="badge mono">{badge.text}</span>
     {/if}
@@ -62,11 +64,12 @@
     <button
       class="gh-btn"
       type="button"
-      title="GitHub · DengNaichen/mcp-gateway"
-      aria-label="GitHub"
+      title="GitHub · DengNaichen/mcp-gateway ↗"
+      aria-label="GitHub ↗"
       onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}
     >
-      <Icon name="github" size={16} />
+      <Icon name="github" size={15} />
+      <Icon name="arrowUpRight" size={10} />
     </button>
   </div>
 </aside>
@@ -128,8 +131,9 @@
   .footer { padding: var(--sail-space-2) var(--sail-space-3) var(--sail-space-3); display: flex; align-items: center; gap: var(--sail-space-1_5); }
   .footer .nav-item { flex: 1; min-width: 0; width: auto; }
   .gh-btn {
-    width: var(--sail-control-h-sm);
     height: var(--sail-control-h-sm);
+    padding: 0 var(--sail-space-1_5);
+    gap: 2px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -180,4 +184,19 @@
   .badge-dot { width: 6px; height: 6px; border-radius: var(--sail-radius-pill); flex-shrink: 0; }
   .badge-dot.danger { background: var(--sail-danger-ink); }
   .badge-dot.warning { background: var(--sail-warning-ink); }
+  .badge-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--sail-radius-pill);
+    font-size: var(--sail-text-2xs);
+    font-weight: var(--sail-weight-semibold);
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .badge-count.danger { background: var(--sail-danger-bg); color: var(--sail-danger-ink); border: 1px solid var(--sail-danger-border); }
+  .badge-count.warning { background: var(--sail-warning-bg); color: var(--sail-warning-ink); border: 1px solid var(--sail-warning-border); }
 </style>
