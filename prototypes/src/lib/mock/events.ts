@@ -432,3 +432,7 @@ export function pulse(s: ScenarioId): Schemas['PulseBucket'][] {
   }
   return buckets
 }
+
+export async function decideApproval(id: string, approve: boolean, note: string) {
+  return { id, status: approve ? 'approved' : 'denied', decision_note: note, decided_at: new Date(mockNow).toISOString() }
+}

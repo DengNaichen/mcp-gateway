@@ -11,8 +11,9 @@
     "verbatimModuleSyntax": true,
     "types": ["vite/client"],
     "paths": {
-      "$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"],
-      "$pages": ["./src/pages"], "$pages/*": ["./src/pages/*"],
+      "$lib": ["../cmd/gateway-desktop/frontend/src/lib"], "$lib/*": ["../cmd/gateway-desktop/frontend/src/lib/*"],
+      "$pages": ["../cmd/gateway-desktop/frontend/src/pages"], "$pages/*": ["../cmd/gateway-desktop/frontend/src/pages/*"],
+      "$data/*": ["./src/lib/mock/*"],
       "$explore": ["./src/explore"], "$explore/*": ["./src/explore/*"],
       "$locales/*": ["../internal/i18n/locales/*"]
     }

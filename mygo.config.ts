@@ -26,6 +26,10 @@ export default {
   copyright: "© 2026 Naicheng Deng",
   license: "GPL-3.0",
   main: "./cmd/gateway-desktop",
+  ...(channel === "dev" && process.env.GATEWAY_SHARED_OVERVIEW === "1" ? {
+    buildCommand: "npm ci --prefix cmd/gateway-desktop/frontend && npm run build --prefix cmd/gateway-desktop/frontend",
+    frontendDist: "cmd/gateway-desktop/frontend/dist",
+  } : {}),
   out: `build/${channel}`,
   icon: `cmd/gateway-desktop/assets/${channel === "dev" ? "icon-dev.png" : "icon.png"}`,
   updates: channel === "stable" ? {

@@ -2,7 +2,7 @@
 """Verify the Svelte prototype app in prototypes/.
 
 Checks, in order:
-1. generated files (src/lib/tokens.css, src/lib/api.d.ts) match their sources;
+1. generated files (src/lib/tokens.css, ../cmd/gateway-desktop/frontend/src/lib/api.d.ts) match their sources;
 2. every exploration in src/explore/<id>/ has a README.md;
 3. svelte-check passes with zero errors and warnings;
 4. the static build succeeds;
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 APP = ROOT / "prototypes"
-GENERATED = ["src/lib/tokens.css", "src/lib/api.d.ts"]
+GENERATED = ["../cmd/gateway-desktop/frontend/src/lib/tokens.css", "../cmd/gateway-desktop/frontend/src/lib/api.d.ts"]
 
 
 def run(step, cmd, cwd=APP):

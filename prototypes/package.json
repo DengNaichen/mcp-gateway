@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "gen": "npm run gen:tokens && npm run gen:api",
     "gen:tokens": "cd .. && go run ./prototypes/scripts/gen-tokens",
-    "gen:api": "openapi-typescript ../docs/api/openapi.json -o src/lib/api.d.ts",
+    "gen:api": "openapi-typescript ../docs/api/openapi.json -o ../cmd/gateway-desktop/frontend/src/lib/api.d.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "devDependencies": {

@@ -11,4 +11,9 @@ export type Exploration = {
   load: () => Promise<{ default: Component }>
 }
 
-export const explorations: Exploration[] = []
+export const explorations: Exploration[] = [{
+  id: 'shared-overview',
+  title: '桌面概览',
+  summary: '两侧使用相同的场景，可以分别处理审批。',
+  load: () => import('./shared-overview/Explore.svelte'),
+}]
