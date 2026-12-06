@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -70,6 +71,7 @@ type oauthHandler struct {
 	githubScopes *githubOAuthScopes
 	revoke       func() error
 	rejectWrite  func() error
+	finish       func()
 }
 
 func (h *oauthHandler) RejectWrite(status int) error {
@@ -98,6 +100,9 @@ func (h *oauthHandler) Authorize(ctx context.Context, req *http.Request, resp *h
 			return err
 		}
 	}
+	if h.finish != nil {
+		defer h.finish()
+	}
 	h.err = h.AuthorizationCodeHandler.Authorize(ctx, req, resp)
 	var retrieve *oauth2.RetrieveError
 	if h.githubScopes != nil && errors.As(h.err, &retrieve) {
@@ -115,8 +120,16 @@ func WithoutInteractiveOAuth(ctx context.Context) context.Context {
 
 type oauthBindingKey struct{}
 type oauthBinding struct {
-	key    string
-	source oauth2.TokenSource
+	key         string
+	source      oauth2.TokenSource
+	replacement atomic.Pointer[oauthSessionSource]
+}
+
+func (b *oauthBinding) current() oauth2.TokenSource {
+	if source := b.replacement.Load(); source != nil {
+		return source
+	}
+	return b.source
 }
 
 // Freeze the token source across attempts. Refresh may rotate tokens on this
@@ -131,29 +144,36 @@ func (u *Service) bindOAuth(ctx context.Context, s Server) (context.Context, boo
 		return ctx, false, err
 	}
 	interactive := ctx.Value(backgroundOAuthKey{}) == nil && (source == nil || catalog.IsBuiltinGitHub(s))
-	return context.WithValue(ctx, oauthBindingKey{}, oauthBinding{key, source}), interactive, nil
+	return context.WithValue(ctx, oauthBindingKey{}, &oauthBinding{key: key, source: source}), interactive, nil
 }
 func (u *Service) boundOAuth(ctx context.Context, key string, s Server) (oauth2.TokenSource, error) {
-	bound, ok := ctx.Value(oauthBindingKey{}).(oauthBinding)
+	bound, ok := ctx.Value(oauthBindingKey{}).(*oauthBinding)
 	if !ok {
 		return u.cachedOAuth(key, oauthHTTPClient(s))
 	}
 	u.oauthMu.RLock()
 	defer u.oauthMu.RUnlock()
-	if bound.key != key || u.oauthTokens[key] != bound.source {
+	source := bound.current()
+	if bound.key != key || u.oauthTokens[key] != source {
 		return nil, errOAuthExpired
 	}
-	return bound.source, nil
+	return source, nil
 }
 
 func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (auth.OAuthHandler, func(), error) {
 	serverID := oauthSessionKey(server)
+	generation := u.remoteSessions.Generation(server.ID)
+	if configGeneration, ok := ctx.Value(oauthConfigGenerationKey{}).(uint64); ok && generation.Config != configGeneration {
+		return nil, nil, context.Canceled
+	}
 	existing, err := u.boundOAuth(ctx, serverID, server)
 	if err != nil {
 		return nil, nil, err
 	}
 	expired := func(source oauth2.TokenSource) error {
-		if err := u.clearOAuth(serverID, source); err != nil {
+		if err := u.clearOAuth(serverID, source, func() bool {
+			return u.remoteSessions.Generation(server.ID).Config == generation.Config
+		}); err != nil {
 			return err
 		}
 		return errOAuthExpired
@@ -165,21 +185,56 @@ func (u *Service) oauthHandlerForServer(ctx context.Context, server Server) (aut
 	if existing != nil && (background || !catalog.IsBuiltinGitHub(server)) {
 		h, err := newOAuthHandler(server, "http://127.0.0.1/callback", existing, func(context.Context, *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 			return nil, expired(existing)
-		}, nil)
+		}, nil, oauthHTTPClient(server))
 		if err == nil {
 			h.rejectWrite = func() error { return expired(existing) }
 		}
 		return h, func() {}, err
 	}
-	cb, cleanup, err := listenOAuthCallback(server)
-	if err != nil {
-		return nil, nil, err
+	// Compare at persistence time so an in-flight browser exchange cannot
+	// restore an authorization after logout or overwrite a newer login.
+	expected := existing
+	persist := u.oauthSaver(server, func() bool {
+		return u.oauthTokens[serverID] == expected && u.remoteSessions.Generation(server.ID) == generation
+	})
+	save := func(ctx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
+		source, err := persist(ctx, cfg, tok)
+		if err == nil {
+			expected = source
+			generation.Auth++
+		}
+		return source, err
 	}
-	h, err := newOAuthHandler(server, cb.url, existing, cb.fetch(u.openBrowser), u.oauthSaver(server))
+	client := oauthHTTPClient(server)
+	redirect := ""
+	var fetch auth.AuthorizationCodeFetcher
+	cleanup := func() {}
+	var lazy *lazyGitHubCallback
+	if existing != nil {
+		lazy = &lazyGitHubCallback{server: server, publish: u.openBrowser, base: client.Transport, listen: u.listenCallback}
+		client.Transport = lazy
+		redirect, fetch = pendingGitHubRedirect, lazy.fetch
+		saveToken := save
+		save = func(ctx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
+			cfg.RedirectURL = lazy.callback.url
+			return saveToken(ctx, cfg, tok)
+		}
+	} else {
+		cb, stop, err := u.listenCallback(server)
+		if err != nil {
+			return nil, nil, err
+		}
+		redirect, fetch, cleanup = cb.url, cb.fetch(u.openBrowser), stop
+	}
+	h, err := newOAuthHandler(server, redirect, existing, fetch, save, client)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
+	if lazy != nil {
+		h.finish = lazy.close
+	}
+
 	if existing != nil {
 		h.rejectWrite = func() error { return expired(existing) }
 		h.revoke = func() error {
@@ -330,7 +385,7 @@ func (cb *oauthCallback) fetch(publish func(string) error) auth.AuthorizationCod
 	}
 }
 
-func (u *Service) oauthSaver(server Server) oauthTokenSaver {
+func (u *Service) oauthSaver(server Server, check func() bool) oauthTokenSaver {
 	return func(ctx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
 		if catalog.IsBuiltinGitHub(server) {
 			// GitHub's token response uses a comma-separated scope string.
@@ -340,7 +395,9 @@ func (u *Service) oauthSaver(server Server) oauthTokenSaver {
 				tok = tok.WithExtra(map[string]any{"scope": strings.Join(granted, " ")})
 			}
 		}
-		source, err := u.newOAuthSource(oauthSessionKey(server), cfg, tok, ctx)
+		// Keep callback plumbing out of the long-lived refresh client.
+		ctx = context.WithValue(ctx, oauth2.HTTPClient, oauthHTTPClient(server))
+		source, err := u.newOAuthSource(oauthSessionKey(server), cfg, tok, ctx, check)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errSaveOAuth, err)
 		}
@@ -348,12 +405,12 @@ func (u *Service) oauthSaver(server Server) oauthTokenSaver {
 	}
 }
 
-func newOAuthHandler(server Server, redirect string, initial oauth2.TokenSource, fetch auth.AuthorizationCodeFetcher, save oauthTokenSaver) (*oauthHandler, error) {
+func newOAuthHandler(server Server, redirect string, initial oauth2.TokenSource, fetch auth.AuthorizationCodeFetcher, save oauthTokenSaver, client *http.Client) (*oauthHandler, error) {
 	cfg := &auth.AuthorizationCodeHandlerConfig{
 		RedirectURL:              redirect,
 		RequestRefreshToken:      true,
 		AcceptUnadvertisedIss:    true,
-		Client:                   oauthHTTPClient(server),
+		Client:                   client,
 		InitialTokenSource:       initial,
 		AuthorizationCodeFetcher: fetch,
 		NewTokenSource:           save,

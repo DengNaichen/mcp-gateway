@@ -17,6 +17,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/core/request"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
 	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 type Identity struct {
@@ -106,6 +107,8 @@ type Credentials struct {
 	Lookup       func(string) string
 	BearerToken  string
 	ExtraSecrets func() []string
+	// ManagedMCPGeneration binds a host-managed MCP call to its configuration snapshot.
+	ManagedMCPGeneration uint64
 }
 
 type Event struct {
@@ -149,7 +152,17 @@ type Options struct {
 	ErrorDetail func(error) string
 }
 
-type Runtime struct{ opts Options }
+type Runtime struct {
+	opts    Options
+	mcpPool remote.MCPPool
+}
+
+// Close releases the runtime's upstream MCP sessions.
+func (g *Runtime) Close() { g.mcpPool.Close() }
+
+// InvalidateMCP closes connections for a service after a host configuration
+// or credential change. Old in-flight snapshots cannot refill the pool.
+func (g *Runtime) InvalidateMCP(serverID string) { g.mcpPool.Invalidate(serverID) }
 
 func New(opts Options) (*Runtime, error) {
 	if opts.ResolveIdentity == nil || opts.ReadSnapshot == nil || opts.Credentials == nil || opts.Audit == nil || opts.Tracer == nil {

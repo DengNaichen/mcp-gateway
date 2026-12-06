@@ -177,7 +177,7 @@ func TestOAuthSessionPersistenceFailureRetriesWithoutLeaking(t *testing.T) {
 		}
 		return nil
 	}})
-	src, err := svc.newOAuthSource("key", &oauth2.Config{}, &oauth2.Token{AccessToken: "one"}, context.Background())
+	src, err := svc.newOAuthSource("key", &oauth2.Config{}, &oauth2.Token{AccessToken: "one"}, context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestOAuthSessionPersistenceFailureRetriesWithoutLeaking(t *testing.T) {
 	if _, err := source.Token(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(source.saved, "rotated") {
+	if source.saved.access != "rotated" {
 		t.Fatal("did not retry persistence")
 	}
 }
@@ -235,5 +235,38 @@ func TestRetryCannotSwitchOAuthAccounts(t *testing.T) {
 	u.oauthTokens[key] = oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "replacement"})
 	if _, _, err := u.oauthHandlerForServer(ctx, s); !errors.Is(err, errOAuthExpired) {
 		t.Fatalf("switched token source: %v", err)
+	}
+}
+
+func BenchmarkOAuthCachedSession(b *testing.B) {
+	created := 0
+	service := New(Config{SaveOAuth: func(string, string) error {
+		created++
+		return nil
+	}})
+	source, err := service.newOAuthSource("key", &oauth2.Config{ClientSecret: "client-secret"}, &oauth2.Token{
+		AccessToken: "access-token", RefreshToken: "refresh-token", TokenType: "Bearer",
+	}, b.Context(), nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("Token", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := source.Token(); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("TokenSecrets", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if got := service.TokenSecrets(); len(got) != 3 {
+				b.Fatalf("expected 3 cached secrets, got %d", len(got))
+			}
+		}
+	})
+	if created != 1 {
+		b.Fatalf("unchanged OAuth token persisted %d times, want 1", created)
 	}
 }

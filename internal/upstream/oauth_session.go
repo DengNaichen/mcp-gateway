@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/oauth2"
 )
@@ -42,12 +44,13 @@ func (u *Service) HasOAuthSession(s Server) bool {
 	return u.loadOAuth != nil && u.loadOAuth(key) != ""
 }
 
-func (u *Service) clearOAuth(key string, expected oauth2.TokenSource) error {
+func (u *Service) clearOAuth(key string, expected oauth2.TokenSource, check func() bool) error {
 	u.oauthMu.Lock()
 	defer u.oauthMu.Unlock()
-	if u.oauthTokens[key] != expected {
+	if u.oauthTokens[key] != expected || check != nil && !check() {
 		return nil
 	}
+	u.invalidateOAuthMCP(key)
 	if u.saveOAuth != nil {
 		if err := u.saveOAuth(key, ""); err != nil {
 			return err
@@ -83,46 +86,72 @@ func (u *Service) restoreOAuth(key string, client *http.Client) (oauth2.TokenSou
 	if json.Unmarshal([]byte(raw), &session) != nil || session.Token.AccessToken == "" || session.Config.Endpoint.TokenURL == "" {
 		return nil, errors.New("无法读取 OAuth 会话，请重新连接服务")
 	}
-	return u.newOAuthSource(key, &session.Config, &session.Token, context.WithValue(context.Background(), oauth2.HTTPClient, client))
+	u.oauthMu.Lock()
+	defer u.oauthMu.Unlock()
+	if existing := u.oauthTokens[key]; existing != nil {
+		return existing, nil
+	}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, client)
+	source := &oauthSessionSource{service: u, key: key, config: session.Config, source: session.Config.TokenSource(ctx, &session.Token)}
+	source.remember(&session.Token)
+	u.oauthTokens[key] = source
+	return source, nil
 }
 
-func (u *Service) newOAuthSource(key string, cfg *oauth2.Config, token *oauth2.Token, ctx context.Context) (oauth2.TokenSource, error) {
+func (u *Service) newOAuthSource(key string, cfg *oauth2.Config, token *oauth2.Token, ctx context.Context, check func() bool) (oauth2.TokenSource, error) {
 	// The SDK's refresh context has a bounded HTTP client and no login deadline.
 	u.oauthMu.Lock()
 	defer u.oauthMu.Unlock()
+	if check != nil && !check() {
+		return nil, errOAuthExpired
+	}
 	source := &oauthSessionSource{service: u, key: key, config: *cfg, source: cfg.TokenSource(ctx, token)}
 	if err := source.save(token); err != nil {
 		return nil, err
 	}
 	u.oauthTokens[key] = source
+	u.invalidateOAuthMCP(key)
 	return source, nil
 }
 
 type oauthSessionSource struct {
-	mu         sync.Mutex
-	service    *Service
-	key        string
-	config     oauth2.Config
-	source     oauth2.TokenSource
-	saved      string
-	canRefresh bool
+	mu      sync.Mutex
+	service *Service
+	key     string
+	config  oauth2.Config
+	source  oauth2.TokenSource
+	saved   oauthTokenSnapshot
+	secrets []string // protected by service.oauthMu
+}
+
+type oauthTokenSnapshot struct {
+	access, refresh, kind string
+	expiry                time.Time
+}
+
+func (t oauthTokenSnapshot) matches(token *oauth2.Token) bool {
+	return t.access == token.AccessToken && t.refresh == token.RefreshToken &&
+		t.kind == token.TokenType && t.expiry.Equal(token.Expiry)
+}
+
+func (s *oauthSessionSource) remember(token *oauth2.Token) {
+	s.saved = oauthTokenSnapshot{token.AccessToken, token.RefreshToken, token.TokenType, token.Expiry}
+	s.secrets = slices.DeleteFunc([]string{token.AccessToken, token.RefreshToken, s.config.ClientSecret}, func(value string) bool {
+		return value == ""
+	})
 }
 
 func (s *oauthSessionSource) save(token *oauth2.Token) error {
-	raw, err := json.Marshal(oauthSession{Config: s.config, Token: *token})
-	if err != nil {
-		return errors.New("无法编码 OAuth 会话")
-	}
-	if string(raw) == s.saved {
-		return nil
-	}
 	if s.service.saveOAuth != nil {
+		raw, err := json.Marshal(oauthSession{Config: s.config, Token: *token})
+		if err != nil {
+			return errors.New("无法编码 OAuth 会话")
+		}
 		if err := s.service.saveOAuth(s.key, string(raw)); err != nil {
 			return err
 		}
 	}
-	s.saved = string(raw)
-	s.canRefresh = token.RefreshToken != ""
+	s.remember(token)
 	return nil
 }
 
@@ -132,8 +161,8 @@ func (s *oauthSessionSource) Token() (*oauth2.Token, error) {
 	token, err := s.source.Token()
 	if err != nil {
 		var retrieve *oauth2.RetrieveError
-		if !s.canRefresh || (errors.As(err, &retrieve) && invalidRefreshGrant(retrieve.ErrorCode)) {
-			if err := s.service.clearOAuth(s.key, s); err != nil {
+		if s.saved.refresh == "" || (errors.As(err, &retrieve) && invalidRefreshGrant(retrieve.ErrorCode)) {
+			if err := s.service.clearOAuth(s.key, s, nil); err != nil {
 				return nil, err
 			}
 			return nil, errOAuthExpired
@@ -146,8 +175,11 @@ func (s *oauthSessionSource) Token() (*oauth2.Token, error) {
 	if s.service.oauthTokens[s.key] != s {
 		return nil, errOAuthExpired
 	}
-	if err := s.save(token); err != nil {
-		return nil, err
+	if !s.saved.matches(token) {
+		if err := s.save(token); err != nil {
+			return nil, err
+		}
+		s.service.invalidateOAuthMCP(s.key)
 	}
 	return token, nil
 }
@@ -161,25 +193,24 @@ func invalidRefreshGrant(code string) bool {
 	}
 }
 
-func (s *oauthSessionSource) secrets() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return OAuthRedactionSecrets(s.saved)
-}
-
 func OAuthRedactionSecrets(raw string) []string {
 	var session oauthSession
 	_ = json.Unmarshal([]byte(raw), &session)
 	return []string{session.Token.AccessToken, session.Token.RefreshToken, session.Config.ClientSecret}
 }
 
-// ForgetOAuth removes cached sources after deleting a service's credentials.
-func (u *Service) ForgetOAuth(serverID string) {
-	u.oauthMu.Lock()
-	defer u.oauthMu.Unlock()
+// forgetOAuth runs under oauthMu after deleting a service's credentials.
+func (u *Service) forgetOAuth(serverID string) {
 	for key := range u.oauthTokens {
 		if strings.HasPrefix(key, "oauth/"+serverID+"/") {
 			delete(u.oauthTokens, key)
 		}
+	}
+}
+
+func (u *Service) invalidateOAuthMCP(key string) {
+	_, rest, ok := strings.Cut(key, "/")
+	if id, _, found := strings.Cut(rest, "/"); ok && found {
+		u.remoteSessions.InvalidateAuth(id)
 	}
 }

@@ -23,13 +23,20 @@ type SessionHandle struct {
 	SessionBound bool
 }
 type OpenSession func(context.Context) (SessionHandle, error)
+
+// ErrMCPReauthorize signals that OAuth succeeded and the operation must
+// continue on a session initialized with the new credential.
+var ErrMCPReauthorize = errors.New("MCP authorization changed")
+
 type wireKey struct{}
 type cleanupDeadlineKey struct{}
 type wireObservation struct {
-	last       atomic.Pointer[CallError]
-	write      bool
-	sent       atomic.Bool
-	authorized atomic.Bool
+	last         atomic.Pointer[CallError]
+	write        bool
+	handshake    bool
+	sent         atomic.Bool
+	authorized   atomic.Bool
+	reauthorized atomic.Bool
 }
 
 func withWire(ctx context.Context, write bool) (context.Context, *wireObservation) {
@@ -42,8 +49,19 @@ func wire(ctx context.Context) *wireObservation {
 }
 
 func (w *wireObservation) failure(err error, handshake bool) error {
+	if w.reauthorized.Load() {
+		return ErrMCPReauthorize
+	}
 	if err == nil {
 		return nil
+	}
+	if e := w.last.Load(); e != nil && e.Reason == "session_expired" {
+		copy := *e
+		copy.NotSent = handshake
+		if handshake {
+			copy.phase = "handshake"
+		}
+		return &copy
 	}
 	// A completed application-level rejection takes precedence over HTTP status.
 	// The SDK also uses a WireError (-32005) for its local ErrRejected.
@@ -143,7 +161,11 @@ func (h *executionOAuth) Authorize(ctx context.Context, req *http.Request, resp 
 		noteAuthorization(ctx)
 		w.authorized.Store(true)
 	}
-	return h.OAuthHandler.Authorize(ctx, req, resp)
+	err := h.OAuthHandler.Authorize(ctx, req, resp)
+	if w := wire(req.Context()); w != nil && errors.Is(err, ErrMCPReauthorize) {
+		w.reauthorized.Store(true)
+	}
+	return err
 }
 
 // OpenMCP bounds negotiation without tying a pooled stdio process's lifetime
@@ -157,9 +179,17 @@ func OpenMCP(ctx context.Context, interactive bool, open OpenSession) (SessionHa
 		ctx, cancel = context.WithTimeout(ctx, 8*time.Second)
 		defer cancel()
 	}
-	ctx, w := withWire(ctx, false)
-	h, err := open(ctx)
-	return h, w.failure(err, true)
+	negotiate := func() (SessionHandle, error) {
+		attempt, w := withWire(ctx, false)
+		w.handshake = true
+		h, err := open(attempt)
+		return h, w.failure(err, true)
+	}
+	h, err := negotiate()
+	if errors.Is(err, ErrMCPReauthorize) {
+		return negotiate()
+	}
+	return h, err
 }
 
 func InvokeMCP(ctx context.Context, s Server, t Tool, args map[string]any, interactive bool, open OpenSession) (any, error) {
@@ -194,6 +224,15 @@ func InvokeMCP(ctx context.Context, s Server, t Tool, args map[string]any, inter
 				boundSession = h.Session
 			}
 			data, err := execute(ctx, h)
+			if errors.Is(err, ErrMCPReauthorize) {
+				// The provider rejected this read before execution. Resume the
+				// SDK authorization flow on a new session with the new token.
+				h, err = acquire(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return execute(ctx, h)
+			}
 			if h.SessionBound && errors.Is(err, mcp.ErrConnectionClosed) {
 				// No protocol annotation promises that a read can move to another process.
 				return nil, lostSession()

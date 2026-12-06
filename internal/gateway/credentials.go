@@ -182,15 +182,15 @@ func (g *Gateway) commitServer(previous, next registry.Server, values map[string
 	if previous.ID != "" && (retarget || previous.OAuth != next.OAuth) {
 		// Exclude the pending login's token writer until the new target and its
 		// audit commit. A failed write leaves the original login usable.
-		join, err = g.upstream.CancelOAuthAfter(next.ID, write)
+		join, err = g.upstream.CancelOAuthAfter(next.ID, retarget, write)
 	} else {
 		err = write(false)
 	}
 	if err != nil {
 		return SavedServer{}, join, err
 	}
-	if retarget && g.upstream != nil {
-		g.upstream.ForgetOAuth(next.ID)
+	if previous.ID != "" && (previous.Kind == "mcp" || next.Kind == "mcp") {
+		g.invalidateMCP(next.ID)
 	}
 	return out, join, nil
 }
@@ -301,7 +301,9 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 	}
 	// Validate against the latest registry while holding the credential write lock.
 	// This mutation never writes a previously read server configuration back.
-	return g.credentials.UpdateKeysWithCommit(func([]string) (map[string]string, error) { return changes, nil }, func(keys secrets.KeyChanges) error {
+	g.publicationConfigMu.Lock()
+	defer g.publicationConfigMu.Unlock()
+	err := g.credentials.UpdateKeysWithCommit(func([]string) (map[string]string, error) { return changes, nil }, func(keys secrets.KeyChanges) error {
 		s, ok := g.registry.ReadOnly().Server(id)
 		if !ok {
 			return ServerNotFound()
@@ -318,6 +320,10 @@ func (g *Gateway) SetServerCredentials(id string, values map[string]string) erro
 		}
 		return g.configAudit.Run(g.db, nil, extra, nil)
 	})
+	if err == nil {
+		g.invalidateMCP(id)
+	}
+	return err
 }
 
 type CredentialStatus struct {
@@ -483,7 +489,7 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 		return changes, nil
 	}
 	var err error
-	join, err = g.upstream.CancelOAuthAfter(id, func(login bool) error {
+	join, err = g.upstream.CancelOAuthAfter(id, true, func(login bool) error {
 		return g.credentials.UpdateKeysWithCommit(plan, func(keys secrets.KeyChanges) error {
 			var fields []string
 			if len(keys.Cleared) > 0 {
@@ -498,8 +504,8 @@ func (g *Gateway) ClearServerOAuth(id string) error {
 	if err != nil {
 		return err
 	}
-	if g.upstream != nil {
-		g.upstream.ForgetOAuth(id)
+	if g.Runtime != nil {
+		g.Runtime.InvalidateMCP(id)
 	}
 	return nil
 }
@@ -529,17 +535,26 @@ func (g *Gateway) DeleteServer(id string) error {
 		return changes, nil
 	}
 	var err error
-	join, err = g.upstream.CancelOAuthAfter(id, func(pendingLogin bool) error {
+	join, err = g.upstream.CancelOAuthAfter(id, true, func(pendingLogin bool) error {
 		return g.credentials.UpdateKeysWithCommit(plan, func(keys secrets.KeyChanges) error {
 			return g.registry.DeleteServerWithCommit(id, func(r registry.Registry) error {
 				return g.persistRegistry(r, credentialChanges(id, keys, pendingLogin))
 			})
 		})
 	})
-	if err == nil && g.upstream != nil {
-		g.upstream.ForgetOAuth(id)
+	if err == nil && g.Runtime != nil {
+		g.Runtime.InvalidateMCP(id)
 	}
 	return err
+}
+
+func (g *Gateway) invalidateMCP(id string) {
+	if g.Runtime != nil {
+		g.Runtime.InvalidateMCP(id)
+	}
+	if g.upstream != nil {
+		g.upstream.InvalidateMCP(id)
+	}
 }
 
 func (g *Gateway) saveOAuthCredential(key, value string) error {

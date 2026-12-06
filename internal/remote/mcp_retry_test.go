@@ -36,9 +36,11 @@ func TestMCPWireDispatch(t *testing.T) {
 		code   string
 	}{
 		{"write401", 401, false, 1, "upstream_outcome_unknown"}, {"write403", 403, false, 1, "upstream_outcome_unknown"},
+		{"write404", 404, false, 1, "upstream_outcome_unknown"}, {"write410", 410, false, 1, "upstream_outcome_unknown"},
 		{"write503", 503, false, 1, "upstream_outcome_unknown"}, {"write429", 429, false, 1, "upstream_outcome_unknown"},
 		{"lost_write_response", 0, false, 1, "upstream_outcome_unknown"}, {"truncated_write_response", -1, false, 1, "upstream_outcome_unknown"},
 		{"lost_read_response", 0, true, 2, ""}, {"truncated_read_response", -1, true, 2, ""},
+		{"read404", 404, true, 2, ""}, {"read410", 410, true, 2, ""},
 		{"read503", 503, true, 2, ""}, {"read500", 500, true, 2, ""}, {"read400", 400, true, 1, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

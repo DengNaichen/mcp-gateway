@@ -16,11 +16,13 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
+var mcpImplementation = mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}
+
 func (u *Service) connectMCP(ctx, processContext context.Context, s Server, lookup func(string) string) (*mcp.ClientSession, func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "gateway-lab", Version: "0.0.1"}, nil)
+	client := mcp.NewClient(&mcpImplementation, nil)
 	if err := remote.CheckEnvironment(s, lookup); err != nil {
 		return nil, nil, err
 	}
@@ -79,14 +81,8 @@ type stdioSession struct {
 // preserve their session. Reconfiguration or gateway shutdown closes it.
 func (u *Service) Session(ctx context.Context, s Server, lookup func(string) string) (*mcp.ClientSession, func(), error) {
 	if s.Transport != "stdio" {
-		session, cleanup, err := u.connectMCP(ctx, ctx, s, lookup)
-		if err != nil {
-			return nil, nil, err
-		}
-		return session, func() {
-			cleanup()
-			closeSession(session)
-		}, nil
+		h, err := u.openRemoteSession(ctx, s, lookup, "", u.MCPConfigGeneration(s.ID), false)
+		return h.Session, h.Release, err
 	}
 	fingerprint, err := Fingerprint(s, lookup)
 	if err != nil {
@@ -186,12 +182,13 @@ func (u *Service) ForgetClosedSession(id string, session *mcp.ClientSession, err
 }
 
 func (u *Service) Close() error {
-	u.closeOAuthAttempts()
 	u.sessionMu.Lock()
 	sessions := u.sessions
 	u.sessions = nil
 	u.closed = true
 	u.sessionMu.Unlock()
+	u.closeOAuthAttempts()
+	u.remoteSessions.Close()
 	var result error
 	for id, current := range sessions {
 		if err := current.close(); err != nil {
@@ -201,21 +198,93 @@ func (u *Service) Close() error {
 	return result
 }
 
+func (u *Service) InvalidateMCP(id string) {
+	u.oauthMu.Lock()
+	defer u.oauthMu.Unlock()
+	u.remoteSessions.Invalidate(id)
+}
+
+func (u *Service) MCPConfigGeneration(id string) uint64 {
+	return u.remoteSessions.Generation(id).Config
+}
+
 func (u *Service) CallMCP(ctx context.Context, s Server, t Tool, lookup func(string) string, args map[string]any) (any, error) {
+	return u.CallMCPForPrincipal(ctx, s, t, lookup, args, "", u.MCPConfigGeneration(s.ID))
+}
+
+func (u *Service) CallMCPForPrincipal(ctx context.Context, s Server, t Tool, lookup func(string) string, args map[string]any, principal string, configGeneration uint64) (any, error) {
 	ctx, interactive, err := u.bindOAuth(ctx, s)
 	if err != nil {
 		return nil, err
 	}
+	ctx = context.WithValue(ctx, oauthConfigGenerationKey{}, configGeneration)
 	return remote.InvokeMCP(ctx, s, t, args, interactive, func(ctx context.Context) (remote.SessionHandle, error) {
+		if s.Transport != "stdio" {
+			return u.openRemoteSession(ctx, s, lookup, principal, configGeneration, true)
+		}
 		h, err := u.openSession(ctx, s, lookup)
-		h.SessionBound = s.Transport == "stdio" && (u.statelessStdioRead == nil || !u.statelessStdioRead(s, t))
+		h.SessionBound = u.statelessStdioRead == nil || !u.statelessStdioRead(s, t)
 		return h, err
 	})
 }
 func (u *Service) openSession(ctx context.Context, s Server, lookup func(string) string) (remote.SessionHandle, error) {
+	if s.Transport != "stdio" {
+		return u.openRemoteSession(ctx, s, lookup, "", u.MCPConfigGeneration(s.ID), false)
+	}
 	session, release, err := u.Session(ctx, s, lookup)
 	if err != nil {
 		return remote.SessionHandle{}, err
 	}
 	return remote.SessionHandle{Session: session, Release: release, ForgetClosed: func(err error) { u.ForgetClosedSession(s.ID, session, err) }}, nil
+}
+
+func (u *Service) openRemoteSession(ctx context.Context, s Server, lookup func(string) string, principal string, configGeneration uint64, poolOAuth bool) (remote.SessionHandle, error) {
+	generation := u.remoteSessions.Generation(s.ID)
+	if generation.Config != configGeneration {
+		return remote.SessionHandle{}, context.Canceled
+	}
+	ctx = context.WithValue(ctx, oauthConfigGenerationKey{}, configGeneration)
+	connection := remote.MCPConnection{Principal: principal, Generation: generation, Implementation: mcpImplementation}
+	if !s.OAuth || s.Headers["Authorization"] != "" {
+		return u.remoteSessions.Open(ctx, s, lookup, connection)
+	}
+	if poolOAuth {
+		source, err := u.boundOAuth(ctx, oauthSessionKey(s), s)
+		if err != nil {
+			return remote.SessionHandle{}, err
+		}
+		if source != nil {
+			token, err := source.Token()
+			if err != nil {
+				return remote.SessionHandle{}, err
+			}
+			generation, err = u.oauthMCPGeneration(s, source, token, configGeneration)
+			if err != nil {
+				return remote.SessionHandle{}, err
+			}
+			connection.Generation = generation
+			connection.Bearer = token.AccessToken
+			connection.OAuth = &pooledOAuthHandler{
+				service: u, server: s, source: source, token: token, generation: generation,
+			}
+			return u.remoteSessions.Open(ctx, s, lookup, connection)
+		}
+	}
+
+	// An initial login has no credential identity to pool. Keep the
+	// authorization connection private until a token has been persisted.
+	u.sessionMu.Lock()
+	closed := u.closed
+	u.sessionMu.Unlock()
+	if closed {
+		return remote.SessionHandle{}, context.Canceled
+	}
+	session, cleanup, err := u.connectMCP(ctx, ctx, s, lookup)
+	if err != nil {
+		return remote.SessionHandle{}, err
+	}
+	return remote.SessionHandle{Session: session, Release: func() {
+		cleanup()
+		closeSession(session)
+	}, ForgetClosed: func(error) {}}, nil
 }

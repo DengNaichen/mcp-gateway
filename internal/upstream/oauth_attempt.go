@@ -180,7 +180,7 @@ func (u *Service) runOAuth(ctx context.Context, s Server, cb *oauthCallback, rea
 			return ctx.Err()
 		}
 	}
-	save := u.oauthSaver(s)
+	save := u.oauthSaver(s, nil)
 	handler, err := newOAuthHandler(s, cb.url, nil, cb.fetch(publish), func(saveCtx context.Context, cfg *oauth2.Config, tok *oauth2.Token) (oauth2.TokenSource, error) {
 		// Logout and configuration edits revoke this writer under the same
 		// lock. They need only wait for a credential write already in progress.
@@ -190,7 +190,7 @@ func (u *Service) runOAuth(ctx context.Context, s Server, cb *oauthCallback, rea
 			return nil, err
 		}
 		return save(saveCtx, cfg, tok)
-	})
+	}, oauthHTTPClient(s))
 	if err != nil {
 		return fault.New(fault.Internal, "无法初始化 OAuth", nil)
 	}
@@ -282,13 +282,13 @@ func (u *Service) removeAttempt(serverID string, a *oauthAttempt) {
 // CancelOAuth revokes the attempt's credential writer synchronously. Call the
 // returned function after releasing configuration locks to join network cleanup.
 func (u *Service) CancelOAuth(serverID string) func() {
-	join, _ := u.CancelOAuthAfter(serverID, nil)
+	join, _ := u.CancelOAuthAfter(serverID, false, nil)
 	return join
 }
 
 // CancelOAuthAfter excludes token writers while committing logout or deletion.
 // A failed commit leaves the login usable. Join after releasing config locks.
-func (u *Service) CancelOAuthAfter(serverID string, commit func(pending bool) error) (func(), error) {
+func (u *Service) CancelOAuthAfter(serverID string, clearCached bool, commit func(pending bool) error) (func(), error) {
 	if u == nil {
 		if commit != nil {
 			return func() {}, commit(false)
@@ -307,9 +307,18 @@ func (u *Service) CancelOAuthAfter(serverID string, commit func(pending bool) er
 		}
 	}
 	if commit != nil {
+		// Lock order matches token restoration and the headless token writer.
+		u.oauthInitMu.Lock()
+		defer u.oauthInitMu.Unlock()
+		u.oauthMu.Lock()
+		defer u.oauthMu.Unlock()
 		if err := commit(pending); err != nil {
 			return nil, err
 		}
+		if clearCached {
+			u.forgetOAuth(serverID)
+		}
+		u.remoteSessions.Invalidate(serverID)
 	}
 	if a == nil {
 		return func() {}, nil

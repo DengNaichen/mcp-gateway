@@ -1,7 +1,6 @@
 package upstream
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/auth"
 
 	"github.com/DengNaichen/mcp-gateway/internal/catalog"
 )
@@ -42,7 +39,7 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 	hostedGitHubOAuthClientID = "gateway-client"
 	t.Cleanup(func() { hostedGitHubOAuthClientID = originalID })
 	server := Server{ID: "github", Kind: "mcp", Transport: "http", Endpoint: catalog.GitHubMCPEndpoint, OAuth: true}
-	var tokenScope string
+	var tokenScope, redirectURI string
 	var refreshes int
 	defaultTransport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = defaultTransport })
@@ -71,6 +68,9 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 			}
 			switch req.FormValue("grant_type") {
 			case "authorization_code":
+				if req.FormValue("redirect_uri") != redirectURI {
+					t.Error("token exchange used a different redirect URI from the browser")
+				}
 				if req.FormValue("code") != "sample-auth-code" || req.FormValue("code_verifier") == "" {
 					t.Error("token exchange did not use the authorization code and PKCE")
 				}
@@ -84,6 +84,9 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 			}
 			body = map[string]any{"access_token": "oauth-access-token", "refresh_token": "oauth-refresh-token", "scope": tokenScope}
 		default:
+			if req.URL.Hostname() == "127.0.0.1" {
+				return defaultTransport.RoundTrip(req)
+			}
 			t.Errorf("unexpected OAuth endpoint %s", req.URL.Path)
 			resp.WriteHeader(http.StatusNotFound)
 			return resp.Result(), nil
@@ -110,17 +113,12 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 		{http.StatusForbidden, "read:user", []string{"public_repo", "read:org", "read:user", "offline_access"}, "public_repo,read:org,read:user"},
 	} {
 		tokenScope = round.grant
-		service := New(config)
-		initial, err := service.cachedOAuth(oauthSessionKey(server), oauthHTTPClient(server))
-		if err != nil {
-			t.Fatal(err)
-		}
 		opened := false
-		fetch := func(_ context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
+		config.OpenBrowser = func(raw string) error {
 			opened = true
-			u, err := url.Parse(args.URL)
+			u, err := url.Parse(raw)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			q := u.Query()
 			got := strings.Fields(q.Get("scope"))
@@ -130,12 +128,48 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 			if !slices.Equal(got, want) || q.Get("client_id") != "gateway-client" || q.Get("code_challenge_method") != "S256" {
 				t.Errorf("authorization scopes = %v, want %v, with the registered client and S256", got, want)
 			}
-			return &auth.AuthorizationResult{Code: "sample-auth-code", State: q.Get("state"), Iss: githubOAuthIssuer}, nil
+			redirectURI = q.Get("redirect_uri")
+			cb, err := url.Parse(redirectURI)
+			if err != nil {
+				return err
+			}
+			if cb.Hostname() != "127.0.0.1" || cb.Port() == "" {
+				t.Error("browser was not sent to a bound loopback callback")
+			}
+			cb.RawQuery = url.Values{
+				"code": {"sample-auth-code"}, "state": {q.Get("state")}, "iss": {githubOAuthIssuer},
+			}.Encode()
+			retrieved, err := http.Get(cb.String())
+			if err != nil {
+				return err
+			}
+			return retrieved.Body.Close()
 		}
-		handler, err := newOAuthHandler(server, "http://127.0.0.1:9123/callback", initial, fetch, service.oauthSaver(server))
+		service := New(config)
+		listens := 0
+		service.listenCallback = func(s Server) (*oauthCallback, func(), error) {
+			listens++
+			return listenOAuthCallback(s)
+		}
+		cached := saved != ""
+		handler, cleanup, err := service.oauthHandlerForServer(t.Context(), server)
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(cleanup)
+		if cached {
+			source, err := handler.TokenSource(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := source.Token(); err != nil {
+				t.Fatal(err)
+			}
+			if listens != 0 || opened {
+				t.Fatal("cached token opened a loopback listener or browser")
+			}
+		}
+
 		challenge := `Bearer resource_metadata="https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/"`
 		if round.challenge != "" {
 			challenge += `, error="insufficient_scope", scope="` + round.challenge + `"`
@@ -145,7 +179,7 @@ func testGitHubOAuthScopes(t *testing.T, tokenURL, secret string) {
 		if err := handler.Authorize(t.Context(), req, resp); err != nil {
 			t.Fatal(err)
 		}
-		if !opened || saved == "" {
+		if !opened || listens != 1 || saved == "" {
 			t.Fatal("consent was skipped or the OAuth session was not saved")
 		}
 		var persisted oauthSession

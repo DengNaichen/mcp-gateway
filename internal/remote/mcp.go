@@ -72,25 +72,36 @@ func mcpParamHeaders(schema, args map[string]any) map[string]string {
 type headerTransport struct {
 	cleanupDeadline time.Time
 	headers         map[string]string
-	expand          func(string) string
+	lifetime        context.Context
 	base            http.RoundTripper
 }
 
 func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
+	if t.lifetime != nil && req.Method != http.MethodDelete && t.lifetime.Err() != nil {
+		return nil, mcp.ErrConnectionClosed
+	}
 	if req.Method == http.MethodDelete && !t.cleanupDeadline.IsZero() {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, t.cleanupDeadline)
 		defer cancel()
 	}
 	r := req.Clone(ctx)
+	w := wire(req.Context())
+	if w != nil && w.handshake && r.Header.Get("Mcp-Protocol-Version") != "" {
+		// The SDK may inherit the downstream protocol version from a host
+		// MCP request. Legacy initialize negotiates its own version.
+		message := requestMethod(req)
+		if message.Method == "initialize" {
+			r.Header.Set("Mcp-Protocol-Version", message.Params.ProtocolVersion)
+		}
+	}
 	for k, v := range t.headers {
-		r.Header.Set(k, t.expand(v))
+		r.Header.Set(k, v)
 	}
 	for k, v := range callHeadersFromContext(req.Context()) {
 		r.Header.Set(k, v)
 	}
-	w := wire(req.Context())
 	write := w != nil && w.write && r.Method == http.MethodPost
 	if write && !w.sent.CompareAndSwap(false, true) {
 		// The SDK sends cancellation with a detached copy of the call context.
@@ -101,7 +112,7 @@ func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		w = nil
 	}
 	base, _ := transportFor(t.base, write && replayable(r))
-	resp, err := base.RoundTrip(r)
+	resp, err := t.roundTrip(r, base)
 	if w != nil && r.Method == http.MethodPost {
 		var failure *CallError
 		if err == nil && resp.ContentLength > 8<<20 {
@@ -113,9 +124,14 @@ func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			if reason := networkReason(err); reason != "" {
 				failure = &CallError{Reason: reason, Transient: true}
+			} else if t.lifetime != nil && t.lifetime.Err() != nil {
+				failure = &CallError{Reason: "session_expired", Transient: true}
 			}
 		} else if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			failure = mcpStatus(resp)
+			if r.Header.Get("Mcp-Session-Id") != "" && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) {
+				failure = &CallError{Reason: "session_expired", Status: resp.StatusCode, Transient: true}
+			}
 		}
 		if resp != nil {
 			resp.Body = &observedBody{ReadCloser: resp.Body, wire: w, remaining: 8 << 20}
@@ -125,19 +141,59 @@ func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+func (t headerTransport) roundTrip(req *http.Request, base http.RoundTripper) (*http.Response, error) {
+	if t.lifetime == nil || req.Method == http.MethodDelete {
+		return base.RoundTrip(req)
+	}
+	ctx, cancel := context.WithCancel(req.Context())
+	stop := context.AfterFunc(t.lifetime, cancel)
+	release := func() {
+		stop()
+		cancel()
+	}
+	resp, err := base.RoundTrip(req.WithContext(ctx))
+	if err != nil {
+		release()
+		return resp, err
+	}
+	resp.Body = &mcpResponseBody{ReadCloser: resp.Body, release: release}
+	return resp, nil
+}
+
+type mcpResponseBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *mcpResponseBody) Close() error {
+	defer b.release()
+	return b.ReadCloser.Close()
+}
+
 func isCancellation(req *http.Request) bool {
-	// The SDK constructs its POST body from bytes; use the body, not a mutable
-	// HTTP header, as the authority on legacy and modern protocol versions.
+	// Use the SDK's JSON-RPC body as the authority for both protocol versions.
+	return requestMethod(req).Method == "notifications/cancelled"
+}
+
+type mcpRequestMethod struct {
+	Method string
+	Params struct{ ProtocolVersion string }
+}
+
+func requestMethod(req *http.Request) mcpRequestMethod {
 	if req.GetBody == nil {
-		return false
+		return mcpRequestMethod{}
 	}
 	body, err := req.GetBody()
 	if err != nil {
-		return false
+		return mcpRequestMethod{}
 	}
 	defer func() { _ = body.Close() }()
-	var msg struct{ Method string }
-	return json.NewDecoder(body).Decode(&msg) == nil && msg.Method == "notifications/cancelled"
+	var msg mcpRequestMethod
+	if json.NewDecoder(body).Decode(&msg) != nil {
+		return mcpRequestMethod{}
+	}
+	return msg
 }
 
 // For transient HTTP statuses the SDK discards the response without decoding
@@ -188,23 +244,65 @@ func (b *observedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
+func resolveMCPHeaders(s Server, lookup func(string) string) (map[string]string, error) {
+	headers := make(map[string]string, len(s.Headers))
+	for name, value := range s.Headers {
+		key := http.CanonicalHeaderKey(name)
+		resolved := os.Expand(value, lookup)
+		if other, exists := headers[key]; exists && other != resolved {
+			return nil, fmt.Errorf("conflicting MCP request header %q", key)
+		}
+		headers[key] = resolved
+	}
+	return headers, nil
+}
+
 func ConnectMCP(ctx context.Context, transport http.RoundTripper, s Server, client *mcp.Client, handler auth.OAuthHandler, lookup func(string) string) (*mcp.ClientSession, error) {
+	headers, err := resolveMCPHeaders(s, lookup)
+	if err != nil {
+		return nil, err
+	}
+	deadline, _ := ctx.Value(cleanupDeadlineKey{}).(time.Time)
+	return connectMCP(ctx, s.Endpoint, client, handler, headerTransport{headers: headers, cleanupDeadline: deadline, base: transport})
+}
+
+// A pooled transport's detached SDK context must not retain the first caller's
+// credentials, trace, or retry report. Request contexts still reach RoundTrip.
+type pooledTransport struct{ *mcp.StreamableClientTransport }
+
+func (t pooledTransport) Connect(context.Context) (mcp.Connection, error) {
+	return t.StreamableClientTransport.Connect(context.Background())
+}
+
+func connectMCP(ctx context.Context, endpoint string, client *mcp.Client, handler auth.OAuthHandler, wire headerTransport) (*mcp.ClientSession, error) {
 	if handler != nil {
 		handler = &executionOAuth{OAuthHandler: handler}
 	}
-	deadline, _ := ctx.Value(cleanupDeadlineKey{}).(time.Time)
-	httpClient := &http.Client{Transport: headerTransport{cleanupDeadline: deadline, headers: s.Headers, expand: func(value string) string { return os.Expand(value, lookup) }, base: transport}, CheckRedirect: noRedirect}
-	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
-		Endpoint:             s.Endpoint,
+	httpClient := &http.Client{Transport: wire, CheckRedirect: noRedirect}
+	stream := &mcp.StreamableClientTransport{
+		Endpoint:             endpoint,
 		HTTPClient:           httpClient,
 		OAuthHandler:         handler,
 		DisableStandaloneSSE: true,
 		MaxRetries:           -1,
-	}, nil)
+	}
+	var transport mcp.Transport = stream
+	if wire.lifetime != nil {
+		transport = pooledTransport{stream}
+	}
+	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect native mcp server: %w", err)
 	}
 	return session, nil
+}
+
+func ClosedMCP(err error) bool {
+	if errors.Is(err, mcp.ErrConnectionClosed) || errors.Is(err, mcp.ErrSessionMissing) {
+		return true
+	}
+	e, ok := errors.AsType[*CallError](err)
+	return ok && e.Reason == "session_expired"
 }
 
 // ClosedStdio recognizes a broken process pipe even if EOF wins the race with

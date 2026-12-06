@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/DengNaichen/mcp-gateway/internal/catalog"
@@ -151,4 +153,66 @@ func (s *githubOAuthScopes) filter(_ []string) []string {
 	// Discovery advertises all GitHub scopes. Start with public repository
 	// contributions and add only the specific scopes a request needs.
 	return slices.Concat([]string{"public_repo"}, s.granted, s.challenged)
+}
+
+// GitHub is pre-registered, so the SDK can discover OAuth metadata without a
+// real redirect URI. The browser URL and the token exchange must both use the
+// loopback address allocated when the SDK requests an authorization code.
+const pendingGitHubRedirect = "http://127.0.0.1/callback"
+
+type lazyGitHubCallback struct {
+	server   Server
+	publish  func(string) error
+	base     http.RoundTripper
+	listen   func(Server) (*oauthCallback, func(), error)
+	callback *oauthCallback
+	cleanup  func()
+}
+
+func (l *lazyGitHubCallback) fetch(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
+	target, err := url.Parse(args.URL)
+	if err != nil {
+		return nil, err
+	}
+	query := target.Query()
+	cb, cleanup, err := l.listen(l.server)
+	if err != nil {
+		return nil, err
+	}
+	l.callback, l.cleanup = cb, cleanup
+	query.Set("redirect_uri", cb.url)
+	target.RawQuery = query.Encode()
+	rewritten := *args
+	rewritten.URL = target.String()
+	return cb.fetch(l.publish)(ctx, &rewritten)
+}
+
+func (l *lazyGitHubCallback) close() {
+	if l.cleanup != nil {
+		l.cleanup()
+		l.callback, l.cleanup = nil, nil
+	}
+}
+
+func (l *lazyGitHubCallback) RoundTrip(req *http.Request) (*http.Response, error) {
+	if l.callback == nil || req.Method != http.MethodPost || req.URL.String() != githubOAuthTokenURL {
+		return l.base.RoundTrip(req)
+	}
+	const maxFormBytes = 16 << 10
+	data, err := io.ReadAll(io.LimitReader(req.Body, maxFormBytes+1))
+	_ = req.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	form, err := url.ParseQuery(string(data))
+	if err != nil || len(data) > maxFormBytes || form.Get("redirect_uri") != pendingGitHubRedirect {
+		return nil, errors.New("GitHub OAuth 令牌交换参数无效")
+	}
+	form.Set("redirect_uri", l.callback.url)
+	out, err := http.NewRequestWithContext(req.Context(), http.MethodPost, githubOAuthTokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	out.Header = req.Header.Clone()
+	return l.base.RoundTrip(out)
 }
