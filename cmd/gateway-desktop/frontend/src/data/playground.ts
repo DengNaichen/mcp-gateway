@@ -1,6 +1,6 @@
 import { servers, tools } from './services'
 import type { Schemas, Tool } from './types'
-import { call } from './session'
+import { call } from './session.svelte'
 type ScenarioId = string
 export type EligibleOpts = { serviceId?: string; repoKey?: string; includeDemo?: boolean }
 

@@ -1,4 +1,4 @@
-import { session } from './session'
+import { session } from './session.svelte'
 export type ClientStateKey =
   | 'client.state.installed'
   | 'client.state.not-installed'
@@ -85,6 +85,6 @@ export type PluginAction = 'install' | 'update' | 'remove'
 export type ConfigAction = 'write' | 'update' | 'revoke'
 export const clientsSnapshot = (_: string) => session.clients
 export const clientsNavCount = (_: string) => session.clients.plugins.length || session.clients.configs.length
-export const applyPluginAction = () => '请在原生窗口中管理客户端'
-export const applyConfigAction = applyPluginAction
+export const applyPluginAction = (_snap: ClientsSnapshot, _id: string, _action: PluginAction) => '请在原生窗口中管理客户端'
+export const applyConfigAction = (_snap: ClientsSnapshot, _id: string, _action: ConfigAction) => '请在原生窗口中管理客户端'
 export const clientVerificationPrompt = (snap: ClientsSnapshot, id: string) => [id, snap.endpoint].join(' · ')

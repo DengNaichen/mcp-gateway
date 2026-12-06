@@ -1,4 +1,4 @@
-import { session } from './session'
+import { session } from './session.svelte'
 import type { Schemas } from './types'
 export type MaintenanceSource = Schemas['MaintenanceSource']
 export type MaintenanceRun = Schemas['MaintenanceRun']

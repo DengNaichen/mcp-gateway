@@ -1,4 +1,4 @@
-import { session } from './session'
+import { session } from './session.svelte'
 export const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 export const servers = (_: string) => session.boot.registry.servers ?? []
 export const tools = (_: string, id?: string) => (session.boot.registry.tools ?? []).filter(t => !id || t.server_id === id)

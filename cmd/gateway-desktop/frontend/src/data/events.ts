@@ -1,4 +1,4 @@
-import { session, call } from './session'
+import { session, call } from './session.svelte'
 import type { Approval } from './types'
 export const mockNow = Date.now()
 export const events = (_: string) => session.boot.events ?? []
@@ -8,3 +8,5 @@ export const pendingApprovals = (_: string) => session.boot.pending_approvals
 export async function decideApproval(id: string, approve: boolean, note: string) {
   return call<Approval>('Decide', id, approve, note)
 }
+
+export const bindEventRepository = (id: string, _scope: import('../pages/logs/parse').ParsedScope) => call<import('./types').Repository>('BindEventRepository', id)

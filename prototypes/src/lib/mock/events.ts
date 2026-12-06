@@ -436,3 +436,11 @@ export function pulse(s: ScenarioId): Schemas['PulseBucket'][] {
 export async function decideApproval(id: string, approve: boolean, note: string) {
   return { id, status: approve ? 'approved' : 'denied', decision_note: note, decided_at: new Date(mockNow).toISOString() }
 }
+
+export async function bindEventRepository(_id: string, scope: { repoName: string; root: string; gitCommonDir: string; remoteHint: string }) {
+  return {
+    id: 'repo_' + crypto.randomUUID(), name: scope.repoName || scope.root.split('/').pop() || scope.gitCommonDir,
+    remote_hint: scope.remoteHint, git_common_dirs: scope.gitCommonDir ? [scope.gitCommonDir] : [],
+    root_paths: scope.root ? [scope.root] : [], created_at: new Date(mockNow).toISOString(),
+  }
+}

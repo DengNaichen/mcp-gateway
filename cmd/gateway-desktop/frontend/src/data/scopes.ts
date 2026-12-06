@@ -1,4 +1,4 @@
-import { session } from './session'
+import { session } from './session.svelte'
 import type { Schemas } from './types'
 type ScopeOverview = Schemas['ScopeOverview']
 type Repository = Schemas['Repository']
