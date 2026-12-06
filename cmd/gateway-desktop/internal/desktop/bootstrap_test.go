@@ -7,9 +7,30 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
 	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
+
+func TestClientSnapshotStubSkipsDiskScan(t *testing.T) {
+	d := &desktopService{
+		desktop: &desktopApp{loginPath: "/usr/bin"},
+		local: &localServices{
+			Runtime: &instance.Connection{MCPURL: "http://127.0.0.1:8789/mcp"},
+		},
+	}
+	stub := d.clientSnapshotStub(d.local)
+	if loaded, ok := stub["loaded"].(bool); !ok || loaded {
+		t.Fatalf("clientSnapshotStub loaded = %v, want false", stub["loaded"])
+	}
+	full, err := d.ClientAction(t.Context(), "refresh", "", "")
+	if err != nil {
+		t.Fatalf("ClientAction(refresh) error = %v", err)
+	}
+	if loaded, ok := full["loaded"].(bool); !ok || !loaded {
+		t.Fatalf("ClientAction(refresh) loaded = %v, want true", full["loaded"])
+	}
+}
 
 func TestBootstrapBridgeOmitsUnchangedSnapshot(t *testing.T) {
 	const tag = `"catalog-1"`

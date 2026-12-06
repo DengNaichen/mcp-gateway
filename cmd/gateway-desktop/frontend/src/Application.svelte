@@ -48,18 +48,25 @@
 
   <AppShell active={page.id} {crumb} onnavigate={(id) => { if (id === 'services' && crumb) ls.subtab = 0; route.go(`/app/${id}`) }}>
     {#key page.id + ':' + route.param('lang') + ':' + loadRetry}
-      {#await page.load() then m}
+      {#if page.component}
+        {@const CurrentPage = page.component}
         <div data-view={page.id === 'services' && !sub[0] && ls.subtab === 1 ? 'market' : page.id} style="display: contents">
-          <m.default path={sub} />
+          <CurrentPage path={sub} />
         </div>
-      {:catch error}
-        <AlertBox
-          tone="danger"
-          title={t('app.page.load_failed')}
-          detail={error instanceof Error ? error.message : String(error)}
-          actionLabel={t('common.retry')}
-          onaction={() => (loadRetry += 1)}
-        />
-      {/await}
+      {:else}
+        {#await page.load() then m}
+          <div data-view={page.id === 'services' && !sub[0] && ls.subtab === 1 ? 'market' : page.id} style="display: contents">
+            <m.default path={sub} />
+          </div>
+        {:catch error}
+          <AlertBox
+            tone="danger"
+            title={t('app.page.load_failed')}
+            detail={error instanceof Error ? error.message : String(error)}
+            actionLabel={t('common.retry')}
+            onaction={() => (loadRetry += 1)}
+          />
+        {/await}
+      {/if}
     {/key}
   </AppShell>

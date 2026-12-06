@@ -1,3 +1,48 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"><title>MCP Gateway Dev</title></head>
-<body><div id="app"></div><script type="module" src="./main.ts"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>MCP Gateway Dev</title>
+  <style>
+    :root { --boot-sidebar: #f6f8fa; --boot-canvas: #ffffff; --boot-border: #e3e8ee; --boot-shimmer: #ebeef2; }
+    @media (prefers-color-scheme: dark) {
+      :root { --boot-sidebar: #0d1117; --boot-canvas: #141921; --boot-border: #222936; --boot-shimmer: #1e2532; }
+    }
+    html, body, #app { height: 100%; margin: 0; background: var(--boot-sidebar); }
+    .boot-shell { display: flex; flex-direction: column; height: 100%; background: var(--boot-sidebar); }
+    .boot-chrome { height: 36px; flex-shrink: 0; }
+    .boot-body { flex: 1; min-height: 0; display: flex; }
+    .boot-nav { width: 224px; flex-shrink: 0; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .boot-line { height: 22px; border-radius: 6px; background: var(--boot-shimmer); }
+    .boot-line.sm { width: 62%; height: 14px; margin-bottom: 6px; }
+    .boot-stage { flex: 1; min-width: 0; padding: 0 8px 8px 0; display: flex; }
+    .boot-card { flex: 1; background: var(--boot-canvas); border: 1px solid var(--boot-border); border-radius: 12px; padding: 20px 28px; display: flex; flex-direction: column; gap: 16px; }
+    .boot-head { width: 180px; height: 20px; border-radius: 6px; background: var(--boot-shimmer); }
+    .boot-block { height: 112px; border-radius: 10px; background: var(--boot-shimmer); opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="boot-shell" aria-busy="true">
+      <div class="boot-chrome"></div>
+      <div class="boot-body">
+        <div class="boot-nav">
+          <div class="boot-line sm"></div>
+          <div class="boot-line"></div>
+          <div class="boot-line"></div>
+          <div class="boot-line"></div>
+        </div>
+        <div class="boot-stage">
+          <div class="boot-card">
+            <div class="boot-head"></div>
+            <div class="boot-block"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

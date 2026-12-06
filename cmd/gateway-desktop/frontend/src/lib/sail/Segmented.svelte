@@ -52,15 +52,15 @@
     color: var(--sail-ink-muted);
     white-space: nowrap;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease),
-      box-shadow var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease),
+      box-shadow var(--sail-duration-hover-out) var(--sail-ease);
   }
   .seg.sm .opt {
     padding: 0 var(--sail-space-2);
     font-size: var(--sail-text-xs);
   }
-  .opt:hover:not(.on) { color: var(--sail-ink-strong); }
+  .opt:hover:not(.on) { color: var(--sail-ink-strong); transition-duration: 0ms; }
   .opt:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .opt.on {
     background: var(--sail-bg-surface);

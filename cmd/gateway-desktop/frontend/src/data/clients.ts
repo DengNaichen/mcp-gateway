@@ -55,6 +55,7 @@ export type ClientCli = {
 }
 
 export type ClientsSnapshot = {
+  loaded?: boolean
   geminiCommand: string
   showGemini: boolean
   prompts: Record<string, string>

@@ -2,7 +2,7 @@
   // Market sub-panel: clean full-width search,
   // orthogonal All / Cloud SaaS / Local filters, and clean 2-layer market cards.
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Card, EmptyState, QuietStatus, SearchField, Segmented } from '$lib/sail'
+  import { AlertBox, Button, Card, EmptyState, QuietStatus, SearchField, Segmented, Spinner } from '$lib/sail'
   import { scenario } from '$data/scenario.svelte'
   import InstallModal from './InstallModal.svelte'
   import MarketCard from './MarketCard.svelte'
@@ -52,6 +52,7 @@
 <div class="filters">
   <Segmented options={[t('common.all'), t('market.filter.cloud'), t('market.filter.local')]}
     value={filters.indexOf(mk.filter)} onchange={(index) => (mk.filter = filters[index])} />
+  {#if mk.loading && mk.items.length > 0}<Spinner size={13} label={t('common.searching')} />{/if}
 </div>
 
 {#if mk.fetchErr}
@@ -66,9 +67,9 @@
 {/if}
 {#if mk.registryErr}<AlertBox tone="warning" title={t('market.warning.registry_down')} detail={mk.registryErr} />{/if}
 
-{#if mk.loading && mk.items.length === 0}
+{#if mk.loading && vm.featured.length === 0 && vm.registry.length === 0}
   <Card><QuietStatus label={t('market.loading')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" /></Card>
-{:else if vm.featured.length === 0 && vm.registry.length === 0}
+{:else if !mk.loading && vm.featured.length === 0 && vm.registry.length === 0}
   {#if mk.fetchErr}
     <EmptyState
       title={t('market.error.load')}

@@ -62,7 +62,7 @@
     <button class="close sail-elev-control" type="button" aria-label={t('common.close')} onclick={onclose}>✕</button>
   </div>
 
-  <div class="body">
+  <div class="body sail-scroll">
     <div class="id-row">
       <code class="mono ellipsis" title={tool.id}>{tool.id}</code>
       <Button size="sm" onclick={copyID}>{t('services.tool.copy_id')}</Button>

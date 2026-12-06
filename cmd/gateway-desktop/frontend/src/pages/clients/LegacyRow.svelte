@@ -6,10 +6,11 @@
   import Identity from './Identity.svelte'
   import OverflowMenu from './OverflowMenu.svelte'
 
-  let { row, busy, divider, onconfig, onhook, oninspect }: {
-    row: ClientConfigStatus; busy: boolean; divider: boolean
+  let { row, busyKey, divider, onconfig, onhook, oninspect }: {
+    row: ClientConfigStatus; busyKey: string; divider: boolean
     onconfig: (action: 'write' | 'update' | 'revoke') => void; onhook: () => void; oninspect: () => void
   } = $props()
+  const rowBusy = $derived(busyKey.startsWith(`config:${row.id}:`))
 </script>
 
 <div class="line" class:divider>
@@ -17,18 +18,18 @@
   <div class="actions">
     <span class="tip" title={t('ops.view-copy-hook-snippet-for', row.name)}><Button size="sm" onclick={onhook}>{t('ops.hook-config')}</Button></span>
     {#if row.can_update}
-      <Button size="sm" disabled={busy} onclick={() => onconfig('update')}>{t('ops.update-config')}</Button>
+      <Button size="sm" loading={busyKey === `config:${row.id}:update`} onclick={() => onconfig('update')}>{t('ops.update-config')}</Button>
     {:else if row.can_write}
-      <Button size="sm" disabled={busy} onclick={() => onconfig('write')}>{t('ops.write-config')}</Button>
+      <Button size="sm" loading={busyKey === `config:${row.id}:write`} onclick={() => onconfig('write')}>{t('ops.write-config')}</Button>
     {:else if row.can_revoke}
       <span class="done" title={t('ops.config-up-to-date')}>{t('ops.configured-check')}</span>
     {:else}
-      <span class="tip" title={row.detail || undefined}><Button size="sm" disabled={busy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
+      <span class="tip" title={row.detail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
     {/if}
     {#if row.can_revoke}
       <OverflowMenu
         label={t('ops.more-actions-for', row.name)}
-        disabled={busy}
+        disabled={rowBusy}
         items={[
           { label: t('ops.view-hook-config'), onselect: onhook },
           { label: t('ops.revoke-config'), onselect: () => onconfig('revoke') },

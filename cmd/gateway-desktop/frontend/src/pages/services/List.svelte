@@ -94,8 +94,8 @@
       <Segmented options={filterLabels(data.bucketCounts)} bind:value={ls.filter} />
       <div class="tools">
         {#if data.probeTargets.length > 1}
-          <Button size="sm" disabled={ls.bulkBusy || ls.busy} onclick={() => probeAll(s, data.probeTargets)}>
-            {ls.bulkBusy ? t('common.testing') : t('services.action.test_all', data.probeTargets.length)}
+          <Button size="sm" loading={ls.busyKey === 'bulk'} disabled={ls.busyKey !== '' && ls.busyKey !== 'bulk'} onclick={() => probeAll(s, data.probeTargets)}>
+            {ls.busyKey === 'bulk' ? t('common.testing') : t('services.action.test_all', data.probeTargets.length)}
           </Button>
         {/if}
         {#if resetVisible}<Button size="sm" onclick={resetFilters}>{t('common.reset')}</Button>{/if}
@@ -169,9 +169,9 @@
     color: var(--sail-ink-body);
     font-size: var(--sail-text-xs);
     font-weight: var(--sail-weight-medium);
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .more-btn:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .more-btn:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .more-btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .menu { position: absolute; top: calc(100% + var(--sail-space-1)); right: 0; z-index: var(--sail-z-dropdown); display: flex; flex-direction: column; min-width: 200px; padding: var(--sail-space-1); }
   .menu button {
@@ -184,9 +184,9 @@
     font-weight: var(--sail-weight-medium);
     color: var(--sail-ink-body);
     white-space: nowrap;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .menu button:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .menu button:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .menu button:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
   .search-hint {
     flex-shrink: 0;

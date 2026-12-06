@@ -49,7 +49,7 @@
       </svg>
     </button>
   </div>
-  <nav class="groups">
+  <nav class="groups sail-scroll">
     {#each groups as g (g.key)}
       <div class="group">
         <div class="heading">{t(g.heading)}</div>
@@ -111,13 +111,13 @@
     align-items: center;
     justify-content: center;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .search-btn:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .search-btn:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .search-btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .groups { flex: 1; overflow-y: auto; padding: var(--sail-space-1) var(--sail-space-3) var(--sail-space-3); display: flex; flex-direction: column; gap: var(--sail-space-4); }
-  .group { display: flex; flex-direction: column; gap: 2px; }
+  .group { display: flex; flex-direction: column; gap: 0; }
   .heading {
     padding: var(--sail-space-1) var(--sail-space-2);
     font-size: var(--sail-text-2xs);
@@ -139,36 +139,39 @@
     background: none;
     color: var(--sail-ink-muted);
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .gh-btn:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .gh-btn:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .gh-btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .nav-item {
     width: 100%;
-    height: 30px;
+    height: 32px;
     display: flex;
     align-items: center;
     gap: var(--sail-space-2);
     padding: 0 var(--sail-space-2);
     border-radius: var(--sail-radius-sm);
     border: 0;
+    border-block: 1px solid transparent;
     background: none;
+    background-clip: padding-box;
     text-align: left;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .nav-item:hover:not(.active) { background: var(--sail-bg-muted); }
+  .nav-item:hover:not(.active) { background: var(--sail-bg-muted); background-clip: padding-box; transition-duration: 0ms; }
   .nav-item:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .nav-item.active {
     background: var(--sail-bg-surface);
+    background-clip: padding-box;
     box-shadow: inset 0 0 0 1px var(--sail-surface-border), var(--sail-card-shadow);
   }
   :global(:root[data-theme="dark"]) .nav-item.active {
     box-shadow: inset 0 0 0 1px var(--sail-surface-border);
   }
-  .nav-icon { display: inline-flex; color: var(--sail-ink-muted); transition: color var(--sail-duration-fast) var(--sail-ease); }
+  .nav-icon { display: inline-flex; color: var(--sail-ink-muted); }
   .active .nav-icon { color: var(--sail-accent); }
   .label { flex: 1; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-body); }
   .active .label { color: var(--sail-ink-strong); }

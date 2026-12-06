@@ -1,6 +1,5 @@
 // Pages of the current desktop app, in sidebar order (cmd/gateway-desktop/frontend/src/Application.svelte).
-// Each page folder owns Page.svelte (receives `path`: segments after the page id)
-// and nav.ts (sidebar badge). Keep this list in sync with the desktop sidebar.
+// Static imports avoid blank frames when switching tabs in the embedded desktop bundle.
 import type { Component } from 'svelte'
 import type { IconName } from '$lib/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
@@ -15,9 +14,19 @@ type PageDef = {
   labelKey: string
   icon: IconName
   group: 'workspace' | 'observability' | 'footer'
+  component: Component<PageProps>
   load: () => Promise<{ default: Component<PageProps> }>
   badge: (s: ScenarioId) => NavBadge
 }
+
+import OverviewPage from './overview/Page.svelte'
+import ServicesPage from './services/Page.svelte'
+import ReposPage from './repos/Page.svelte'
+import ClientsPage from './clients/Page.svelte'
+import TracesPage from './traces/Page.svelte'
+import LogsPage from './logs/Page.svelte'
+import PlaygroundPage from './playground/Page.svelte'
+import SettingsPage from './settings/Page.svelte'
 
 import * as overview from './overview/nav'
 import * as services from './services/nav'
@@ -28,13 +37,15 @@ import * as logs from './logs/nav'
 import * as playground from './playground/nav'
 import * as settings from './settings/nav'
 
+const resolved = (component: Component<PageProps>) => () => Promise.resolve({ default: component })
+
 export const pages: PageDef[] = [
-  { id: 'overview', labelKey: 'nav.overview', icon: 'home', group: 'workspace', load: () => import('./overview/Page.svelte'), badge: overview.badge },
-  { id: 'services', labelKey: 'nav.services', icon: 'server', group: 'workspace', load: () => import('./services/Page.svelte'), badge: services.badge },
-  { id: 'repos', labelKey: 'nav.repos', icon: 'folderGit', group: 'workspace', load: () => import('./repos/Page.svelte'), badge: repos.badge },
-  { id: 'clients', labelKey: 'nav.clients', icon: 'server', group: 'workspace', load: () => import('./clients/Page.svelte'), badge: clients.badge },
-  { id: 'traces', labelKey: 'nav.traces', icon: 'gantt', group: 'observability', load: () => import('./traces/Page.svelte'), badge: traces.badge },
-  { id: 'logs', labelKey: 'nav.logs', icon: 'activity', group: 'observability', load: () => import('./logs/Page.svelte'), badge: logs.badge },
-  { id: 'playground', labelKey: 'nav.playground', icon: 'waypoints', group: 'observability', load: () => import('./playground/Page.svelte'), badge: playground.badge },
-  { id: 'settings', labelKey: 'nav.settings', icon: 'settings', group: 'footer', load: () => import('./settings/Page.svelte'), badge: settings.badge },
+  { id: 'overview', labelKey: 'nav.overview', icon: 'home', group: 'workspace', component: OverviewPage, load: resolved(OverviewPage), badge: overview.badge },
+  { id: 'services', labelKey: 'nav.services', icon: 'server', group: 'workspace', component: ServicesPage, load: resolved(ServicesPage), badge: services.badge },
+  { id: 'repos', labelKey: 'nav.repos', icon: 'folderGit', group: 'workspace', component: ReposPage, load: resolved(ReposPage), badge: repos.badge },
+  { id: 'clients', labelKey: 'nav.clients', icon: 'server', group: 'workspace', component: ClientsPage, load: resolved(ClientsPage), badge: clients.badge },
+  { id: 'traces', labelKey: 'nav.traces', icon: 'gantt', group: 'observability', component: TracesPage, load: resolved(TracesPage), badge: traces.badge },
+  { id: 'logs', labelKey: 'nav.logs', icon: 'activity', group: 'observability', component: LogsPage, load: resolved(LogsPage), badge: logs.badge },
+  { id: 'playground', labelKey: 'nav.playground', icon: 'waypoints', group: 'observability', component: PlaygroundPage, load: resolved(PlaygroundPage), badge: playground.badge },
+  { id: 'settings', labelKey: 'nav.settings', icon: 'settings', group: 'footer', component: SettingsPage, load: resolved(SettingsPage), badge: settings.badge },
 ]

@@ -52,7 +52,7 @@
     <input type="text" bind:value={query} placeholder={t('services.search.placeholder')} />
     <kbd class="esc mono">ESC</kbd>
   </div>
-  <div class="results">
+  <div class="results sail-scroll">
     <ToolSearchRows results={results.tools.slice(0, 10)} compact onselect={() => dialog.close()} />
     {#each results.services.slice(0, 10) as service (service.id)}
       <button type="button" class="service" onclick={() => { route.go(`/app/services/${service.id}`); dialog.close() }}>
@@ -76,9 +76,9 @@
     background: var(--sail-bg-subtle);
     color: var(--sail-ink-muted);
     font-size: var(--sail-text-xs);
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .trigger:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .trigger:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   kbd {
     padding: 2px 5px;
     border-radius: var(--sail-radius-xs);
@@ -134,9 +134,9 @@
     color: var(--sail-ink-strong);
     font-size: var(--sail-text-sm);
     text-align: left;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .service:hover { background: var(--sail-bg-hover); }
+  .service:hover { background: var(--sail-bg-hover); transition-duration: 0ms; }
   .service:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .service span { flex: 1; }
   .empty { padding: var(--sail-space-8); text-align: center; color: var(--sail-ink-muted); font-size: var(--sail-text-sm); }

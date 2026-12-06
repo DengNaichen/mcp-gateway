@@ -15,8 +15,7 @@ export const ls = $state({
   query: '',
   filter: 0, // 0 = 全部, else bucket + 1
   demoExpanded: false,
-  bulkBusy: false,
-  busy: false, // a single-service probe or tool batch in flight
+  busyKey: '', // '', 'bulk', or 'row:<serverId>'
   toggleBusyId: '',
 })
 
@@ -111,21 +110,21 @@ async function probeOnce(s:ScenarioId,row:ListRow){
   const view=buildView(s,row.server.id)
   return view ? (await actions.probe(view)).ok : false
 }
-export async function runRowAction(s:ScenarioId,row:ListRow,action:string,goDetail:()=>void){
-  if(ls.busy || ls.bulkBusy) return
-  if(action==='fill_credentials'){ goDetail(); return }
-  ls.busy=true
-  try{
-    if(action==='open_read_only_tools'){
-      await actions.setWhitelist(row.eff,readOnlyToolIds(row.eff.tools))
+export async function runRowAction(s: ScenarioId, row: ListRow, action: string, goDetail: () => void) {
+  if (ls.busyKey !== '') return
+  if (action === 'fill_credentials') { goDetail(); return }
+  ls.busyKey = `row:${row.server.id}`
+  try {
+    if (action === 'open_read_only_tools') {
+      await actions.setWhitelist(row.eff, readOnlyToolIds(row.eff.tools))
       toast(t('services.toast.opened_read_only'))
-    } else if(action==='test_connection' || action==='oauth_sign_in'){
-      if(action==='oauth_sign_in') toast(t('services.toast.oauth_opened',row.server.name))
-      const ok=await probeOnce(s,row)
-      toast(ok?t('services.toast.probe_passed'):t('services.err.probe_failed',row.server.name))
+    } else if (action === 'test_connection' || action === 'oauth_sign_in') {
+      if (action === 'oauth_sign_in') toast(t('services.toast.oauth_opened', row.server.name))
+      const ok = await probeOnce(s, row)
+      toast(ok ? t('services.toast.probe_passed') : t('services.err.probe_failed', row.server.name))
     }
-  } catch(error){toast(String(error),'danger')}
-  finally{ls.busy=false}
+  } catch (error) { toast(String(error), 'danger') }
+  finally { ls.busyKey = '' }
 }
 type BatchActions = typeof actions & {
   probeBatch?: (views: View[]) => Promise<{ passed: number; errors: unknown[] }>
@@ -134,8 +133,8 @@ type BatchActions = typeof actions & {
 const PROBE_CONCURRENCY = 4
 
 export async function probeAll(s: ScenarioId, targets: ListRow[]) {
-  if (ls.busy || ls.bulkBusy || !targets.length) return
-  ls.bulkBusy = true
+  if (ls.busyKey !== '' || !targets.length) return
+  ls.busyKey = 'bulk'
   let passed = 0
   try {
     const views = targets.map((row) => buildView(s, row.server.id)).filter((view): view is View => view !== null)
@@ -162,7 +161,7 @@ export async function probeAll(s: ScenarioId, targets: ListRow[]) {
   } catch (error) {
     toast(String(error), 'danger')
   } finally {
-    ls.bulkBusy = false
+    ls.busyKey = ''
   }
 }
 export async function toggleEnabled(s:ScenarioId,server:Server,enabled:boolean){

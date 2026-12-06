@@ -1,5 +1,6 @@
 
 import { t } from '$lib/i18n'
+import type { Event } from '$data/types'
 
 export const DEFAULT_LIMIT = 150
 export const PROTOCOLS = ['', 'mcp', 'http', 'cli']
@@ -26,6 +27,12 @@ class LogsState {
   notes = $state<Record<string, string>>({})
   /** Stand-in for POST /api/approvals/{id}/approve|deny. */
   decided = $state<Record<string, Decided>>({})
+  /** Cached remote rows/cursor across navigation for stale-while-revalidate. */
+  remote = $state.raw<Event[] | undefined>()
+  cursor = $state('')
+  lastFilterKey = ''
+  lastHeadId = ''
+  paginated = false
 
   get hasActiveFilters() {
     return this.configOnly || this.query.trim() !== '' || this.protocolIdx !== 0 || this.decisionIdx !== 0

@@ -53,7 +53,7 @@
     {@const sp = split(row, failed)}
     {@const res = resultOf(row.req)}
     {@const own = gatewayOwn(row.req)}
-    <div class="line" class:sel={selected === root.span_id}>
+    <button type="button" class="line" class:sel={selected === root.span_id} onclick={() => onselect(root.span_id)}>
       <div class="label">
         <div class="gutter">
           {#if row.batch === 'first'}
@@ -64,7 +64,7 @@
             <span class="arm last"></span><span class="sp"></span>
           {/if}
         </div>
-        <button class="pick" type="button" onclick={() => onselect(root.span_id)}>
+        <span class="pick">
           <span class="verb">{traceVerb(ev.kind)}</span>
           {#if res.tone === 'danger' || res.tone === 'warning'}
             <span class="desc" class:danger={res.tone === 'danger'} class:warning={res.tone === 'warning'} title={res.text}>{res.text}</span>
@@ -73,7 +73,7 @@
           {/if}
           {#if own && own.own >= SLOW_GATEWAY}<span class="own">{t('ops.trace-gateway-own', fmtMs(own.own))}</span>{/if}
           {#if row.after > 0}<span class="after" title={t('ops.trace-gap-before')}>+{fmtMs(row.after)}</span>{/if}
-        </button>
+        </span>
       </div>
       <div class="track">
         <div class="bar" class:split={sp !== null} style:left="{g.left}%" style:width="{g.width}%" style:background={sp ? sp.base : barColor(row, failed)}>
@@ -81,7 +81,7 @@
         </div>
       </div>
       <span class="dur tnum">{fmtMs(row.end - row.start)}</span>
-    </div>
+    </button>
   {/each}
 </div>
 
@@ -97,11 +97,18 @@
     align-items: center;
     width: 100%;
     height: 32px;
+    padding: 0;
+    border: 0;
     border-top: 1px solid var(--sail-divider);
-    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    contain: layout style paint;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .line:hover:not(.sel) { background: var(--sail-bg-hover); }
+  .line:hover:not(.sel) { background: var(--sail-bg-hover); transition-duration: 0ms; }
   .line.sel { background: var(--sail-bg-hover); box-shadow: inset 2px 0 0 var(--sail-accent); }
+  .line:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .label { display: flex; align-items: center; width: 46%; flex-shrink: 0; height: 32px; padding: 0 var(--sail-space-3) 0 2px; }
   .gutter { display: flex; flex-direction: column; width: 16px; flex-shrink: 0; height: 100%; padding-left: 6px; }
   .sp { flex: 1 1 0; }
@@ -109,8 +116,7 @@
   .arm.first { border-width: 2px 0 0 2px; border-top-left-radius: var(--sail-radius-xs); }
   .arm.mid { border-left-width: 2px; }
   .arm.last { border-width: 0 0 2px 2px; border-bottom-left-radius: var(--sail-radius-xs); }
-  .pick { display: flex; align-items: center; flex: 1 1 0; min-width: 0; height: 32px; gap: var(--sail-space-1_5); padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
-  .pick:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); border-radius: var(--sail-radius-xs); }
+  .pick { display: flex; align-items: center; flex: 1 1 0; min-width: 0; height: 32px; gap: var(--sail-space-1_5); padding: 0; text-align: left; }
   .verb { flex-shrink: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; }
   .desc { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .desc.mono { font-size: var(--sail-text-2xs); }

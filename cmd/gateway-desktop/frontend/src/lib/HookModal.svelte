@@ -62,7 +62,7 @@
     <Segmented bind:value={agentIdx} options={clientAgents.map((a) => a.name)} />
   </div>
   {#if errMsg}<AlertBox tone="danger" title={t('ops.hook-config-failed')} detail={errMsg} />{/if}
-  <div class="scroll">
+  <div class="scroll sail-scroll">
     {#if loading === agent.id && !snip}
       <div class="loading">
         <Spinner label={t('ops.loading-snippet')} />

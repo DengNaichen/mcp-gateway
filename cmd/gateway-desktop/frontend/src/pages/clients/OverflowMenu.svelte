@@ -44,9 +44,9 @@
     line-height: var(--sail-leading-none);
     color: var(--sail-ink-muted);
     flex-shrink: 0;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .more:hover:not(:disabled), .more.on { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .more:hover:not(:disabled), .more.on { background: var(--sail-bg-muted); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .more:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .more:disabled { opacity: 0.45; cursor: default; }
   .menu { position: fixed; z-index: var(--sail-z-dropdown); min-width: 168px; padding: var(--sail-space-1); display: flex; flex-direction: column; }
@@ -59,8 +59,8 @@
     font-weight: var(--sail-weight-medium);
     color: var(--sail-ink-body);
     white-space: nowrap;
-    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
   }
-  .item:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .item:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .item:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
 </style>

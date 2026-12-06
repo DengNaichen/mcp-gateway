@@ -106,6 +106,7 @@ async function start() {
     document.title = session.info.name + ' · ' + session.info.version
     target.replaceChildren()
     mount(Application, { target })
+    void refreshClients('desktop').catch(() => {})
 
     let pending = false
     let pollTimer: number | undefined

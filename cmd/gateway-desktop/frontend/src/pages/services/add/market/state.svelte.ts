@@ -25,22 +25,27 @@ export const mk = $state({
 })
 
 
+let fetchVersion = 0
+
 export async function fetchMarket(s: ScenarioId, query: string) {
-  if (mk.loading) return
+  const request = ++fetchVersion
   mk.loading = true
   mk.fetchErr = ''
   mk.registryErr = ''
   mk.registryQuery = query
   try {
     const res = await marketItems(s, query)
+    if (request !== fetchVersion) return
     mk.items = res.items ?? []
     mk.registryErr = res.registry_error ?? ''
   } catch (error) {
-    mk.fetchErr = String(error)
+    if (request === fetchVersion) mk.fetchErr = String(error)
   } finally {
-    mk.loadedFor = s
-    mk.loaded = true
-    mk.loading = false
+    if (request === fetchVersion) {
+      mk.loadedFor = s
+      mk.loaded = true
+      mk.loading = false
+    }
   }
 }
 

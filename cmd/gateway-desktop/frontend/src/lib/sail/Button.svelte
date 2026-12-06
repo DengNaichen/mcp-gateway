@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import Spinner from './Spinner.svelte'
   import './sail.css'
   let {
     variant = 'secondary',
     size = 'md',
     onclick,
     disabled = false,
+    loading = false,
     title,
     type = 'button',
     children,
@@ -14,6 +16,7 @@
     size?: 'md' | 'sm'
     onclick?: (e: MouseEvent) => void
     disabled?: boolean
+    loading?: boolean
     title?: string
     type?: 'button' | 'submit'
     children?: Snippet
@@ -22,12 +25,14 @@
 
 <button
   class="btn {variant} {size}"
+  class:loading
   class:sail-elev-control={variant === 'secondary' || variant === 'primary'}
   {type}
-  {disabled}
+  disabled={disabled || loading}
+  aria-busy={loading || undefined}
   {title}
   {onclick}
->{@render children?.()}</button>
+>{#if loading}<Spinner size={size === 'sm' ? 11 : 12} />{/if}{@render children?.()}</button>
 
 <style>
   .btn {
@@ -44,17 +49,19 @@
     white-space: nowrap;
     flex-shrink: 0;
     transition:
-      background-color var(--sail-duration-fast) var(--sail-ease),
-      border-color var(--sail-duration-fast) var(--sail-ease),
-      color var(--sail-duration-fast) var(--sail-ease),
-      box-shadow var(--sail-duration-fast) var(--sail-ease);
+      background-color var(--sail-duration-hover-out) var(--sail-ease),
+      border-color var(--sail-duration-hover-out) var(--sail-ease),
+      color var(--sail-duration-hover-out) var(--sail-ease),
+      box-shadow var(--sail-duration-hover-out) var(--sail-ease);
   }
+  .btn:hover:not(:disabled) { transition-duration: 0ms; }
   .btn.sm {
     height: var(--sail-control-h-sm);
     padding: 0 10px;
     font-size: var(--sail-text-xs);
   }
   .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.loading:disabled { opacity: 0.72; }
   .btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
 
   .secondary { background: var(--sail-bg-control); color: var(--sail-ink-strong); }
@@ -67,6 +74,7 @@
   .primary::before { display: none; }
   .primary:hover:not(:disabled) { background: var(--sail-accent-hover); }
   .primary:active:not(:disabled) { background: var(--sail-accent-pressed); box-shadow: none; }
+  .primary.loading :global(.spin) { border-color: rgba(255, 255, 255, 0.35); border-top-color: var(--sail-on-accent); }
 
   .danger {
     background: var(--sail-danger-bg);
