@@ -7,7 +7,7 @@
   import { t } from '$lib/i18n'
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { events as eventsOf } from '$data/events'
+  import { events as eventsOf, tracePage } from '$data/events'
   import { AlertBox, Badge, Button, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
   import ClientIcon from '$lib/ClientIcon.svelte'
@@ -22,7 +22,39 @@
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  const source = $derived(tasksOf(eventsOf(s)))
+  let remote = $state<ReturnType<typeof eventsOf>>([])
+  let cursor = $state('')
+  let loading = $state(false)
+  let error = $state('')
+  let generation = 0
+
+  async function readPage(sc: typeof s, before = '') {
+    const request = ++generation
+    loading = true
+    error = ''
+    try {
+      const page = await tracePage(sc, before)
+      if (request !== generation) return
+      remote = before ? [...remote, ...(page.items ?? [])] : (page.items ?? [])
+      cursor = page.has_more ? page.next_cursor : ''
+    } catch (cause) {
+      if (request === generation) error = String(cause)
+    } finally {
+      if (request === generation) loading = false
+    }
+  }
+  $effect(() => {
+    const sc = s
+    remote = []
+    cursor = ''
+    void readPage(sc)
+    return () => { generation++ }
+  })
+  const source = $derived.by(() => {
+    const local = eventsOf(s)
+    const seen = new Set(local.map(row => row.id))
+    return tasksOf([...local, ...remote.filter(row => !seen.has(row.id))])
+  })
   const tasks = $derived(source.tasks)
 
   const clients = $derived([...new Set(tasks.map((x) => x.agent).filter(Boolean))].sort())
@@ -98,6 +130,10 @@
     {/snippet}
   </SectionHeader>
 
+  {#if error}<AlertBox tone="danger" title={t('nav.traces')} detail={error} />{/if}
+  {#if error || cursor}
+    <div><Button disabled={loading} onclick={() => readPage(s, cursor)}>{t(error ? 'ops.refresh' : 'ops.load-more', 200)}</Button></div>
+  {/if}
   {#if tasks.length === 0}
     <EmptyState
       title={t('ops.trace-empty')}

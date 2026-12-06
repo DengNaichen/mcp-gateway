@@ -444,3 +444,7 @@ export async function bindEventRepository(_id: string, scope: { repoName: string
     root_paths: scope.root ? [scope.root] : [], created_at: new Date(mockNow).toISOString(),
   }
 }
+
+export async function tracePage(s: ScenarioId, _before: string) {
+  return { items: events(s), next_cursor: '', has_more: false }
+}
