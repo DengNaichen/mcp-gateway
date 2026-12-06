@@ -13,14 +13,14 @@
   import StepCard from './StepCard.svelte'
   import Waterfall from './Waterfall.svelte'
   import {
-    clientName, defaultSpan, fmtMs, opColor, stateLabel, stateTone, taskForRequest, tasksOf, type TraceTask,
+    clientName, defaultSpan, fmtMs, opColor, stateLabel, stateTone, taskForRequest, tasksOfMerged, type TraceTask,
   } from './model'
   import { tracesState as st } from './state.svelte'
 
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  let remote = $state<ReturnType<typeof eventsOf>>([])
+  let remote = $state.raw<ReturnType<typeof eventsOf>>([])
   let cursor = $state('')
   let loading = $state(false)
   let error = $state('')
@@ -48,11 +48,7 @@
     void readPage(sc)
     return () => { generation++ }
   })
-  const source = $derived.by(() => {
-    const local = eventsOf(s)
-    const seen = new Set(local.map(row => row.id))
-    return tasksOf([...local, ...remote.filter(row => !seen.has(row.id))])
-  })
+  const source = $derived(tasksOfMerged(eventsOf(s), remote))
   const tasks = $derived(source.tasks)
 
   const clients = $derived([...new Set(tasks.map((x) => x.agent).filter(Boolean))].sort())

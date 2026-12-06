@@ -128,7 +128,7 @@
   {#if searching}
     {#if matches.length}
       <span class="result-label">{t('services.search.matched_tools', matches.length)}</span>
-      <FlushCard><ToolSearchRows results={matches} /></FlushCard>
+      <FlushCard><ToolSearchRows results={matches} resetKey={ls.query.trim()} /></FlushCard>
     {:else if !filtered.length}
       <EmptyState title={t('services.search.no_match')} />
     {/if}

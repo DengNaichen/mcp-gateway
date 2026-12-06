@@ -17,17 +17,22 @@
   import FilterBar from './FilterBar.svelte'
   import Inspector from './Inspector.svelte'
   import PolicyEffect from './PolicyEffect.svelte'
-  import { APPROVAL_PENDING, formatTime, isErrorStatus, rowDotColor } from './parse'
+  import { APPROVAL_PENDING, eventSearchText, formatTime, isErrorStatus, rowDotColor } from './parse'
   import { DECISIONS, DECISION_APPROVE_IDX, DEFAULT_LIMIT, PROTOCOLS, REPO_UNBOUND, logsState as st } from './state.svelte'
 
   let { path }: PageProps = $props()
 
   const s = $derived(scenario())
-  let remote = $state<Event[] | undefined>()
+  let remote = $state.raw<Event[] | undefined>()
   let cursor = $state('')
   let loading = $state(false)
   let version = 0
+  let paginated = false
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  let lastFilterKey: string | undefined
+  let lastHeadId: string | undefined
   const local = $derived(eventsOf(s))
+  const headId = $derived(local[0]?.id ?? '')
   const events = $derived(remote ?? local)
   const repos = $derived(reposStore(s).repositories)
   const toolById = $derived(new Map(toolsOf(s).map((x) => [x.id, x])))
@@ -69,31 +74,41 @@
     if (!serviceOpts.has(st.serviceLabel)) st.serviceLabel = serviceLabels[0]
   })
 
+  const queryParam = $derived(st.query.trim())
+  const queryLower = $derived(queryParam.toLowerCase())
+  const protocolParam = $derived(PROTOCOLS[st.protocolIdx] ?? '')
+  const decisionParam = $derived(DECISIONS[st.decisionIdx] ?? '')
+  const repoKey = $derived(repoOpts.get(st.repoLabel) ?? '')
+  const repoIDParam = $derived(repoKey === REPO_UNBOUND ? '' : repoKey)
+  const serviceIDParam = $derived(serviceOpts.get(st.serviceLabel) ?? '')
+  const kindParam = $derived(st.configOnly ? 'config' : '')
+  const filterKey = $derived(`${s}\0${queryParam}\0${protocolParam}\0${decisionParam}\0${repoIDParam}\0${serviceIDParam}\0${kindParam}`)
+
+  function currentFilter() {
+    return {
+      Query: queryParam, Protocol: protocolParam, Decision: decisionParam,
+      RepoID: repoIDParam, ServiceID: serviceIDParam,
+      Kind: kindParam, Limit: DEFAULT_LIMIT,
+    }
+  }
+
   function matches(ev: Event): boolean {
     if (st.configOnly && ev.kind !== 'config') return false
     if (ev.kind === 'agent' && !st.showHandshakes) return false
-    const p = PROTOCOLS[st.protocolIdx]
-    if (p && ev.protocol !== p) return false
-    const d = DECISIONS[st.decisionIdx]
-    if (d && ev.decision !== d) return false
-    const repoKey = repoOpts.get(st.repoLabel) ?? ''
+    if (protocolParam && ev.protocol !== protocolParam) return false
+    if (decisionParam && ev.decision !== decisionParam) return false
     if (repoKey === REPO_UNBOUND) { if (ev.repo_id) return false }
     else if (repoKey && ev.repo_id !== repoKey) return false
-    const svc = serviceOpts.get(st.serviceLabel) ?? ''
-    if (svc && ev.service_id !== svc) return false
-    const q = st.query.trim().toLowerCase()
-    if (!q) return true
-    const hay = [ev.id, ev.title, ev.kind, ev.status, ev.protocol, ev.decision, ev.action, ev.rule_id, ev.approval_id, ev.service_id, ev.repo_id, ev.skill_id,
-      ev.detail === undefined ? '' : JSON.stringify(ev.detail)].join(' ').toLowerCase()
-    return hay.includes(q)
+    if (serviceIDParam && ev.service_id !== serviceIDParam) return false
+    if (!queryLower) return true
+    return eventSearchText(ev).includes(queryLower)
   }
 
-  const filter = $derived({
-    Query: st.query.trim(), Protocol: PROTOCOLS[st.protocolIdx] ?? '', Decision: DECISIONS[st.decisionIdx] ?? '',
-    RepoID: (repoOpts.get(st.repoLabel) ?? '').replace(REPO_UNBOUND, ''), ServiceID: serviceOpts.get(st.serviceLabel) ?? '',
-    Kind: st.configOnly ? 'config' : '', Limit: DEFAULT_LIMIT,
-  })
-  async function fetchRows(sc: typeof s, params: typeof filter, before = '') {
+  async function fetchRows(sc: typeof s, params: ReturnType<typeof currentFilter>, before = '') {
+    if (debounceTimer !== undefined) {
+      clearTimeout(debounceTimer)
+      debounceTimer = undefined
+    }
     const request = ++version
     loading = true
     try {
@@ -108,20 +123,54 @@
     }
   }
   $effect(() => {
-    const sc = s
-    const params = filter
-    local[0]?.id
-    cursor = ''
-    remote = undefined
-    const timer = setTimeout(() => fetchRows(sc, params), 160)
-    return () => { clearTimeout(timer); version++ }
+    const fk = filterKey
+    const head = headId
+    const filterChanged = fk !== lastFilterKey
+    const headChanged = head !== lastHeadId
+    lastFilterKey = fk
+    lastHeadId = head
+
+    if (!filterChanged && (!headChanged || paginated)) return
+
+    const sc = untrack(() => s)
+    const params = untrack(() => currentFilter())
+    if (filterChanged) {
+      paginated = false
+      cursor = ''
+      remote = undefined
+      version++
+    }
+    if (debounceTimer !== undefined) {
+      clearTimeout(debounceTimer)
+      debounceTimer = undefined
+    }
+    let effectRequest = 0
+    const timer = setTimeout(() => {
+      if (debounceTimer === timer) debounceTimer = undefined
+      effectRequest = version + 1
+      void fetchRows(sc, params)
+    }, 160)
+    debounceTimer = timer
+    return () => {
+      if (debounceTimer === timer) {
+        clearTimeout(timer)
+        debounceTimer = undefined
+      }
+      if (effectRequest !== 0 && effectRequest === version) version++
+    }
   })
   async function refreshRows() {
-    try { await refreshActivity(); await fetchRows(s, filter) } catch (error) { toast(String(error), 'danger') }
+    paginated = false
+    try {
+      await refreshActivity()
+      lastHeadId = local[0]?.id ?? ''
+      await fetchRows(s, currentFilter())
+    } catch (error) { toast(String(error), 'danger') }
   }
   function more() {
+    paginated = true
     st.limit += DEFAULT_LIMIT
-    if (cursor) void fetchRows(s, filter, cursor)
+    if (cursor) void fetchRows(s, currentFilter(), cursor)
   }
 
   const filtered = $derived(events.filter(matches))

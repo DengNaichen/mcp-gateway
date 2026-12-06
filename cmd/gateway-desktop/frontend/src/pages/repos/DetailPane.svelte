@@ -1,7 +1,7 @@
 <script lang="ts">
   // detail.go renderReposRightColumn: header card + default services (draft rule editor).
   import { t } from '$lib/i18n'
-  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SubtleCard } from '$lib/sail'
+  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SearchField, SubtleCard } from '$lib/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import { toolAccess } from './toolAccess'
   import SmallSegmented from './SmallSegmented.svelte'
@@ -23,7 +23,21 @@
   const available = $derived(store.enabledRealServers.filter((s) => !draft.grants.some((g) => g.server_id === s.id)))
   const serverById = $derived(new Map(store.allServers.map((s) => [s.id, s])))
 
+  const TOOLS_PAGE_SIZE = 50
+  let toolFilter = $state('')
+  let toolLimit = $state(TOOLS_PAGE_SIZE)
   let menu = $state<{ pos: { x: number; y: number }; items: MenuItem[] } | null>(null)
+
+  $effect(() => {
+    draft.expanded
+    toolFilter = ''
+    toolLimit = TOOLS_PAGE_SIZE
+  })
+
+  $effect(() => {
+    toolFilter
+    toolLimit = TOOLS_PAGE_SIZE
+  })
   function addMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     menu = {
@@ -140,6 +154,11 @@
         </div>
 
         {#if expanded && !inherited}
+          {@const selectedIds = g.tool_ids?.length ? new Set(g.tool_ids) : null}
+          {@const fq = toolFilter.trim().toLowerCase()}
+          {@const matchedTools = fq ? srvTools.filter((tool) => `${tool.name} ${tool.id} ${tool.description}`.toLowerCase().includes(fq)) : srvTools}
+          {@const shownTools = matchedTools.length > toolLimit ? matchedTools.slice(0, toolLimit) : matchedTools}
+          {@const remainingTools = matchedTools.length - shownTools.length}
           <div class="drawer" class:line={i !== grants.length - 1}>
             {#if srv?.description.trim()}<DescSummary raw={srv.description} />{/if}
             <div class="dtop">
@@ -153,13 +172,18 @@
                 {/if}
               </div>
             </div>
+            {#if srvTools.length > TOOLS_PAGE_SIZE}
+              <div class="dsearch"><SearchField bind:value={toolFilter} placeholder={t('services.tools.search')} /></div>
+            {/if}
             {#if srvTools.length === 0}
               <span class="notools">{t('ops.service-has-no-tools')}</span>
+            {:else if matchedTools.length === 0}
+              <span class="notools">{t('services.tools.no_match')}</span>
             {:else}
-              {#each srvTools as tool, ti (tool.id)}
-                <div class="tool" class:line={ti < srvTools.length - 1}>
+              {#each shownTools as tool, ti (tool.id)}
+                <div class="tool" class:line={ti < shownTools.length - 1}>
                   <div class="tl">
-                    <Checkbox checked={!g.tool_ids?.length || g.tool_ids.includes(tool.id)} label={tool.name} onchange={(v) => toggleTool(i, tool.id, v)} />
+                    <Checkbox checked={!selectedIds || selectedIds.has(tool.id)} label={tool.name} onchange={(v) => toggleTool(i, tool.id, v)} />
                     <span class="tname mono">{tool.name}</span>
                     <DescSummary raw={tool.description} />
                   </div>
@@ -171,6 +195,14 @@
                   {/if}
                 </div>
               {/each}
+              {#if remainingTools > 0}
+                <div class="dmore">
+                  <Button size="sm" onclick={() => (toolLimit += TOOLS_PAGE_SIZE)}>
+                    {t('ops.load-more', Math.min(TOOLS_PAGE_SIZE, remainingTools))}
+                  </Button>
+                  <span class="dmeta tnum">{shownTools.length} / {matchedTools.length}</span>
+                </div>
+              {/if}
             {/if}
           </div>
         {/if}
@@ -211,4 +243,7 @@
   .tname { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
   .tr { display: flex; align-items: center; flex-shrink: 0; gap: 6px; }
   .blocked { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; }
+  .dsearch { max-width: 280px; }
+  .dmore { display: flex; align-items: center; justify-content: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--sail-divider); }
+  .dmeta { font-size: 11.5px; color: var(--sail-ink-faint); }
 </style>

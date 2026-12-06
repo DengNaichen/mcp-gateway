@@ -148,7 +148,12 @@ export function buildTraceTasks(events: Event[]): { tasks: TraceTask[]; ungroupe
     const req = readTraceRequest(ev)
     if (!req || !isMeta(ev.kind)) continue
     if (!req.trace.group) { ungrouped++; continue }
-    groups.set(req.trace.group, [...(groups.get(req.trace.group) ?? []), req])
+    let list = groups.get(req.trace.group)
+    if (!list) {
+      list = []
+      groups.set(req.trace.group, list)
+    }
+    list.push(req)
   }
   const tasks: TraceTask[] = []
   for (const [group, reqs] of groups) {
@@ -170,6 +175,31 @@ const cache = new WeakMap<Event[], ReturnType<typeof buildTraceTasks>>()
 export function tasksOf(events: Event[]) {
   let hit = cache.get(events)
   if (!hit) { hit = buildTraceTasks(events); cache.set(events, hit) }
+  return hit
+}
+
+const mergedCache = new WeakMap<Event[], WeakMap<Event[], ReturnType<typeof buildTraceTasks>>>()
+export function tasksOfMerged(local: Event[], remote: Event[]): ReturnType<typeof buildTraceTasks> {
+  if (remote.length === 0) return tasksOf(local)
+  if (local.length === 0) return tasksOf(remote)
+  let byRemote = mergedCache.get(local)
+  if (!byRemote) {
+    byRemote = new WeakMap()
+    mergedCache.set(local, byRemote)
+  }
+  let hit = byRemote.get(remote)
+  if (hit) return hit
+  const seen = new Set<string>()
+  const combined: Event[] = []
+  for (const row of local) {
+    seen.add(row.id)
+    combined.push(row)
+  }
+  for (const row of remote) {
+    if (!seen.has(row.id)) combined.push(row)
+  }
+  hit = buildTraceTasks(combined)
+  byRemote.set(remote, hit)
   return hit
 }
 
