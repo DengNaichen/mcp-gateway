@@ -31,9 +31,9 @@
 
 <div class="grid">
   <div class="card sail-elev-card">
-    <span class="label">{t('overview.metric.requests')}</span>
-    <span class="value">{tel.sampleSize}</span>
-    <span class="hint">{reqHint}</span>
+    <div class="lrow"><span class="label">{t('overview.metric.requests')}</span></div>
+    <span class="value tnum">{tel.sampleSize}</span>
+    <span class="hint tnum">{reqHint}</span>
   </div>
 
   <div class="card sail-elev-card">
@@ -41,18 +41,18 @@
       <span class="label">{t('overview.metric.success_rate')}</span>
       {#if tel.errorCount > 0}<Badge tone="danger" label={t('overview.metric.failures', tel.errorCount)} />{/if}
     </div>
-    <span class="value">{rateStr}</span>
-    <span class="hint">{rateHint}</span>
+    <span class="value tnum">{rateStr}</span>
+    <span class="hint tnum">{rateHint}</span>
   </div>
 
   <div class="card sail-elev-card">
-    <span class="label">{t('overview.metric.context_savings')}</span>
-    <span class="value">{compStr}</span>
+    <div class="lrow"><span class="label">{t('overview.metric.context_savings')}</span></div>
+    <span class="value tnum">{compStr}</span>
     {#if tel.avgEligible === null || tel.avgSelectedOnHit === null}
-      <span class="hint">{t('overview.metric.max_tools', maxTools)}</span>
+      <span class="hint tnum">{t('overview.metric.max_tools', maxTools)}</span>
     {:else}
       <div class="col">
-        <span class="hint">{t('overview.metric.avg_candidates', Math.round(tel.avgEligible), tel.avgSelectedOnHit)}</span>
+        <span class="hint tnum">{t('overview.metric.avg_candidates', Math.round(tel.avgEligible), tel.avgSelectedOnHit)}</span>
         <div class="bar" title={t('overview.metric.candidates_tooltip', Math.round(tel.avgEligible), keptPct)}>
           <div class="fill" style:width="{keptPct}%"></div>
         </div>
@@ -70,23 +70,39 @@
       {/if}
     </div>
     <div class="base">
-      <span class="value">{snap.readyServerCount}</span>
-      <span class="of">{t('overview.metric.services_ready', snap.realServers.length)}</span>
+      <span class="value tnum">{snap.readyServerCount}</span>
+      <span class="of tnum">{t('overview.metric.services_ready', snap.realServers.length)}</span>
     </div>
-    <span class="hint">{svcHint}</span>
+    <span class="hint tnum">{svcHint}</span>
   </div>
 </div>
 
 <style>
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: 100%; }
-  .card { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px; gap: 8px; border-radius: 10px; background: var(--sail-bg-surface); }
-  .label { font-size: 12px; font-weight: 500; color: var(--sail-ink-muted); white-space: nowrap; }
-  .value { font-size: 24px; font-weight: 700; color: var(--sail-ink-strong); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.3; }
-  .hint { font-size: 12px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lrow { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; }
-  .col { display: flex; flex-direction: column; width: 100%; gap: 6px; }
-  .bar { display: flex; width: 100%; height: 4px; border-radius: 999px; background: var(--sail-bg-muted); overflow: hidden; }
-  .fill { height: 100%; border-radius: 999px; background: var(--sail-accent); }
-  .base { display: flex; align-items: baseline; width: 100%; gap: 5px; }
-  .of { font-size: 13px; font-weight: 500; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sail-space-4); width: 100%; }
+  .card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: var(--sail-space-4) var(--sail-space-5);
+    gap: var(--sail-space-2);
+    border-radius: var(--sail-radius-lg);
+    background: var(--sail-bg-surface);
+  }
+  .label { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); white-space: nowrap; }
+  .value {
+    font-family: var(--sail-font-display);
+    font-size: var(--sail-text-2xl);
+    font-weight: var(--sail-weight-semibold);
+    letter-spacing: var(--sail-tracking-display);
+    line-height: 1.2;
+    color: var(--sail-ink-strong);
+    white-space: nowrap;
+  }
+  .hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lrow { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 22px; gap: var(--sail-space-1_5); }
+  .col { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1_5); }
+  .bar { display: flex; width: 100%; height: 4px; border-radius: var(--sail-radius-pill); background: var(--sail-bg-muted); overflow: hidden; }
+  .fill { height: 100%; border-radius: var(--sail-radius-pill); background: var(--sail-accent); }
+  .base { display: flex; align-items: baseline; width: 100%; gap: var(--sail-space-1_5); }
+  .of { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); white-space: nowrap; }
 </style>

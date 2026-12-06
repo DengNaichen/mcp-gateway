@@ -1,5 +1,6 @@
-/* Light: plain --sail-surface-border + outer shadow. Dark (--sail-rimmed=1):
-   the border is replaced by a top-lit gradient rim drawn in ::before. */
+/* Light: crisp --sail-surface-border + Stripe shadow-blue elevation.
+   Dark (--sail-rimmed=1): full-perimeter 1px hairline with Linear top-edge
+   specular sheen rendered via ::before and restrained grounding shadow. */
 .sail-elev-card, .sail-elev-control {
   position: relative;
   border: var(--sail-elevation-border-width) solid var(--sail-surface-border);
@@ -21,14 +22,22 @@
 .sail-elev-control::before { background: var(--sail-control-rim); }
 :root[data-theme="dark"] .sail-elev-card,
 :root[data-theme="dark"] .sail-elev-control { border-color: transparent; }
+
 /* Pressed secondary buttons drop shadow and rim (flat pressed face). */
 .sail-elev-control.flat { box-shadow: none; }
 .sail-elev-control.flat::before { display: none; }
 :root[data-theme="dark"] .sail-elev-control.flat { border-color: var(--sail-surface-border); }
 
 .sail-modal-surface {
-  border-radius: 10px;
+  border-radius: var(--sail-radius-lg);
   background: var(--sail-bg-surface);
   border: 1px solid var(--sail-border);
   box-shadow: var(--sail-modal-shadow);
+}
+
+.sail-popover-surface {
+  border-radius: var(--sail-radius-md);
+  background: var(--sail-bg-surface);
+  border: 1px solid var(--sail-border);
+  box-shadow: var(--sail-floating-shadow);
 }

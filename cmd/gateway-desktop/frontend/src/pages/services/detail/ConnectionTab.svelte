@@ -4,14 +4,14 @@
   // full-width collapsible Advanced bar, and floating sticky dirty save bar.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, KeyValueRow, Toggle } from '$lib/sail'
+  import { AlertBox, Button, KeyValueRow, TextArea, TextInput, Toggle } from '$lib/sail'
+  import '$lib/sail/sail.css'
   import type { Server } from '$data/types'
   import { serviceProtocolTag } from '../list/format'
   import { isCLI, isStdio, targetText } from './model'
   import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'
   import Credentials from './Credentials.svelte'
-  import Input from './Input.svelte'
 
   let {
     v, busy, onprobe, onswitch,
@@ -120,17 +120,17 @@
 
 <section class="config-section">
   <div class="section-label">{t('services.conn.sync_title')}</div>
-  <div class="card-group">
+  <div class="card-group sail-elev-card">
     <div class="cfg-row stack">
       <div class="grid-2" class:single={isCLI(s) || isStdio(s)}>
         <div class="f">
           <span class="cfg-key">{t('services.field.display_name')}</span>
-          <Input label={t('services.field.display_name')} bind:value={name} disabled={busy.conn} />
+          <TextInput ariaLabel={t('services.field.display_name')} bind:value={name} disabled={busy.conn} />
         </div>
         {#if !isCLI(s) && !isStdio(s)}
           <div class="f">
             <span class="cfg-key">Endpoint URL</span>
-            <Input label="Endpoint URL" mono bind:value={endpoint} disabled={busy.conn} />
+            <TextInput ariaLabel="Endpoint URL" mono bind:value={endpoint} disabled={busy.conn} />
           </div>
         {/if}
       </div>
@@ -138,7 +138,7 @@
 
     <div class="cfg-row stack">
       <span class="cfg-key">{t('services.field.description')}</span>
-      <Input label={t('services.field.description')} height={58} bind:value={desc} disabled={busy.conn} />
+      <TextArea ariaLabel={t('services.field.description')} minHeight={58} rows={2} bind:value={desc} disabled={busy.conn} />
     </div>
 
     {#if isCLI(s)}
@@ -152,14 +152,14 @@
     {:else if isStdio(s)}
       <div class="cfg-row stack">
         <div class="grid-even">
-          <div class="f"><span class="cfg-key">{t('services.field.command')}</span><Input label={t('services.field.command')} mono bind:value={command} disabled={busy.conn} /></div>
-          <div class="f"><span class="cfg-key">{t('services.field.workdir')}</span><Input label={t('services.field.workdir')} mono bind:value={workDir} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.command')}</span><TextInput ariaLabel={t('services.field.command')} mono bind:value={command} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.workdir')}</span><TextInput ariaLabel={t('services.field.workdir')} mono bind:value={workDir} disabled={busy.conn} /></div>
         </div>
       </div>
       <div class="cfg-row stack">
         <div class="grid-even">
-          <div class="f"><span class="cfg-key">{t('services.field.args')}</span><Input label={t('services.field.args')} mono size={12} height={76} bind:value={argsText} disabled={busy.conn} /></div>
-          <div class="f"><span class="cfg-key">{t('services.field.env')}</span><Input label={t('services.field.env')} mono size={12} height={76} bind:value={envText} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.args')}</span><TextArea ariaLabel={t('services.field.args')} mono minHeight={76} bind:value={argsText} disabled={busy.conn} /></div>
+          <div class="f"><span class="cfg-key">{t('services.field.env')}</span><TextArea ariaLabel={t('services.field.env')} mono minHeight={76} bind:value={envText} disabled={busy.conn} /></div>
         </div>
       </div>
     {:else if s.kind === 'mcp'}
@@ -188,14 +188,14 @@
   </button>
 
   {#if advanced}
-    <div class="card-group advanced-body">
+    <div class="card-group sail-elev-card advanced-body">
       {#if !isCLI(s) && !isStdio(s)}
         <div class="cfg-row stack">
           <div class="copy">
             <span class="cfg-key">{t('services.field.headers')}</span>
             <span class="cfg-hint">{t('services.conn.headers_hint')}</span>
           </div>
-          <Input label={t('services.field.headers')} mono size={12} height={76} bind:value={headersText} disabled={busy.conn} />
+          <TextArea ariaLabel={t('services.field.headers')} mono minHeight={76} bind:value={headersText} disabled={busy.conn} />
         </div>
       {/if}
       <div class="cfg-row">
@@ -204,7 +204,7 @@
       </div>
       <div class="cfg-row stack">
         <span class="cfg-key">{t('services.conn.redact_fields')}</span>
-        <Input label={t('services.conn.redact_fields')} mono placeholder="user.ssn, token" bind:value={redactFields} disabled={busy.conn} />
+        <TextInput ariaLabel={t('services.conn.redact_fields')} mono placeholder="user.ssn, token" bind:value={redactFields} disabled={busy.conn} />
       </div>
       <div class="cfg-row">
         <div class="copy">
@@ -223,7 +223,7 @@
 {/if}
 
 {#if dirty}
-  <div class="save-bar">
+  <div class="save-bar sail-popover-surface">
     <span class="save-text">{t('services.conn.unsaved')}</span>
     <div class="save-acts">
       <Button size="sm" disabled={busy.conn} onclick={hydrate}>{t('services.conn.discard')}</Button>
@@ -234,26 +234,41 @@
 
 <style>
   .config-section { display: flex; flex-direction: column; width: 100%; }
-  .section-label { font-size: 12px; font-weight: 600; color: var(--sail-ink-muted); margin-bottom: 8px; }
-  .card-group { border: 1px solid var(--sail-surface-border); border-radius: 10px; background: var(--sail-bg-surface); box-shadow: var(--sail-card-shadow); overflow: hidden; }
-  .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 16px; }
+  .section-label { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); margin-bottom: var(--sail-space-2); }
+  .card-group { border-radius: var(--sail-radius-lg); background: var(--sail-bg-surface); overflow: hidden; }
+  .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-4); padding: var(--sail-space-3) var(--sail-space-4); }
   .cfg-row + .cfg-row { border-top: 1px solid var(--sail-divider); }
-  .cfg-row.stack { flex-direction: column; align-items: stretch; gap: 6px; }
-  .cfg-key { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
-  .cfg-hint { font-size: 12px; color: var(--sail-ink-muted); }
+  .cfg-row.stack { flex-direction: column; align-items: stretch; gap: var(--sail-space-1_5); }
+  .cfg-key { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .cfg-hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .grid-2 { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; width: 100%; }
+  .f { display: flex; flex-direction: column; gap: var(--sail-space-1_5); min-width: 0; }
+  .grid-2 { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--sail-space-3); width: 100%; }
   .grid-2.single { grid-template-columns: 1fr; }
-  .grid-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .grid-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sail-space-3); width: 100%; }
   .kv { display: flex; flex-direction: column; width: 100%; gap: 2px; }
 
-  .advanced-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border: 1px solid var(--sail-border); border-radius: 8px; background: var(--sail-bg-subtle); color: var(--sail-ink-muted); font-size: 13px; font-weight: 500; text-align: left; }
+  .advanced-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    border: 1px solid var(--sail-border);
+    border-radius: var(--sail-radius-md);
+    background: var(--sail-bg-subtle);
+    color: var(--sail-ink-muted);
+    font-size: var(--sail-text-sm);
+    font-weight: var(--sail-weight-medium);
+    text-align: left;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
   .advanced-toggle:hover { color: var(--sail-ink-strong); background: var(--sail-bg-hover); }
+  .advanced-toggle:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .caret { flex-shrink: 0; }
-  .advanced-body { margin-top: 10px; }
+  .advanced-body { margin-top: var(--sail-space-3); }
 
-  .save-bar { position: sticky; bottom: 16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--sail-bg-surface); border: 1px solid var(--sail-surface-border); box-shadow: var(--sail-floating-shadow); }
-  .save-text { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); }
-  .save-acts { display: flex; align-items: center; gap: 8px; }
+  .save-bar { position: sticky; bottom: var(--sail-space-4); z-index: var(--sail-z-sticky); display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-3); padding: var(--sail-space-3) var(--sail-space-4); }
+  .save-text { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .save-acts { display: flex; align-items: center; gap: var(--sail-space-2); }
 </style>

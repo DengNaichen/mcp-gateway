@@ -131,7 +131,7 @@
   {#if showGemini(snap)}<div class="gemini-row" class:divided={(snap.pluginsAvailable ? snap.plugins.length : snap.configs.length) > 0}>
     <div class="gemini-identity">
       {#if geminiIcon}<span class="gemini-icon" aria-hidden="true">{@html geminiIcon}</span>{/if}
-      <strong>Gemini for Mac</strong>
+      <span class="gemini-name">Gemini for Mac</span>
     </div>
     <div class="gemini-actions">
       <Button size="sm" onclick={() => (geminiOpen = true)}>{t('ops.gemini-setup')}</Button>
@@ -147,18 +147,27 @@
 <GeminiGuide bind:open={geminiOpen} command={geminiCommand(snap)} name={gatewayName} />
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 16px; }
-  .left { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
-  .titles { display: flex; align-items: baseline; gap: 12px; }
-  h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.2px; color: var(--sail-ink-strong); }
-  .count { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .endpoint { font-size: 12px; color: var(--sail-ink-muted); }
-  .gemini-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; gap: 12px; }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-4); }
+  .left { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .titles { display: flex; align-items: baseline; gap: var(--sail-space-3); }
+  h1 {
+    margin: 0;
+    font-family: var(--sail-font-display);
+    font-size: var(--sail-text-xl);
+    font-weight: var(--sail-weight-semibold);
+    line-height: var(--sail-leading-tight);
+    letter-spacing: var(--sail-tracking-display);
+    color: var(--sail-ink-strong);
+  }
+  .count { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .right { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; flex-shrink: 1; }
+  .endpoint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); min-width: 0; }
+  .gemini-row { display: flex; align-items: center; justify-content: space-between; padding: var(--sail-space-4) var(--sail-space-5); gap: var(--sail-space-3); }
   .gemini-row.divided { border-top: 1px solid var(--sail-divider); }
-  .gemini-identity { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--sail-ink-strong); }
-  .gemini-icon { display: inline-flex; width: 26px; height: 26px; }
+  .gemini-identity { display: flex; align-items: center; gap: var(--sail-space-3); color: var(--sail-ink-strong); }
+  .gemini-name { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); }
+  .gemini-icon { display: inline-flex; width: 24px; height: 24px; }
   .gemini-icon :global(svg) { width: 100%; height: 100%; }
-  .gemini-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .more-spacer { width: 28px; height: 28px; flex-shrink: 0; }
+  .gemini-actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
+  .more-spacer { width: var(--sail-control-h-sm); height: var(--sail-control-h-sm); flex-shrink: 0; }
 </style>

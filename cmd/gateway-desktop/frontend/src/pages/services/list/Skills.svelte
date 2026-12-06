@@ -46,10 +46,10 @@
   {#if adding}
     <div class="form">
       <div class="fields">
-        <div class="w170 mono-in"><TextInput bind:value={draft.id} placeholder="skill_id" /></div>
+        <div class="w170"><TextInput mono bind:value={draft.id} placeholder="skill_id" /></div>
         <div class="w170"><TextInput bind:value={draft.name} placeholder={t('skills.name-placeholder')} /></div>
-        <div class="pf"><span class="pl">{t('ops.repo-label')}</span><div class="w150 mono-in"><TextInput bind:value={draft.repos} placeholder={t('skills.allowlist-placeholder')} /></div></div>
-        <div class="pf"><span class="pl">{t('ops.services')}</span><div class="w150 mono-in"><TextInput bind:value={draft.services} placeholder={t('skills.allowlist-placeholder')} /></div></div>
+        <div class="pf"><span class="pl">{t('ops.repo-label')}</span><div class="w150"><TextInput mono bind:value={draft.repos} placeholder={t('skills.allowlist-placeholder')} /></div></div>
+        <div class="pf"><span class="pl">{t('ops.services')}</span><div class="w150"><TextInput mono bind:value={draft.services} placeholder={t('skills.allowlist-placeholder')} /></div></div>
       </div>
       {#if formErr}<AlertBox tone="danger" title={t('skills.save-failed')} detail={formErr} />{/if}
       <div class="form-foot">
@@ -89,26 +89,25 @@
 </Modal>
 
 <style>
-  .form { display: flex; flex-direction: column; width: 100%; padding: 14px 20px; gap: 12px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
-  .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; }
+  .form { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); gap: var(--sail-space-3); background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
+  .fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sail-space-3); width: 100%; }
   .w170 { width: 170px; }
   .w150 { width: 150px; }
-  .mono-in :global(input) { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
-  .pf { display: flex; flex-direction: column; gap: 4px; }
-  .pl { font-size: 11.5px; font-weight: 600; color: var(--sail-ink-muted); }
-  .form-foot { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-  .hint { min-width: 0; font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .btns { display: flex; gap: 8px; flex-shrink: 0; }
-  .empty { width: 100%; padding: 16px 20px; font-size: 12.5px; color: var(--sail-ink-muted); }
-  .srow { display: flex; align-items: center; width: 100%; padding: 12px 20px; gap: 14px; }
+  .pf { display: flex; flex-direction: column; gap: var(--sail-space-1); }
+  .pl { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); }
+  .form-foot { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
+  .hint { min-width: 0; font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btns { display: flex; gap: var(--sail-space-2); flex-shrink: 0; }
+  .empty { width: 100%; padding: var(--sail-space-4) var(--sail-space-5); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .srow { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-4); }
   .srow.divider { border-bottom: 1px solid var(--sail-divider); }
-  .sid { display: flex; align-items: baseline; flex-shrink: 0; width: 240px; gap: 8px; }
-  .id { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; user-select: text; }
+  .sid { display: flex; align-items: baseline; flex-shrink: 0; width: 240px; gap: var(--sail-space-2); }
+  .id { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; user-select: text; }
   .off .id { color: var(--sail-ink-faint); }
-  .sname { min-width: 0; font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .scope { flex: 1 1 0; min-width: 0; font-size: 12.5px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sname { min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scope { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .off .scope { color: var(--sail-ink-faint); }
-  .ctitle { font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); }
-  .cbody { font-size: 12.5px; line-height: 1.45; color: var(--sail-ink-muted); }
-  .cfoot { display: flex; justify-content: flex-end; gap: 8px; }
+  .ctitle { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .cbody { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); }
+  .cfoot { display: flex; justify-content: flex-end; gap: var(--sail-space-2); }
 </style>

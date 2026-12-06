@@ -1,7 +1,7 @@
 <script lang="ts">
   // renderLogsFilterBar: search, protocol / decision segmented, repo / service selects, toggles.
   import { t } from '$lib/i18n'
-  import { Button, Card, SearchField, Segmented, Select } from '$lib/sail'
+  import { Button, Card, Checkbox, SearchField, Segmented, Select } from '$lib/sail'
   import { logsState as st } from './state.svelte'
 
   let { repoOptions, serviceOptions, filtered, total }: { repoOptions: string[]; serviceOptions: string[]; filtered: number; total: number } = $props()
@@ -23,26 +23,24 @@
       </div>
     </div>
     <div class="right">
-      <label class="check"><input type="checkbox" bind:checked={st.configOnly} /><span>{t('ops.config-only')}</span></label>
-      <label class="check"><input type="checkbox" bind:checked={st.showHandshakes} /><span>{t('ops.show-handshakes')}</span></label>
+      <Checkbox bind:checked={st.configOnly} text={t('ops.config-only')} />
+      <Checkbox bind:checked={st.showHandshakes} text={t('ops.show-handshakes')} />
       {#if st.hasActiveFilters}
-        <Button onclick={() => st.resetFilters()}>{t('ops.reset')}</Button>
+        <Button size="sm" onclick={() => st.resetFilters()}>{t('ops.reset')}</Button>
       {/if}
-      <span class="count">{filtered} / {total}</span>
+      <span class="count tnum">{filtered} / {total}</span>
     </div>
   </div>
 </Card>
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 10px; }
-  .left, .right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .right { gap: 8px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .left, .right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sail-space-3); }
+  .right { gap: var(--sail-space-3); }
   .search { width: 220px; }
-  .field { display: flex; align-items: center; gap: 6px; }
-  .label { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
+  .field { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .label { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
   .sel { min-width: 132px; display: flex; }
   .sel :global(.wrap) { flex: 1; }
-  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--sail-ink-body); cursor: pointer; white-space: nowrap; }
-  .check input { accent-color: var(--sail-accent); margin: 0; }
-  .count { font-size: 12px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .count { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
 </style>

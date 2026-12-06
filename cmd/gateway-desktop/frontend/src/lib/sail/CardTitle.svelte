@@ -12,9 +12,15 @@
 </div>
 
 <style>
-  .row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-  .text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
-  .title { font-size: 15px; font-weight: 600; color: var(--sail-ink-strong); }
-  .sub { font-size: 12px; color: var(--sail-ink-muted); }
-  .right { display: flex; align-items: center; gap: 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .title {
+    font-size: var(--sail-text-md);
+    font-weight: var(--sail-weight-semibold);
+    letter-spacing: var(--sail-tracking-title);
+    line-height: var(--sail-leading-tight);
+    color: var(--sail-ink-strong);
+  }
+  .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .right { display: flex; align-items: center; gap: var(--sail-space-2); }
 </style>

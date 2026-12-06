@@ -1,0 +1,69 @@
+/* Linear-inspired non-color design system tokens paired with Stripe sailpalette colors.
+   All layout, typography, radius, control sizing, motion, and z-index values derive from here. */
+:root {
+  /* Typography families */
+  --sail-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", system-ui, sans-serif;
+  --sail-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", system-ui, sans-serif;
+  --sail-font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Integer type scale (no half-pixel sizes) */
+  --sail-text-2xs: 11px;
+  --sail-text-xs: 12px;
+  --sail-text-sm: 13px;
+  --sail-text-md: 14px;
+  --sail-text-lg: 16px;
+  --sail-text-xl: 20px;
+  --sail-text-2xl: 24px;
+
+  /* Linear 3-weight hierarchy (caps at 600; avoids 700+ and fractional weights) */
+  --sail-weight-regular: 400;
+  --sail-weight-medium: 500;
+  --sail-weight-semibold: 600;
+
+  /* Line heights */
+  --sail-leading-none: 1;
+  --sail-leading-tight: 1.25;
+  --sail-leading-normal: 1.45;
+  --sail-leading-relaxed: 1.55;
+
+  /* Letter spacing (Linear display negative tracking + eyebrow positive tracking) */
+  --sail-tracking-display: -0.025em;
+  --sail-tracking-title: -0.015em;
+  --sail-tracking-body: 0;
+  --sail-tracking-eyebrow: 0.03em;
+
+  /* Border radius scale (4 / 6 / 8 / 12 / 9999) */
+  --sail-radius-xs: 4px;
+  --sail-radius-sm: 6px;
+  --sail-radius-md: 8px;
+  --sail-radius-lg: 12px;
+  --sail-radius-pill: 9999px;
+
+  /* Spacing scale (4px base grid) */
+  --sail-space-1: 4px;
+  --sail-space-1_5: 6px;
+  --sail-space-2: 8px;
+  --sail-space-3: 12px;
+  --sail-space-4: 16px;
+  --sail-space-5: 20px;
+  --sail-space-6: 24px;
+  --sail-space-8: 32px;
+
+  /* Control heights */
+  --sail-control-h-xs: 24px;
+  --sail-control-h-sm: 28px;
+  --sail-control-h-md: 32px;
+  --sail-control-h-lg: 36px;
+
+  /* Coordinated z-index layers */
+  --sail-z-sticky: 10;
+  --sail-z-dropdown: 50;
+  --sail-z-modal: 100;
+  --sail-z-toast: 200;
+
+  /* Linear motion & focus */
+  --sail-ease: cubic-bezier(0.2, 0, 0, 1);
+  --sail-duration-fast: 120ms;
+  --sail-duration-normal: 180ms;
+  --sail-focus-ring-shadow: 0 0 0 2px var(--sail-focus-ring);
+}

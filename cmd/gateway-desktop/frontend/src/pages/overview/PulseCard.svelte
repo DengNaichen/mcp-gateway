@@ -63,7 +63,7 @@
     {/each}
   </div>
 
-  <div class="axis">
+  <div class="axis mono tnum">
     <span>{t('overview.pulse.axis_12h')}</span>
     <span>{t('overview.pulse.axis_6h')}</span>
     <span>{t('overview.pulse.axis_now')}</span>
@@ -71,21 +71,30 @@
 </div>
 
 <style>
-  .card { display: flex; flex-direction: column; width: 100%; padding: 14px 20px; gap: 10px; border-radius: 10px; background: var(--sail-bg-surface); }
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-  .titles { display: flex; align-items: baseline; gap: 8px; }
-  .title { font-size: 13.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .sub { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .readout { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bars { display: flex; align-items: flex-end; width: 100%; height: 46px; padding-top: 4px; gap: 3px; box-sizing: border-box; }
+  .card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: var(--sail-space-4) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border-radius: var(--sail-radius-lg);
+    background: var(--sail-bg-surface);
+  }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .titles { display: flex; align-items: baseline; gap: var(--sail-space-2); }
+  .title { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); white-space: nowrap; }
+  .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .readout { font-family: var(--sail-font-mono); font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bars { display: flex; align-items: flex-end; width: 100%; height: 48px; padding-top: var(--sail-space-1); gap: var(--sail-space-1); }
   .slot { display: flex; flex-direction: column; justify-content: flex-end; flex: 1 1 0; min-width: 0; height: 100%; cursor: pointer; }
-  .zero { width: 100%; height: 3px; border-radius: 1.5px; background: var(--sail-bg-muted); }
+  .zero { width: 100%; height: 3px; border-radius: var(--sail-radius-pill); background: var(--sail-bg-muted); transition: background-color var(--sail-duration-fast) var(--sail-ease); }
   .zero.hot { background: var(--sail-border-strong); }
-  .bar { width: 100%; border-radius: 2.5px 2.5px 1.5px 1.5px; }
+  .bar { width: 100%; border-radius: var(--sail-radius-xs); transition: opacity var(--sail-duration-fast) var(--sail-ease); }
+  .slot:hover .bar { opacity: 0.85; }
   .bar.ok { background: var(--sail-success-ink); }
   .bar.err { background: var(--sail-danger-ink); }
   .bar.stack { display: flex; flex-direction: column; overflow: hidden; }
   .e { width: 100%; background: var(--sail-danger-ink); }
   .o { width: 100%; flex: 1 1 0; background: var(--sail-success-ink); }
-  .axis { display: flex; justify-content: space-between; width: 100%; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--sail-ink-faint); }
+  .axis { display: flex; justify-content: space-between; width: 100%; font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
 </style>

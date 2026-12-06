@@ -10,6 +10,23 @@
 </button>
 
 <style>
-  .link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--sail-ink-muted); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sail-space-1);
+    padding: 2px var(--sail-space-1_5);
+    border: 0;
+    border-radius: var(--sail-radius-xs);
+    background: transparent;
+    color: var(--sail-ink-muted);
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--sail-duration-fast) var(--sail-ease),
+      color var(--sail-duration-fast) var(--sail-ease);
+  }
   .link:hover { background: var(--sail-accent-soft); color: var(--sail-accent); }
+  .link:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
 </style>

@@ -1,10 +1,9 @@
 <script lang="ts">
   // detail.go renderReposRightColumn: header card + default services (draft rule editor).
   import { t } from '$lib/i18n'
-  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SearchField, SubtleCard } from '$lib/sail'
+  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SearchField, Segmented, SubtleCard } from '$lib/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import { toolAccess } from './toolAccess'
-  import SmallSegmented from './SmallSegmented.svelte'
   import { primaryRepoPath, type ReposStore } from './store.svelte'
 
   let { store }: { store: ReposStore } = $props()
@@ -80,7 +79,7 @@
       <CardTitle title={repo.name} subtitle={repo.remote_hint}>
         {#snippet right()}
           {#if primaryRepoPath(repo)}<Button size="sm">{t('ops.reveal-in-finder-arrow')}</Button>{/if}
-          <Button variant="danger" onclick={() => (store.deleteRepo = { id: repo.id, name: repo.name })}>{t('ops.remove-binding')}</Button>
+          <Button variant="danger" size="sm" onclick={() => (store.deleteRepo = { id: repo.id, name: repo.name })}>{t('ops.remove-binding')}</Button>
         {/snippet}
       </CardTitle>
       {#if (repo.git_common_dirs?.length ?? 0) > 0 || (repo.root_paths?.length ?? 0) > 0}
@@ -140,9 +139,10 @@
               <span class="inherited">{rw ? t('ops.read-write') : t('ops.read-only')}</span>
             {:else}
               <Button size="sm" onclick={() => (draft.expanded = expanded ? '' : g.server_id)}>
-                {(g.tool_ids?.length ?? 0) > 0 ? t('ops.tool-subset-count', g.tool_ids!.length, srvTools.length) : t('ops.all-tools-count', srvTools.length)}
+                <span class="tnum">{(g.tool_ids?.length ?? 0) > 0 ? t('ops.tool-subset-count', g.tool_ids!.length, srvTools.length) : t('ops.all-tools-count', srvTools.length)}</span>
               </Button>
-              <SmallSegmented
+              <Segmented
+                size="sm"
                 options={[t('ops.read-only'), t('ops.read-write')]}
                 value={rw ? 1 : 0}
                 label={t('ops.access-mode-for', name)}
@@ -213,37 +213,37 @@
 <Menu pos={menu?.pos ?? null} items={menu?.items ?? []} onclose={() => (menu = null)} />
 
 <style>
-  .right { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 20px; container-type: inline-size; }
-  .nogrant { display: flex; width: 100%; padding: 18px 20px; font-size: 12.5px; color: var(--sail-ink-muted); }
-  .grant { display: grid; grid-template-columns: minmax(0, 1fr) minmax(124px, 0.85fr) 270px; align-items: center; width: 100%; padding: 10px 20px; gap: 12px; }
-  .grant.labels { padding-block: 7px; font-size: 12px; color: var(--sail-ink-muted); background: var(--sail-bg-subtle); }
+  .right { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-5); container-type: inline-size; }
+  .nogrant { display: flex; width: 100%; padding: var(--sail-space-5); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .grant { display: grid; grid-template-columns: minmax(0, 1fr) minmax(124px, 0.85fr) 280px; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-3); }
+  .grant.labels { padding-block: var(--sail-space-2); font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); background: var(--sail-bg-subtle); }
   .capability { display: grid; gap: 2px; min-width: 0; }
-  .capability small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--sail-ink-muted); }
-  .inherited { color: var(--sail-ink-muted); font-size: 12px; }
-  @container (max-width: 570px) {
+  .capability small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .inherited { color: var(--sail-ink-muted); font-size: var(--sail-text-xs); }
+  @container (max-width: 580px) {
     .grant { grid-template-columns: minmax(0, 1fr) minmax(114px, 0.85fr); }
     .grant.labels > :last-child { display: none; }
     .gr { grid-column: 1 / -1; flex-wrap: wrap; }
   }
   .grant.line, .drawer.line { border-bottom: 1px solid var(--sail-divider); }
-  .gl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 3px; }
-  .gname { display: flex; align-items: center; gap: 8px; }
-  .sname { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .sid { font-size: 11.5px; color: var(--sail-ink-faint); white-space: nowrap; }
-  .gr { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .gl { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
+  .gname { display: flex; align-items: center; gap: var(--sail-space-2); }
+  .sname { min-width: 0; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; }
+  .sid { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
+  .gr { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sail-space-2); }
 
-  .drawer { display: flex; flex-direction: column; width: 100%; padding: 12px 20px; gap: 10px; background: var(--sail-bg-subtle); }
-  .dtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
-  .mode { font-size: 12px; font-weight: 500; color: var(--sail-ink-muted); }
-  .dact { display: flex; align-items: center; gap: 6px; }
-  .notools { font-size: 12px; color: var(--sail-ink-faint); }
-  .tool { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 0; gap: 10px; }
+  .drawer { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-2); background: var(--sail-bg-subtle); }
+  .dtop { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-2); width: 100%; }
+  .mode { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); }
+  .dact { display: flex; align-items: center; gap: var(--sail-space-1_5); }
+  .notools { font-size: var(--sail-text-xs); color: var(--sail-ink-faint); }
+  .tool { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-1_5) 0; gap: var(--sail-space-3); }
   .tool.line { border-bottom: 1px solid var(--sail-divider); }
-  .tl { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 8px; }
-  .tname { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .tr { display: flex; align-items: center; flex-shrink: 0; gap: 6px; }
-  .blocked { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; }
+  .tl { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: var(--sail-space-2); }
+  .tname { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; }
+  .tr { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-1_5); }
+  .blocked { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
   .dsearch { max-width: 280px; }
-  .dmore { display: flex; align-items: center; justify-content: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--sail-divider); }
-  .dmeta { font-size: 11.5px; color: var(--sail-ink-faint); }
+  .dmore { display: flex; align-items: center; justify-content: center; gap: var(--sail-space-3); padding-top: var(--sail-space-1_5); border-top: 1px solid var(--sail-divider); }
+  .dmeta { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
 </style>

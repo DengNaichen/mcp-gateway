@@ -65,9 +65,9 @@
 <div class="page">
   <SectionHeader title={t('overview.header')}>
     {#snippet right()}
-      <Button onclick={() => openPlayground()}><Icon name="waypoints" size={13.5} />{t('overview.action.sandbox')}</Button>
+      <Button onclick={() => openPlayground()}><Icon name="waypoints" size={14} />{t('overview.action.sandbox')}</Button>
       <Button variant="primary" onclick={addService}>
-        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
         {t('overview.action.add_service')}
       </Button>
     {/snippet}
@@ -99,8 +99,8 @@
 
 
 <style>
-  .page { display: flex; flex-direction: column; gap: 24px; width: 100%; }
-  .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 20px; align-items: stretch; width: 100%; }
+  .page { display: flex; flex-direction: column; gap: var(--sail-space-6); width: 100%; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: var(--sail-space-5); align-items: stretch; width: 100%; }
   .cell { display: flex; min-width: 0; }
   .cell > :global(div) { flex: 1 1 auto; }
 </style>

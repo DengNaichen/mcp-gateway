@@ -76,8 +76,17 @@
 {/snippet}
 
 <style>
-  .enforce { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px; background: var(--sail-bg-subtle); }
-  .elabel { font-size: 12.5px; font-weight: 500; color: var(--sail-ink-strong); white-space: nowrap; }
-  .bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
-  .split { display: flex; align-items: flex-start; width: 100%; gap: 22px; }
+  .enforce {
+    display: flex;
+    align-items: center;
+    height: var(--sail-control-h-md);
+    gap: var(--sail-space-2);
+    padding: 0 var(--sail-space-3);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-subtle);
+    border: 1px solid var(--sail-border);
+  }
+  .elabel { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; }
+  .bar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .split { display: flex; align-items: flex-start; width: 100%; gap: var(--sail-space-5); }
 </style>

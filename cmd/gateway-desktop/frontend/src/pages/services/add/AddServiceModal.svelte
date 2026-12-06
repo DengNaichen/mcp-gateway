@@ -1,9 +1,8 @@
 <script lang="ts">
   // RenderAddServiceModal: 680px dialog, tabs, scrolling body (max 460), footer.
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, Modal, Segmented, Select, TextInput } from '$lib/sail'
+  import { AlertBox, Button, Checkbox, Modal, Segmented, Select, TextArea, TextInput } from '$lib/sail'
   import { scenario } from '$data/scenario.svelte'
-  import TextArea from './TextArea.svelte'
   import {
     TAB_CLI, add, applyGHPreset, parsePasteJSON, protoSSE, protoStreamable, resetForm, submit,
   } from './state.svelte'
@@ -22,7 +21,7 @@
 {#snippet identity(prefix: string)}
   <div class="row">
     <div class="col">{@render label(t('services.field.name_required'))}<TextInput bind:value={add.name} /></div>
-    <div class="col mono-in">{@render label(t('services.field.service_id'))}<TextInput bind:value={add.id} placeholder={t('services.add.id_placeholder')} /></div>
+    <div class="col">{@render label(t('services.field.service_id'))}<TextInput mono bind:value={add.id} placeholder={t('services.add.id_placeholder')} /></div>
   </div>
   <div class="col">{@render label(t('services.field.description'))}<TextInput bind:value={add.description} /></div>
 {/snippet}
@@ -57,45 +56,45 @@
       </div>
       {@render identity('stdio')}
       <div class="row">
-        <div class="col mono-in">{@render label(t('services.field.command_required'))}<TextInput bind:value={add.command} placeholder={t('services.add.command_placeholder')} /></div>
-        <div class="col mono-in">{@render label(t('services.field.workdir'))}<TextInput bind:value={add.workDir} /></div>
+        <div class="col">{@render label(t('services.field.command_required'))}<TextInput mono bind:value={add.command} placeholder={t('services.add.command_placeholder')} /></div>
+        <div class="col">{@render label(t('services.field.workdir'))}<TextInput mono bind:value={add.workDir} /></div>
       </div>
-      <div class="col">{@render label(t('services.field.args'))}<TextArea bind:value={add.argsText} height={84} placeholder={'["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]'} /></div>
+      <div class="col">{@render label(t('services.field.args'))}<TextArea mono minHeight={84} bind:value={add.argsText} placeholder={'["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]'} /></div>
       <div class="col">
         <div class="between">{@render label(t('services.field.env'))}<span class="hint">{t('services.add.env_only')}</span></div>
-        <TextArea bind:value={add.envText} height={84} placeholder={'{"SERVICE_API_KEY": "${SERVICE_API_KEY}"}'} />
+        <TextArea mono minHeight={84} bind:value={add.envText} placeholder={'{"SERVICE_API_KEY": "${SERVICE_API_KEY}"}'} />
       </div>
     {:else if add.tab === 1}
       {@render identity('remote')}
       <div class="row">
-        <div class="col mono-in" style:flex="2">{@render label(t('services.field.endpoint_required'))}<TextInput bind:value={add.endpoint} placeholder="https://api.example.com/mcp" /></div>
+        <div class="col" style:flex="2">{@render label(t('services.field.endpoint_required'))}<TextInput mono bind:value={add.endpoint} placeholder="https://api.example.com/mcp" /></div>
         <div class="col fill-sel">{@render label(t('common.protocol'))}<Select options={protoOptions} bind:value={add.remoteProto} /></div>
       </div>
       <div class="col">
         <div class="between">{@render label(t('services.field.headers'))}<span class="hint">{t('services.add.env_only')}</span></div>
-        <TextArea bind:value={add.headersText} height={96} placeholder={'{"Authorization": "Bearer ${SERVICE_TOKEN}"}'} />
+        <TextArea mono minHeight={96} bind:value={add.headersText} placeholder={'{"Authorization": "Bearer ${SERVICE_TOKEN}"}'} />
       </div>
       <div class="check-row">
-        <label class="check"><input type="checkbox" bind:checked={add.remoteOAuth} /><span>{t('services.add.remote_oauth')}</span></label>
+        <Checkbox bind:checked={add.remoteOAuth} text={t('services.add.remote_oauth')} />
         {#if add.remoteOAuth}<span class="hint">{t('services.add.remote_oauth_hint')}</span>{/if}
       </div>
     {:else if add.tab === 2}
       {@render identity('openapi')}
       <div class="row">
-        <div class="col mono-in">{@render label('API Base URL *')}<TextInput bind:value={add.openAPIBaseURL} placeholder="https://api.internal.example/v1" /></div>
-        <div class="col mono-in">{@render label(t('services.add.doc_url'))}<TextInput bind:value={add.openAPISpecURL} placeholder="https://api.internal.example/openapi.json" /></div>
+        <div class="col">{@render label('API Base URL *')}<TextInput mono bind:value={add.openAPIBaseURL} placeholder="https://api.internal.example/v1" /></div>
+        <div class="col">{@render label(t('services.add.doc_url'))}<TextInput mono bind:value={add.openAPISpecURL} placeholder="https://api.internal.example/openapi.json" /></div>
       </div>
-      <div class="col">{@render label('OpenAPI JSON / YAML')}<TextArea bind:value={add.openAPISpecText} height={132} placeholder="openapi: 3.0.3 ..." /></div>
+      <div class="col">{@render label('OpenAPI JSON / YAML')}<TextArea mono minHeight={132} bind:value={add.openAPISpecText} placeholder="openapi: 3.0.3 ..." /></div>
       <div class="row">
-        <div class="col mono-in">{@render label(t('services.add.filter_operations'))}<TextInput bind:value={add.openAPIOpsText} placeholder={t('services.add.filter_placeholder')} /></div>
-        <div class="col mono-in">{@render label(t('services.field.headers'))}<TextInput bind:value={add.openAPIHeaders} placeholder={'{"Authorization": "Bearer ${API_TOKEN}"}'} /></div>
+        <div class="col">{@render label(t('services.add.filter_operations'))}<TextInput mono bind:value={add.openAPIOpsText} placeholder={t('services.add.filter_placeholder')} /></div>
+        <div class="col">{@render label(t('services.field.headers'))}<TextInput mono bind:value={add.openAPIHeaders} placeholder={'{"Authorization": "Bearer ${API_TOKEN}"}'} /></div>
       </div>
     {:else if add.tab === TAB_CLI}
       <span class="note">{t('services.cli.preset_note')}</span>
       {@render identity('cli')}
       <div class="row">
-        <div class="col mono-in">{@render label(t('services.cli.command_label'))}<TextInput bind:value={add.cliCommand} placeholder="gh  /  /opt/homebrew/bin/gh" /></div>
-        <div class="col mono-in">{@render label(t('services.cli.sha_label'))}<TextInput bind:value={add.cliSHA} placeholder={t('services.cli.sha_placeholder')} /></div>
+        <div class="col">{@render label(t('services.cli.command_label'))}<TextInput mono bind:value={add.cliCommand} placeholder="gh  /  /opt/homebrew/bin/gh" /></div>
+        <div class="col">{@render label(t('services.cli.sha_label'))}<TextInput mono bind:value={add.cliSHA} placeholder={t('services.cli.sha_placeholder')} /></div>
       </div>
       <div class="col">
         <div class="between"><span class="lbl mono">GH_TOKEN</span><span class="hint">{t('services.cli.token_hint')}</span></div>
@@ -104,7 +103,7 @@
     {:else}
       <div class="col">
         {@render label(t('services.add.paste_label'))}
-        <TextArea bind:value={add.pasteText} height={220} placeholder={pastePlaceholder} />
+        <TextArea mono minHeight={220} bind:value={add.pasteText} placeholder={pastePlaceholder} />
       </div>
     {/if}
   </div>
@@ -127,29 +126,26 @@
 </Modal>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; flex-shrink: 0; }
-  .title { font-size: 17px; font-weight: 700; color: var(--sail-ink-strong); }
-  .cli-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .cli-name { font-size: 13.5px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .cli-tag { font-size: 11.5px; color: var(--sail-ink-faint); }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); flex-shrink: 0; }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .cli-title { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .cli-name { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); white-space: nowrap; }
+  .cli-tag { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
   .fill-seg { flex-shrink: 0; }
   .fill-seg :global(.seg) { display: flex; width: 100%; }
   .fill-seg :global(.opt) { flex: 1 1 0; }
-  .scroll { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; width: 100%; max-height: 460px; overflow-y: auto; min-height: 0; }
-  .row { display: flex; gap: 12px; width: 100%; }
-  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 5px; }
+  .scroll { display: flex; flex-direction: column; gap: var(--sail-space-3); flex: 1 1 auto; width: 100%; max-height: 460px; overflow-y: auto; min-height: 0; }
+  .row { display: flex; gap: var(--sail-space-3); width: 100%; }
+  .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1_5); }
   .between { display: flex; align-items: baseline; justify-content: space-between; width: 100%; }
-  .lbl { font-size: 12.5px; font-weight: 600; color: var(--sail-ink-body); }
-  .lbl.mono { font-size: 12.5px; }
-  .hint { font-size: 11.5px; color: var(--sail-ink-muted); }
-  .note { font-size: 12px; line-height: 1.45; color: var(--sail-ink-muted); }
-  .mono-in :global(input) { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .lbl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-body); }
+  .lbl.mono { font-size: var(--sail-text-xs); }
+  .hint { font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); }
+  .note { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); }
   .fill-sel :global(span.wrap), .fill-sel :global(.wrap) { display: flex; width: 100%; }
-  .preset { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 7px; background: var(--sail-bg-subtle); }
-  .preset-hint { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .check-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; width: 100%; }
-  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sail-ink-body); cursor: pointer; }
-  .check input { accent-color: var(--sail-accent); margin: 0; }
-  .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-top: 8px; border-top: 1px solid var(--sail-border); flex-shrink: 0; }
-  .acts { display: flex; align-items: center; gap: 8px; }
+  .preset { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-2); width: 100%; padding: var(--sail-space-2) var(--sail-space-3); border-radius: var(--sail-radius-md); background: var(--sail-bg-subtle); border: 1px solid var(--sail-divider); }
+  .preset-hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .check-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sail-space-3); width: 100%; }
+  .foot { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-top: var(--sail-space-3); border-top: 1px solid var(--sail-divider); flex-shrink: 0; }
+  .acts { display: flex; align-items: center; gap: var(--sail-space-2); }
 </style>

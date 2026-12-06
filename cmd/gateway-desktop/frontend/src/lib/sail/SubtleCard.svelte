@@ -6,5 +6,14 @@
 <div class="subtle">{@render children?.()}</div>
 
 <style>
-  .subtle { display: flex; flex-direction: column; width: 100%; padding: 14px 16px; gap: 10px; border-radius: 8px; background: var(--sail-bg-subtle); }
+  .subtle {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-2);
+    border-radius: var(--sail-radius-md);
+    background: var(--sail-bg-subtle);
+    border: 1px solid var(--sail-divider);
+  }
 </style>

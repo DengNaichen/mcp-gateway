@@ -26,6 +26,7 @@
   --sail-accent-pressed: #2e2b8c;
   --sail-accent-soft: #f1efff;
   --sail-accent-border: #cfc8fe;
+  --sail-focus-ring: #533afd59;
   --sail-on-accent: #ffffff;
   --sail-success-bg: #dcfce7;
   --sail-success-border: #bbf7d0;
@@ -83,6 +84,7 @@
   --sail-accent-pressed: #533afd;
   --sail-accent-soft: #251f4d;
   --sail-accent-border: #44398f;
+  --sail-focus-ring: #7b68ff73;
   --sail-on-accent: #ffffff;
   --sail-success-bg: #132b20;
   --sail-success-border: #1f503a;
@@ -102,14 +104,14 @@
   --sail-neutral-border: #36363e;
   --sail-neutral-ink: #a1a1aa;
   --sail-surface-border: #ffffff14;
-  --sail-elevation-border-width: 0.5px;
+  --sail-elevation-border-width: 1px;
   --sail-rimmed: 1;
-  --sail-card-rim: linear-gradient(180deg, #ffffff0e 0%, #ffffff04 14%, #00000000 36%, #00000000 100%);
-  --sail-control-rim: linear-gradient(180deg, #ffffff0f 0%, #ffffff04 14%, #00000000 36%, #00000000 100%);
-  --sail-control-shadow: 0 2px 6px 0 #00000038;
-  --sail-card-shadow: 0 3px 10px 0 #00000029;
-  --sail-floating-shadow: 0 6px 18px 0 #0000005c;
-  --sail-modal-shadow: 0 12px 36px 0 #00000080;
+  --sail-card-rim: linear-gradient(180deg, #ffffff22 0%, #ffffff16 14%, #ffffff12 36%, #ffffff12 100%);
+  --sail-control-rim: linear-gradient(180deg, #ffffff24 0%, #ffffff18 14%, #ffffff14 36%, #ffffff14 100%);
+  --sail-control-shadow: 0 1px 2px 0 #0000002e;
+  --sail-card-shadow: 0 1px 2px 0 #0000001f;
+  --sail-floating-shadow: 0 8px 24px 0 #00000066, 0 2px 6px 0 #00000033;
+  --sail-modal-shadow: 0 16px 40px 0 #00000080;
   --sail-modal-backdrop: #0000009e;
   --sail-drawer-backdrop: #0000006b;
 }

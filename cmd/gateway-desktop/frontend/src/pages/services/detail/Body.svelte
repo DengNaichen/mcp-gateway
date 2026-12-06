@@ -3,6 +3,7 @@
   import { route } from '$lib/router.svelte'
   import { toast } from '$lib/toast.svelte'
   import { Badge, Button, Modal, QuietStatus, Toggle } from '$lib/sail'
+  import '$lib/sail/sail.css'
   import type { ScenarioId } from '$data/scenario.svelte'
   import { actions, buildView } from './store.svelte'
   import { ls } from '../list/model.svelte'
@@ -97,7 +98,7 @@
       <div class="meta">
         <QuietStatus label={r.statusLabel || r.badgeLabel} dotColor={r.dotColor} textColor="var(--sail-ink-muted)" />
         {#if r.credSummary}<span>·</span><span>{r.credSummary}</span>{/if}
-        <span>·</span><span>{t('services.detail.open_count', enabled.length, tools.length)}</span>
+        <span>·</span><span class="tnum">{t('services.detail.open_count', enabled.length, tools.length)}</span>
         {#if writes}<Badge tone="warning" label={t('common.write_badge', writes)} />
         {:else}<span>·</span><span>{t('services.tools.filter_read_only')}</span>{/if}
       </div>
@@ -115,8 +116,8 @@
           <Button size="sm" onclick={() => (addHttpOpen = true)}>{t('services.detail.add_http_tool')}</Button>
         {/if}
         <details bind:this={menu}>
-          <summary aria-label={t('ops.more-actions-for', server.name)}>⋯</summary>
-          <div class="menu sail-modal-surface">
+          <summary class="sail-elev-control" aria-label={t('ops.more-actions-for', server.name)}>⋯</summary>
+          <div class="menu sail-popover-surface">
             <button type="button" disabled={busy.conn || busy.syncing} onclick={() => choose(probe)}>{t('common.test_connection')}</button>
             <button type="button" disabled={!server.endpoint} onclick={() => choose(() => copy(server?.endpoint ?? '', 'services.toast.endpoint_copied'))}>{t('services.detail.copy_endpoint')}</button>
             <button type="button" onclick={() => choose(() => copy(id, 'services.detail.id_copied'))}>{t('services.detail.copy_id')}</button>
@@ -140,7 +141,7 @@
   {#if !server.demo}
     {#if banner}<Banner readiness={banner} busy={busy.conn || busy.credential} onaction={bannerAction} onswitch={switchToOAuth} />{/if}
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" aria-selected={!config} onclick={() => route.go(basePath)}>{t('services.tabs.tools')} {#if tools.length}<small>{tools.length}</small>{/if}</button>
+      <button type="button" role="tab" aria-selected={!config} onclick={() => route.go(basePath)}>{t('services.tabs.tools')} {#if tools.length}<small class="tnum">{tools.length}</small>{/if}</button>
       <button type="button" role="tab" aria-selected={config} onclick={() => route.go(`${basePath}/config`)}>{t('services.tabs.config')}</button>
     </div>
   {/if}
@@ -164,29 +165,73 @@
 {/if}
 
 <style>
-  .header { display: flex; align-items: center; gap: 12px; }
-  .identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  h1 { margin: 0; font-size: 23px; color: var(--sail-ink-strong); }
-  .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--sail-ink-muted); }
-  .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .header { display: flex; align-items: center; gap: var(--sail-space-3); }
+  .identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sail-space-1); }
+  h1 {
+    margin: 0;
+    font-family: var(--sail-font-display);
+    font-size: var(--sail-text-xl);
+    font-weight: var(--sail-weight-semibold);
+    line-height: var(--sail-leading-tight);
+    letter-spacing: var(--sail-tracking-display);
+    color: var(--sail-ink-strong);
+  }
+  .meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sail-space-2); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--sail-space-2); }
   details { position: relative; }
-  summary { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--sail-border); border-radius: 6px; background: var(--sail-bg-control); color: var(--sail-ink-body); cursor: pointer; list-style: none; }
+  summary {
+    display: grid;
+    place-items: center;
+    width: var(--sail-control-h-sm);
+    height: var(--sail-control-h-sm);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-control);
+    color: var(--sail-ink-body);
+    cursor: pointer;
+    list-style: none;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
+  summary:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  summary:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   summary::-webkit-details-marker { display: none; }
-  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 170px; display: flex; flex-direction: column; padding: 4px; }
-  .menu button { padding: 7px 10px; border: 0; background: none; border-radius: 5px; color: var(--sail-ink-body); text-align: left; white-space: nowrap; }
-  .menu button:hover { background: var(--sail-bg-hover); }
-  .menu button:disabled { opacity: .45; }
+  .menu { position: absolute; right: 0; top: calc(100% + var(--sail-space-1)); z-index: var(--sail-z-dropdown); min-width: 170px; display: flex; flex-direction: column; padding: var(--sail-space-1); }
+  .menu button {
+    padding: var(--sail-space-1_5) var(--sail-space-3);
+    border: 0;
+    background: none;
+    border-radius: var(--sail-radius-sm);
+    color: var(--sail-ink-body);
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    text-align: left;
+    white-space: nowrap;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
+  .menu button:hover:not(:disabled) { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .menu button:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .menu button:disabled { opacity: 0.45; cursor: default; }
   .menu .danger { color: var(--sail-danger-ink); }
-  .menu .danger:hover { background: var(--sail-danger-bg); }
-  .menu-sep { height: 1px; background: var(--sail-divider); margin: 4px 0; }
+  .menu .danger:hover:not(:disabled) { background: var(--sail-danger-bg); }
+  .menu-sep { height: 1px; background: var(--sail-divider); margin: var(--sail-space-1) 0; }
   .tab-content:not([hidden]) { display: contents; }
-  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sail-border); }
-  .tabs button { padding: 9px 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--sail-ink-muted); font-size: 13.5px; font-weight: 500; }
+  .tabs { display: flex; gap: var(--sail-space-1); border-bottom: 1px solid var(--sail-divider); }
+  .tabs button {
+    padding: var(--sail-space-2) var(--sail-space-3);
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--sail-ink-muted);
+    font-size: var(--sail-text-sm);
+    font-weight: var(--sail-weight-medium);
+    transition: color var(--sail-duration-fast) var(--sail-ease), border-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .tabs button:hover { color: var(--sail-ink-strong); }
-  .tabs button[aria-selected="true"] { color: var(--sail-ink-strong); font-weight: 600; border-bottom-color: var(--sail-accent); }
-  small { margin-left: 4px; color: var(--sail-ink-faint); font-size: 12px; }
+  .tabs button:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); border-radius: var(--sail-radius-xs); }
+  .tabs button[aria-selected="true"] { color: var(--sail-ink-strong); border-bottom-color: var(--sail-accent); }
+  small { margin-left: var(--sail-space-1); color: var(--sail-ink-faint); font-size: var(--sail-text-xs); }
   .tabs button[aria-selected="true"] small { color: var(--sail-ink-muted); }
   h2, p { margin: 0; }
-  h2 { font-size: 16px; color: var(--sail-ink-strong); }
-  p { font-size: 12.5px; color: var(--sail-ink-body); }
+  h2 { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  p { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); }
 </style>

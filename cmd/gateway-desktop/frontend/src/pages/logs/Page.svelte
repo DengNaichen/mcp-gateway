@@ -282,24 +282,38 @@
 
 
 <style>
-  .page { display: flex; flex-direction: column; gap: 24px; width: 100%; }
-  .hright { display: flex; align-items: center; gap: 10px; }
-  .split { display: flex; align-items: flex-start; width: 100%; gap: 22px; }
-  .timeline { display: flex; flex-direction: column; width: 376px; flex-shrink: 0; border-radius: 10px; background: var(--sail-bg-surface); overflow: hidden; }
-  .scroll { width: 100%; max-height: 660px; overflow-y: auto; }
-  .row { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 12px 18px; gap: 5px; border: 0; border-bottom: 1px solid var(--sail-divider); background: var(--sail-bg-surface); text-align: left; cursor: pointer; }
+  .page { display: flex; flex-direction: column; gap: var(--sail-space-6); width: 100%; }
+  .hright { display: flex; align-items: center; gap: var(--sail-space-3); }
+  .split { display: flex; align-items: flex-start; width: 100%; gap: var(--sail-space-5); }
+  .timeline { display: flex; flex-direction: column; width: 376px; flex-shrink: 0; border-radius: var(--sail-radius-lg); background: var(--sail-bg-surface); overflow: hidden; }
+  .scroll { width: 100%; max-height: calc(100vh - 200px); overflow-y: auto; }
+  .row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-1);
+    border: 0;
+    border-bottom: 1px solid var(--sail-divider);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .row.last { border-bottom: 0; }
-  .row.sel { background: var(--sail-accent-soft); }
+  .row.sel { background: var(--sail-bg-hover); box-shadow: inset 2px 0 0 var(--sail-accent); }
   .row:hover:not(.sel) { background: var(--sail-bg-hover); }
-  .top { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
-  .tl { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .tr { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .verb { font-size: 12px; color: var(--sail-ink-muted); white-space: nowrap; }
-  .skill { font-size: 11px; color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .dur { font-size: 11px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .time { font-size: 11px; color: var(--sail-ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .title { font-size: 13px; font-weight: 500; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .title.mono { font-size: 12.5px; }
-  .title.sel { color: var(--sail-accent); }
-  .more { display: flex; justify-content: center; width: 100%; padding: 10px 16px; }
+  .row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
+  .top { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
+  .tl { display: flex; align-items: center; gap: var(--sail-space-1_5); min-width: 0; }
+  .tr { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
+  .verb { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .skill { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dur { font-size: var(--sail-text-2xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .title { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title.mono { font-size: var(--sail-text-xs); }
+  .title.sel { color: var(--sail-ink-strong); }
+  .more { display: flex; justify-content: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-4); }
 </style>

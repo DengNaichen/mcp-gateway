@@ -56,13 +56,36 @@
 </div>
 
 <style>
-  .card { display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; padding: 14px 16px; gap: 12px; border-radius: 10px; background: var(--sail-bg-surface); }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: 10px; }
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 0; }
+  .card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 100%;
+    height: 100%;
+    padding: var(--sail-space-4);
+    gap: var(--sail-space-3);
+    border-radius: var(--sail-radius-lg);
+    background: var(--sail-bg-surface);
+  }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .brand { display: flex; align-items: center; gap: var(--sail-space-3); min-width: 0; flex: 1 1 0; }
   .meta { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; gap: 2px; }
-  .title { font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--sail-ink-strong); }
-  .auth { font-size: 11.5px; color: var(--sail-ink-faint); }
-  .desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sail-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .installed-tag { flex-shrink: 0; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: var(--sail-ink-faint); white-space: nowrap; cursor: pointer; }
+  .title { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); line-height: var(--sail-leading-tight); color: var(--sail-ink-strong); }
+  .auth { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
+  .desc { margin: 0; font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .installed-tag {
+    flex-shrink: 0;
+    padding: var(--sail-space-1) var(--sail-space-2);
+    border: 0;
+    border-radius: var(--sail-radius-sm);
+    background: transparent;
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    color: var(--sail-ink-faint);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
   .installed-tag:hover { background: var(--sail-bg-hover); color: var(--sail-ink-body); }
+  .installed-tag:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
 </style>

@@ -6,5 +6,5 @@
 <span class="chip">{label}</span>
 
 <style>
-  .chip { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px; background: var(--sail-bg-muted); font-size: 11px; font-weight: 500; color: var(--sail-ink-muted); white-space: nowrap; flex-shrink: 0; }
+  .chip { display: inline-flex; align-items: center; padding: 2px var(--sail-space-1_5); border-radius: var(--sail-radius-xs); background: var(--sail-bg-muted); font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-muted); white-space: nowrap; flex-shrink: 0; }
 </style>

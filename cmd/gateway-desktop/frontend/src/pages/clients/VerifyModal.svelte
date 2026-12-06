@@ -16,7 +16,6 @@
 <Modal bind:open width={560} padded={false}>
   <div class="head">
     <span class="title">{t('ops.verify-prompt-title', clientName)}</span>
-    <Button size="sm" onclick={() => (open = false)}>{t('ops.close')}</Button>
   </div>
   <div class="body">
     <span class="lead">{t('ops.verify-prompt-body')}</span>
@@ -29,9 +28,9 @@
 </Modal>
 
 <style>
-  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 20px; border-bottom: 1px solid var(--sail-divider); }
-  .title { font-size: 15px; font-weight: 700; color: var(--sail-ink-strong); }
-  .body { display: flex; flex-direction: column; width: 100%; padding: 18px 20px; gap: 12px; overflow: auto; }
-  .lead { font-size: 12.5px; line-height: 1.5; color: var(--sail-ink-muted); }
-  .foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
+  .head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); border-bottom: 1px solid var(--sail-divider); }
+  .title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .body { display: flex; flex-direction: column; width: 100%; padding: var(--sail-space-5); gap: var(--sail-space-3); overflow: auto; }
+  .lead { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-muted); }
+  .foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sail-space-2); width: 100%; }
 </style>

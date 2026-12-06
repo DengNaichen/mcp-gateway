@@ -2,6 +2,7 @@
   // matrix_toolbar.go: "Service columns (n/m)" button + customize-columns popover.
   import { t } from '$lib/i18n'
   import { Checkbox } from '$lib/sail'
+  import '$lib/sail/sail.css'
   import ServiceIcon from './ServiceIcon.svelte'
   import { reorderIDs, shiftID } from './order'
   import type { ReposStore } from './store.svelte'
@@ -32,7 +33,7 @@
     {#if store.columnsOpen}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="scrim" onclick={() => (store.columnsOpen = false)}></div>
-      <div class="pop sail-elev-card">
+      <div class="pop sail-popover-surface">
         <div class="phead">
           <span class="ptitle">{t('ops.matrix-customize-columns')}</span>
           <div class="quick">
@@ -70,25 +71,59 @@
 
 <style>
   .anchor { position: relative; flex-shrink: 0; }
-  .btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; gap: 6px; border-radius: 6px; background: var(--sail-bg-control); border: 1px solid var(--sail-border); color: var(--sail-ink-body); }
-  .btn:hover { background: var(--sail-bg-hover); border-color: var(--sail-border-strong); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    height: var(--sail-control-h-sm);
+    padding: 0 var(--sail-space-3);
+    gap: var(--sail-space-1_5);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-control);
+    border: 1px solid var(--sail-border);
+    color: var(--sail-ink-body);
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), border-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
+  .btn:hover { background: var(--sail-bg-hover); border-color: var(--sail-border-strong); color: var(--sail-ink-strong); }
+  .btn:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .btn.open { background: var(--sail-accent-soft); border-color: var(--sail-accent-border); color: var(--sail-accent); }
-  .lbl { font-size: 12px; font-weight: 500; white-space: nowrap; }
-  .scrim { position: fixed; inset: 0; z-index: 80; }
-  .pop { position: absolute; z-index: 81; top: calc(100% + 6px); right: 0; width: 304px; border-radius: 10px; background: var(--sail-bg-surface); box-shadow: var(--sail-floating-shadow); overflow: hidden; }
-  .phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
-  .ptitle { font-size: 12px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; }
-  .quick { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .link { padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; font-size: 11.5px; font-weight: 500; color: var(--sail-accent); white-space: nowrap; }
+  .lbl { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); white-space: nowrap; }
+  .scrim { position: fixed; inset: 0; z-index: var(--sail-z-dropdown); }
+  .pop { position: absolute; z-index: calc(var(--sail-z-dropdown) + 1); top: calc(100% + var(--sail-space-1_5)); right: 0; width: 304px; overflow: hidden; }
+  .phead { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-2); padding: var(--sail-space-2) var(--sail-space-3); background: var(--sail-bg-subtle); border-bottom: 1px solid var(--sail-divider); }
+  .ptitle { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); white-space: nowrap; }
+  .quick { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
+  .link {
+    padding: 2px var(--sail-space-1);
+    border: 0;
+    border-radius: var(--sail-radius-xs);
+    background: transparent;
+    font-size: var(--sail-text-2xs);
+    font-weight: var(--sail-weight-medium);
+    color: var(--sail-accent);
+    white-space: nowrap;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .link:hover { background: var(--sail-bg-hover); }
-  .plist { max-height: 300px; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
-  .prow { display: flex; align-items: center; padding: 5px 8px; gap: 7px; border-radius: 6px; }
+  .link:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .plist { max-height: 300px; overflow-y: auto; padding: var(--sail-space-1); display: flex; flex-direction: column; gap: 2px; }
+  .prow { display: flex; align-items: center; padding: var(--sail-space-1_5) var(--sail-space-2); gap: var(--sail-space-2); border-radius: var(--sail-radius-sm); transition: background-color var(--sail-duration-fast) var(--sail-ease); }
   .prow:hover { background: var(--sail-bg-hover); }
   .prow.over { box-shadow: inset 0 2px 0 var(--sail-accent); }
   .grip { color: var(--sail-ink-faint); flex-shrink: 0; }
-  .name { flex: 1 1 0; min-width: 0; font-size: 12px; font-weight: 500; color: var(--sail-ink-strong); }
-  .usage { font-size: 11px; color: var(--sail-ink-faint); flex-shrink: 0; white-space: nowrap; }
-  .tiny { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; font-size: 11px; color: var(--sail-ink-muted); }
-  .tiny:hover:not(:disabled) { background: var(--sail-bg-muted); }
+  .name { flex: 1 1 0; min-width: 0; font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
+  .usage { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); flex-shrink: 0; white-space: nowrap; }
+  .tiny {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--sail-radius-xs);
+    background: transparent;
+    font-size: var(--sail-text-2xs);
+    color: var(--sail-ink-muted);
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
+  .tiny:hover:not(:disabled) { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .tiny:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .tiny:disabled { color: var(--sail-ink-faint); cursor: default; }
 </style>

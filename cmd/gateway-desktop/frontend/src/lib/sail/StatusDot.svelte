@@ -5,5 +5,5 @@
 <span class="dot" style:background={color}></span>
 
 <style>
-  .dot { display: inline-block; width: 6.5px; height: 6.5px; border-radius: 999px; flex-shrink: 0; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: var(--sail-radius-pill); flex-shrink: 0; }
 </style>

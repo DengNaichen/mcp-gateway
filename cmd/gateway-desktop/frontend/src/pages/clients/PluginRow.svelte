@@ -88,7 +88,7 @@
   <div class="actions">
     {#if primary === 'update'}
       <span class="tip" title={fullDetail || undefined}>
-        <button class="update sail-elev-control" type="button" aria-label={t('ops.update-plugin-for', row.name)} disabled={busy} onclick={() => onplugin('update')}>{t('ops.update-plugin')}</button>
+        <Button variant="warning" size="sm" disabled={busy} onclick={() => onplugin('update')}>{t('ops.update-plugin')}</Button>
       </span>
     {:else if primary === 'upgrade'}
       <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" disabled={busy} onclick={() => onplugin('install')}>{t('ops.upgrade-to-plugin')}</Button></span>
@@ -106,18 +106,10 @@
 </div>
 
 <style>
-  .line { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 14px 18px; gap: 12px; }
+  .line { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); gap: var(--sail-space-3); }
   .line.divider { border-top: 1px solid var(--sail-divider); }
-  .sub { font-size: 12px; color: var(--sail-ink-muted); }
+  .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .sub.warn { color: var(--sail-warning-ink); }
-  .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
   .tip { display: inline-flex; }
-  /* Go: fixed amber button (#b45309, white text). Tokens only here: in dark
-     the warning ink is too light for white text, so it uses the warning surface. */
-  .update { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--sail-warning-ink); color: var(--sail-on-accent); font-size: 12px; font-weight: 500; white-space: nowrap; }
-  .update::before { display: none; }
-  .update:hover:not(:disabled) { filter: brightness(0.88); }
-  .update:active:not(:disabled) { filter: brightness(0.7); box-shadow: none; }
-  .update:disabled { opacity: 0.5; cursor: default; }
-  :global(:root[data-theme="dark"]) .update { background: var(--sail-warning-border); color: var(--sail-warning-ink); }
 </style>

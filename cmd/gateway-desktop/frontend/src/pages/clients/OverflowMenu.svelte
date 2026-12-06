@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '$lib/sail/sail.css'
   // renderMoreOverflowMenu: 28x28 "⋯" button opening a popover menu.
   // The list card clips overflow, so the menu is positioned fixed.
   let { label, disabled = false, items }: { label: string; disabled?: boolean; items: { label: string; onselect: () => void }[] } = $props()
@@ -22,7 +23,7 @@
 
 <button class="more" class:on={open} bind:this={btn} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} title={label} {disabled} onclick={toggle}>⋯</button>
 {#if open}
-  <div class="menu" role="menu" style:top="{pos.top}px" style:right="{pos.right}px">
+  <div class="menu sail-popover-surface" role="menu" style:top="{pos.top}px" style:right="{pos.right}px">
     {#each items as item (item.label)}
       <button class="item" type="button" role="menuitem" onclick={() => choose(item.onselect)}>{item.label}</button>
     {/each}
@@ -30,10 +31,36 @@
 {/if}
 
 <style>
-  .more { display: inline-flex; padding: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; font-size: 18px; line-height: 1; color: var(--sail-ink-muted); flex-shrink: 0; }
-  .more:hover:not(:disabled), .more.on { background: var(--sail-bg-muted); }
-  .more:disabled { opacity: 0.5; cursor: default; }
-  .menu { position: fixed; z-index: 200; min-width: 168px; padding: 4px; display: flex; flex-direction: column; border-radius: 8px; background: var(--sail-bg-surface); border: 1px solid var(--sail-border); box-shadow: var(--sail-floating-shadow); }
-  .item { padding: 7px 10px; border-radius: 5px; background: transparent; text-align: left; font-size: 12.5px; color: var(--sail-ink-body); white-space: nowrap; }
-  .item:hover { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .more {
+    display: inline-flex;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--sail-control-h-sm);
+    height: var(--sail-control-h-sm);
+    border-radius: var(--sail-radius-sm);
+    background: transparent;
+    font-size: var(--sail-text-lg);
+    line-height: var(--sail-leading-none);
+    color: var(--sail-ink-muted);
+    flex-shrink: 0;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
+  .more:hover:not(:disabled), .more.on { background: var(--sail-bg-muted); color: var(--sail-ink-strong); }
+  .more:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .more:disabled { opacity: 0.45; cursor: default; }
+  .menu { position: fixed; z-index: var(--sail-z-dropdown); min-width: 168px; padding: var(--sail-space-1); display: flex; flex-direction: column; }
+  .item {
+    padding: var(--sail-space-1_5) var(--sail-space-3);
+    border-radius: var(--sail-radius-sm);
+    background: transparent;
+    text-align: left;
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    color: var(--sail-ink-body);
+    white-space: nowrap;
+    transition: background-color var(--sail-duration-fast) var(--sail-ease), color var(--sail-duration-fast) var(--sail-ease);
+  }
+  .item:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .item:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
 </style>

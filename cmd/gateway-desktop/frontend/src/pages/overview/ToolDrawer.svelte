@@ -47,15 +47,15 @@
 
   {#snippet actions()}
     <Button size="sm" onclick={sandbox}>{t('overview.tool.sandbox')}</Button>
-    <Button onclick={openTool}>{t('services.search.open_tool')}<Icon name="arrowUpRight" size={12} /></Button>
+    <Button size="sm" onclick={openTool}>{t('services.search.open_tool')}<Icon name="arrowUpRight" size={12} /></Button>
   {/snippet}
 </DrawerShell>
 
 <style>
-  .h { font-size: 14px; font-weight: 600; color: var(--sail-ink-strong); }
-  .titles { display: flex; flex-direction: column; width: 100%; gap: 4px; }
-  .trow { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: 8px; }
-  .tn { font-size: 15px; font-weight: 600; color: var(--sail-ink-strong); overflow-wrap: anywhere; }
-  .ro { font-size: 12px; color: var(--sail-ink-muted); }
-  .m { font-size: 12px; color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
+  .h { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); }
+  .titles { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-1); }
+  .trow { display: flex; flex-wrap: wrap; align-items: center; width: 100%; gap: var(--sail-space-2); }
+  .tn { font-size: var(--sail-text-md); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); overflow-wrap: anywhere; }
+  .ro { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .m { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
 </style>

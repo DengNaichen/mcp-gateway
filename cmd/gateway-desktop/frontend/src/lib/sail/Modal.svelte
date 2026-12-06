@@ -1,10 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import './sail.css'
-  // Dialog: backdrop --sail-modal-backdrop, padding 24, centered panel
-  // (Go widths: 500 install, 560 verify, 580 profile, 600-700 services/hook).
-  // padded = panel Padding(22)+Gap(14); otherwise the panel clips and the
-  // content owns its own header/footer padding (verify/profile dialogs).
   let { open = $bindable(false), width = 560, padded = true, onclose, children }: { open?: boolean; width?: number; padded?: boolean; onclose?: () => void; children?: Snippet } = $props()
   function close() {
     open = false
@@ -24,7 +20,27 @@
 {/if}
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--sail-modal-backdrop); }
-  .panel { display: flex; flex-direction: column; max-width: 94%; max-height: 88%; overflow: hidden; }
-  .panel.padded { max-width: 92%; padding: 22px; gap: 14px; overflow: auto; }
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--sail-z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sail-space-6);
+    background: var(--sail-modal-backdrop);
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    max-width: 94%;
+    max-height: 88%;
+    overflow: hidden;
+    animation: modal-in var(--sail-duration-fast) var(--sail-ease);
+  }
+  .panel.padded { max-width: 92%; padding: var(--sail-space-5); gap: var(--sail-space-4); overflow: auto; }
+  @keyframes modal-in {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: scale(1); }
+  }
 </style>

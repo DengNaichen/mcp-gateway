@@ -31,7 +31,12 @@
     <AlertBox tone="warning" detail={t('settings.model.keychain_warning')} />
   {/if}
   <Group title={t('settings.model.section')}>
-    {#snippet right()}<Button size="sm" onclick={() => onedit(null)}>＋ {t('settings.model.add')}</Button>{/snippet}
+    {#snippet right()}
+      <Button size="sm" onclick={() => onedit(null)}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+        {t('settings.model.add')}
+      </Button>
+    {/snippet}
     {#each profiles as p, i (p.id)}
       <div class="prow" class:first={i === 0}>
         <button class="radio" class:on={p.active || activating === p.id} type="button" aria-label={t('settings.model.activate')} title={p.active ? undefined : t('settings.model.activate')}
@@ -71,19 +76,42 @@
 {/if}
 
 <style>
-  .empty { display: flex; flex-direction: column; width: 100%; gap: 8px; }
-  .gt { font-size: 13px; font-weight: 600; color: var(--sail-ink-strong); }
-  .prow { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 10px 16px; gap: 12px; border-top: 1px solid var(--sail-divider); }
+  .empty { display: flex; flex-direction: column; width: 100%; gap: var(--sail-space-2); }
+  .gt { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); }
+  .prow {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 52px;
+    padding: var(--sail-space-3) var(--sail-space-4);
+    gap: var(--sail-space-3);
+    border-top: 1px solid var(--sail-divider);
+    transition: background-color var(--sail-duration-fast) var(--sail-ease);
+  }
   .prow.first { border-top: 0; }
-  .radio { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; flex-shrink: 0; border-radius: 9px; background: var(--sail-bg-control); border: 1.5px solid var(--sail-border-strong); }
+  .prow:hover { background: var(--sail-bg-hover); }
+  .radio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    flex-shrink: 0;
+    border-radius: var(--sail-radius-pill);
+    background: var(--sail-bg-control);
+    border: 1.5px solid var(--sail-border-strong);
+    transition: border-color var(--sail-duration-fast) var(--sail-ease), box-shadow var(--sail-duration-fast) var(--sail-ease);
+  }
   .radio:hover:not(.on):not(:disabled) { border-color: var(--sail-ink-muted); }
+  .radio:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .radio.on { border-color: var(--sail-accent); }
-  .radio:disabled { opacity: 0.5; cursor: default; }
-  .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--sail-accent); }
+  .radio:disabled { opacity: 0.45; cursor: default; }
+  .dot { width: 8px; height: 8px; border-radius: var(--sail-radius-pill); background: var(--sail-accent); }
   .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 2px; }
-  .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .model { flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; }
+  .model { flex: 0 1 auto; min-width: 0; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .name :global(.badge) { flex-shrink: 0; }
-  .url { font-size: 11.5px; color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .acts { display: flex; align-items: center; flex-shrink: 0; gap: 10px; }
+  .url { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acts { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-3); }
 </style>

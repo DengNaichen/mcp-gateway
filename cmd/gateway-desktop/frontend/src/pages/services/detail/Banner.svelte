@@ -18,11 +18,11 @@
     </div>
     <div class="acts">
       {#if r.oauthUpgrade}
-        <span class="pri"><Button variant="primary" disabled={busy} onclick={onswitch}>{t('readiness.action.switch_oauth')}</Button></span>
+        <Button variant="primary" size="sm" disabled={busy} onclick={onswitch}>{t('readiness.action.switch_oauth')}</Button>
       {/if}
       {#if showAction}
         {#if primaryAction}
-          <span class="pri"><Button variant="primary" disabled={busy} onclick={onaction}>{r.alertActionLabel}</Button></span>
+          <Button variant="primary" size="sm" disabled={busy} onclick={onaction}>{r.alertActionLabel}</Button>
         {:else}
           <Button size="sm" disabled={busy} onclick={onaction}>{r.alertActionLabel}</Button>
         {/if}
@@ -32,10 +32,9 @@
 {/if}
 
 <style>
-  .banner { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 16px; gap: 14px; border-radius: 8px; border: 1px solid; }
-  .text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 4px; }
-  .title { font-size: 12.5px; font-weight: 600; user-select: text; }
-  .detail { font-size: 12px; line-height: 1.45; user-select: text; overflow-wrap: anywhere; }
-  .acts { display: flex; align-items: center; flex-shrink: 0; gap: 8px; }
-  .pri :global(.btn) { height: auto; padding: 5px 11px; font-size: 12px; }
+  .banner { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sail-space-3) var(--sail-space-4); gap: var(--sail-space-4); border-radius: var(--sail-radius-md); border: 1px solid; }
+  .text { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
+  .title { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); user-select: text; }
+  .detail { font-size: var(--sail-text-xs); line-height: var(--sail-leading-normal); user-select: text; overflow-wrap: anywhere; }
+  .acts { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-2); }
 </style>
