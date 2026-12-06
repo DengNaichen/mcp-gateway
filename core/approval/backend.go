@@ -30,9 +30,11 @@ type Record struct {
 	Challenge               Challenge
 }
 
-// Lookup must account for expiry. Claim must atomically verify id, binding,
+// Backend persists approval state across requests. Lookup must account for expiry. Claim must atomically verify id, binding,
 // approved status and expiry, then return a unique, nonempty execution lease.
-// Consume finalizes that lease even if upstream execution failed.
+// The runtime calls Consume even after execution fails, with request values
+// preserved and cancellation detached. Bound storage I/O in the backend. A
+// finalization error can reach the caller after the upstream action succeeded.
 type Backend interface {
 	Request(context.Context, Request) (Prompt, error)
 	Lookup(ctx context.Context, id string) (Record, error)

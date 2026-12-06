@@ -29,7 +29,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 
 ## Run from Source
 
-Building the backend from source requires Go 1.27+; packaging the desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
+Building the backend from source requires Go 1.27.4 or later. Packaging the desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
 
 ```sh
 make setup          # Download Go dependencies
@@ -43,7 +43,13 @@ Local source runs and daily builds use the Dev channel (`127.0.0.1:8789`), while
 
 ### Embed the gateway or run a headless data plane
 
-Go hosts import `github.com/DengNaichen/mcp-gateway/core` and mount `mcpserver.Handler` at `/mcp`. The host supplies authentication, a catalog and policy snapshot, credentials, approvals and audit storage. The [SDK integration test](core/mcpserver/runtime_test.go) runs a request across two replicas.
+The SDK requires Go 1.27.4 or later and uses the gateway module's versions. Set `GATEWAY_REV` to the release tag or commit you intend to embed, then run:
+
+```sh
+go get "github.com/DengNaichen/mcp-gateway/core@${GATEWAY_REV}"
+```
+
+Pass verified identities, immutable snapshots, per-service credentials, a synchronous audit sink and a host-owned tracer to `core.New`. Supply a shared approval backend for tools that require review. Mount `mcpserver.Handler` behind authentication, or call `mcpserver.RegisterTools` on your own MCP server and serve it with `mcpserver.HTTPHandler`. The latter lets gateway tools share an endpoint with your resources and prompts. [Runnable example](core/mcpserver/example_test.go) · [HTTP and approval integration tests](core/mcpserver/runtime_test.go)
 
 For a single principal and a static catalog, `go run ./cmd/gateway-core -listen 127.0.0.1:8080 < snapshot.json` serves the same tools. Set `GATEWAY_CORE_TOKEN` for bearer authentication. The snapshot format and trust boundaries are described in the [architecture guide](docs/design/architecture.md).
 

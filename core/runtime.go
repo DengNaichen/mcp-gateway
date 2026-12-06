@@ -1,5 +1,3 @@
-// Package core executes MCP discovery and invocation against host-supplied
-// identity, configuration, credentials and approval state.
 package core
 
 import (
@@ -58,7 +56,8 @@ func (s Snapshot) Authorize(id Identity, t registry.Tool, skill string) policy.D
 }
 
 // SnapshotReader calls use synchronously once and returns its error. The view
-// remains immutable for the request. A host may attach its read transaction to
+// and its maps and slices must stay immutable until the request completes,
+// including after use returns. A host may attach its read transaction to
 // the callback context to order approval claims and configuration publication.
 // Model, credential and upstream calls run after this callback returns.
 type SnapshotReader func(ctx context.Context, id Identity, skill string, use func(context.Context, Snapshot) error) error
@@ -103,9 +102,11 @@ type Options struct {
 	Credentials     func(context.Context, Identity, registry.Server) (Credentials, error)
 	// A nil backend denies requests that require an approval or present an approval ID.
 	Approvals approval.Backend
-	Audit     func(context.Context, Event)
-	Tracer    *tooltrace.Recorder
-	Managed   ManagedTools
+	// Audit runs synchronously before the operation returns and may be called
+	// concurrently by other requests. The host owns event persistence.
+	Audit   func(context.Context, Event)
+	Tracer  *tooltrace.Recorder
+	Managed ManagedTools
 	// ErrorDetail supplies a host-redacted diagnostic for discovery audit events.
 	ErrorDetail func(error) string
 }

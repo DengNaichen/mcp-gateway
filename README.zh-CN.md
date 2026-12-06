@@ -29,7 +29,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 
 ## 从源码启动
 
-从源码构建后端需要 Go 1.27+；打包桌面端与运行 `scripts/*.mjs` 需要 Node.js 22.12+。网络受限时可设置 `GOPROXY=https://goproxy.cn,direct`。
+从源码构建后端需要 Go 1.27.4 或更高版本；打包桌面端与运行 `scripts/*.mjs` 需要 Node.js 22.12+。网络受限时可设置 `GOPROXY=https://goproxy.cn,direct`。
 
 ```sh
 make setup          # 下载 Go 依赖
@@ -43,7 +43,13 @@ go test ./...       # 运行单元测试
 
 ### 嵌入 Go 应用或独立运行数据面
 
-Go 宿主导入 `github.com/DengNaichen/mcp-gateway/core`，将 `mcpserver.Handler` 挂载到 `/mcp`，注入身份验证、目录与策略快照、凭据、审批及审计服务。[SDK 集成测试](core/mcpserver/runtime_test.go) 展示跨两个实例申请和消费审批。
+SDK 需要 Go 1.27.4 或更高版本，版本号跟随仓库根模块。将 `GATEWAY_REV` 设为要集成的发布标签或提交，再运行：
+
+```sh
+go get "github.com/DengNaichen/mcp-gateway/core@${GATEWAY_REV}"
+```
+
+宿主向 `core.New` 提供已验证身份、不可变快照、按服务解析的凭据、同步审计函数和宿主管理的追踪记录器。需要人工审批的工具还需共享审批后端。在认证中间件后挂载 `mcpserver.Handler` 即可提供网关工具。已有 MCP 服务可调用 `mcpserver.RegisterTools` 注册工具，再用 `mcpserver.HTTPHandler` 让工具、资源和提示词共用一个端点。[可运行示例](core/mcpserver/example_test.go) · [HTTP 与跨实例审批测试](core/mcpserver/runtime_test.go)
 
 静态目录可通过 `go run ./cmd/gateway-core -listen 127.0.0.1:8080 < snapshot.json` 启动。设置 `GATEWAY_CORE_TOKEN` 用于 Bearer 认证。配置示例与信任边界见[系统架构](docs/design/architecture.md)。
 
