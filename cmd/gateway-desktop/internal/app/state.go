@@ -286,17 +286,28 @@ func (u *Core) pollOnce(ctx context.Context) {
 	})
 }
 
+func (u *Core) setView(view ViewID) {
+	u.ViewMode = view
+	u.Nav.setView(view)
+}
+
 func (u *Core) Navigate(view ViewID) {
 	if view == ViewClients {
 		u.RefreshClientConfigs()
 	}
-	u.ViewMode = view
-	u.Nav.navigate(view)
+	u.Nav.ServiceID = ""
+	u.Nav.serviceTool = ""
+	if view != ViewLogs {
+		u.Nav.eventID = ""
+		u.Nav.approvalID = nil
+	}
+	u.setView(view)
 }
 
 func (u *Core) OpenServiceDetail(serverID string) {
-	u.ViewMode = ViewServices
-	u.Nav.openService(serverID)
+	u.Nav.ServiceID = serverID
+	u.Nav.serviceTool = ""
+	u.setView(ViewServices)
 }
 
 func (u *Core) OpenServiceTool(toolID, serverID string) {
@@ -305,9 +316,7 @@ func (u *Core) OpenServiceTool(toolID, serverID string) {
 }
 
 func (u *Core) ConsumeServiceTool() string {
-	id := u.Nav.serviceTool
-	u.Nav.serviceTool = ""
-	return id
+	return takeValue(&u.Nav.serviceTool)
 }
 
 func (u *Core) OpenQuickSearch() {
@@ -315,9 +324,7 @@ func (u *Core) OpenQuickSearch() {
 }
 
 func (u *Core) ConsumeQuickSearch() bool {
-	open := u.Nav.quickSearch
-	u.Nav.quickSearch = false
-	return open
+	return takeValue(&u.Nav.quickSearch)
 }
 
 func (u *Core) ActiveServiceID() string {
@@ -329,17 +336,25 @@ func (u *Core) ClearActiveService() {
 }
 
 func (u *Core) OpenAddServiceModal() {
-	u.ViewMode = ViewServices
-	u.Nav.openAddService()
+	u.Nav.addService = true
+	u.Nav.ServiceID = ""
+	u.setView(ViewServices)
 }
 
 func (u *Core) ConsumePendingAddService() bool {
-	return u.Nav.consumeAddService()
+	return takeValue(&u.Nav.addService)
 }
 
 func (u *Core) OpenPlaygroundReplay(intent string, scope ...string) {
-	u.ViewMode = ViewPlayground
-	u.Nav.openReplay(intent, scope...)
+	hasScope := len(scope) > 0
+	if intent != "" || hasScope {
+		next := &PlaygroundReplayIntent{Intent: intent, HasScope: hasScope}
+		if hasScope {
+			next.RepoKey = scope[0]
+		}
+		u.Nav.replay = next
+	}
+	u.setView(ViewPlayground)
 }
 
 func (u *Core) ConsumePendingReplay() (PlaygroundReplayIntent, bool) {
@@ -347,21 +362,23 @@ func (u *Core) ConsumePendingReplay() (PlaygroundReplayIntent, bool) {
 }
 
 func (u *Core) OpenRepos(repoKey string) {
-	u.ViewMode = ViewRepos
-	u.Nav.openRepos(repoKey)
+	if repoKey != "" {
+		u.Nav.repoKey = repoKey
+	}
+	u.setView(ViewRepos)
 }
 
 func (u *Core) ConsumePendingRepoKey() string {
-	return u.Nav.consumeRepoKey()
+	return takeValue(&u.Nav.repoKey)
 }
 
 func (u *Core) OpenLogsEvent(eventID string) {
-	u.ViewMode = ViewLogs
-	u.Nav.openLogsEvent(eventID)
+	u.Nav.eventID = eventID
+	u.setView(ViewLogs)
 }
 
 func (u *Core) ConsumePendingEventID() string {
-	return u.Nav.consumeEventID()
+	return takeValue(&u.Nav.eventID)
 }
 
 func (u *Core) ScrollState(view ViewID) *ui.ScrollState {

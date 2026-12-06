@@ -171,69 +171,6 @@ func (n *navIntent) setView(view ViewID) {
 	n.viewAtomic.Store(view)
 }
 
-func (n *navIntent) navigate(view ViewID) {
-	n.ServiceID = ""
-	n.serviceTool = ""
-	if view != ViewLogs {
-		n.eventID = ""
-		n.approvalID = nil
-	}
-	n.setView(view)
-}
-
-func (n *navIntent) openService(serverID string) {
-	n.ServiceID = serverID
-	n.serviceTool = ""
-	n.setView(ViewServices)
-}
-
-func (n *navIntent) openAddService() {
-	n.addService = true
-	n.ServiceID = ""
-	n.setView(ViewServices)
-}
-
-func (n *navIntent) consumeAddService() bool {
-	if !n.addService {
-		return false
-	}
-	n.addService = false
-	return true
-}
-
-func (n *navIntent) openReplay(intent string, scope ...string) {
-	hasScope := len(scope) > 0
-	if intent != "" || hasScope {
-		next := &PlaygroundReplayIntent{
-			Intent:   intent,
-			HasScope: hasScope,
-		}
-		if len(scope) >= 1 {
-			next.RepoKey = scope[0]
-		}
-		n.replay = next
-	}
-	n.setView(ViewPlayground)
-}
-
-func (n *navIntent) openRepos(repoKey string) {
-	if repoKey != "" {
-		n.repoKey = repoKey
-	}
-	n.setView(ViewRepos)
-}
-
-func (n *navIntent) consumeRepoKey() string {
-	key := n.repoKey
-	n.repoKey = ""
-	return key
-}
-
-func (n *navIntent) openLogsEvent(eventID string) {
-	n.eventID = eventID
-	n.setView(ViewLogs)
-}
-
 func (n *navIntent) openLogsApproval(approvalID string) {
 	n.approvalID = &approvalID
 	n.eventID = ""
@@ -244,10 +181,11 @@ func (n *navIntent) ConsumeApprovalID() (string, bool) {
 	return takeIntent(&n.approvalID)
 }
 
-func (n *navIntent) consumeEventID() string {
-	id := n.eventID
-	n.eventID = ""
-	return id
+func takeValue[T any](slot *T) T {
+	v := *slot
+	var zero T
+	*slot = zero
+	return v
 }
 
 func takeIntent[T any](slot **T) (T, bool) {

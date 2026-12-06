@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -65,13 +64,8 @@ func (u *Core) ensureHookSnippetLoaded(st *hookSnippetModalState, agentID string
 				if st.loadingAgent == agentID {
 					st.loadingAgent = ""
 				}
-				if !apiclient.IsUnauthorized(err) {
-					st.errMsg = err.Error()
-				}
+				st.errMsg = err.Error()
 			})
-			if apiclient.IsUnauthorized(err) {
-				return err
-			}
 			return nil
 		}
 		u.UpdateUI(func() {

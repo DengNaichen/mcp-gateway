@@ -10,7 +10,6 @@ import (
 
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -536,10 +535,6 @@ func (u *Page) FetchMarket(st *MarketPageState, query string) {
 		defer cancel()
 		res, err := u.Client.MarketServers(ctx, query)
 		if err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.Loading = false })
-				return err
-			}
 			u.UpdateUI(func() {
 				st.Loading = false
 				st.Loaded = true
@@ -585,10 +580,6 @@ func (u *Page) installFromMarket(st *MarketPageState, item apitypes.MarketServer
 		defer cancel()
 		res, err := u.Client.InstallMarketServer(ctx, req)
 		if err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.InstallingID = "" })
-				return err
-			}
 			title, detail := splitAPIError(err)
 			msg := title
 			if detail != "" {

@@ -10,7 +10,6 @@ import (
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -650,10 +649,6 @@ func (u *Page) runPlaygroundDiscover(st *PlaygroundState, intent string) {
 
 		res, err := u.Client.DiscoverScoped(ctx, req, simScope)
 		if err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.routing = false })
-				return err
-			}
 			_ = u.RefreshSync()
 			u.UpdateUI(func() {
 				st.routing = false
@@ -715,10 +710,6 @@ func (u *Page) runPlaygroundInvoke(st *PlaygroundState, toolID string) {
 
 		res, err := u.Client.Invoke(ctx, req)
 		if err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.invoking = false })
-				return err
-			}
 			_ = u.RefreshSync()
 			u.UpdateUI(func() {
 				st.invoking = false

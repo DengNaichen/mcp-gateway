@@ -3,7 +3,6 @@ package overview
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -319,33 +318,7 @@ func (u *Page) bindRepoFromOverviewDrawer(ov *overviewLocalState, sc appstate.Lo
 		return
 	}
 	ov.drawerBindingRepo = true
-	name := strings.TrimSpace(sc.RepoName)
-	if name == "" && sc.Root != "" {
-		name = filepath.Base(sc.Root)
-	}
-	in := apitypes.SaveRepositoryRequest{Name: name}
-	if u.State != nil {
-		for _, obs := range u.State.Scopes.Observed {
-			if (sc.Root != "" && obs.Root == sc.Root) || (sc.GitCommonDir != "" && obs.GitCommonDir == sc.GitCommonDir) {
-				if obs.GitCommonDir != "" {
-					in.GitCommonDirs = []string{obs.GitCommonDir}
-				}
-				if obs.RemoteHint != "" {
-					in.RemoteHint = obs.RemoteHint
-				}
-				break
-			}
-		}
-	}
-	if len(in.GitCommonDirs) == 0 && sc.GitCommonDir != "" {
-		in.GitCommonDirs = []string{sc.GitCommonDir}
-	}
-	if in.RemoteHint == "" && sc.RemoteHint != "" {
-		in.RemoteHint = sc.RemoteHint
-	}
-	if len(in.GitCommonDirs) == 0 && sc.Root != "" {
-		in.Path = sc.Root
-	}
+	in := appstate.SaveRepoRequestFromLogScope(u.State, sc)
 	u.RunAsync(func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
