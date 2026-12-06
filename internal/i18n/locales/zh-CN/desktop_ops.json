@@ -1,4 +1,5 @@
 {
+  "ops.playground-sim-execution": "仓库模拟用于发现和策略检查。实际调用需要客户端的签名仓库凭证。",
   "ops.gemini-setup": "查看教程",
   "ops.gemini-setup-title": "连接 Gemini for Mac",
   "ops.gemini-open-local-mcp": "在 Gemini for Mac 中打开 More → Customize → Connectors → + Custom → Local MCP。",

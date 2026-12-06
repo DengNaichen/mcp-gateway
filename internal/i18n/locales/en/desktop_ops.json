@@ -1,4 +1,5 @@
 {
+  "ops.playground-sim-execution": "Repository simulation supports discovery and policy checks. Execution in this scope requires a signed client context.",
   "ops.gemini-setup": "Setup guide",
   "ops.gemini-setup-title": "Connect Gemini for Mac",
   "ops.gemini-open-local-mcp": "In Gemini for Mac, open More → Customize → Connectors → + Custom → Local MCP.",
