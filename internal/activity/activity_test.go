@@ -110,14 +110,14 @@ func TestRecordRetentionAndReload(t *testing.T) {
 	if totalPulse != 105 {
 		t.Fatalf("pulse total = %d, want 105 (beyond recent 100 cap)", totalPulse)
 	}
-	if latest, err := reloaded.LatestAgent(); err != nil || latest != nil {
-		t.Fatalf("expected nil latest agent, got %+v %v", latest, err)
+	if latest := reloaded.LatestAgent(); latest != nil {
+		t.Fatalf("expected nil latest agent, got %+v", latest)
 	}
 	reloaded.Record("agent", "ok", "discover", time.Now(), map[string]string{"intent": "search"})
 	reloaded.Record("invoke", "ok", "call", time.Now(), nil)
-	latest, err := reloaded.LatestAgent()
-	if err != nil || latest == nil || latest.Kind != "agent" || latest.Title != "discover" {
-		t.Fatalf("latest agent mismatch: %+v %v", latest, err)
+	latest := reloaded.LatestAgent()
+	if latest == nil || latest.Kind != "agent" || latest.Title != "discover" {
+		t.Fatalf("latest agent mismatch: %+v", latest)
 	}
 }
 

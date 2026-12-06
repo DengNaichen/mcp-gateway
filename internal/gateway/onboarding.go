@@ -2,8 +2,6 @@ package gateway
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -22,7 +20,6 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/model"
 	"github.com/DengNaichen/mcp-gateway/internal/remote"
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
-	"github.com/DengNaichen/mcp-gateway/internal/store"
 	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
@@ -70,28 +67,6 @@ func (g *Gateway) modelFingerprint() (string, error) {
 	return modelConnectionFingerprint(settings, key)
 }
 
-func modelCheckID(fingerprint string) string {
-	return "model:" + fingerprint
-}
-
-func (g *Gateway) loadModelCheck(fingerprint string) (*ConnectionCheck, error) {
-	check, err := g.loadCheck(modelCheckID(fingerprint), fingerprint)
-	if err != nil || check != nil {
-		return check, err
-	}
-	// Fall back to the pre-migration singleton "model" check only when its
-	// stored fingerprint still matches the active model connection.
-	legacy, err := g.loadCheck("model", fingerprint)
-	if err != nil || legacy == nil || legacy.Stale {
-		return nil, err
-	}
-	return legacy, nil
-}
-
-func (g *Gateway) recordModelCheck(fingerprint string, check ConnectionCheck) error {
-	return g.saveCheck(modelCheckID(fingerprint), fingerprint, check)
-}
-
 func (g *Gateway) realTools() []registry.Tool {
 	return realTools(g.registry.Snapshot())
 }
@@ -104,109 +79,6 @@ func realTools(r registry.Registry) []registry.Tool {
 		}
 	}
 	return out
-}
-
-func (g *Gateway) saveCheck(id, fingerprint string, check ConnectionCheck) error {
-	b, err := json.Marshal(check)
-	if err != nil {
-		return fmt.Errorf("encode connection check: %w", err)
-	}
-	if err := store.ConnectionChecks[json.RawMessage](g.db).Put(id, fingerprint, b); err != nil {
-		return fmt.Errorf("save connection check: %w", err)
-	}
-	return nil
-}
-
-func (g *Gateway) loadCheck(id, fingerprint string) (*ConnectionCheck, error) {
-	raw, stored, err := store.ConnectionChecks[json.RawMessage](g.db).Get(id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("read connection check: %w", err)
-	}
-	var check ConnectionCheck
-	if err := json.Unmarshal(raw, &check); err != nil {
-		return nil, fmt.Errorf("decode connection check: %w", err)
-	}
-	check.Stale = stored != fingerprint
-	return &check, nil
-}
-
-func (g *Gateway) Setup() (SetupStatus, error) {
-	return g.setup(g.registry.ReadOnly().View())
-}
-
-// SetupSnapshot pairs readiness with the registry used to evaluate it.
-func (g *Gateway) SetupSnapshot() (registry.Registry, SetupStatus, error) {
-	r := g.registry.Snapshot()
-	setup, err := g.setup(r)
-	return r, setup, err
-}
-
-func (g *Gateway) setup(r registry.Registry) (SetupStatus, error) {
-	out := SetupStatus{
-		SourceChecks:    make(map[string]ConnectionCheck),
-		SourceReadiness: make(map[string]ServiceReadiness, len(r.Servers)),
-		EnabledTools:    len(realTools(r)),
-	}
-	out.ToolsReady = out.EnabledTools > 0
-	invokes, err := store.Activity(g.db).Find(store.ActivityFilter{Kind: "invoke", Limit: readinessInvokeLimit})
-	if err != nil {
-		return out, err
-	}
-	failures := latestServiceInvokes(r, invokes)
-	tools := make(map[string][]registry.Tool, len(r.Servers))
-	for _, t := range r.Tools {
-		tools[t.ServerID] = append(tools[t.ServerID], t)
-	}
-	for _, s := range r.Servers {
-		if s.Demo {
-			out.SourceReadiness[s.ID] = evaluateServiceReadiness(s, tools[s.ID], nil, ServerCredentialInfo{}, nil)
-			continue
-		}
-		out.Sources++
-		fingerprint, err := upstream.Fingerprint(s, g.serverLookup(s))
-		if err != nil {
-			return out, err
-		}
-		check, err := g.loadCheck("source:"+s.ID, fingerprint)
-		if err != nil {
-			return out, err
-		}
-		if check != nil {
-			out.SourceChecks[s.ID] = *check
-		}
-		var failure *ServiceInvokeFailure
-		if f, ok := failures[s.ID]; ok {
-			failure = &f
-		}
-		out.SourceReadiness[s.ID] = evaluateServiceReadiness(s, tools[s.ID], check, g.readinessCredentials(s), failure)
-	}
-	settings, _ := g.model.Config()
-	out.ModelConfigured = strings.TrimSpace(settings.Model) != ""
-	if g.routing.Local {
-		out.ModelReady = out.ToolsReady
-	} else {
-		fingerprint, err := g.modelFingerprint()
-		if err != nil {
-			return out, err
-		}
-		out.ModelCheck, err = g.loadModelCheck(fingerprint)
-		if err != nil {
-			return out, err
-		}
-		out.ModelReady = out.ModelCheck != nil && out.ModelCheck.Status == "success" && !out.ModelCheck.Stale && out.ToolsReady
-	}
-	latest, err := store.Activity(g.db).LatestAgent()
-	if err != nil {
-		return out, err
-	}
-	if latest != nil {
-		ev := activity.Event(*latest)
-		out.AgentLastRequest = &ev
-	}
-	return out, nil
 }
 
 // SetupSourceError reports a source test that failed after the source
@@ -436,7 +308,7 @@ func (g *Gateway) VerifyModelConnection(ctx context.Context, p model.ModelProfil
 	if err != nil {
 		return err
 	}
-	if check, err := g.loadModelCheck(fingerprint); err == nil && check != nil && check.Status == "success" && !check.Stale {
+	if check := g.loadModelCheck(fingerprint); check != nil && check.Status == "success" && !check.Stale {
 		return nil
 	}
 	if err := g.model.VerifyModelConnection(ctx, p, apiKey, clearKey); err != nil {

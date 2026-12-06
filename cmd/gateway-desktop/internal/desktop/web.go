@@ -57,14 +57,14 @@ func (s *desktopService) Snapshot(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 	rt := local.Runtime
-	boot, err := local.Client.Bootstrap(ctx)
+	boot, etag, err := local.Client.BootstrapConditional(ctx, "")
 	if err != nil {
 		return nil, err
 	}
 	info := buildinfo.Current()
 
 	return map[string]any{
-		"boot": boot, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
+		"boot": boot, "etag": etag, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
 		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshot(local), "theme": local.ThemeSource(),
 		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "alwaysShowInDock": local.AlwaysShowInDock(),
 		"platform":         runtime.GOOS + "/" + runtime.GOARCH,
@@ -107,12 +107,18 @@ func (s *desktopService) EvaluatePolicy(ctx context.Context, req apitypes.Policy
 	return c.EvaluatePolicy(ctx, req)
 }
 
-func (s *desktopService) Bootstrap(ctx context.Context) (apitypes.Bootstrap, error) {
+type bootstrapRefresh struct {
+	Boot *apitypes.Bootstrap `json:"boot,omitempty"`
+	ETag string              `json:"etag"`
+}
+
+func (s *desktopService) Bootstrap(ctx context.Context, etag string) (bootstrapRefresh, error) {
 	c, err := s.client()
 	if err != nil {
-		return apitypes.Bootstrap{}, err
+		return bootstrapRefresh{}, err
 	}
-	return c.Bootstrap(ctx)
+	boot, tag, err := c.BootstrapConditional(ctx, etag)
+	return bootstrapRefresh{Boot: boot, ETag: tag}, err
 }
 
 func (s *desktopService) BindEventRepository(ctx context.Context, eventID string) (apitypes.Repository, error) {

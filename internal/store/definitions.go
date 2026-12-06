@@ -185,6 +185,7 @@ func (r CheckRepository[T]) Put(id, fingerprint string, value T) error {
 	_, err = r.db.Exec("INSERT INTO connection_checks(id,fingerprint,definition) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET fingerprint=excluded.fingerprint,definition=excluded.definition", id, fingerprint, raw)
 	return err
 }
+
 func (r CheckRepository[T]) Get(id string) (T, string, error) {
 	var value T
 	var fingerprint, raw string
@@ -194,6 +195,32 @@ func (r CheckRepository[T]) Get(id string) (T, string, error) {
 	}
 	err = json.Unmarshal([]byte(raw), &value)
 	return value, fingerprint, err
+}
+
+type Check[T any] struct {
+	Fingerprint string
+	Value       T
+}
+
+func (r CheckRepository[T]) List() (map[string]Check[T], error) {
+	rows, err := r.db.Query("SELECT id,fingerprint,definition FROM connection_checks")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]Check[T]{}
+	for rows.Next() {
+		var id, raw string
+		var check Check[T]
+		if err := rows.Scan(&id, &check.Fingerprint, &raw); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(raw), &check.Value); err != nil {
+			return nil, err
+		}
+		out[id] = check
+	}
+	return out, rows.Err()
 }
 
 type DeliveryRepository[T any] struct{ db DBTX }

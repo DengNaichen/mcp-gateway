@@ -135,3 +135,72 @@ func TestListApprovalsOrderAndExpiry(t *testing.T) {
 		}
 	}
 }
+
+func TestApprovalSnapshotTransitions(t *testing.T) {
+	s := openTestStore(t)
+	now := time.Date(2026, 10, 10, 0, 1, 0, 0, time.UTC)
+	var previous uint64
+	expect := func(at time.Time, status string, pending int, changed bool) {
+		t.Helper()
+		rows, count, revision, err := s.ApprovalSnapshot(1, at)
+		if err != nil || len(rows) != 1 || rows[0].Status != status || count != pending || (revision > previous) != changed {
+			t.Fatalf("snapshot: rows=%+v pending=%d revision=%d previous=%d error=%v", rows, count, revision, previous, err)
+		}
+		previous = revision
+	}
+	create := func(id string, at time.Time) ApprovalRow {
+		t.Helper()
+		a, err := s.FindOrCreateApproval(ApprovalRow{Approval: Approval{ID: id, ArgsRedacted: "{}"}, RequestHash: id}, at, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	decide := func(id, decision string) {
+		t.Helper()
+		if _, err := s.Decide(id, decision, "admin", "", now, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claim := func(id string) {
+		t.Helper()
+		if err := s.ClaimApprovedForExecution(id, id, now, "lease", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	create("first", now)
+	expect(now, "pending", 1, true)
+	create("first", now)
+	expect(now, "pending", 1, false)
+	decide("first", "approved")
+	expect(now, "approved", 0, true)
+	claim("first")
+	expect(now, "executing", 0, true)
+	if err := s.MarkConsumed("first", "lease", now); err != nil {
+		t.Fatal(err)
+	}
+	expect(now, "consumed", 0, true)
+
+	create("lease-expiry", now)
+	decide("lease-expiry", "approved")
+	claim("lease-expiry")
+	expect(now, "executing", 0, true)
+	expect(now.Add(time.Minute-time.Nanosecond), "executing", 0, false)
+	expect(now.Add(time.Minute), "consumed", 0, true)
+
+	now = now.Add(2 * time.Minute)
+	create("older", now)
+	decide("older", "approved")
+	now = now.Add(30 * time.Second)
+	create("newer", now)
+	decide("newer", "approved")
+	expect(now, "approved", 0, true)
+	// The earlier deadline is outside the one-row page. Expiry still changes
+	// the snapshot revision and keeps the newer approval in the response.
+	expect(now.Add(30*time.Second), "approved", 0, true)
+	if err := s.RevokeApproved("newer", "newer", now.Add(30*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	expect(now.Add(30*time.Second), "denied", 0, true)
+}

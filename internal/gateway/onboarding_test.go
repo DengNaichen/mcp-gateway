@@ -10,7 +10,6 @@ import (
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/internal/model"
-	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
 func TestModelVerificationPersistenceAndReset(t *testing.T) {
@@ -225,7 +224,7 @@ func TestLegacySingletonModelCheckCompatibility(t *testing.T) {
 	}
 
 	// Stale legacy check from another model config must not leak onto an unverified model.
-	if err := store.ConnectionChecks[ConnectionCheck](g.db).Put("model", "different-fingerprint", ConnectionCheck{Status: "error", Message: "old error", CheckedAt: time.Now()}); err != nil {
+	if err := g.saveCheck("model", "different-fingerprint", ConnectionCheck{Status: "error", Message: "old error", CheckedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	setup, err = g.Setup()

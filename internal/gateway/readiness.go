@@ -2,10 +2,12 @@ package gateway
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
@@ -130,56 +132,111 @@ func (d invokeReadinessDetail) failedService() bool {
 	return false
 }
 
-func latestServiceInvokes(r registry.Registry, events []store.ActivityRow) map[string]ServiceInvokeFailure {
-	owners := make(map[string]string, len(r.Tools))
-	for _, tool := range r.Tools {
-		owners[tool.ID] = tool.ServerID
+// Legacy invokes may lack a service ID. Keep their tool ID until we can
+// resolve it against the current catalog, including removed tools.
+type invokeKey struct {
+	serviceID    string
+	legacyToolID string
+}
+
+type invokeOutcome struct {
+	key     invokeKey
+	id      string
+	failure ServiceInvokeFailure
+	failed  bool
+}
+
+func parseInvoke(event store.ActivityRow) invokeOutcome {
+	out := invokeOutcome{id: event.ID, failure: ServiceInvokeFailure{Time: event.Time}}
+	if event.Status != "success" && event.Status != "error" {
+		return out
 	}
-	out := make(map[string]ServiceInvokeFailure)
-	seen := make(map[string]bool)
-	// Find returns rows newest first. Rejections and approval challenges
-	// provide no service evidence and must not erase an earlier failure.
-	for _, event := range events {
-		if event.Status != "success" && event.Status != "error" {
-			continue
+	toolID := strings.TrimSpace(event.Title)
+	var detail invokeReadinessDetail
+	if event.Status == "error" || toolID == "" {
+		err := json.Unmarshal(event.Detail, &detail)
+		if event.Status == "error" && (err != nil || !detail.failedService()) {
+			return out
 		}
-		if event.ServiceID != "" && seen[event.ServiceID] {
-			continue
-		}
-		toolID := strings.TrimSpace(event.Title)
-		var detail invokeReadinessDetail
-		if event.Status == "error" || toolID == "" {
-			err := json.Unmarshal(event.Detail, &detail)
-			if event.Status == "error" && (err != nil || !detail.failedService()) {
-				continue
-			}
-		}
+	}
+	if toolID == "" {
+		toolID = detail.ToolID
 		if toolID == "" {
-			toolID = detail.ToolID
-			if toolID == "" {
-				toolID = detail.Tool
-			}
+			toolID = detail.Tool
 		}
-		serviceID := event.ServiceID
-		if serviceID == "" {
-			serviceID = owners[toolID]
-			if serviceID == "" {
-				// A historical row may predate the service ID column and
-				// refer to a tool that has since been removed.
-				for _, s := range r.Servers {
-					if len(s.ID) > len(serviceID) && strings.HasPrefix(toolID, s.ID+".") {
-						serviceID = s.ID
+	}
+	out.key.serviceID = event.ServiceID
+	if event.ServiceID == "" {
+		out.key.legacyToolID = toolID
+	}
+	out.failed = event.Status == "error"
+	out.failure.ToolID = toolID
+	out.failure.Detail = strings.TrimSpace(detail.Error)
+	return out
+}
+
+func compareInvoke(a, b invokeOutcome) int {
+	if order := a.failure.Time.Compare(b.failure.Time); order != 0 {
+		return order
+	}
+	return strings.Compare(a.id, b.id)
+}
+
+type invokeWindow struct {
+	// Even rows without service evidence count toward the SQL LIMIT.
+	rows   []invokeOutcome
+	latest map[invokeKey]invokeOutcome
+}
+
+func (w *invokeWindow) add(out invokeOutcome) {
+	i, _ := slices.BinarySearchFunc(w.rows, out, func(a, b invokeOutcome) int {
+		return compareInvoke(b, a)
+	})
+	if i >= readinessInvokeLimit {
+		return
+	}
+	w.rows = slices.Insert(w.rows, i, out)
+	if out.key != (invokeKey{}) {
+		if prev, ok := w.latest[out.key]; !ok || compareInvoke(out, prev) > 0 {
+			w.latest[out.key] = out
+		}
+	}
+	if len(w.rows) > readinessInvokeLimit {
+		last := w.rows[readinessInvokeLimit]
+		if prev, ok := w.latest[last.key]; ok && prev.id == last.id {
+			delete(w.latest, last.key)
+		}
+		w.rows = slices.Delete(w.rows, readinessInvokeLimit, len(w.rows))
+	}
+}
+
+func (w *invokeWindow) failures(snapshot *catalog.Snapshot) map[string]ServiceInvokeFailure {
+	latest := make(map[string]invokeOutcome, len(w.latest))
+	for key, out := range w.latest {
+		id := key.serviceID
+		if id == "" {
+			if tool, ok := snapshot.Tool(key.legacyToolID); ok {
+				id = tool.ServerID
+			}
+			if id == "" {
+				for _, s := range snapshot.View().Servers {
+					if len(s.ID) > len(id) && strings.HasPrefix(key.legacyToolID, s.ID+".") {
+						id = s.ID
 					}
 				}
 			}
 		}
-		if serviceID == "" || seen[serviceID] {
-			continue
-		}
-		seen[serviceID] = true
-		if event.Status == "error" {
-			out[serviceID] = ServiceInvokeFailure{Time: event.Time, ToolID: toolID, Detail: strings.TrimSpace(detail.Error)}
+		if id != "" {
+			if prev, ok := latest[id]; !ok || compareInvoke(out, prev) > 0 {
+				latest[id] = out
+			}
 		}
 	}
-	return out
+	failures := make(map[string]ServiceInvokeFailure)
+	for id, out := range latest {
+		if out.failed {
+			failures[id] = out.failure
+		}
+	}
+	return failures
 }

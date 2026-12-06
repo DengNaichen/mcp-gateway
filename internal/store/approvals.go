@@ -1,8 +1,8 @@
 package store
 
 import (
-	"database/sql"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -77,24 +77,41 @@ OR EXISTS(SELECT 1 FROM approvals INDEXED BY approvals_approved_expiry WHERE ` +
 OR EXISTS(SELECT 1 FROM approvals INDEXED BY approvals_lease_expiry WHERE ` + executionLeaseExpired + `)`
 )
 
-func expireApprovals(tx DBTX, now string) error {
+func expireApprovals(tx DBTX, now string) (bool, error) {
+	var changed bool
 	for _, q := range []string{
 		"UPDATE approvals INDEXED BY approvals_pending_expiry SET status='expired' WHERE " + pendingApprovalExpired,
 		"UPDATE approvals INDEXED BY approvals_approved_expiry SET status='expired' WHERE " + approvedApprovalExpired,
 		`UPDATE approvals INDEXED BY approvals_lease_expiry SET status='consumed', consumed_at=?1,
 decision_note=trim(decision_note || ' [lease expired]') WHERE ` + executionLeaseExpired,
 	} {
-		if _, err := tx.Exec(q, now); err != nil {
-			return err
+		result, err := tx.Exec(q, now)
+		if err != nil {
+			return false, err
 		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return false, err
+		}
+		changed = changed || n > 0
 	}
-	return nil
+	return changed, nil
 }
 
 // Read the expiry check and results from the same WAL snapshot. When work is
 // due, release the reader and recheck the expiry predicates in a write
 // transaction to preserve the first recorded consumption time for a lease.
 func (s *Store) readApprovals(now time.Time, read func(DBTX) error) error {
+	return s.readApprovalsWithExpiry(now, read, func(expire func() error) error {
+		s.approvalMu.Lock()
+		defer s.approvalMu.Unlock()
+		return expire()
+	})
+}
+
+// lockExpiry enters the approval write critical section when a read finds due
+// work. The bootstrap cache already holds that lock while filling a miss.
+func (s *Store) readApprovalsWithExpiry(now time.Time, read func(DBTX) error, lockExpiry func(func() error) error) error {
 	ts := activityTimestamp(now)
 	var due bool
 	err := RunTx(s.reader, func(tx DBTX) error {
@@ -106,22 +123,33 @@ func (s *Store) readApprovals(now time.Time, read func(DBTX) error) error {
 	if err != nil || !due {
 		return err
 	}
-	return s.Tx(func(tx DBTX) error {
-		if err := expireApprovals(tx, ts); err != nil {
-			return err
+	return lockExpiry(func() error {
+		var changed bool
+		err := s.Tx(func(tx DBTX) error {
+			var err error
+			if changed, err = expireApprovals(tx, ts); err != nil {
+				return err
+			}
+			return read(tx)
+		})
+		if err == nil && changed {
+			s.approvalRevision++
 		}
-		return read(tx)
+		return err
 	})
 }
 
 func (s *Store) FindOrCreateApproval(a ApprovalRow, now time.Time, pendingTTL time.Duration) (ApprovalRow, error) {
+	s.approvalMu.Lock()
+	defer s.approvalMu.Unlock()
 	ts := activityTimestamp(now)
 	var out ApprovalRow
+	var changed bool
 	err := s.Tx(func(tx DBTX) error {
-		if err := expireApprovals(tx, ts); err != nil {
+		var err error
+		if changed, err = expireApprovals(tx, ts); err != nil {
 			return err
 		}
-		var err error
 		out, err = scanApproval(tx.QueryRow("SELECT "+approvalColumns+" FROM approvals WHERE request_hash=? AND status IN ('approved','pending')", a.RequestHash))
 		if !errors.Is(err, ErrNotFound) {
 			return err
@@ -138,8 +166,12 @@ func (s *Store) FindOrCreateApproval(a ApprovalRow, now time.Time, pendingTTL ti
 action,read_only,rule_id,reason,args_redacted,summary,created_at,pending_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			a.ID, a.Status, a.RequestHash, a.Agent, a.RequesterSession, a.RepoID, a.RepoName, a.Protocol, a.ServiceID, a.Action, a.ReadOnly, a.RuleID, a.Reason, a.ArgsRedacted, a.Summary, a.CreatedAt, a.PendingExpiresAt)
 		out = a
+		changed = true
 		return err
 	})
+	if err == nil && changed {
+		s.approvalRevision++
+	}
 	return out, err
 }
 
@@ -159,13 +191,17 @@ const (
 )
 
 func (s *Store) ListApprovals(status string, limit int, now time.Time) ([]Approval, int, error) {
+	return listApprovals(status, limit, func(read func(DBTX) error) error { return s.readApprovals(now, read) })
+}
+
+func listApprovals(status string, limit int, read func(func(DBTX) error) error) ([]Approval, int, error) {
 	items := []Approval{}
 	var pending int
 	query, args := allApprovalsQuery, []any{limit}
 	if status != "" {
 		query, args = approvalsByStatusQuery, []any{status, limit}
 	}
-	err := s.readApprovals(now, func(tx DBTX) error {
+	err := read(func(tx DBTX) error {
 		if err := tx.QueryRow("SELECT COUNT(*) FROM approvals WHERE status='pending'").Scan(&pending); err != nil {
 			return err
 		}
@@ -186,43 +222,92 @@ func (s *Store) ListApprovals(status string, limit int, now time.Time) ([]Approv
 	return items, pending, err
 }
 
+type approvalSnapshot struct {
+	rows           []Approval
+	pending, limit int
+	revision       uint64
+	deadline       string
+}
+
+// ApprovalSnapshot keeps the bootstrap list and pending count until a
+// transition commits or the first deadline across all approvals is reached.
+func (s *Store) ApprovalSnapshot(limit int, now time.Time) ([]Approval, int, uint64, error) {
+	s.approvalMu.Lock()
+	defer s.approvalMu.Unlock()
+	cached := &s.approvalSnapshot
+	if cached.rows == nil || cached.limit != limit || cached.revision != s.approvalRevision || cached.deadline != "" && cached.deadline <= activityTimestamp(now) {
+		rows, pending, err := listApprovals("", limit, func(read func(DBTX) error) error {
+			return s.readApprovalsWithExpiry(now, read, func(expire func() error) error { return expire() })
+		})
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		var deadline string
+		err = s.reader.QueryRow(`SELECT COALESCE(MIN(deadline), '')
+FROM (SELECT MIN(pending_expires_at) AS deadline FROM approvals WHERE status='pending'
+UNION ALL SELECT MIN(expires_at) FROM approvals WHERE status='approved'
+UNION ALL SELECT MIN(lease_expires_at) FROM approvals WHERE status='executing')`).Scan(&deadline)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		*cached = approvalSnapshot{rows: rows, pending: pending, limit: limit, revision: s.approvalRevision, deadline: deadline}
+	}
+	return slices.Clone(cached.rows), cached.pending, cached.revision, nil
+}
+
 func (s *Store) Decide(id, decision, decidedBy, note string, now time.Time, execTTL time.Duration) (ApprovalRow, error) {
 	if decision != "approved" && decision != "denied" {
 		return ApprovalRow{}, ErrApprovalState
 	}
+	s.approvalMu.Lock()
+	defer s.approvalMu.Unlock()
 	ts := activityTimestamp(now)
 	approved, expires := "", ""
 	if decision == "approved" {
 		approved, expires = ts, activityTimestamp(now.Add(execTTL))
 	}
-	return scanApproval(s.QueryRow(`UPDATE approvals SET status=?,decided_by=?,decision_note=?,decided_at=?,approved_at=?,expires_at=?
+	row, err := scanApproval(s.QueryRow(`UPDATE approvals SET status=?,decided_by=?,decision_note=?,decided_at=?,approved_at=?,expires_at=?
 WHERE id=? AND status='pending' AND pending_expires_at>? RETURNING `+approvalColumns, decision, decidedBy, note, ts, approved, expires, id, ts))
+	if err == nil {
+		s.approvalRevision++
+	}
+	return row, err
 }
 
 func (s *Store) RevokeApproved(id, hash string, now time.Time) error {
-	_, err := s.Exec(`UPDATE approvals SET status='denied',decision_note='policy_denied',decided_at=?,decided_by='policy'
+	_, err := s.changeApproval(`UPDATE approvals SET status='denied',decision_note='policy_denied',decided_at=?,decided_by='policy'
 WHERE id=? AND request_hash=? AND status='approved'`, activityTimestamp(now), id, hash)
 	return err
 }
 
 func (s *Store) ClaimApprovedForExecution(id, requestHash string, now time.Time, leaseID string, leaseTTL time.Duration) error {
-	return oneApprovalChanged(s.Exec(`UPDATE approvals SET status='executing',lease_id=?,lease_expires_at=?
+	return oneApprovalChanged(s.changeApproval(`UPDATE approvals SET status='executing',lease_id=?,lease_expires_at=?
 WHERE id=? AND status='approved' AND request_hash=? AND expires_at>?`,
 		leaseID, activityTimestamp(now.Add(leaseTTL)), id, requestHash, activityTimestamp(now)))
 }
 
 func (s *Store) MarkConsumed(id, leaseID string, now time.Time) error {
-	return oneApprovalChanged(s.Exec(`UPDATE approvals SET status='consumed',
+	return oneApprovalChanged(s.changeApproval(`UPDATE approvals SET status='consumed',
 consumed_at=CASE WHEN status='executing' THEN ?1 ELSE consumed_at END,
 decision_note=CASE WHEN status='executing' AND lease_expires_at<=?1 THEN trim(decision_note || ' [lease expired]') ELSE decision_note END
 WHERE id=?2 AND lease_id=?3 AND status IN ('executing','consumed')`, activityTimestamp(now), id, leaseID))
 }
 
-func oneApprovalChanged(result sql.Result, err error) error {
+func (s *Store) changeApproval(query string, args ...any) (int64, error) {
+	s.approvalMu.Lock()
+	defer s.approvalMu.Unlock()
+	result, err := s.Exec(query, args...)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	n, err := result.RowsAffected()
+	if err == nil && n > 0 {
+		s.approvalRevision++
+	}
+	return n, err
+}
+
+func oneApprovalChanged(n int64, err error) error {
 	if err == nil && n != 1 {
 		return ErrApprovalState
 	}

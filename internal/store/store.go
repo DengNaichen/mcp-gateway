@@ -24,6 +24,10 @@ type Store struct {
 	lock     *flock.Flock
 	once     sync.Once
 	closeErr error
+
+	approvalMu       sync.Mutex
+	approvalRevision uint64
+	approvalSnapshot approvalSnapshot
 }
 
 // Open takes a nonblocking process lock before opening or migrating the DB.

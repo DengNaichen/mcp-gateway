@@ -13,6 +13,7 @@ type Snapshot = {
   alwaysShowInDock: boolean
   platform: string
   boot: Bootstrap
+  etag: string
   info: { channel: 'dev' | 'stable'; name: string; version: string; cli: string; slug: string }
   pluginVersion: string
   listenAddr: string
@@ -55,14 +56,19 @@ export const session = {
 }
 let updatedAt = $state(Date.now())
 export const snapshotTime = () => updatedAt
-let version = 0
-export async function refresh() {
-  const request = ++version
-  const boot = await call<Bootstrap>('Bootstrap')
-  if (request === version) {
-    current = boot
-    updatedAt = Date.now()
-  }
+let etag = ''
+let refreshQueue = Promise.resolve()
+export function refresh() {
+  const request = refreshQueue.then(async () => {
+    const next = await call<{ boot?: Bootstrap; etag: string }>('Bootstrap', etag)
+    if (next.boot) {
+      current = next.boot
+      etag = next.etag
+      updatedAt = Date.now()
+    }
+  })
+  refreshQueue = request.catch(() => {})
+  return request
 }
 export function updatePreference(key: string, value: string) {
   if (key === 'login') initial.login = value === 'true'
@@ -73,4 +79,5 @@ export function updatePreference(key: string, value: string) {
 }
 export async function load() {
   initial = await call<Snapshot>('Snapshot')
+  etag = initial.etag
 }

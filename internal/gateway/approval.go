@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"time"
 
 	"github.com/DengNaichen/mcp-gateway/internal/governance"
 )
@@ -10,6 +11,11 @@ type Approval = governance.Approval
 
 func (g *Gateway) Approvals(_ context.Context, status string, limit int) ([]Approval, int, error) {
 	return g.governance.Approvals(status, limit)
+}
+
+// BootstrapApprovals captures the management list and its revision at now.
+func (g *Gateway) BootstrapApprovals(now time.Time) ([]Approval, int, uint64, error) {
+	return g.governance.ApprovalSnapshot(50, now)
 }
 
 // Approval returns one approval by ID.

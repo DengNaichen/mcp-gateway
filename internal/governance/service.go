@@ -23,9 +23,11 @@ type Options struct {
 }
 
 type Service struct {
-	opts  Options
-	mu    sync.RWMutex
-	rules []policy.Rule
+	opts      Options
+	mu        sync.RWMutex
+	rules     []policy.Rule
+	skills    []registry.Skill
+	skillByID map[string]registry.Skill
 }
 
 func New(opts Options) (*Service, error) {
@@ -33,7 +35,15 @@ func New(opts Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{opts: opts, rules: rules}, nil
+	skills, err := store.Skills[registry.Skill](opts.Storage.DB).List()
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]registry.Skill, len(skills))
+	for _, skill := range skills {
+		byID[skill.ID] = skill
+	}
+	return &Service{opts: opts, rules: rules, skills: skills, skillByID: byID}, nil
 }
 
 func invalid(message string) error { return fault.New(fault.Invalid, message, nil) }

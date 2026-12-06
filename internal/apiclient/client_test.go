@@ -188,3 +188,45 @@ func TestCatalogServicesScopeTokenStaysAtGateway(t *testing.T) {
 		t.Fatalf("expected redirect response at original gateway, got %v", err)
 	}
 }
+
+func TestBootstrapConditional(t *testing.T) {
+	const firstETag = `"first"`
+	const secondETag = `"second"`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/bootstrap" {
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		switch r.Header.Get("If-None-Match") {
+		case "":
+			w.Header().Set("ETag", firstETag)
+			_, _ = w.Write([]byte(`{"mcp_url":"http://localhost/first"}`))
+		case firstETag:
+			w.Header().Set("ETag", firstETag)
+			w.WriteHeader(http.StatusNotModified)
+		case `"stale"`:
+			w.Header().Set("ETag", secondETag)
+			_, _ = w.Write([]byte(`{"mcp_url":"http://localhost/second"}`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL)
+	boot, tag, err := c.BootstrapConditional(t.Context(), "")
+	if err != nil || boot == nil || boot.MCPURL != "http://localhost/first" || tag != firstETag {
+		t.Fatalf("initial request: %+v, %q, %v", boot, tag, err)
+	}
+	boot, tag, err = c.BootstrapConditional(t.Context(), tag)
+	if err != nil || boot != nil || tag != firstETag {
+		t.Fatalf("conditional hit: %+v, %q, %v", boot, tag, err)
+	}
+	boot, tag, err = c.BootstrapConditional(t.Context(), `"stale"`)
+	if err != nil || boot == nil || boot.MCPURL != "http://localhost/second" || tag != secondETag {
+		t.Fatalf("conditional miss: %+v, %q, %v", boot, tag, err)
+	}
+	boot, _, err = c.BootstrapConditional(t.Context(), secondETag)
+	if !IsUnauthorized(err) || boot != nil {
+		t.Fatalf("unexpected auth result: %+v, %v", boot, err)
+	}
+}

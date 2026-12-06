@@ -1,8 +1,6 @@
 package governance
 
 import (
-	"errors"
-	"log/slog"
 	"slices"
 	"time"
 
@@ -12,7 +10,13 @@ import (
 )
 
 func (s *Service) Skills() ([]registry.Skill, error) {
-	return store.Skills[registry.Skill](s.opts.Storage.DB).List()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]registry.Skill, len(s.skills))
+	for i, skill := range s.skills {
+		out[i] = cloneSkill(skill)
+	}
+	return out, nil
 }
 
 func ValidateSkill(s registry.Skill) error {
@@ -27,7 +31,21 @@ func (s *Service) SaveSkill(skill registry.Skill) (registry.Skill, error) {
 	skill.AllowedRepos = append([]string{}, skill.AllowedRepos...)
 	skill.AllowedServices = append([]string{}, skill.AllowedServices...)
 	skill.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-	return skill, s.opts.ConfigAudit.Mutation(s.opts.Storage.DB, store.SkillsTable, skill.ID, "update", func(tx store.DBTX) error { return store.Skills[registry.Skill](tx).Put(skill.ID, skill) })
+	if err := s.opts.ConfigAudit.Mutation(s.opts.Storage.DB, store.SkillsTable, skill.ID, "update", func(tx store.DBTX) error {
+		return store.Skills[registry.Skill](tx).Put(skill.ID, skill)
+	}); err != nil {
+		return skill, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved := cloneSkill(skill)
+	s.skillByID[skill.ID] = saved
+	if i := slices.IndexFunc(s.skills, func(old registry.Skill) bool { return old.ID == skill.ID }); i >= 0 {
+		s.skills[i] = saved
+	} else {
+		s.skills = append(s.skills, saved)
+	}
+	return skill, nil
 }
 
 func validSkillAllowlist(ids []string) bool {
@@ -44,13 +62,27 @@ func ValidateSkillID(id string) error {
 // DeleteSkill removes a skill after ID validation, under the same caller-held
 // lock as SaveSkill.
 func (s *Service) DeleteSkill(id string) error {
-	return s.opts.ConfigAudit.Mutation(s.opts.Storage.DB, store.SkillsTable, id, "delete", func(tx store.DBTX) error { return store.Skills[registry.Skill](tx).Delete(id) })
+	if err := s.opts.ConfigAudit.Mutation(s.opts.Storage.DB, store.SkillsTable, id, "delete", func(tx store.DBTX) error {
+		return store.Skills[registry.Skill](tx).Delete(id)
+	}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.skillByID, id)
+	s.skills = slices.DeleteFunc(s.skills, func(skill registry.Skill) bool { return skill.ID == id })
+	return nil
 }
 
 func (s *Service) SkillAdmission(id string) policy.SkillAdmission {
-	skill, err := store.Skills[registry.Skill](s.opts.Storage.DB).Get(id)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		slog.Error("read skill admission", "error", err)
-	}
-	return policy.SkillAdmission{Enabled: err == nil && skill.Enabled, AllowedRepos: skill.AllowedRepos, AllowedServices: skill.AllowedServices}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	skill := cloneSkill(s.skillByID[id])
+	return policy.SkillAdmission{Enabled: skill.Enabled, AllowedRepos: skill.AllowedRepos, AllowedServices: skill.AllowedServices}
+}
+
+func cloneSkill(skill registry.Skill) registry.Skill {
+	skill.AllowedRepos = slices.Clone(skill.AllowedRepos)
+	skill.AllowedServices = slices.Clone(skill.AllowedServices)
+	return skill
 }

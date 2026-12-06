@@ -51,6 +51,8 @@ type Gateway struct {
 	model               *model.Service
 	credentials         *secrets.Store
 	activity            *activity.Service
+	checks              connectionChecks
+	readiness           readinessCache
 	auditRedactors      remote.AuditRedactorCache
 	tracer              *tooltrace.Recorder
 	dir                 string
@@ -275,7 +277,11 @@ func (g *Gateway) loadEvents() (err error) {
 	if err := backfillAntigravityTraces(g.storage); err != nil {
 		slog.Warn("backfill Antigravity trace groups", "error", err)
 	}
-	g.activity, err = activity.New(store.Activity(g.storage), g.encodeActivityDetail)
+	repo := store.Activity(g.storage)
+	if err := g.loadReadiness(repo); err != nil {
+		return err
+	}
+	g.activity, err = activity.New(readinessActivity{repo, &g.readiness}, g.encodeActivityDetail)
 	return err
 }
 

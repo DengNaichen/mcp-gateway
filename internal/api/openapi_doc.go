@@ -78,6 +78,11 @@ func (g docGenerator) operation(r route) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if r.Conditional {
+		headers := map[string]any{"ETag": map[string]any{"description": "Validator for the current representation", "schema": map[string]any{"type": "string"}}}
+		responses["200"].(map[string]any)["headers"] = headers
+		responses["304"] = map[string]any{"description": "Not Modified", "headers": headers}
+	}
 	op["responses"] = responses
 	return op, nil
 }
@@ -110,6 +115,9 @@ func operationParameters(r route) []any {
 			map[string]any{"name": "agent", "in": "query", "description": "Agent key identifying the calling client", "schema": map[string]any{"type": "string"}},
 			map[string]any{"name": "X-Gateway-Scope", "in": "header", "description": "Signed repository scope token issued by the scope hook", "schema": map[string]any{"type": "string"}},
 		)
+	}
+	if r.Conditional {
+		params = append(params, map[string]any{"name": "If-None-Match", "in": "header", "description": "ETag from a previous response", "schema": map[string]any{"type": "string"}})
 	}
 	return params
 }
