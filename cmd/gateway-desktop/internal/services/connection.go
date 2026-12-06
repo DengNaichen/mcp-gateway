@@ -20,20 +20,42 @@ func (u *Page) renderServiceConnectionTab(c *ui.Context, st *ServicesPageState, 
 		st.HydrateConnForm(server)
 	}
 	u.RenderServerCredentials(c, st, server)
-	theme.SailCard(c, func() {
-		theme.SailCardTitle(c, i18n.T("services.conn.sync_title"), "", nil)
-		u.renderServiceConnectionForm(c, st, server)
+	ui.Column(c).FillWidth().Gap(8).Children(func() {
+		sectionLabel(c, i18n.T("services.conn.sync_title"))
+		theme.SailFlushCard(c, func() {
+			u.renderServiceConnectionForm(c, st, server)
+		})
 	})
-	theme.SailCard(c, func() {
-		indicator := "›"
+	ui.Column(c).FillWidth().Gap(10).Children(func() {
+		caret := "▸"
 		if st.connAdvanced {
-			indicator = "⌄"
+			caret = "▾"
 		}
-		if theme.SailSmallButton(c.Key("conn-advanced"), indicator+"  "+i18n.T("services.conn.advanced")).Clicked() {
+		toggle := ui.ButtonBase(c.Key("conn-advanced")).
+			FillWidth().
+			Padding(11, 14).
+			Radius(8).
+			Background(theme.SailBgSubtle).
+			Border(1, theme.SailBorder).
+			AlignItems(ui.Center).
+			Justify(ui.SpaceBetween).
+			Cursor(ui.CursorPointer)
+		ink := theme.SailInkMuted
+		if toggle.Hovered() {
+			toggle.Background(theme.SailBgHover)
+			ink = theme.SailInkStrong
+		}
+		toggle.Children(func() {
+			ui.Text(c, i18n.T("services.conn.advanced_summary")).FontSize(13).FontWeight(500).TextColor(ink)
+			ui.Text(c, caret).FontSize(13).TextColor(ink).Shrink(0)
+		})
+		if toggle.Clicked() {
 			st.connAdvanced = !st.connAdvanced
 		}
 		if st.connAdvanced {
-			u.renderConnectionAdvanced(c, st, server)
+			theme.SailFlushCard(c, func() {
+				u.renderConnectionAdvanced(c, st, server)
+			})
 		}
 	})
 	if st.connError != "" {
@@ -65,65 +87,122 @@ func savedMessage(msg string, saved apitypes.SavedServer) string {
 	return i18n.T("services.toast.credentials_cleared", msg, names)
 }
 
-func configLabel(c *ui.Context, label string) {
-	ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+func sectionLabel(c *ui.Context, label string) {
+	ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(theme.SailInkMuted)
 }
 
-func configSwitch(c *ui.Context, label string, value *bool, disabled bool) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).Grow(1).FontSize(12.5).TextColor(theme.SailInkBody)
+func configLabel(c *ui.Context, label string) {
+	ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(theme.SailInkStrong)
+}
+
+func configSwitchRow(c *ui.Context, label, hint string, value *bool, disabled bool, divider bool) {
+	row := ui.Row(c).FillWidth().Padding(13, 16).Gap(16).AlignItems(ui.Center).Justify(ui.SpaceBetween)
+	if divider {
+		row.BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider)
+	}
+	row.Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(theme.SailInkStrong)
+			if hint != "" {
+				ui.Text(c, hint).FontSize(12).TextColor(theme.SailInkMuted)
+			}
+		})
 		ui.Switch(c, value).Label(label).Disabled(disabled)
 	})
+}
+
+func dangerGhostButton(c *ui.Context, label string, disabled bool) ui.Element {
+	btn := ui.ButtonBase(c).
+		Height(theme.SailControlHeightSm).
+		Padding(0, 10).
+		Radius(6).
+		AlignItems(ui.Center).
+		Disabled(disabled)
+	if !disabled {
+		btn.Cursor(ui.CursorPointer)
+		if btn.Hovered() {
+			btn.Background(theme.SailDangerBg)
+		}
+	}
+	ink := theme.SailDangerInk
+	if disabled {
+		ink = theme.SailInkFaint
+	}
+	btn.Children(func() {
+		ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(ink).SingleLine()
+	})
+	return btn
 }
 
 func (u *Page) renderServiceConnectionForm(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
 	formDisabled := st.connBusy
 	remote := !appstate.ServerIsCLI(server) && server.Transport != "stdio"
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			configLabel(c, i18n.T("services.field.display_name"))
-			ui.TextInput(c.Key("conn-name-"+server.ID), &st.ConnName).FillWidth().Disabled(formDisabled)
-		})
-		if remote {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				configLabel(c, "Endpoint URL")
-				ui.TextInput(c.Key("conn-ep-"+server.ID), &st.ConnEndpoint).
-					Font("monospace").FillWidth().Disabled(formDisabled)
+	ui.Column(c).FillWidth().Padding(13, 16).Gap(6).Children(func() {
+		ui.Row(c).FillWidth().Gap(12).Children(func() {
+			nameCol := ui.Column(c).MinWidth(0).Gap(6)
+			if remote {
+				nameCol.Width(220).Shrink(0)
+			} else {
+				nameCol.Grow(1)
+			}
+			nameCol.Children(func() {
+				configLabel(c, i18n.T("services.field.display_name"))
+				ui.TextInput(c.Key("conn-name-"+server.ID), &st.ConnName).FillWidth().Disabled(formDisabled)
 			})
-		}
+			if remote {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+					configLabel(c, "Endpoint URL")
+					ui.TextInput(c.Key("conn-ep-"+server.ID), &st.ConnEndpoint).
+						Font("monospace").FillWidth().Disabled(formDisabled)
+				})
+			}
+		})
 	})
-	ui.Column(c).FillWidth().Gap(5).Children(func() {
+	ui.Column(c).FillWidth().Padding(13, 16).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
 		configLabel(c, i18n.T("services.field.description"))
-		ui.TextArea(c.Key("conn-desc-"+server.ID), &st.connDesc).Height(54).FillWidth().Disabled(formDisabled)
+		ui.TextArea(c.Key("conn-desc-"+server.ID), &st.connDesc).Height(58).FillWidth().Disabled(formDisabled)
 	})
 	switch {
 	case appstate.ServerIsCLI(server):
-		u.renderServiceConnectionCLIFields(c, server)
+		ui.Column(c).FillWidth().Padding(13, 16).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+			u.renderServiceConnectionCLIFields(c, server)
+		})
 	case server.Transport == "stdio":
 		renderServiceConnectionStdioFields(c, st, server.ID)
 	case server.Kind == "mcp":
-		configSwitch(c.Key("conn-oauth-"+server.ID), i18n.T("services.conn.oauth_checkbox"), &st.connOAuth, formDisabled)
+		configSwitchRow(c.Key("conn-oauth-"+server.ID), i18n.T("services.conn.oauth_checkbox"), "", &st.connOAuth, formDisabled, true)
 	}
 	if server.Kind == "mcp" {
-		configSwitch(c.Key("conn-auto-sync-"+server.ID), i18n.T("services.conn.auto_sync"), &st.connAutoSync, formDisabled)
+		configSwitchRow(c.Key("conn-auto-sync-"+server.ID), i18n.T("services.conn.auto_sync"), i18n.T("services.conn.auto_sync_hint"), &st.connAutoSync, formDisabled, true)
 	}
 }
 
 func (u *Page) renderConnectionAdvanced(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
-
+	first := true
 	if !appstate.ServerIsCLI(server) && server.Transport != "stdio" {
-		configLabel(c, i18n.T("services.field.headers"))
-		ui.TextArea(c.Key("conn-hdrs-"+server.ID), &st.ConnHeadersText).Font("monospace").
-			FontSize(12).Height(76).FillWidth().Disabled(st.connBusy)
+		ui.Column(c).FillWidth().Padding(13, 16).Gap(6).Children(func() {
+			ui.Column(c).FillWidth().Gap(2).Children(func() {
+				configLabel(c, i18n.T("services.field.headers"))
+				ui.Text(c, i18n.T("services.conn.headers_hint")).FontSize(12).TextColor(theme.SailInkMuted)
+			})
+			ui.TextArea(c.Key("conn-hdrs-"+server.ID), &st.ConnHeadersText).Font("monospace").
+				FontSize(12).Height(76).FillWidth().Disabled(st.connBusy)
+		})
+		first = false
 	}
-	configSwitch(c.Key("conn-redact-emails-"+server.ID), i18n.T("services.conn.redact_emails"), &st.connRedactEmails, st.connBusy)
-	ui.Column(c).FillWidth().Gap(5).Children(func() {
+	configSwitchRow(c.Key("conn-redact-emails-"+server.ID), i18n.T("services.conn.redact_emails"), "", &st.connRedactEmails, st.connBusy, !first)
+	ui.Column(c).FillWidth().Padding(13, 16).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
 		configLabel(c, i18n.T("services.conn.redact_fields"))
 		ui.TextInput(c.Key("conn-redact-fields-"+server.ID), &st.connRedactFieldsText).
 			Placeholder("user.ssn, token").Font("monospace").FillWidth().Disabled(st.connBusy)
 	})
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("services.conn.raw_json")).Grow(1).FontSize(12.5).TextColor(theme.SailInkBody)
+	ui.Row(c).FillWidth().Padding(13, 16).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).
+		BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			configLabel(c, i18n.T("services.conn.raw_json"))
+			ui.Text(c, i18n.T("services.conn.raw_json_meta", server.ID, ServiceProtocolTag(server))).
+				Font("monospace").FontSize(12).TextColor(theme.SailInkMuted)
+		})
 		if theme.SailSmallButton(c.Key("conn-copy-json-"+server.ID), i18n.T("services.conn.copy_json")).Clicked() {
 			c.WriteClipboard(telemetry.PrettyJSON(server))
 			u.Notify(i18n.T("services.conn.json_copied"))
@@ -132,36 +211,36 @@ func (u *Page) renderConnectionAdvanced(c *ui.Context, st *ServicesPageState, se
 }
 
 func renderServiceConnectionStdioFields(c *ui.Context, st *ServicesPageState, serverID string) {
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.command")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+	ui.Row(c).FillWidth().Padding(13, 16).Gap(12).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			configLabel(c, i18n.T("services.field.command"))
 			ui.TextInput(c.Key("conn-cmd-"+serverID), &st.connCommand).
 				Font("monospace").
 				FillWidth().Disabled(st.connBusy)
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.workdir")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			configLabel(c, i18n.T("services.field.workdir"))
 			ui.TextInput(c.Key("conn-cwd-"+serverID), &st.connWorkDir).
 				Font("monospace").
 				FillWidth().Disabled(st.connBusy)
 		})
 	})
 
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.args")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+	ui.Row(c).FillWidth().Padding(13, 16).Gap(12).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			configLabel(c, i18n.T("services.field.args"))
 			ui.TextArea(c.Key("conn-args-"+serverID), &st.connArgsText).
 				Font("monospace").
 				FontSize(12).
-				Height(104).
+				Height(92).
 				FillWidth().Disabled(st.connBusy)
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			ui.Text(c, i18n.T("services.field.env")).FontSize(12.5).FontWeight(600).TextColor(theme.SailInkBody)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			configLabel(c, i18n.T("services.field.env"))
 			ui.TextArea(c.Key("conn-env-"+serverID), &st.connEnvText).
 				Font("monospace").
 				FontSize(12).
-				Height(104).
+				Height(92).
 				FillWidth().Disabled(st.connBusy)
 		})
 	})
@@ -181,16 +260,22 @@ func (u *Page) RenderConfigSaveBar(c *ui.Context) {
 }
 
 func (u *Page) renderConfigSaveBar(c *ui.Context, st *ServicesPageState, server apitypes.Server) {
-	ui.Row(c).FillWidth().Padding(10, 24).Gap(8).AlignItems(ui.Center).Background(theme.SailBgSurface).
-		BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {
-		ui.Text(c, i18n.T("services.conn.unsaved")).Grow(1).FontSize(12).TextColor(theme.SailInkMuted)
-		if theme.SailButton(c.Key("conn-reset-"+server.ID), i18n.T("services.conn.discard")).Disabled(st.connBusy).Clicked() {
-			st.HydrateConnForm(server)
-		}
-		if theme.SailPrimaryButton(c.Key("conn-save-"+server.ID), i18n.T("services.tool.save")).
-			Disabled(st.connBusy).Clicked() {
-			u.saveConnection(st, server)
-		}
+	ui.Row(c).FillWidth().Padding(12, 32).Justify(ui.Start).Children(func() {
+		bar := theme.ApplyShadow(
+			ui.Row(c).FillWidth().MaxWidth(1200).Padding(10, 14).Gap(12).Radius(10).
+				AlignItems(ui.Center).Background(theme.SailBgSurface).Border(1, theme.SailSurfaceBorder),
+			theme.SailFloatingShadow,
+		)
+		bar.Children(func() {
+			ui.Text(c, i18n.T("services.conn.unsaved")).Grow(1).FontSize(13).FontWeight(500).TextColor(theme.SailInkStrong)
+			if theme.SailSmallButton(c.Key("conn-reset-"+server.ID), i18n.T("services.conn.discard")).Disabled(st.connBusy).Clicked() {
+				st.HydrateConnForm(server)
+			}
+			if theme.SailSmallPrimaryButton(c.Key("conn-save-"+server.ID), i18n.T("services.tool.save")).
+				Disabled(st.connBusy).Clicked() {
+				u.saveConnection(st, server)
+			}
+		})
 	})
 }
 

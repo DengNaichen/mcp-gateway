@@ -252,12 +252,12 @@ func TestPrimarySurfacesRenderEnglish(t *testing.T) {
 			},
 		}
 		tester.Frame()
-		for _, want := range []string{"Cloud SaaS", "Local tools", "Remote", "Sign-in required", "Credentials required", "Add..."} {
+		for _, want := range []string{"Cloud SaaS", "Local tools", "Remote · Sign-in", "Local · stdio", "Connect", "Connect…"} {
 			if !tester.HasText(want) {
 				t.Fatalf("expected English market text %q, texts=%v", want, tester.Texts())
 			}
 		}
-		for _, zh := range []string{"云端 SaaS", "本地工具", "需登录", "需凭据"} {
+		for _, zh := range []string{"云端 SaaS", "本地工具", "远程", "本地", "接入"} {
 			if tester.HasText(zh) {
 				t.Fatalf("market still shows Chinese %q in en mode", zh)
 			}

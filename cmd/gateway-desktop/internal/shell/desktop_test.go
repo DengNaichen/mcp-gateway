@@ -397,11 +397,27 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if !tester.HasText("工具") || tester.HasText("健康与维护概览") {
 		t.Fatal("expected simplified service detail tabs")
 	}
+	for _, want := range []string{"全部 2", "写操作 1", "只读 1", "1 / 1 已开启", "· 可修改或创建上游数据"} {
+		if !tester.HasText(want) {
+			t.Fatalf("expected aligned tool filter/group text %q, texts=%v", want, tester.Texts())
+		}
+	}
+	if err := tester.Click("refund_charge"); err != nil {
+		t.Fatalf("open tool inspector: %v", err)
+	}
+	for _, want := range []string{"受仓库只读策略约束", "复制 ID", "标记为写操作", "只读仓库绑定将自动拦截写操作"} {
+		if !tester.HasText(want) {
+			t.Fatalf("expected aligned tool inspector text %q, texts=%v", want, tester.Texts())
+		}
+	}
+	tester.Key(0, ui.KeyEscape)
 	if err := tester.Click("配置"); err != nil {
 		t.Fatalf("open configuration: %v", err)
 	}
-	if !tester.HasText("连接与同步") {
-		t.Fatal("expected the connection and sync card")
+	for _, want := range []string{"授权", "连接与同步", "高级设置（自定义请求头、隐私脱敏、原始 JSON）"} {
+		if !tester.HasText(want) {
+			t.Fatalf("expected aligned configuration text %q, texts=%v", want, tester.Texts())
+		}
 	}
 	if tester.HasText("配置有未保存的更改") {
 		t.Fatal("expected a clean configuration on entry")
@@ -497,10 +513,12 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 	if err := tester.Click("市场"); err != nil {
 		t.Fatalf("nav market tab: %v", err)
 	}
-	if !tester.HasText("Notion") || !tester.HasText("需登录") || !tester.HasText("云端 SaaS") || !tester.HasText("Context7") || !tester.HasText("Brave Search") || !tester.HasText("需凭据") {
-		t.Fatal("expected market SaaS/local curated cards and auth tags to render")
+	for _, want := range []string{"Notion", "远程 · 需登录", "云端 SaaS", "Context7", "Brave Search", "本地 · stdio"} {
+		if !tester.HasText(want) {
+			t.Fatalf("expected market card text %q, texts=%v", want, tester.Texts())
+		}
 	}
-	if err := tester.Click("添加..."); err != nil {
+	if err := tester.Click("接入…"); err != nil {
 		t.Fatalf("open market install modal: %v", err)
 	}
 	if !tester.HasText("添加 Brave Search") || !tester.HasText("Brave Search API Key *") {
@@ -512,8 +530,8 @@ func TestNativeUIRealisticDataAllPagesAndModals(t *testing.T) {
 
 	// 3. Quick search and tool inspector.
 	tester.Key(ui.Cmd, ui.KeyK)
-	if !tester.HasText("list_prs") {
-		t.Fatal("expected global quick search to show list_prs")
+	if !tester.HasText("list_prs") || !tester.HasText("ESC") {
+		t.Fatalf("expected global quick search to show list_prs and ESC hint, texts=%v", tester.Texts())
 	}
 	if err := tester.Click("list_prs"); err != nil {
 		t.Fatalf("open quick search result: %v", err)

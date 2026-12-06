@@ -220,18 +220,20 @@ func (u *Page) renderServiceDetailSubtab(
 	if server.Demo {
 		st.DetailSubtab = 0
 	} else {
-		ui.Row(c).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(theme.SailDivider).Gap(16).Children(func() {
+		ui.Row(c).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(theme.SailBorder).Gap(4).Children(func() {
 			for index, label := range []string{i18n.T("services.tabs.tools"), i18n.T("services.tabs.config")} {
-				tab := ui.ButtonBase(c.Key(fmt.Sprintf("detail-tab-%d", index))).Padding(8, 6).Cursor(ui.CursorPointer).AlignItems(ui.Center).Gap(6)
-				ink := theme.SailInkMuted
+				tab := ui.ButtonBase(c.Key(fmt.Sprintf("detail-tab-%d", index))).Padding(9, 12).Cursor(ui.CursorPointer).AlignItems(ui.Center).Gap(6)
+				ink, weight, countInk := theme.SailInkMuted, 500, theme.SailInkFaint
 				if st.DetailSubtab == index {
 					tab.BorderWidth(0, 0, 2, 0).BorderColor(theme.SailAccent)
-					ink = theme.SailAccent
+					ink, weight, countInk = theme.SailInkStrong, 600, theme.SailInkMuted
+				} else if tab.Hovered() {
+					ink = theme.SailInkStrong
 				}
 				tab.Children(func() {
-					ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(ink)
-					if index == 0 {
-						ui.Text(c, appstate.CountBadge(len(srvTools))).FontSize(11.5).TextColor(theme.SailInkMuted)
+					ui.Text(c, label).FontSize(13.5).FontWeight(weight).TextColor(ink)
+					if index == 0 && len(srvTools) > 0 {
+						ui.Text(c, appstate.CountBadge(len(srvTools))).FontSize(12).FontFeatures("tnum").TextColor(countInk)
 					}
 				})
 				if tab.Clicked() {

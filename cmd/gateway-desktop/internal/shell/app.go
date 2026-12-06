@@ -438,14 +438,17 @@ func (u *DesktopUI) renderBreadcrumbs(c *ui.Context, activeServerName string) {
 }
 
 func (u *DesktopUI) renderQuickSearchTrigger(c *ui.Context) {
-	button := ui.ButtonBase(c.Key("quick-search-trigger")).Padding(6, 9).Gap(10).Radius(6).
-		AlignItems(ui.Center).Border(1, theme.SailBorder).Cursor(ui.CursorPointer)
+	button := ui.ButtonBase(c.Key("quick-search-trigger")).Height(28).Padding(0, 10).Gap(8).Radius(6).
+		AlignItems(ui.Center).Background(theme.SailBgSubtle).Border(1, theme.SailBorder).Cursor(ui.CursorPointer)
+	ink := theme.SailInkMuted
 	if button.Hovered() {
 		button.Background(theme.SailBgHover)
+		ink = theme.SailInkStrong
 	}
 	button.Children(func() {
-		ui.Text(c, i18n.T("services.search.trigger")).FontSize(12).TextColor(theme.SailInkMuted).SingleLine()
-		ui.Text(c, "⌘K").FontSize(11.5).TextColor(theme.SailInkFaint)
+		ui.Icon(c, iconQuickSearch).Size(13, 13).TextColor(ink).Shrink(0)
+		ui.Text(c, i18n.T("services.search.trigger")).FontSize(12).TextColor(ink).SingleLine()
+		ui.Text(c, "⌘K").Font("monospace").FontSize(11).TextColor(theme.SailInkFaint)
 	})
 	if button.Clicked() {
 		u.openQuickSearch()
