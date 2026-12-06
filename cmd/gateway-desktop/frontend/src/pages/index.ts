@@ -5,7 +5,8 @@ import type { IconName } from '$lib/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
 
 export type NavBadge =
-  | { kind: 'dot'; tone: 'danger' | 'warning' }
+  | { kind: 'dot'; tone: 'danger' | 'warning'; title?: string }
+  | { kind: 'count'; tone: 'danger' | 'warning'; count: number; title?: string }
   | { kind: 'shortcut'; text: string }
   | null
 export type PageProps = { path: string[] }
@@ -43,7 +44,7 @@ export const pages: PageDef[] = [
   { id: 'overview', labelKey: 'nav.overview', icon: 'home', group: 'workspace', component: OverviewPage, load: resolved(OverviewPage), badge: overview.badge },
   { id: 'services', labelKey: 'nav.services', icon: 'server', group: 'workspace', component: ServicesPage, load: resolved(ServicesPage), badge: services.badge },
   { id: 'repos', labelKey: 'nav.repos', icon: 'folderGit', group: 'workspace', component: ReposPage, load: resolved(ReposPage), badge: repos.badge },
-  { id: 'clients', labelKey: 'nav.clients', icon: 'server', group: 'workspace', component: ClientsPage, load: resolved(ClientsPage), badge: clients.badge },
+  { id: 'clients', labelKey: 'nav.clients', icon: 'plug', group: 'workspace', component: ClientsPage, load: resolved(ClientsPage), badge: clients.badge },
   { id: 'traces', labelKey: 'nav.traces', icon: 'gantt', group: 'observability', component: TracesPage, load: resolved(TracesPage), badge: traces.badge },
   { id: 'logs', labelKey: 'nav.logs', icon: 'activity', group: 'observability', component: LogsPage, load: resolved(LogsPage), badge: logs.badge },
   { id: 'playground', labelKey: 'nav.playground', icon: 'waypoints', group: 'observability', component: PlaygroundPage, load: resolved(PlaygroundPage), badge: playground.badge },

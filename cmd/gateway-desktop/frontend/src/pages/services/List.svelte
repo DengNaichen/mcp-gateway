@@ -107,7 +107,13 @@
     <FlushCard>
       {#if data.rows.length === 0}
         <div class="pad20">
-          <EmptyState title={t('services.empty.title')} actionLabel={t('services.action.add')} onaction={() => openAdd(0)} />
+          <EmptyState
+            title={t('services.empty.title')}
+            actionLabel={t('services.empty.browse_market')}
+            onaction={() => (ls.subtab = 1)}
+            secondaryLabel={t('services.empty.custom_connect')}
+            onsecondary={() => openAdd(0)}
+          />
         </div>
       {:else if filtered.length === 0}
         <div class="pad20">

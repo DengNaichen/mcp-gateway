@@ -3,7 +3,7 @@
   // external section label over a hairline-divided card-group.
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
-  import { AlertBox, Button, QuietStatus, TextInput } from '$lib/sail'
+  import { AlertBox, Button, Modal, QuietStatus, TextInput } from '$lib/sail'
   import '$lib/sail/sail.css'
   import { credentialEntryStatus, isCLI } from './model'
   import { actions, type View } from './store.svelte'
@@ -13,6 +13,8 @@
 
   let values = $state<Record<string, string>>({})
   let error = $state('')
+  let confirmClear = $state<{ kind: 'oauth' } | { kind: 'cred'; name: string } | null>(null)
+  let clearing = $state(false)
 
   const s = $derived(v.server)
   const cs = $derived(v.creds)
@@ -51,6 +53,18 @@
       }else toast(t('ops.oauth-cleared'))
     }catch(cause){error=String(cause)}
     finally{busy.credential=false}
+  }
+  async function runConfirmedClear() {
+    if (!confirmClear || clearing) return
+    clearing = true
+    const target = confirmClear
+    try {
+      if (target.kind === 'oauth') await clearOAuth(false)
+      else await save({ [target.name]: '' }, false)
+      confirmClear = null
+    } finally {
+      clearing = false
+    }
   }
 </script>
 
@@ -91,7 +105,7 @@
           <div class="row-actions">
             {#if authorized}
               <Button size="sm" disabled={busy.credential || busy.conn} onclick={() => clearOAuth(true)}>{t('ops.oauth-reauth')}</Button>
-              <button type="button" class="danger-ghost" disabled={busy.credential || busy.conn} onclick={() => clearOAuth()}>{t('ops.oauth-clear')}</button>
+              <button type="button" class="danger-ghost" disabled={busy.credential || busy.conn} onclick={() => (confirmClear = { kind: 'oauth' })}>{t('ops.oauth-clear')}</button>
             {:else}
               <Button size="sm" variant="primary" disabled={busy.credential || busy.conn} onclick={onprobe}>{busy.conn ? t('ops.oauth-waiting') : t('ops.oauth-login')}</Button>
             {/if}
@@ -112,7 +126,7 @@
           <TextInput type="password" disabled={busy.credential} placeholder={t('ops.credential-placeholder')} bind:value={() => values[e.name] ?? "", (x) => (values[e.name] = x)} />
         </div>
         <QuietStatus label={st.label} dotColor={st.dot} textColor={st.text} />
-        <button type="button" class="danger-ghost" disabled={busy.credential || !e.saved} onclick={() => save({ [e.name]: '' }, false)}>{t('ops.clear')}</button>
+        <button type="button" class="danger-ghost" disabled={busy.credential || !e.saved} onclick={() => (confirmClear = { kind: 'cred', name: e.name })}>{t('ops.clear')}</button>
       </div>
     {/each}
 
@@ -124,6 +138,27 @@
     {/if}
   </div>
 </section>
+
+<Modal open={confirmClear !== null} width={420} onclose={() => { if (!clearing) confirmClear = null }}>
+  {#if confirmClear}
+    <span class="confirm-title">
+      {confirmClear.kind === 'oauth'
+        ? t('ops.oauth-clear-confirm-title')
+        : t('ops.clear-credential-confirm-title', confirmClear.name)}
+    </span>
+    <span class="confirm-body">
+      {confirmClear.kind === 'oauth'
+        ? t('ops.oauth-clear-confirm-body')
+        : t('ops.clear-credential-confirm-body')}
+    </span>
+    <div class="confirm-foot">
+      <Button disabled={clearing} onclick={() => (confirmClear = null)}>{t('ops.cancel')}</Button>
+      <Button variant="danger" loading={clearing} onclick={runConfirmedClear}>
+        {confirmClear.kind === 'oauth' ? t('ops.oauth-clear') : t('ops.clear')}
+      </Button>
+    </div>
+  {/if}
+</Modal>
 
 <style>
   .config-section { display: flex; flex-direction: column; width: 100%; }
@@ -159,4 +194,7 @@
   .grow { flex: 1 1 0; min-width: 0; }
   .none { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .acts { justify-content: flex-end; gap: var(--sail-space-2); }
+  .confirm-title { font-size: var(--sail-text-lg); font-weight: var(--sail-weight-semibold); letter-spacing: var(--sail-tracking-title); color: var(--sail-ink-strong); }
+  .confirm-body { font-size: var(--sail-text-sm); line-height: var(--sail-leading-normal); color: var(--sail-ink-body); }
+  .confirm-foot { display: flex; justify-content: flex-end; gap: var(--sail-space-2); }
 </style>

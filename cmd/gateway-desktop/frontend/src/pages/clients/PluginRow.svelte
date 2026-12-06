@@ -2,10 +2,10 @@
   // renderPluginRow / renderPluginPrimaryAction / populatePluginOverflowMenu.
   import { t } from '$lib/i18n'
   import type { ClientConfigStatus, ClientPluginStatus } from '$data/clients'
-  import { Button } from '$lib/sail'
+  import { Button, QuietStatus } from '$lib/sail'
   import '$lib/sail/sail.css'
   import Identity from './Identity.svelte'
-  import OverflowMenu from './OverflowMenu.svelte'
+  import OverflowMenu, { type OverflowMenuItem } from './OverflowMenu.svelte'
 
   type Props = {
     row: ClientPluginStatus
@@ -63,16 +63,18 @@
   const disabledLabel = $derived(row.has_legacy_mcp ? t('ops.upgrade-to-plugin') : t('ops.install-plugin'))
 
   const menuItems = $derived.by(() => {
-    const items = [
+    const items: OverflowMenuItem[] = [
       { label: t('ops.copy-verify-prompt'), onselect: oncopyprompt },
       { label: t('ops.view-hook-config'), onselect: onhook },
     ]
+    const dangerItems: OverflowMenuItem[] = []
     if (legacy) {
       if (legacy.can_update) items.push({ label: t('ops.update-mcp-config'), onselect: () => onconfig('update') })
       else if (legacy.can_write) items.push({ label: t('ops.write-mcp-config'), onselect: () => onconfig('write') })
-      else if (legacy.can_revoke) items.push({ label: t('ops.revoke-mcp-config'), onselect: () => onconfig('revoke') })
+      else if (legacy.can_revoke) dangerItems.push({ label: t('ops.revoke-mcp-config'), danger: true, onselect: () => onconfig('revoke') })
     }
-    if (row.can_remove) items.push({ label: t('ops.remove-plugin'), onselect: () => onplugin('remove') })
+    if (row.can_remove) dangerItems.push({ label: t('ops.remove-plugin'), danger: true, onselect: () => onplugin('remove') })
+    if (dangerItems.length > 0) items.push({ separator: true }, ...dangerItems)
     return items
   })
 </script>
@@ -96,11 +98,14 @@
     {:else if primary === 'install'}
       <span class="tip" title={fullDetail || undefined}><Button variant="primary" size="sm" loading={busyKey === `plugin:${row.id}:install`} onclick={() => onplugin('install')}>{t('ops.install-plugin')}</Button></span>
     {:else if primary === 'installed'}
-      <span class="tip" title={fullDetail ? `${fullDetail}\n${t('ops.verify-tip')}` : t('ops.verify-tip')}><Button size="sm" onclick={onverify}>{t('ops.installed-check')}</Button></span>
+      <span class="installed-status" title={fullDetail || undefined}>
+        <QuietStatus label={t('ops.installed-check')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
+      </span>
+      <span class="tip" title={t('ops.verify-tip')}><Button size="sm" onclick={onverify}>{t('ops.verify-connection')}</Button></span>
     {:else if primary === 'install-disabled'}
       <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled>{disabledLabel}</Button></span>
     {:else}
-      <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.inspect-config')}</Button></span>
+      <span class="tip" title={fullDetail || undefined}><Button size="sm" disabled={rowBusy} onclick={oninspect}>{t('ops.view-reason')}</Button></span>
     {/if}
     <OverflowMenu label={t('ops.more-actions-for', row.name)} disabled={rowBusy} items={menuItems} />
   </div>
@@ -112,5 +117,6 @@
   .sub { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .sub.warn { color: var(--sail-warning-ink); }
   .actions { display: flex; align-items: center; gap: var(--sail-space-2); flex-shrink: 0; }
+  .installed-status { display: inline-flex; align-items: center; margin-right: var(--sail-space-1); }
   .tip { display: inline-flex; }
 </style>

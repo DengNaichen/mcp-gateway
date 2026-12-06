@@ -2,7 +2,11 @@
   import '$lib/sail/sail.css'
   // renderMoreOverflowMenu: 28x28 "⋯" button opening a popover menu.
   // The list card clips overflow, so the menu is positioned fixed.
-  let { label, disabled = false, items }: { label: string; disabled?: boolean; items: { label: string; onselect: () => void }[] } = $props()
+  export type OverflowMenuItem =
+    | { separator: true }
+    | { label: string; danger?: boolean; onselect: () => void }
+
+  let { label, disabled = false, items }: { label: string; disabled?: boolean; items: OverflowMenuItem[] } = $props()
   let open = $state(false)
   let pos = $state({ top: 0, right: 0 })
   let btn: HTMLButtonElement
@@ -24,8 +28,12 @@
 <button class="more" class:on={open} bind:this={btn} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} title={label} {disabled} onclick={toggle}>⋯</button>
 {#if open}
   <div class="menu sail-popover-surface" role="menu" style:top="{pos.top}px" style:right="{pos.right}px">
-    {#each items as item (item.label)}
-      <button class="item" type="button" role="menuitem" onclick={() => choose(item.onselect)}>{item.label}</button>
+    {#each items as item, idx ('separator' in item ? `sep-${idx}` : item.label)}
+      {#if 'separator' in item}
+        <div class="sep" role="separator"></div>
+      {:else}
+        <button class="item" class:danger={item.danger} type="button" role="menuitem" onclick={() => choose(item.onselect)}>{item.label}</button>
+      {/if}
     {/each}
   </div>
 {/if}
@@ -50,6 +58,7 @@
   .more:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
   .more:disabled { opacity: 0.45; cursor: default; }
   .menu { position: fixed; z-index: var(--sail-z-dropdown); min-width: 168px; padding: var(--sail-space-1); display: flex; flex-direction: column; }
+  .sep { height: 1px; background: var(--sail-divider); margin: var(--sail-space-1) 0; }
   .item {
     padding: var(--sail-space-1_5) var(--sail-space-3);
     border-radius: var(--sail-radius-sm);
@@ -63,4 +72,6 @@
   }
   .item:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
   .item:focus-visible { outline: none; background: var(--sail-bg-hover); color: var(--sail-ink-strong); }
+  .item.danger { color: var(--sail-danger-ink); }
+  .item.danger:hover, .item.danger:focus-visible { background: var(--sail-danger-bg); color: var(--sail-danger-ink); }
 </style>

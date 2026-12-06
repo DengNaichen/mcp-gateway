@@ -1,13 +1,34 @@
 <script lang="ts">
   import Button from './Button.svelte'
-  let { title, description = '', actionLabel = '', onaction }: { title: string; description?: string; actionLabel?: string; onaction?: () => void } = $props()
+  let {
+    title,
+    description = '',
+    actionLabel = '',
+    onaction,
+    secondaryLabel = '',
+    onsecondary,
+  }: {
+    title: string
+    description?: string
+    actionLabel?: string
+    onaction?: () => void
+    secondaryLabel?: string
+    onsecondary?: () => void
+  } = $props()
 </script>
 
 <div class="empty">
   <span class="title">{title}</span>
   {#if description}<span class="desc">{description}</span>{/if}
-  {#if actionLabel && onaction}
-    <div class="act"><Button variant="primary" onclick={onaction}>{actionLabel}</Button></div>
+  {#if (actionLabel && onaction) || (secondaryLabel && onsecondary)}
+    <div class="act">
+      {#if actionLabel && onaction}
+        <Button variant="primary" onclick={onaction}>{actionLabel}</Button>
+      {/if}
+      {#if secondaryLabel && onsecondary}
+        <Button onclick={onsecondary}>{secondaryLabel}</Button>
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -30,5 +51,5 @@
     text-align: center;
     max-width: 440px;
   }
-  .act { margin-top: var(--sail-space-2); }
+  .act { display: flex; align-items: center; gap: var(--sail-space-2); margin-top: var(--sail-space-2); }
 </style>
