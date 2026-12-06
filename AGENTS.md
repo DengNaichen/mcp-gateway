@@ -6,6 +6,15 @@
 - 主 checkout（`~/Developer/mcp-gateway`）保持在干净的 `main`；新开工作通过 [.agents/skills/git-workflow/scripts/new-worktree](.agents/skills/git-workflow/scripts/new-worktree) 创建在 `<主 checkout>/.worktrees/<branch-slug>`（已由 `.gitignore` 忽略），不在 `~/Developer/` 下平铺创建 worktree 目录。
 - PR 合并后从干净的主 checkout 运行 [.agents/skills/git-workflow/scripts/finish-branch](.agents/skills/git-workflow/scripts/finish-branch) 完成 worktree 与分支回收。
 
+### Git 提交署名
+
+当提交包含 agent 编写的改动时，遵循现有提交格式，在提交消息末尾空一行，再按实际参与编写的工具添加署名。每条署名单独一行，只出现一次。
+
+- Codex：`Co-work with Codex`
+- Antigravity：`Co-work with Antigravity`
+
+如果两者都参与编写，且各自的改动都包含在同一个提交中，保留两行署名。
+
 ## Lint 与分层
 
 - `internal/*` 的分层依赖由 depguard（[.golangci.yml](.golangci.yml)）与 [scripts/check-foundation.py](scripts/check-foundation.py)（传递依赖与其他属性）共同强制；提交前运行 `golangci-lint run`（格式化用 `golangci-lint fmt`）。
