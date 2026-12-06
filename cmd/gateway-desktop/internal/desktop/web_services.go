@@ -2,7 +2,12 @@ package desktop
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"strings"
 
+	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
@@ -100,6 +105,29 @@ func (s *desktopService) Market(ctx context.Context, query string) (apitypes.Mar
 		return apitypes.MarketSearchResult{}, err
 	}
 	return c.MarketServers(ctx, query)
+}
+
+func (s *desktopService) MarketIcon(ctx context.Context, id, iconURL string) (string, error) {
+	c, err := s.client()
+	if err != nil {
+		return "", err
+	}
+	data, ct, err := c.MarketIcon(ctx, id, iconURL)
+	if err != nil {
+		var apiErr *apiclient.APIError
+		if errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound {
+			return "", nil
+		}
+		return "", err
+	}
+	if len(data) == 0 {
+		return "", nil
+	}
+	ct = strings.TrimSpace(strings.Split(ct, ";")[0])
+	if ct == "" {
+		ct = "image/png"
+	}
+	return "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(data), nil
 }
 
 func (s *desktopService) InstallMarket(ctx context.Context, req apitypes.InstallMarketRequest) (apitypes.InstallMarketResult, error) {
