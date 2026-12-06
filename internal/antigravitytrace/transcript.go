@@ -4,20 +4,23 @@ package antigravitytrace
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
 
 const (
-	antigravityTranscriptTail = 2 << 20
-	antigravityApp            = "antigravity"
-	antigravityCLI            = "antigravity-cli"
-	antigravityIDE            = "antigravity-ide"
-	transcriptFile            = "transcript.jsonl"
-	fullTranscriptFile        = "transcript_full.jsonl"
+	antigravityTranscriptTail  = 2 << 20
+	antigravityTranscriptChunk = 32 << 10
+	antigravityApp             = "antigravity"
+	antigravityCLI             = "antigravity-cli"
+	antigravityIDE             = "antigravity-ide"
+	transcriptFile             = "transcript.jsonl"
+	fullTranscriptFile         = "transcript_full.jsonl"
 )
 
 type stepMetadata struct {
@@ -81,35 +84,129 @@ func Turn(home, conversation, path string, before int64) string {
 	}
 	defer func() { _ = transcript.Close() }()
 
-	size := min(info.Size(), antigravityTranscriptTail)
-	offset := info.Size() - size
-	data := make([]byte, size)
-	if _, err := transcript.ReadAt(data, offset); err != nil {
-		return ""
-	}
-	return antigravityUserStep(data, offset != 0, before)
+	return antigravityUserStep(transcript, info.Size(), before)
 }
 
-func antigravityUserStep(data []byte, truncated bool, before int64) string {
-	// Skip a partially written line at the end and a partial first line when
-	// the file exceeds the read budget. Only metadata is used from each record.
-	for end := bytes.LastIndexByte(data, '\n'); end >= 0; {
-		start := bytes.LastIndexByte(data[:end], '\n')
-		if start < 0 && truncated {
-			break
+func antigravityUserStep(transcript *os.File, size, before int64) string {
+	budget := int(min(size, antigravityTranscriptTail))
+	limit := size - int64(budget)
+	data := make([]byte, min(budget, antigravityTranscriptChunk))
+	start, end := len(data), len(data)
+	skipEOF := true
+	var scanner transcriptStepScanner
+	for offset := size; offset > limit; {
+		count := int(min(offset-limit, antigravityTranscriptChunk))
+		if start < count {
+			// Keep the unfinished line right-aligned to make room for older bytes.
+			pending := data[start:end]
+			if len(data) < len(pending)+count {
+				data = make([]byte, min(budget, max(2*len(data), len(pending)+count)))
+			}
+			end = len(data)
+			start = end - len(pending)
+			copy(data[start:end], pending)
 		}
-		line := bytes.TrimSpace(data[start+1 : end])
-		end = start
-		if len(line) == 0 {
-			continue
-		}
-		var step stepMetadata
-		if err := json.Unmarshal(line, &step); err != nil || step.Index == nil {
+		offset -= int64(count)
+		start -= count
+		if _, err := transcript.ReadAt(data[start:start+count], offset); err != nil {
 			return ""
 		}
-		if *step.Index < before && step.userInput() {
-			return step.turn()
+		// Only the bytes just read can contain a newline we have not seen yet.
+		for cursor := start + count; cursor > start; {
+			next := bytes.LastIndexByte(data[start:cursor], '\n')
+			if next < 0 {
+				break
+			}
+			cursor = start + next
+			line := data[cursor+1 : end]
+			end = cursor
+			if skipEOF {
+				skipEOF = false // The suffix after the final newline may still be in flight.
+				continue
+			}
+			if turn, stop := scanner.scan(line, before); stop {
+				return turn
+			}
 		}
 	}
+	if limit == 0 && !skipEOF {
+		turn, _ := scanner.scan(data[start:end], before)
+		return turn
+	}
 	return ""
+}
+
+type transcriptStepScanner struct {
+	buffer  bytes.Buffer
+	decoder jsontext.Decoder
+}
+
+func (s *transcriptStepScanner) scan(line []byte, before int64) (turn string, stop bool) {
+	line = bytes.TrimSpace(line)
+	if len(line) == 0 {
+		return "", false
+	}
+	// Escaped ASCII can spell either marker, so let the JSON decoder decide
+	// when a Unicode escape is present.
+	if !(bytes.Contains(line, []byte("USER_INPUT")) && bytes.Contains(line, []byte("USER_EXPLICIT"))) &&
+		!bytes.Contains(line, []byte(`\u`)) {
+		return "", !s.validNonUserStep(line)
+	}
+	var step stepMetadata
+	if err := json.Unmarshal(line, &step); err != nil || step.Index == nil {
+		return "", true
+	}
+	if *step.Index < before && step.userInput() {
+		return step.turn(), true
+	}
+	return "", false
+}
+
+// Validate complete intervening records and their metadata without decoding
+// large tool results or planner payloads into Go values.
+func (s *transcriptStepScanner) validNonUserStep(line []byte) bool {
+	s.buffer = *bytes.NewBuffer(line)
+	d := &s.decoder
+	d.Reset(&s.buffer, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	if tok, err := d.ReadToken(); err != nil || tok.Kind() != '{' {
+		return false
+	}
+	hasIndex := false
+	for d.PeekKind() != '}' {
+		key, err := d.ReadToken()
+		if err != nil {
+			return false
+		}
+		name := key.String()
+		switch {
+		case strings.EqualFold(name, "step_index"):
+			raw, err := d.ReadValue()
+			if err != nil {
+				return false
+			}
+			hasIndex = !bytes.Equal(raw, []byte("null"))
+			if hasIndex {
+				if _, err := strconv.ParseInt(string(raw), 10, 64); err != nil {
+					return false
+				}
+			}
+		case strings.EqualFold(name, "source"), strings.EqualFold(name, "type"):
+			kind := d.PeekKind()
+			if (kind != '"' && kind != 'n') || d.SkipValue() != nil {
+				return false
+			}
+		case strings.EqualFold(name, "created_at"):
+			raw, err := d.ReadValue()
+			var createdAt time.Time
+			if err != nil || createdAt.UnmarshalJSON(raw) != nil {
+				return false
+			}
+		default:
+			if _, err := d.ReadValue(); err != nil {
+				return false
+			}
+		}
+	}
+	_, err := d.ReadToken()
+	return err == nil && hasIndex && d.InputOffset() == int64(len(line))
 }
