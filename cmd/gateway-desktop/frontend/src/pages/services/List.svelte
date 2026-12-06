@@ -81,13 +81,15 @@
 {#if ls.subtab === 1}
   <Market />
 {:else}
-  <SearchField size="lg" clearable clearLabel={t('common.reset')} bind:value={ls.query} placeholder={t('services.search.placeholder')}>
-    {#snippet right()}
-      {#if !searching}
-        <span class="search-hint mono">{t('services.search.cross_service_hint')}</span>
-      {/if}
-    {/snippet}
-  </SearchField>
+  {#if data.rows.length > 0 || searching}
+    <SearchField size="lg" clearable clearLabel={t('common.reset')} bind:value={ls.query} placeholder={t('services.search.placeholder')}>
+      {#snippet right()}
+        {#if !searching}
+          <span class="search-hint mono">{t('services.search.cross_service_hint')}</span>
+        {/if}
+      {/snippet}
+    </SearchField>
+  {/if}
 
   {#if hasSecondaryToolbar}
     <div class="toolbar">

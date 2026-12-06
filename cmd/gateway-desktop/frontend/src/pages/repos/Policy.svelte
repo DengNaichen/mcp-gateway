@@ -39,6 +39,7 @@
   const rules = $derived([...(store.policies.rules ?? [])].sort((a, b) => Number(b.repo_key === '*') - Number(a.repo_key === '*')))
 
   let adding = $state(false)
+  const collapsed = $derived(rules.length === 0 && !adding)
   let saving = $state(false)
   let effectIdx = $state(0)
   let accessIdx = $state(0)
@@ -90,7 +91,7 @@
 </script>
 
 <FlushCard>
-  <ListCardHeader title={t('policy.rules-title')} note={t('policy.rules-note')}>
+  <ListCardHeader title={t('policy.rules-title')} note={t('policy.rules-note')} borderless={collapsed}>
     {#snippet right()}
       {#if !adding}<Button size="sm" onclick={open}>{t('policy.add-rule')}</Button>{/if}
     {/snippet}
@@ -116,9 +117,6 @@
     </div>
   {/if}
 
-  {#if rules.length === 0 && !adding}
-    <div class="norules"><span>{t('policy.no-rules')}</span></div>
-  {/if}
   {#each rules as rule, i (rule.id)}
     <div class="rule" class:line={i < rules.length - 1}>
       <div class="eff">
@@ -158,7 +156,6 @@
   .tools { width: 260px; }
   .reason { flex: 1 1 180px; min-width: 180px; }
   .fact { display: flex; justify-content: flex-end; width: 100%; gap: var(--sail-space-2); }
-  .norules { display: flex; width: 100%; padding: var(--sail-space-4) var(--sail-space-5); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .rule { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-4); }
   .rule.line { border-bottom: 1px solid var(--sail-divider); }
   .eff { display: flex; width: 72px; flex-shrink: 0; }

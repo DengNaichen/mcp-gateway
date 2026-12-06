@@ -9,6 +9,7 @@
   const s = $derived(scenario())
   const skills = $derived(skillsFor(s))
   let adding = $state(false)
+  const collapsed = $derived(skills.length === 0 && !adding)
   let draft = $state(newDraft())
   let formErr = $state('')
   let confirmId = $state('')
@@ -46,7 +47,7 @@
 </script>
 
 <FlushCard>
-  <ListCardHeader title={t('skills.title')} note={t('skills.note')}>
+  <ListCardHeader title={t('skills.title')} note={t('skills.note')} borderless={collapsed}>
     {#snippet right()}
       {#if !adding}<Button size="sm" onclick={start}>{t('skills.add')}</Button>{/if}
     {/snippet}
@@ -71,9 +72,6 @@
     </div>
   {/if}
 
-  {#if skills.length === 0 && !adding}
-    <div class="empty"><span>{t('skills.empty')}</span></div>
-  {/if}
   {#each skills as sk, i (sk.id)}
     {@const scope = scopeText(sk, s)}
     <div class="srow" class:divider={i !== skills.length - 1} class:off={!sk.enabled}>
@@ -107,7 +105,6 @@
   .form-foot { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-2); }
   .hint { min-width: 0; font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btns { display: flex; gap: var(--sail-space-2); flex-shrink: 0; }
-  .empty { width: 100%; padding: var(--sail-space-4) var(--sail-space-5); font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .srow { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5); gap: var(--sail-space-4); }
   .srow.divider { border-bottom: 1px solid var(--sail-divider); }
   .sid { display: flex; align-items: baseline; flex-shrink: 0; width: 240px; gap: var(--sail-space-2); }

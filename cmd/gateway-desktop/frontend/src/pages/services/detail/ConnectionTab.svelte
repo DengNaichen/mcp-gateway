@@ -119,7 +119,10 @@
 <Credentials {v} {busy} {onprobe} {onswitch} />
 
 <section class="config-section">
-  <div class="section-label">{t('services.conn.sync_title')}</div>
+  <div class="section-head">
+    <div class="section-label">{t('services.conn.sync_title')}</div>
+    <Button size="sm" loading={busy.conn} disabled={busy.syncing || busy.credential || !s.enabled} onclick={onprobe}>{t('common.test_connection')}</Button>
+  </div>
   <div class="card-group sail-elev-card">
     <div class="cfg-row stack">
       <div class="grid-2" class:single={isCLI(s) || isStdio(s)}>
@@ -234,6 +237,8 @@
 
 <style>
   .config-section { display: flex; flex-direction: column; width: 100%; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-3); margin-bottom: var(--sail-space-2); }
+  .section-head .section-label { margin-bottom: 0; }
   .section-label { font-size: var(--sail-text-2xs); font-weight: var(--sail-weight-medium); letter-spacing: var(--sail-tracking-eyebrow); color: var(--sail-ink-muted); margin-bottom: var(--sail-space-2); }
   .card-group { border-radius: var(--sail-radius-lg); background: var(--sail-bg-surface); overflow: hidden; }
   .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sail-space-4); padding: var(--sail-space-3) var(--sail-space-4); }

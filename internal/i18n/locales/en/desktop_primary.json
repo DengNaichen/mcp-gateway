@@ -253,6 +253,7 @@
   "services.add.proto_sse": "MCP SSE (Streamable compatible)",
   "services.add.remote_oauth": "Sign in with OAuth 2.0 in browser (no token required)",
   "services.add.remote_oauth_hint": "Opens your browser automatically to authorize on connect",
+  "services.add.tab_cli": "Controlled CLI",
   "services.add.tab_openapi": "OpenAPI / Swagger import",
   "services.add.tab_paste": "Paste mcpServers JSON",
   "services.add.tab_remote": "MCP remote HTTP / SSE",

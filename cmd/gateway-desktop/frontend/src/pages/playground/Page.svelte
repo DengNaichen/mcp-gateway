@@ -27,15 +27,20 @@
     const sc = s
     return untrack(() => playgroundState(sc))
   })
+  let mode = $state(0)
+  let showConditions = $state(false)
+  let showFieldTrim = $state(false)
 
   $effect(() => {
     const pending = replay.pending
     if (!pending) return
     replay.pending = null
+    mode = 0
     if (pending.intent) st.intent = pending.intent
     st.includeDemo = false
     st.serviceId = ''
     st.repoKey = pending.repoKey
+    if (pending.repoKey) showConditions = true
     clearSelection()
     st.routeError = ''
     st.invokeError = ''
@@ -68,6 +73,7 @@
   const simRepoKey = $derived(repoOptions.some((o) => o.key === st.repoKey) ? st.repoKey : '')
   const repoLabelToKey = $derived(Object.fromEntries(repoOptions.map((o) => [o.label, o.key])))
   const eligibleCount = $derived(eligibleTools(s, { serviceId: selectedServiceId, repoKey: simRepoKey, includeDemo: st.includeDemo }).length)
+  const activeConditionCount = $derived(Number(selectedServiceId !== '') + Number(simRepoKey !== '') + Number(st.includeDemo))
   const serverName = (id: string) => servers(s).find((x) => x.id === id)?.name || id
 
   const demoExamples = $derived([
@@ -170,9 +176,17 @@
 </script>
 
 <SectionHeader title={t('ops.playground')}>
-  {#snippet right()}<span class="count tnum">{t('ops.candidates', eligibleCount)}</span>{/snippet}
+  {#snippet right()}
+    {#if mode === 0}<span class="count tnum">{t('ops.candidates', eligibleCount)}</span>{/if}
+    <Segmented options={[t('ops.playground-tab-routing'), t('ops.playground-tab-policy')]} bind:value={mode} />
+  {/snippet}
 </SectionHeader>
 
+{#if mode === 1}
+  <div class="policy-wrap">
+    <PolicyPanel repoOptions={repoOptions.map((o) => o.label)} {repoLabelToKey} {st} />
+  </div>
+{:else}
 <div class="cols">
   <div class="col">
     <!-- Composer -->
@@ -201,23 +215,35 @@
 
       <div class="rule"></div>
 
-      <div class="selectors">
-        <div class="field">
-          <span class="lbl">{t('ops.services')}</span>
-          <span class="sel" style:min-width="164px">
-            <Select options={scopeOptions.map((o) => ({ value: o.id, label: o.label }))} value={selectedServiceId} label={t('ops.services')} onchange={(v) => { st.serviceId = v; clearSelection() }} />
-          </span>
+      {#if showConditions}
+        <div class="selectors">
+          <div class="field">
+            <span class="lbl">{t('ops.services')}</span>
+            <span class="sel" style:min-width="164px">
+              <Select options={scopeOptions.map((o) => ({ value: o.id, label: o.label }))} value={selectedServiceId} label={t('ops.services')} onchange={(v) => { st.serviceId = v; clearSelection() }} />
+            </span>
+          </div>
+          <div class="field">
+            <span class="lbl">{t('ops.repo-label')}</span>
+            <span class="sel" style:min-width="156px">
+              <Select options={repoOptions.map((o) => ({ value: o.key, label: o.label }))} value={simRepoKey} label={t('ops.repo-label')} onchange={(v) => { st.repoKey = v; clearSelection() }} />
+            </span>
+          </div>
+          <Checkbox checked={st.includeDemo} text={t('ops.demo-tools')} onchange={(v) => { st.includeDemo = v; clearSelection() }} />
         </div>
-        <div class="field">
-          <span class="lbl">{t('ops.repo-label')}</span>
-          <span class="sel" style:min-width="156px">
-            <Select options={repoOptions.map((o) => ({ value: o.key, label: o.label }))} value={simRepoKey} label={t('ops.repo-label')} onchange={(v) => { st.repoKey = v; clearSelection() }} />
-          </span>
-        </div>
-      </div>
+      {/if}
 
       <div class="footer">
-        <Checkbox checked={st.includeDemo} text={t('ops.demo-tools')} onchange={(v) => { st.includeDemo = v; clearSelection() }} />
+        <button
+          type="button"
+          class="cond-toggle"
+          aria-expanded={showConditions}
+          onclick={() => (showConditions = !showConditions)}
+        >
+          <span>{t('ops.sim-conditions')}</span>
+          {#if activeConditionCount > 0}<span class="cond-pill tnum">{activeConditionCount}</span>{/if}
+          <span class="cond-caret" aria-hidden="true">{showConditions ? '▾' : '▸'}</span>
+        </button>
         <Button variant="primary" disabled={!st.intent.trim() || st.routing} onclick={runDiscover}>
           {st.routing ? t('ops.routing-in-progress') : t('ops.start-routing')}
         </Button>
@@ -286,8 +312,6 @@
         {/if}
       {/if}
     </FlushCard>
-
-    <PolicyPanel repoOptions={repoOptions.map((o) => o.label)} {repoLabelToKey} {st} />
   </div>
 
   <div class="col">
@@ -328,8 +352,19 @@
           </div>
 
           <div class="stack">
-            <span class="h">{t('ops.field-trimming')}</span>
-            <TextInput mono placeholder={t('ops.field-trimming-placeholder')} bind:value={st.fieldsText} />
+            <button
+              type="button"
+              class="trim-toggle"
+              aria-expanded={showFieldTrim}
+              onclick={() => (showFieldTrim = !showFieldTrim)}
+            >
+              <span>{t('ops.field-trimming')}</span>
+              {#if st.fieldsText.trim()}<span class="cond-pill tnum">1</span>{/if}
+              <span class="cond-caret" aria-hidden="true">{showFieldTrim ? '▾' : '▸'}</span>
+            </button>
+            {#if showFieldTrim}
+              <TextInput mono placeholder={t('ops.field-trimming-placeholder')} bind:value={st.fieldsText} />
+            {/if}
           </div>
 
           <div class="invoke-row">
@@ -351,10 +386,12 @@
     </Card>
   </div>
 </div>
+{/if}
 
 
 <style>
   .count { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; }
+  .policy-wrap { width: 100%; max-width: 820px; }
   .cols { display: flex; align-items: flex-start; width: 100%; gap: var(--sail-space-5); }
   .col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-5); }
 
@@ -379,6 +416,37 @@
   .sel { display: inline-flex; }
   .sel :global(.wrap) { width: 100%; }
   .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: var(--sail-space-3); }
+  .cond-toggle, .trim-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sail-space-1_5);
+    padding: var(--sail-space-1) var(--sail-space-2);
+    border: 1px solid var(--sail-border);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-subtle);
+    color: var(--sail-ink-muted);
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    align-self: flex-start;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
+  }
+  .cond-toggle:hover, .trim-toggle:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
+  .cond-toggle:focus-visible, .trim-toggle:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .cond-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: var(--sail-radius-pill);
+    background: var(--sail-accent);
+    color: var(--sail-on-accent);
+    font-size: var(--sail-text-2xs);
+    font-weight: var(--sail-weight-semibold);
+    line-height: 1;
+  }
+  .cond-caret { font-size: var(--sail-text-2xs); }
 
   .pad-alert { padding: var(--sail-space-4) var(--sail-space-5); }
   .pad20 { padding: var(--sail-space-5); }

@@ -30,6 +30,7 @@
   "settings.profile.title_edit": "编辑模型配置",
   "settings.profile.base_url": "Base URL",
   "settings.profile.model": "模型",
+  "settings.profile.advanced_params": "高级参数",
   "settings.profile.api_key": "API Key",
   "settings.profile.max_tools": "最多返回工具数",
   "settings.profile.seconds": "秒",

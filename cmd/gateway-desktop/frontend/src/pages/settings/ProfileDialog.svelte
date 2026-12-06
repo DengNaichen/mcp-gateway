@@ -27,6 +27,7 @@
   let apiKey = $state('')
   let timeout = $state(String(isNew ? newProfileTimeout : initial.timeout_seconds))
   let tools = $state(String(isNew ? newProfileTools : initial.max_tools))
+  let showAdvanced = $state(false)
   let clearKey = $state(false)
   let busy = $state(false)
   let confirmDelete = $state(false)
@@ -52,6 +53,7 @@
     if (!base || !m) { err = t('settings.profile.err_required'); return null }
     const nt = Number(tools.trim()), nto = Number(timeout.trim())
     if (!/^\d+$/.test(tools.trim()) || !/^\d+$/.test(timeout.trim()) || nt < minTools || nt > maxTools || nto < minTimeout || nto > maxTimeout) {
+      showAdvanced = true
       err = t('settings.profile.err_range'); return null
     }
     err = ''
@@ -109,14 +111,25 @@
         <span class="hint">{keyHint}</span>
       </div>
     </div>
-    <div class="field">
-      <span class="lab">{t('settings.model.timeout')}</span>
-      <div class="col"><div class="ctl"><TextInput bind:value={timeout} mono width={96} disabled={busy} /><span class="unit">{t('settings.profile.seconds')}</span></div></div>
+    <div class="field adv-row">
+      <button type="button" class="adv-toggle" aria-expanded={showAdvanced} onclick={() => (showAdvanced = !showAdvanced)}>
+        <span>{t('settings.profile.advanced_params')}</span>
+        <span class="adv-right">
+          {#if !showAdvanced}<span class="adv-summary mono tnum">{timeout}s · {tools}</span>{/if}
+          <span aria-hidden="true">{showAdvanced ? '▾' : '▸'}</span>
+        </span>
+      </button>
     </div>
-    <div class="field">
-      <span class="lab">{t('settings.profile.max_tools')}</span>
-      <div class="col"><div class="ctl"><TextInput bind:value={tools} mono width={96} disabled={busy} /></div></div>
-    </div>
+    {#if showAdvanced}
+      <div class="field">
+        <span class="lab">{t('settings.model.timeout')}</span>
+        <div class="col"><div class="ctl"><TextInput bind:value={timeout} mono width={96} disabled={busy} /><span class="unit">{t('settings.profile.seconds')}</span></div></div>
+      </div>
+      <div class="field">
+        <span class="lab">{t('settings.profile.max_tools')}</span>
+        <div class="col"><div class="ctl"><TextInput bind:value={tools} mono width={96} disabled={busy} /></div></div>
+      </div>
+    {/if}
   </div>
 
   {#if err}<div class="err"><AlertBox tone="danger" detail={err} /></div>{/if}
@@ -148,6 +161,26 @@
   .ctl { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); }
   .hint { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
   .unit { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .adv-row { padding: var(--sail-space-2_5) var(--sail-space-5); }
+  .adv-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--sail-space-2) var(--sail-space-3);
+    border: 1px solid var(--sail-border);
+    border-radius: var(--sail-radius-sm);
+    background: var(--sail-bg-subtle);
+    color: var(--sail-ink-muted);
+    font-size: var(--sail-text-xs);
+    font-weight: var(--sail-weight-medium);
+    text-align: left;
+    transition: background-color var(--sail-duration-hover-out) var(--sail-ease), color var(--sail-duration-hover-out) var(--sail-ease);
+  }
+  .adv-toggle:hover { background: var(--sail-bg-hover); color: var(--sail-ink-strong); transition-duration: 0ms; }
+  .adv-toggle:focus-visible { outline: none; box-shadow: var(--sail-focus-ring-shadow); }
+  .adv-right { display: inline-flex; align-items: center; gap: var(--sail-space-2); }
+  .adv-summary { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
   .err { width: 100%; padding: 0 var(--sail-space-5) var(--sail-space-3); }
   .foot { display: flex; align-items: center; width: 100%; padding: var(--sail-space-3) var(--sail-space-5) var(--sail-space-4); gap: var(--sail-space-2); border-top: 1px solid var(--sail-divider); }
   .grow { flex: 1 1 0; }
