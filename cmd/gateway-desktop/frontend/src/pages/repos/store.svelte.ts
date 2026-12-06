@@ -3,7 +3,7 @@
 import { toast } from '$lib/toast.svelte'
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
-import { policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$data/scopes'
+import { repoActions, policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$data/scopes'
 import { buildView, serviceIDs } from '../services/detail/store.svelte'
 import type { Server, Tool } from '$data/types'
 
@@ -52,7 +52,12 @@ export class ReposStore {
   hookOpen = $state(false)
   busy = $state(false)
   drafts = $state<Record<string, Draft>>({})
-  private seq = 0
+  private queue = Promise.resolve()
+  private change(work: () => Promise<void>) {
+    const next = this.queue.then(work)
+    this.queue = next.catch(error => { toast(String(error), 'danger') })
+    return this.queue
+  }
 
   constructor(private readonly sc: ScenarioId) {
     this.scopes = clone(scopes(sc))
@@ -96,75 +101,71 @@ export class ReposStore {
 
   // ----- scope mode / repos
   setEnforce(v: boolean) {
-    this.scopes.enforce = v
-    this.policies.enforce = v
-    toast(t(v ? 'ops.repo-isolation-enabled' : 'ops.switched-to-compat-mode'))
+    return this.change(async () => {
+      await repoActions.mode(v)
+      this.scopes.enforce = this.policies.enforce = v
+      toast(t(v ? 'ops.repo-isolation-enabled' : 'ops.switched-to-compat-mode'))
+    })
   }
-
-  addRepo(name: string, path: string, remote = '', commonDir = '') {
-    const id = `repo_${(++this.seq).toString(16).padStart(2, '0')}${Math.abs(path.length * 2654435).toString(16).slice(0, 6)}`
-    const repo: Repository = {
-      id, name, remote_hint: remote, root_paths: path ? [path] : [], git_common_dirs: commonDir ? [commonDir] : [],
-      created_at: new Date().toISOString(),
-    }
-    this.scopes.repositories = [...this.repositories, repo]
-    this.resetDraft(id)
-    this.selectedKey = id
-    toast(t('ops.repo-bound-toast', name))
+  private async saveRepo(name:string,path:string,remote='',commonDir='') {
+    const repo = await repoActions.save({name,path,remote_hint:remote,git_common_dirs:commonDir?[commonDir]:[]})
+    this.scopes.repositories = [...this.repositories.filter(r=>r.id!==repo.id),repo]
+    this.resetDraft(repo.id)
+    this.selectedKey = repo.id
+    toast(t('ops.repo-bound-toast',repo.name))
   }
-
-  private nextLocal = 0
   pickAndBindLocalRepo() {
     if (this.busy) return
-    const pool = ['side-project', 'infra-scripts', 'design-system', 'data-pipeline']
-    const name = pool[this.nextLocal++ % pool.length] + (this.nextLocal > pool.length ? `-${this.nextLocal}` : '')
     this.busy = true
-    setTimeout(() => { this.busy = false; this.addRepo(name, `/Users/nd/Developer/${name}`) }, 500)
+    return this.change(async () => {
+      const path = await repoActions.pick()
+      if (path) await this.saveRepo(baseName(path),path)
+    }).finally(() => { this.busy = false })
   }
-
-  bindObserved(i: number) {
+  bindObserved(i:number) {
     const obs = this.observed[i]
-    if (!obs || this.busy) return
-    const name = obs.name.trim() || baseName(obs.root)
+    if (this.busy || !obs) return
     this.busy = true
-    setTimeout(() => {
-      this.busy = false
-      this.scopes.observed = this.observed.filter((_, j) => j !== i)
-      this.addRepo(name, obs.git_common_dir ? '' : obs.root, obs.remote_hint, obs.git_common_dir)
-    }, 400)
+    return this.change(async () => {
+      await this.saveRepo(obs.name.trim() || baseName(obs.root), obs.git_common_dir?'':obs.root,obs.remote_hint,obs.git_common_dir)
+      this.scopes.observed = this.observed.filter(o=>o.fingerprint!==obs.fingerprint)
+    }).finally(() => { this.busy = false })
   }
-
-  removeRepo(id: string, name: string) {
-    this.scopes.repositories = this.repositories.filter((r) => r.id !== id)
-    this.scopes.rules = this.rules.filter((r) => r.repo_key !== id)
-    this.policies.rules = (this.policies.rules ?? []).filter((r) => r.repo_key !== id)
-    if (this.selectedKey === id) this.selectedKey = '*'
-    delete this.drafts[id]
-    toast(t('ops.repo-binding-removed-toast', name))
+  removeRepo(id:string,name:string) {
+    return this.change(async () => {
+      await repoActions.remove(id)
+      this.scopes.repositories = this.repositories.filter(r=>r.id!==id)
+      this.scopes.rules = this.rules.filter(r=>r.repo_key!==id)
+      this.policies.rules = (this.policies.rules??[]).filter(r=>r.repo_key!==id)
+      if (this.selectedKey===id) this.selectedKey='*'
+      delete this.drafts[id]
+      this.deleteRepo = null
+      toast(t('ops.repo-binding-removed-toast',name))
+    })
   }
-
-  // ----- matrix layout
   setMatrix(p: { repo_order?: string[]; service_order?: string[]; hidden?: string[] }) {
-    if (p.repo_order) {
-      const m = new Map(this.repositories.map((r) => [r.id, r]))
-      this.scopes.repositories = p.repo_order.flatMap((id) => (m.get(id) ? [m.get(id)!] : []))
-      this.scopes.matrix.repo_order = p.repo_order
-    }
-    if (p.service_order) this.scopes.matrix.service_order = p.service_order
-    if (p.hidden) this.scopes.matrix.hidden_service_ids = p.hidden
+    return this.change(async () => {
+      const next = await repoActions.layout({...this.scopes.matrix,
+        repo_order:p.repo_order??this.scopes.matrix.repo_order, service_order:p.service_order??this.scopes.matrix.service_order,
+        hidden_service_ids:p.hidden??this.scopes.matrix.hidden_service_ids})
+      this.scopes.matrix = next
+      if (p.repo_order) {
+        const index = new Map((next.repo_order??[]).map((id,i)=>[id,i]))
+        this.scopes.repositories = [...this.repositories].sort((a,b)=>(index.get(a.id)??Infinity)-(index.get(b.id)??Infinity))
+      }
+    })
   }
-
   // ----- grants
   private resetDraft(key: string) {
     this.drafts[key] = { grants: clone(this.rule(key)?.grants ?? []), dirty: false, saving: false, expanded: '' }
   }
   draft(key: string): Draft { return this.drafts[key] ?? (this.resetDraft(key), this.drafts[key]) }
 
-  private writeRule(key: string, grants: ServiceGrant[]) {
-    const next = { repo_key: key, grants: clone(grants), updated_at: new Date().toISOString() }
+  private async writeRule(key: string, grants: ServiceGrant[]) {
+    const next = await repoActions.grant({ repo_key:key, grants:clone(grants), updated_at:new Date().toISOString() })
     const i = this.rules.findIndex((r) => r.repo_key === key)
     if (i >= 0) this.rules[i] = next
-    else this.rules.push(next)
+    else this.scopes.rules = [...this.rules,next]
   }
 
   /** ToggleRepoMatrixGrant: materialize inherited grants, then toggle one cell. */
@@ -173,40 +174,41 @@ export class ReposStore {
     if (d.saving || d.dirty) return
     const grants = clone(this.effective(key)).filter((g) => g.server_id !== serverId)
     if (on) grants.push({ server_id: serverId, access: 'ro', tool_ids: null })
-    this.writeRule(key, grants)
-    this.resetDraft(key)
-  }
-
-  saveDraft(key: string) {
-    const d = this.draft(key)
-    if (d.saving) return
     d.saving = true
-    setTimeout(() => {
-      this.writeRule(key, d.grants)
-      d.saving = false
-      d.dirty = false
-      toast(t('ops.scope-rules-saved'))
-    }, 300)
+    return this.change(async () => { await this.writeRule(key,grants); this.resetDraft(key) }).finally(()=>{ d.saving=false })
   }
-
-  restoreInherit(key: string) {
-    this.scopes.rules = this.rules.filter((r) => r.repo_key !== key)
-    this.resetDraft(key)
-    toast(t('ops.inherit-restored'))
+  saveDraft(key:string) {
+    const d=this.draft(key)
+    if (d.saving) return
+    d.saving=true
+    return this.change(async () => {
+      await this.writeRule(key,d.grants)
+      this.resetDraft(key)
+      toast(t('ops.scope-rules-saved'))
+    }).finally(()=>{d.saving=false})
+  }
+  restoreInherit(key:string) {
+    return this.change(async () => {
+      await repoActions.inherit(key)
+      this.scopes.rules=this.rules.filter(r=>r.repo_key!==key)
+      this.resetDraft(key)
+      toast(t('ops.inherit-restored'))
+    })
   }
 
   reset(key: string) { this.resetDraft(key) }
 
   // ----- policy
-  upsertPolicy(rule: PolicyRule) {
-    const list = this.policies.rules ?? (this.policies.rules = [])
-    const i = list.findIndex((r) => r.id === rule.id)
-    if (i >= 0) list[i] = rule
-    else list.push({ ...rule, id: `pol_${(0x1000 + ++this.seq).toString(16)}`, updated_at: new Date().toISOString() })
+  async upsertPolicy(rule:PolicyRule) {
+    const saved=await repoActions.policy(rule)
+    this.policies.rules=[...(this.policies.rules??[]).filter(r=>r.id!==saved.id),saved]
   }
-  deletePolicy(id: string) {
-    this.policies.rules = (this.policies.rules ?? []).filter((r) => r.id !== id)
-    toast(t('policy.rule-deleted'))
+  deletePolicy(id:string) {
+    return this.change(async () => {
+      await repoActions.removePolicy(id)
+      this.policies.rules=(this.policies.rules??[]).filter(r=>r.id!==id)
+      toast(t('policy.rule-deleted'))
+    })
   }
 }
 

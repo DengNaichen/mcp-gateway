@@ -62,7 +62,7 @@
     reason = ''
   }
 
-  function save() {
+  async function save() {
     if (saving) return
     saving = true
     const rule: PolicyRule = {
@@ -72,17 +72,16 @@
       tool_ids: [...new Set(tools.split(/[,，\s]+/).map((x) => x.trim()).filter(Boolean))],
       access: accesses[accessIdx], reason: reason.trim(),
     }
-    setTimeout(() => {
-      store.upsertPolicy(rule)
-      saving = false
+    try {
+      await store.upsertPolicy(rule)
       adding = false
       toast(t('policy.rule-saved'))
-    }, 300)
+    } catch (error) { formErr = String(error) } finally { saving = false }
   }
 
-  function toggle(rule: PolicyRule, enabled: boolean) {
+  async function toggle(rule: PolicyRule, enabled: boolean) {
     busy[rule.id!] = true
-    setTimeout(() => { store.upsertPolicy({ ...rule, enabled }); delete busy[rule.id!] }, 200)
+    try { await store.upsertPolicy({ ...rule, enabled }) } catch (error) { toast(String(error),'danger') } finally { delete busy[rule.id!] }
   }
 
   const target = (r: PolicyRule) => `${opts.repoKeyToName[r.repo_key] || r.repo_key} · ${opts.svcToName[r.service_id] || r.service_id} · ${r.access}`
