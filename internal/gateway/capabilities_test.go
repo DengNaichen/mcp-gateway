@@ -104,6 +104,35 @@ func serviceCatalogFixture(t *testing.T, order ...string) *Gateway {
 
 var serviceCatalogOrder = []string{"beta", "off", "alpha", "hidden", "demo", "empty"}
 
+func TestCatalogResponsesDoNotAliasPublishedDefinitions(t *testing.T) {
+	t.Setenv("GATEWAY_ROUTING", "local")
+	g := serviceCatalogFixture(t, "alpha")
+	tool, err := g.ToolSchema(t.Context(), "alpha.get")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool.Tags = []string{"original tag"}
+	if err := g.registry.SaveTool(tool.Tool); err != nil {
+		t.Fatal(err)
+	}
+	view, err := g.ToolSchema(t.Context(), tool.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view.InputSchema["type"] = "string"
+	result, err := g.Runtime.Discover(t.Context(), core.DiscoverRequest{Intent: tool.ID})
+	if err != nil || len(result.Tools) == 0 || result.Tools[0].ID != tool.ID {
+		t.Fatalf("could not discover %s: %+v, %v", tool.ID, result, err)
+	}
+	result.Tools[0].InputSchema["type"] = "integer"
+	list := g.Catalog(t.Context(), false)
+	list.Tools[0].Tags[0] = "modified"
+	published, _ := g.registry.ReadOnly().Tool(tool.ID)
+	if published.InputSchema["type"] != "object" || !slices.Equal(published.Tags, []string{"original tag"}) {
+		t.Fatalf("response mutation reached the catalog: %+v", published)
+	}
+}
+
 func TestServiceCatalogSummarizesAuthorizedServices(t *testing.T) {
 	g := serviceCatalogFixture(t, serviceCatalogOrder...)
 	ctx := t.Context()

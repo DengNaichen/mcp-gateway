@@ -40,7 +40,7 @@ func (g *Gateway) readSnapshot(ctx context.Context, _ core.Identity, skill strin
 	g.publicationConfigMu.RLock()
 	defer g.publicationConfigMu.RUnlock()
 	s := g.policySnapshot(ctx, skill)
-	s.Catalog = g.registry.Snapshot()
+	s.PreparedCatalog = g.registry.ReadOnly()
 	settings, key := g.model.RuntimeConfig()
 	s.Model, s.MaxTools, s.Routing, s.Client = settings.Model, settings.MaxTools, g.routing, routingModel{settings, key}
 	return use(ctx, s)
@@ -56,6 +56,7 @@ func (g *Gateway) discoverRegistry(ctx context.Context, req core.DiscoverRequest
 	opts.ReadSnapshot = func(ctx context.Context, id core.Identity, skill string, use func(context.Context, core.Snapshot) error) error {
 		return g.readSnapshot(ctx, id, skill, func(ctx context.Context, s core.Snapshot) error {
 			s.Catalog = reg
+			s.PreparedCatalog = nil
 			s.Routing = route
 			return use(ctx, s)
 		})

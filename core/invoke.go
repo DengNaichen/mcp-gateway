@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/DengNaichen/mcp-gateway/core/approval"
+	"github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/policy"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
@@ -101,15 +101,15 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		if g.opts.Managed == nil {
 			return result, missingManaged()
 		}
-		if err := g.opts.Managed.ValidateCLI(srv, tool, req.Arguments); err != nil {
+		if err := g.opts.Managed.ValidateCLI(registry.CloneServer(srv), registry.CloneTool(tool), req.Arguments); err != nil {
 			return result, err
 		}
-	} else if err := validateInvokeArguments(tool, req); err != nil {
+	} else if err := validateInvokeArguments(plan.catalog, tool, req); err != nil {
 		var e *fault.Error
 		serviceFailure = errors.As(err, &e) && e.Kind == fault.Internal
 		return result, err
 	}
-	credentials, err := g.opts.Credentials(ctx, id, srv)
+	credentials, err := g.opts.Credentials(ctx, id, registry.CloneServer(srv))
 	if err != nil {
 		return result, err
 	}
@@ -189,6 +189,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 
 type invocation struct {
 	refusal        error
+	catalog        *catalog.Snapshot
 	tool           registry.Tool
 	server         registry.Server
 	decision       policy.Decision
@@ -201,27 +202,23 @@ type invocation struct {
 
 func (g *Runtime) prepare(ctx context.Context, id Identity, snapshot Snapshot, req InvokeRequest, audit *request.AuditMeta, plan *invocation) error {
 	scopeEv := id.Scope
-	var srv registry.Server
-	r := snapshot.Catalog
-	i := slices.IndexFunc(r.Tools, func(t registry.Tool) bool { return t.ID == req.ToolID })
-	if i < 0 {
+	tool, ok := snapshot.tool(req.ToolID)
+	if !ok {
 		return fault.New(fault.NotFound, "工具不存在", nil)
 	}
-	tool := r.Tools[i]
 	trace.SpanFromContext(ctx).SetAttributes(attribute.String("gateway.tool_id", tool.ID))
-	j := slices.IndexFunc(r.Servers, func(s registry.Server) bool { return s.ID == tool.ServerID })
-	if req.CLIServiceID != "" && (j < 0 || tool.ServerID != req.CLIServiceID || r.Servers[j].Kind != "cli") {
+	srv, serverExists := snapshot.server(tool.ServerID)
+	if req.CLIServiceID != "" && (!serverExists || tool.ServerID != req.CLIServiceID || srv.Kind != "cli") {
 		return fault.WithCode(fault.New(fault.NotFound, "No matching controlled CLI service", nil), "cli_service_not_found")
 	}
 	audit.ServiceID = tool.ServerID
-	if j >= 0 {
-		srv = r.Servers[j]
+	if serverExists {
 		audit.Protocol = srv.Kind
 	}
-	tool.Enabled = tool.Enabled && j >= 0 && srv.Enabled
-	d := snapshot.Authorize(id, tool, req.SkillID)
+	tool.Enabled = tool.Enabled && serverExists && srv.Enabled
+	d := snapshot.AuthorizeWithoutTrace(id, tool, req.SkillID)
 	audit.Decision, audit.RuleID = d.Effect, d.RuleID
-	if j < 0 || (req.ApprovalID == "" && d.Effect == policy.EffectDeny) {
+	if !serverExists || (req.ApprovalID == "" && d.Effect == policy.EffectDeny) {
 		return denied()
 	}
 	switch srv.Kind {
@@ -258,6 +255,7 @@ func (g *Runtime) prepare(ctx context.Context, id Identity, snapshot Snapshot, r
 		}
 	}
 	plan.tool, plan.server, plan.arguments, plan.decision, plan.hash = tool, srv, req.Arguments, d, hash
+	plan.catalog = snapshot.PreparedCatalog
 	if req.ApprovalID != "" {
 		return g.retry(ctx, req.ApprovalID, plan, audit)
 	}
@@ -296,7 +294,7 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 		if g.opts.Managed == nil {
 			return nil, missingManaged()
 		}
-		return g.opts.Managed.Call(ctx, id, s, t, c, args)
+		return g.opts.Managed.Call(ctx, id, registry.CloneServer(s), registry.CloneTool(t), c, args)
 	}
 	lookup := c.Lookup
 	if lookup == nil {
@@ -369,12 +367,22 @@ func invalidApproval() error {
 	return fault.WithCode(fault.New(fault.Forbidden, "审批单无效、已过期或与当前调用不匹配", nil), "approval_invalid")
 }
 
-func validateInvokeArguments(t registry.Tool, req InvokeRequest) error {
-	schema, err := registry.CompileSchema(t.InputSchema)
+func validateInvokeArguments(snapshot *catalog.Snapshot, t registry.Tool, req InvokeRequest) error {
+	var validate func(any) error
+	var err error
+	if snapshot != nil {
+		validate, err = snapshot.InputValidator(t.ID)
+	} else {
+		schema, compileErr := registry.CompileSchema(t.InputSchema)
+		err = compileErr
+		if err == nil {
+			validate = schema.Validate
+		}
+	}
 	if err != nil {
 		return fault.New(fault.Internal, "工具 schema 无效", err)
 	}
-	if err := schema.Validate(req.Arguments); err != nil {
+	if err := validate(req.Arguments); err != nil {
 		return fault.New(fault.Invalid, fmt.Sprintf("参数不符合工具 schema: %v", err), nil)
 	}
 	return nil

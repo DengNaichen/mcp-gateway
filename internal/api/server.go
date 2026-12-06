@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/core/catalog"
 	"github.com/DengNaichen/mcp-gateway/internal/activity"
 	"github.com/DengNaichen/mcp-gateway/internal/gateway"
 	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
@@ -13,8 +13,7 @@ import (
 )
 
 type catalogReader interface {
-	Snapshot() registry.Registry
-	Servers() []registry.Server
+	ReadOnly() *catalog.Snapshot
 }
 
 type server struct {

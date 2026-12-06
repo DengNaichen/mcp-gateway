@@ -47,6 +47,10 @@ func TestEvaluate(t *testing.T) {
 				!last.Matched || last.Effect != got.Effect || last.RuleID != got.RuleID {
 				t.Fatalf("decision = %+v, want %s %s at %s", got, tc.effect, tc.ruleID, tc.last)
 			}
+			fast := EvaluateWithoutTrace(in, tc.rules)
+			if fast.Trace != nil || fast.Effect != got.Effect || fast.RuleID != got.RuleID || fast.Reason != got.Reason {
+				t.Fatalf("decision without trace = %+v, traced decision = %+v", fast, got)
+			}
 		})
 	}
 }

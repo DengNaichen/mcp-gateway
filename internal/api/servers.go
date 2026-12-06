@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
@@ -12,19 +11,19 @@ import (
 )
 
 func (g *server) findServer(id string) (registry.Server, error) {
-	servers := g.registry.Servers()
-	i := slices.IndexFunc(servers, func(s registry.Server) bool { return s.ID == id })
-	if i < 0 {
+	s, ok := g.registry.ReadOnly().Server(id)
+	if !ok {
 		return registry.Server{}, gateway.ServerNotFound()
 	}
-	return servers[i], nil
+	return s, nil
 }
 
 // managedTools is the management view: every tool matching the filter,
-// including disabled ones and ones no caller is authorized to see.
+// including disabled ones and ones no caller is authorized to see. The tools
+// borrow catalog definitions for response encoding.
 func (g *server) managedTools(serverID string, enabled *bool) []registry.Tool {
 	out := []registry.Tool{}
-	for _, t := range g.registry.Snapshot().Tools {
+	for _, t := range g.registry.ReadOnly().View().Tools {
 		if (serverID == "" || t.ServerID == serverID) && (enabled == nil || t.Enabled == *enabled) {
 			out = append(out, t)
 		}
@@ -34,7 +33,7 @@ func (g *server) managedTools(serverID string, enabled *bool) []registry.Tool {
 
 func (g *server) registerServers(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/servers", func(w http.ResponseWriter, r *http.Request) {
-		respond(noStore(w), 200, wireServerList(g.registry.Servers()))
+		respond(noStore(w), 200, wireServerList(g.registry.ReadOnly().View().Servers))
 	})
 	mux.HandleFunc("GET /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s, err := g.findServer(r.PathValue("id"))

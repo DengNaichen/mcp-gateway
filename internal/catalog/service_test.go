@@ -1,10 +1,12 @@
 package catalog
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,6 +54,7 @@ func TestSnapshotDoesNotWaitForPersistenceAndFailureDoesNotPublish(t *testing.T)
 	done := make(chan error, 1)
 	want := errors.New("disk failure")
 	service := New(fixture(), func(registry.Registry) error { close(entered); <-release; return want })
+	published := service.ReadOnly()
 	go func() { s := fixture().Servers[0]; s.Name = "changed"; done <- service.SaveServer(s) }()
 	<-entered
 	read := make(chan registry.Registry, 1)
@@ -69,8 +72,84 @@ func TestSnapshotDoesNotWaitForPersistenceAndFailureDoesNotPublish(t *testing.T)
 	if err := <-done; !errors.Is(err, want) {
 		t.Fatal(err)
 	}
-	if service.Snapshot().Servers[0].Name != "Service" {
+	if service.ReadOnly() != published || service.Snapshot().Servers[0].Name != "Service" {
 		t.Fatal("failed write was published")
+	}
+}
+
+type countedJSON func() ([]byte, error)
+
+func (f countedJSON) MarshalJSON() ([]byte, error) { return f() }
+
+func TestPublishedValidatorsAreSharedAndVersioned(t *testing.T) {
+	var compilations atomic.Int32
+	initial := fixture()
+	initial.Tools[0].InputSchema["title"] = countedJSON(func() ([]byte, error) {
+		compilations.Add(1)
+		return json.Marshal("Fixture schema")
+	})
+	service := New(initial, nil)
+	old := service.ReadOnly()
+	id := initial.Tools[0].ID
+	stringArgs := map[string]any{"key": "value"}
+	var readers sync.WaitGroup
+	for range 32 {
+		readers.Go(func() {
+			validate, err := old.InputValidator(id)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if err := validate(stringArgs); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	var changed, persisted registry.Registry
+	err := service.UpdateWithCommit(func(r registry.Registry) (registry.Registry, error) {
+		changed = r
+		r.Tools[0].InputSchema["properties"] = map[string]any{"key": map[string]any{"type": "integer"}}
+		return r, nil
+	}, func(r registry.Registry) error {
+		persisted = r
+		r.Tools[0].Description = "Persisted description"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	readers.Wait()
+	if got := compilations.Load(); got != 1 {
+		t.Fatalf("old snapshot compiled %d times", got)
+	}
+	changed.Tools[0].InputSchema["properties"].(map[string]any)["key"] = nil
+	persisted.Tools[0].InputSchema["required"].([]string)[0] = "changed"
+	persisted.Tools[0].Description = "changed"
+
+	current := service.ReadOnly()
+	tool, ok := current.Tool(id)
+	if !ok || current == old || tool.Description != "Persisted description" {
+		t.Fatalf("snapshot did not publish the committed tool: %+v", tool)
+	}
+	validate, err := current.InputValidator(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validate(map[string]any{"key": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := validate(stringArgs); err == nil {
+		t.Fatal("new snapshot accepted arguments for the old schema")
+	}
+	oldValidator, err := old.InputValidator(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := oldValidator(stringArgs); err != nil {
+		t.Fatalf("publishing changed the old validator: %v", err)
+	}
+	if got := compilations.Load(); got != 2 {
+		t.Fatalf("two snapshots compiled %d times", got)
 	}
 }
 

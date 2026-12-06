@@ -2,6 +2,7 @@ package routing
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +73,28 @@ func recallIDs(req Request, tools []Tool, limit int) []string {
 		ids = append(ids, t.ID)
 	}
 	return ids
+}
+
+func TestIndexedRecallUsesEligibleCorpus(t *testing.T) {
+	tools := []Tool{
+		{ID: "github.list", ServerID: "github", Name: "mcp__github__list_issues", Tags: []string{"report"}},
+		{ID: "github.get", ServerID: "github", Name: "get_issue", Description: "Fetch GitHub issue details"},
+		{ID: "linear.list", ServerID: "linear", Name: "list_issues", Description: "Search by issue title and status"},
+		{ID: "linear.list", ServerID: "linear", Name: "duplicate", Description: "日誌を表示"},
+		{ID: "linear.get", ServerID: "linear", Name: "get_issue", Description: "Fetch Linear issue details"},
+	}
+	idx := NewBM25Index(tools)
+	for _, eligible := range [][]Tool{tools, tools[:2], tools[2:], {tools[4], tools[0], tools[1]}} {
+		for _, intent := range []string{"github", "linear.list", "GET_ISSUE", "issues", "日誌", "unmatched"} {
+			req := Request{Intent: intent, Context: "repository project"}
+			for _, limit := range []int{1, 3, len(eligible)} {
+				got, want := idx.Recall(req, eligible, limit), RecallBM25(req, eligible, limit)
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("intent %q, pool %v, limit %d: got %v, want %v", intent, eligible, limit, got, want)
+				}
+			}
+		}
+	}
 }
 
 func TestBM25Fields(t *testing.T) {

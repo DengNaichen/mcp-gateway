@@ -10,6 +10,12 @@ import (
 // Discover routes an already authorized candidate set. It does not read process
 // configuration, take locks, assign IDs or record activity.
 func Discover(ctx context.Context, client Client, req Request, servers map[string]Server, eligible []Tool, maxTools int, opts Options) (Result, error) {
+	return (*BM25Index)(nil).Discover(ctx, client, req, servers, eligible, maxTools, opts)
+}
+
+// Discover routes an authorized subset of the indexed catalog. A nil index
+// supports callers that supply standalone candidate sets.
+func (idx *BM25Index) Discover(ctx context.Context, client Client, req Request, servers map[string]Server, eligible []Tool, maxTools int, opts Options) (Result, error) {
 	result := Result{Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
 	if strings.TrimSpace(req.Intent) == "" {
 		return result, invalid("请描述你需要完成的任务")
@@ -22,7 +28,7 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 		return result, nil
 	}
 	if opts.Local {
-		return selectLocal(ctx, req, eligible, maxTools, result), nil
+		return idx.selectLocal(ctx, req, eligible, maxTools, result), nil
 	}
 	var serviceUsage Usage
 	if opts.Hierarchical && len(req.Services) == 0 {
@@ -46,7 +52,7 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 			topK = DefaultBM25TopK
 		}
 		finish := startBM25Stage(ctx, len(eligible), topK)
-		hits := RecallBM25(req, eligible, topK)
+		hits := idx.Recall(req, eligible, topK)
 		if len(hits) > 0 {
 			eligible = hits
 		}
@@ -87,9 +93,9 @@ func Discover(ctx context.Context, client Client, req Request, servers map[strin
 	return result, nil
 }
 
-func selectLocal(ctx context.Context, req Request, eligible []Tool, maxTools int, result Result) Result {
+func (idx *BM25Index) selectLocal(ctx context.Context, req Request, eligible []Tool, maxTools int, result Result) Result {
 	finish := startBM25Stage(ctx, len(eligible), maxTools)
-	hits := RecallBM25(req, eligible, maxTools)
+	hits := idx.Recall(req, eligible, maxTools)
 	seen := make(map[string]bool, len(hits))
 	for _, tool := range hits {
 		seen[tool.ID] = true

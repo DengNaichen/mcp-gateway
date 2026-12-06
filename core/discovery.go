@@ -66,12 +66,16 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 	if !snapshot.Routing.Local && (strings.TrimSpace(snapshot.Model) == "" || snapshot.Client == nil) {
 		return result, fault.New(fault.Conflict, "请先在模型设置中填写模型名称", nil)
 	}
-	matched, err := routing.Discover(ctx, snapshot.Client, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, servers, eligible, snapshot.MaxTools, snapshot.Routing)
+	var index *routing.BM25Index
+	if snapshot.PreparedCatalog != nil {
+		index = snapshot.PreparedCatalog.BM25()
+	}
+	matched, err := index.Discover(ctx, snapshot.Client, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, servers, eligible, snapshot.MaxTools, snapshot.Routing)
 	result.Status, result.Summary, result.Question = matched.Status, matched.Summary, matched.Question
 	result.Servers = matched.Servers
 	result.PromptTokens, result.OutputTokens = matched.Usage.PromptTokens, matched.Usage.CompletionTokens
 	for _, selection := range matched.Tools {
-		result.Tools = append(result.Tools, Selection{Tool: selection.Tool, Reason: selection.Reason, NeedsApproval: approval[selection.ID]})
+		result.Tools = append(result.Tools, Selection{Tool: registry.CloneTool(selection.Tool), Reason: selection.Reason, NeedsApproval: approval[selection.ID]})
 	}
 	if matched.Decided {
 		result.Model = snapshot.Model
@@ -83,19 +87,23 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 }
 
 func eligibleTools(id Identity, snapshot Snapshot, req DiscoverRequest) (map[string]registry.Server, []registry.Tool, map[string]bool) {
+	r := snapshot.Catalog
+	if snapshot.PreparedCatalog != nil {
+		r = snapshot.PreparedCatalog.View()
+	}
 	servers := map[string]registry.Server{}
-	for _, server := range snapshot.Catalog.Servers {
+	for _, server := range r.Servers {
 		if server.Enabled && (!server.Demo || req.IncludeDemo) {
 			servers[server.ID] = server
 		}
 	}
 	eligible := []registry.Tool{}
 	approval := map[string]bool{}
-	for _, t := range snapshot.Catalog.Tools {
+	for _, t := range r.Tools {
 		if _, ok := servers[t.ServerID]; !ok || len(req.Services) > 0 && !slices.Contains(req.Services, t.ServerID) {
 			continue
 		}
-		decision := snapshot.Authorize(id, t, "")
+		decision := snapshot.AuthorizeWithoutTrace(id, t, "")
 		if decision.Effect != policy.EffectDeny {
 			eligible = append(eligible, t)
 			if decision.Effect == policy.EffectApprove {
