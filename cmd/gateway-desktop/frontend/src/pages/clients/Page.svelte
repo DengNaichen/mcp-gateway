@@ -8,7 +8,7 @@
   import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$data/scenario.svelte'
   import {
-    applyConfigAction, applyPluginAction, clientAgents, clientVerificationPrompt,
+    changeClients, clientAgents, clientVerificationPrompt,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$data/clients'
   import { AlertBox, Button, FlushCard } from '$lib/sail'
@@ -36,30 +36,25 @@
   const geminiIcon = clientIcon('gemini')
   const gatewayName = $derived(snap.slug === 'mcp-gateway-dev' ? 'MCP Gateway Dev' : 'MCP Gateway')
 
-  const installedCount = $derived(snap.plugins.filter((p) => p.state === 'client.state.installed').length)
+  const installedCount = $derived(snap.plugins.filter((p) => p.state === 'client.state.installed' || p.state === t('client.state.installed')).length)
   const legacyMap = $derived(new Map(snap.configs.map((c) => [c.id, c])))
   const verifyName = $derived(clientAgents.find((a) => a.id === verifyId)?.name ?? verifyId)
 
-  type Kind = 'plugin' | 'config' | 'refresh'
-  /** RunClientAction: op returns an error message ('' = ok). */
-  function run(kind: Kind, op: ((next: ClientsSnapshot) => string) | null, successToast = '') {
+  type Kind = 'plugin' | 'config' | 'refresh' | 'updates'
+  async function run(kind: Kind, id = '', action = '', successToast = '') {
     const current = st
     if (current.busy) return
     current.busy = true
-    setTimeout(() => {
-      const next = $state.snapshot(current.snapshot) as ClientsSnapshot
-      const err = op ? op(next) : ''
-      current.snapshot = next
-      current.busy = false
-      if (kind === 'refresh') {
-        current.pluginError = ''
-        current.configError = ''
-      } else if (kind === 'plugin') current.pluginError = err
-      else current.configError = err
-      if (!err && successToast) toast(successToast)
-    }, 650)
+    try {
+      current.snapshot = await changeClients($state.snapshot(current.snapshot) as ClientsSnapshot, kind, id, action)
+      current.configError = ''
+      current.pluginError = ''
+      if (successToast) toast(successToast)
+    } catch (cause) {
+      if (kind === 'config') current.configError = String(cause)
+      else current.pluginError = String(cause)
+    } finally { current.busy = false }
   }
-
   const pluginToast: Record<PluginAction, string> = {
     install: 'ops.plugin-installed', update: 'ops.plugin-updated', remove: 'ops.plugin-removed',
   }
@@ -67,17 +62,9 @@
     write: 'ops.config-written', update: 'ops.config-updated', revoke: 'ops.config-revoked',
   }
   const runPlugin = (id: string, action: PluginAction) =>
-    run('plugin', (n) => applyPluginAction(n, id, action), t(pluginToast[action]))
+    run('plugin', id, action, t(pluginToast[action]))
   const runConfig = (id: string, action: ConfigAction) =>
-    run('config', (n) => applyConfigAction(n, id, action), t(configToast[action]))
-
-  function checkUpdates() {
-    run('plugin', (n) => {
-      const err = n.failures.check
-      if (err && n.lastCheckSuccess) return t('ops.plugin-check-failed-last-success', err, n.lastCheckSuccess)
-      return err ?? ''
-    })
-  }
+    run('config', id, action, t(configToast[action]))
 
   function openHook(id: string) {
     hookIdx = Math.max(0, clientAgents.findIndex((a) => a.id === id))
@@ -105,9 +92,9 @@
   <div class="right">
     <span class="endpoint mono ellipsis">{snap.slug} · {snap.endpoint}</span>
     {#if snap.pluginsAvailable && snap.supportsReleaseUpdates}
-      <Button size="sm" disabled={st.busy} onclick={checkUpdates}>{t('ops.check-plugin-updates')}</Button>
+      <Button size="sm" disabled={st.busy} onclick={() => run('updates')}>{t('ops.check-plugin-updates')}</Button>
     {:else}
-      <Button size="sm" disabled={st.busy} onclick={() => run('refresh', null)}>{t('ops.refresh-status')}</Button>
+      <Button size="sm" disabled={st.busy} onclick={() => run('refresh')}>{t('ops.refresh-status')}</Button>
     {/if}
   </div>
 </div>

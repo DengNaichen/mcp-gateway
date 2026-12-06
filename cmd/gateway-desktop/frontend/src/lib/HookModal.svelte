@@ -1,6 +1,7 @@
 <script lang="ts">
   // Core.RenderHookSnippetModal (app/hook_modal.go): manual Hook configuration,
   // shared by Connected clients and Repositories.
+  import { untrack } from 'svelte'
   import { t } from '$lib/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { clientAgents } from '$data/clients'
@@ -14,39 +15,35 @@
   let snippets = $state<Record<string, Schemas['ScopeSnippetResponse']>>({})
   let loading = $state('')
   let errMsg = $state('')
-  let failedOnce = $state(false)
+  let request = 0
 
   const agent = $derived(clientAgents[agentIdx] ?? clientAgents[0])
   const snip = $derived(snippets[agent.id])
-  const hookBin = $derived(snip?.hook_bin_path || hookSnippet(scenario(), agent.id).hook_bin_path)
+  const hookBin = $derived(snip?.hook_bin_path ?? '')
 
-  // Reset the cache when the scenario changes.
+  async function ensure(id: string, force: boolean) {
+    if (!force && snippets[id]) return
+    const version = ++request
+    loading = id
+    errMsg = ''
+    try {
+      const result = await hookSnippet(scenario(), id)
+      if (version === request) snippets[id] = result
+    } catch (error) {
+      if (version === request) errMsg = String(error)
+    } finally {
+      if (version === request) loading = ''
+    }
+  }
   $effect(() => {
     scenario()
     snippets = {}
-    failedOnce = false
+    request++
   })
-
-  function ensure(id: string, force: boolean) {
-    if (!force && snippets[id]) return
-    if (loading === id) return
-    loading = id
-    errMsg = ''
-    setTimeout(() => {
-      if (loading === id) loading = ''
-      // attention: the first fetch for Pi fails once so the error box is visible.
-      if (scenario() === 'attention' && id === 'pi' && !failedOnce) {
-        failedOnce = true
-        errMsg = 'GET /api/scopes/snippet?agent=pi: 503 gateway not ready'
-        return
-      }
-      snippets[id] = hookSnippet(scenario(), id)
-    }, 450)
-  }
-
-  // Opening (or switching tab) loads the snippet for the active agent.
   $effect(() => {
-    if (open) ensure(agent.id, false)
+    const id = agent.id
+    scenario()
+    if (open) untrack(() => ensure(id, false))
   })
 
   function copy() {
@@ -62,7 +59,7 @@
     <Button size="sm" onclick={() => (open = false)}>{t('ops.close')}</Button>
   </div>
   <div class="fill">
-    <Segmented bind:value={agentIdx} options={clientAgents.map((a) => a.name)} onchange={(i) => { errMsg = ''; ensure(clientAgents[i].id, false) }} />
+    <Segmented bind:value={agentIdx} options={clientAgents.map((a) => a.name)} />
   </div>
   {#if errMsg}<AlertBox tone="danger" title={t('ops.hook-config-failed')} detail={errMsg} />{/if}
   <div class="scroll">
