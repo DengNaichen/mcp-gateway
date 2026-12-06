@@ -12,13 +12,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/frontend"
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/chrome"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clilink"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/instance"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/launch"
-	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/shell"
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
@@ -27,7 +27,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/plugins/updater/native"
-	"github.com/egoist/mygo/ui"
 )
 
 //go:embed assets/tray.png
@@ -44,7 +43,7 @@ type desktopApp struct {
 
 	mu          sync.Mutex
 	runtime     *backend.GatewayRuntime
-	ui          *shell.DesktopUI
+	web         *desktopService
 	win         *mygo.Window
 	tray        *mygo.Tray
 	trayMenu    *mygo.Menu
@@ -78,12 +77,7 @@ func (d *desktopApp) setupMenus() {
 				d.showMainWindow()
 			}},
 			{Label: i18n.T("menu.refresh_data"), Accelerator: "CmdOrCtrl+R", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.mu.Lock()
-				uiApp := d.ui
-				d.mu.Unlock()
-				if uiApp != nil {
-					uiApp.Refresh()
-				}
+				d.emit("refresh", "")
 			}},
 			{Label: i18n.T("menu.copy_mcp_url"), Accelerator: "CmdOrCtrl+Shift+C", Click: func(*mygo.MenuItem, *mygo.Window) {
 				d.copyMCPURL()
@@ -194,51 +188,41 @@ func (d *desktopApp) updateTrayReady(rt *backend.GatewayRuntime) {
 func (d *desktopApp) copyMCPURL() {
 	d.mu.Lock()
 	rt := d.runtime
-	uiApp := d.ui
 	d.mu.Unlock()
 	if rt == nil || rt.MCPURL == "" {
 		return
 	}
 	mygo.Clipboard.WriteText(rt.MCPURL)
-	if uiApp != nil {
-		uiApp.Notify(i18n.T("app.toast.mcp_endpoint_copied"))
-	}
+	d.emit("toast", i18n.T("app.toast.mcp_endpoint_copied"))
 }
 
 // openSettings brings the window forward on the settings page.
 func (d *desktopApp) openSettings() {
-	d.showMainWindow()
-	mygo.RunOnMain(func() {
-		d.mu.Lock()
-		uiApp := d.ui
-		d.mu.Unlock()
-		if uiApp != nil {
-			uiApp.UpdateUI(func() { uiApp.Navigate(appstate.ViewSettings) })
-		}
-	})
+	d.openWindow("settings")
 }
 
-func (d *desktopApp) showMainWindow() {
-	if sharedOverviewEnabled() {
-		mygo.RunOnMain(d.showOverviewWindow)
-		return
+type windowCommand struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+}
+
+var desktopCommand = mygo.NewEvent[windowCommand]("desktop-command")
+
+func (d *desktopApp) emit(kind, value string) {
+	d.mu.Lock()
+	win := d.win
+	d.mu.Unlock()
+	if win != nil {
+		if err := desktopCommand.Emit(win, windowCommand{kind, value}); err != nil {
+			slog.Warn("send desktop command", "error", err)
+		}
 	}
+}
+func (d *desktopApp) showMainWindow() { d.openWindow("") }
+func (d *desktopApp) openWindow(view string) {
 	mygo.RunOnMain(func() {
 		d.mu.Lock()
-		rt := d.runtime
-		win := d.win
-		uiApp := d.ui
-		if rt != nil && uiApp == nil {
-			uiApp = shell.NewDesktopUI(appstate.NewCore(&rt.Connection))
-			uiApp.ClientsState().LoginPath = d.loginPath
-			uiApp.Platform = mygoPlatform{}
-			uiApp.OnLanguageChanged = func(i18n.Lang) {
-				mygo.RunOnMain(func() {
-					d.refreshLocalizedMenus()
-				})
-			}
-			d.ui = uiApp
-		}
+		rt, win := d.runtime, d.win
 		d.mu.Unlock()
 		if rt == nil {
 			return
@@ -250,24 +234,25 @@ func (d *desktopApp) showMainWindow() {
 			win.Show()
 			win.Focus()
 			mygo.App.Focus()
-			uiApp.Refresh()
+			if view != "" {
+				d.emit("navigate", view)
+			} else {
+				d.emit("refresh", "")
+			}
 			return
 		}
-
+		url := "/"
+		if view != "" {
+			url += "#/app/" + view
+		}
 		win = mygo.NewWindow(mygo.WindowOptions{
-			Title:                buildinfo.Current().Name + " · " + buildinfo.Current().Version,
-			Width:                1280,
-			Height:               820,
-			MinWidth:             960,
-			MinHeight:            620,
-			StateKey:             "main",
-			TitleBarStyle:        mygo.TitleBarHidden,
-			TrafficLightPosition: &mygo.Point{X: 20, Y: 18},
-			TitleBarHeight:       50,
-			BackgroundColor:      "light-dark(" + sailpalette.Light.BgCanvas + ", " + sailpalette.Dark.BgCanvas + ")",
-			Content:              ui.View(uiApp.View),
+			Title: buildinfo.Current().Name + " · " + buildinfo.Current().Version, URL: url,
+			Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620, StateKey: "main",
+			TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 20, Y: 18}, TitleBarHeight: 50,
+			BackgroundColor: "light-dark(" + sailpalette.Light.BgCanvas + ", " + sailpalette.Dark.BgCanvas + ")",
 		})
-
+		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
+		win.Page().SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if !d.quitting.Load() {
 				e.PreventDefault()
@@ -280,20 +265,17 @@ func (d *desktopApp) showMainWindow() {
 				d.win = nil
 			}
 			d.mu.Unlock()
-			uiApp.DetachWindow()
 		})
-
 		d.mu.Lock()
 		d.win = win
 		d.mu.Unlock()
-
-		uiApp.AttachWindow(win)
 		mygo.App.Focus()
 	})
 }
 
 func prepareBundledTools() {
-	if err := clientplugin.SyncBundledTools(""); err != nil {
+	homeOverride := os.Getenv("GATEWAY_CLIENT_CONFIG_HOME")
+	if err := clientplugin.SyncBundledTools(homeOverride); err != nil {
 		slog.Warn("sync bundled tools", "error", err)
 	}
 	if runtime.GOOS == "windows" {
@@ -303,6 +285,9 @@ func prepareBundledTools() {
 	if err != nil {
 		slog.Warn("resolve home for CLI link", "error", err)
 		return
+	}
+	if homeOverride != "" {
+		home = homeOverride
 	}
 	src := filepath.Join(home, clilink.BundledRelativePath())
 	dir := filepath.Join(home, clilink.LocalBinDir)
@@ -343,6 +328,11 @@ func (d *desktopApp) startBackend() {
 	d.runtime = rt
 	d.mu.Unlock()
 
+	if os.Getenv("GATEWAY_CLIENT_CONFIG_HOME") == "" {
+		if page, err := d.web.localClients(); err == nil && page.ClientPlugins != nil {
+			go page.ClientPlugins.WatchUpdates(d.appCtx, func() { d.emit("clients", "") })
+		}
+	}
 	d.updateTrayReady(rt)
 	d.showMainWindow()
 }
@@ -361,15 +351,11 @@ func (d *desktopApp) cleanup() {
 		releaseNap := d.releaseNap
 		tray := d.tray
 		rt := d.runtime
-		uiApp := d.ui
 		d.stopControl = nil
 		d.releaseNap = nil
 		d.tray = nil
 		d.mu.Unlock()
 
-		if uiApp != nil {
-			uiApp.DetachWindow()
-		}
 		if stopCtrl != nil {
 			stopCtrl()
 		}
@@ -430,9 +416,13 @@ func Run() error {
 		appCancel:  appCancel,
 	}
 	defer d.cleanup()
-	if sharedOverviewEnabled() {
-		mygo.BindAs("Gateway", &overviewService{desktop: d})
+	assets, err := frontend.Assets()
+	if err != nil {
+		return err
 	}
+	mygo.SetFrontend(assets)
+	d.web = &desktopService{desktop: d}
+	mygo.BindAs("Gateway", d.web)
 
 	removeWindowChrome := chrome.ConfigureWindowChrome()
 	defer removeWindowChrome()

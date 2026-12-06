@@ -9,7 +9,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 )
 
-func (s *overviewService) SetScopeMode(ctx context.Context, enforce bool) error {
+func (s *desktopService) SetScopeMode(ctx context.Context, enforce bool) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -17,7 +17,7 @@ func (s *overviewService) SetScopeMode(ctx context.Context, enforce bool) error 
 	return c.SetScopeMode(ctx, enforce)
 }
 
-func (s *overviewService) SaveRepository(ctx context.Context, req apitypes.SaveRepositoryRequest) (apitypes.Repository, error) {
+func (s *desktopService) SaveRepository(ctx context.Context, req apitypes.SaveRepositoryRequest) (apitypes.Repository, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.Repository{}, err
@@ -25,7 +25,7 @@ func (s *overviewService) SaveRepository(ctx context.Context, req apitypes.SaveR
 	return c.SaveRepository(ctx, req)
 }
 
-func (s *overviewService) RemoveRepository(ctx context.Context, id string) error {
+func (s *desktopService) RemoveRepository(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -33,7 +33,7 @@ func (s *overviewService) RemoveRepository(ctx context.Context, id string) error
 	return c.DeleteRepository(ctx, id)
 }
 
-func (s *overviewService) SaveLayout(ctx context.Context, req apitypes.ScopeMatrixLayout) (apitypes.ScopeMatrixLayout, error) {
+func (s *desktopService) SaveLayout(ctx context.Context, req apitypes.ScopeMatrixLayout) (apitypes.ScopeMatrixLayout, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ScopeMatrixLayout{}, err
@@ -41,7 +41,7 @@ func (s *overviewService) SaveLayout(ctx context.Context, req apitypes.ScopeMatr
 	return c.SetScopeMatrixLayout(ctx, req)
 }
 
-func (s *overviewService) SaveGrant(ctx context.Context, rule apitypes.ScopeRule) (apitypes.ScopeRule, error) {
+func (s *desktopService) SaveGrant(ctx context.Context, rule apitypes.ScopeRule) (apitypes.ScopeRule, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ScopeRule{}, err
@@ -49,7 +49,7 @@ func (s *overviewService) SaveGrant(ctx context.Context, rule apitypes.ScopeRule
 	return c.SaveScopeRule(ctx, rule)
 }
 
-func (s *overviewService) RemoveGrant(ctx context.Context, key string) error {
+func (s *desktopService) RemoveGrant(ctx context.Context, key string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func (s *overviewService) RemoveGrant(ctx context.Context, key string) error {
 	return c.DeleteScopeRule(ctx, key)
 }
 
-func (s *overviewService) SavePolicy(ctx context.Context, rule apitypes.PolicyRule) (apitypes.PolicyRule, error) {
+func (s *desktopService) SavePolicy(ctx context.Context, rule apitypes.PolicyRule) (apitypes.PolicyRule, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.PolicyRule{}, err
@@ -65,7 +65,7 @@ func (s *overviewService) SavePolicy(ctx context.Context, rule apitypes.PolicyRu
 	return c.SavePolicyRule(ctx, rule)
 }
 
-func (s *overviewService) RemovePolicy(ctx context.Context, id string) error {
+func (s *desktopService) RemovePolicy(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -73,7 +73,7 @@ func (s *overviewService) RemovePolicy(ctx context.Context, id string) error {
 	return c.DeletePolicyRule(ctx, id)
 }
 
-func (s *overviewService) PickRepository(ctx context.Context) (string, error) {
+func (s *desktopService) PickRepository(ctx context.Context) (string, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: mygo.CallerWindow(ctx), Title: i18n.T("ops.pick-local-repo"), Directory: true})
 	if err != nil || len(paths) == 0 {
 		return "", err

@@ -49,11 +49,13 @@
   .window { display: flex; height: 100%; min-height: 0; background: var(--sail-bg-canvas); }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .topbar {
+    --app-region: drag;
     height: 50px; flex-shrink: 0; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     border-bottom: 1px solid var(--sail-divider); background: var(--sail-bg-canvas);
   }
   .crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
   .crumb-title { font-weight: 500; color: var(--sail-ink-muted); }
+  .topbar :global(button), .topbar :global(input) { --app-region: no-drag; }
   .crumb-link { padding: 2px 4px; border-radius: 4px; border: 0; background: none; color: var(--sail-ink-muted); }
   .crumb-link:hover { background: var(--sail-bg-hover); }
   .sep { color: var(--sail-ink-faint); }

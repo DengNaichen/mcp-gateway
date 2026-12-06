@@ -1,7 +1,7 @@
 // Open explorations. Each lives in src/explore/<id>/ with Explore.svelte
 // (usually a <Compare>) and a README.md for the design rationale. When a
-// decision ships to the desktop app, port the winner into src/pages/ and
-// delete the exploration; the native app stays the source of truth.
+// decision ships to the desktop app, move the winner into the shared frontend and
+// delete the exploration.
 import type { Component } from 'svelte'
 
 export type Exploration = {

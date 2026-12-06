@@ -13,7 +13,7 @@ import (
 
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/backend"
-	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/shell"
+	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/clients"
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -26,10 +26,15 @@ func writeControlJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func (d *desktopApp) controlSnapshot() (*backend.GatewayRuntime, *mygo.Window, *shell.DesktopUI) {
+func (d *desktopApp) controlSnapshot() (*backend.GatewayRuntime, *mygo.Window, *clients.Page) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.runtime, d.win, d.ui
+	rt, win := d.runtime, d.win
+	d.mu.Unlock()
+	var page *clients.Page
+	if rt != nil {
+		page, _ = d.web.localClients()
+	}
+	return rt, win, page
 }
 
 // startControlSocket starts an optional local Unix domain socket server when
@@ -72,11 +77,11 @@ func (d *desktopApp) startControlSocket() (func(), error) {
 
 func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
-		rt, win, uiApp := d.controlSnapshot()
+		rt, win, _ := d.controlSnapshot()
 		resp := map[string]any{
 			"ready":           rt != nil,
 			"window_exists":   win != nil,
-			"native_ui":       !sharedOverviewEnabled(),
+			"native_ui":       false,
 			"build":           buildinfo.Current(),
 			"updates_enabled": buildinfo.Current().Channel == "stable",
 			"dark":            mygo.Theme.IsDark(),
@@ -94,8 +99,10 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			resp["window_focused"] = win.IsFocused()
 			resp["window_title"] = win.Title()
 		}
-		if uiApp != nil {
-			resp["current_view"] = string(uiApp.CurrentView())
+		if win != nil {
+			if view, err := win.Page().Eval("document.querySelector('[data-view]')?.dataset.view || ''"); err == nil {
+				resp["current_view"] = view
+			}
 		}
 		writeControlJSON(w, http.StatusOK, resp)
 	})
@@ -121,6 +128,7 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			return
 		}
 		mygo.Theme.SetSource(source)
+		d.emit("theme", in.Source)
 		writeControlJSON(w, http.StatusOK, map[string]any{"source": in.Source, "dark": mygo.Theme.IsDark()})
 	})
 
@@ -132,8 +140,8 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
-		_, win, uiApp := d.controlSnapshot()
-		if uiApp == nil || win == nil {
+		_, win, _ := d.controlSnapshot()
+		if win == nil {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "window not open"})
 			return
 		}
@@ -145,13 +153,7 @@ func (d *desktopApp) registerControlStatusRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusBadRequest, map[string]any{"error": "unknown view"})
 			return
 		}
-		win.Update(func() {
-			if view == "market" {
-				uiApp.OpenMarket()
-				return
-			}
-			uiApp.Navigate(view)
-		})
+		d.emit("navigate", in.View)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "view": in.View})
 	})
 }
@@ -177,11 +179,11 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "not ready"})
 			return
 		}
-		if err := app.Clients.ChangeClientConfig(in.ID, in.Action, rt.MCPURL); err != nil {
+		if err := app.ChangeClientConfig(in.ID, in.Action, rt.MCPURL); err != nil {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
-		app.UpdateUI(func() { app.RefreshClientConfigs() })
+		d.emit("clients", "")
 		writeControlJSON(w, http.StatusOK, app.ClientConfigs.Statuses(rt.MCPURL))
 	})
 
@@ -205,11 +207,11 @@ func (d *desktopApp) registerControlClientRoutes(mux *http.ServeMux) {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": "not ready"})
 			return
 		}
-		if err := app.Clients.ChangeClientPlugin(in.ID, in.Action, rt.MCPURL); err != nil {
+		if err := app.ChangeClientPlugin(in.ID, in.Action, rt.MCPURL); err != nil {
 			writeControlJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
-		app.UpdateUI(func() { app.RefreshClientConfigs() })
+		d.emit("clients", "")
 		writeControlJSON(w, http.StatusOK, app.ClientPlugins.Statuses(rt.MCPURL))
 	})
 }

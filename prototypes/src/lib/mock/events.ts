@@ -452,3 +452,5 @@ export async function refreshActivity() {}
 export async function queryActivity(s: ScenarioId, _filter: Record<string, string | number>) {
   return { items: events(s), next_cursor: '', has_more: false }
 }
+
+export const activityTime = () => mockNow

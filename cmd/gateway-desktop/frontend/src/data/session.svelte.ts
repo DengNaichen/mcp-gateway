@@ -1,4 +1,4 @@
-import type { Bootstrap, Schemas } from './types'
+import type { Bootstrap } from './types'
 import type { ClientsSnapshot } from './clients'
 
 declare const mygo: { call<T>(name: string, ...args: unknown[]): Promise<T> }
@@ -12,31 +12,61 @@ type Snapshot = {
   login: boolean
   platform: string
   boot: Bootstrap
-  info: { channel: 'dev'; name: string; version: string; cli: string; slug: string }
+  info: { channel: 'dev' | 'stable'; name: string; version: string; cli: string; slug: string }
   pluginVersion: string
   listenAddr: string
   dataDir: string
   clients: ClientsSnapshot
-  maintenance: Schemas['MaintenanceStatus']
+  automaticUpdates: boolean
 }
 
 let initial: Snapshot
 let current = $state.raw<Bootstrap>()
 export const session = {
-  get preferences() { return {theme:initial.theme, lang:initial.lang, login:initial.login, platform:initial.platform} },
-  get boot() { return current ?? initial.boot },
-  get info() { return initial.info },
-  get pluginVersion() { return initial.pluginVersion },
-  get listenAddr() { return initial.listenAddr },
-  get dataDir() { return initial.dataDir },
-  get clients() { return initial.clients },
-  get maintenance() { return initial.maintenance },
+  get preferences() {
+    return {
+      theme: initial.theme,
+      lang: initial.lang,
+      login: initial.login,
+      platform: initial.platform,
+      automaticUpdates: initial.automaticUpdates,
+    }
+  },
+  get boot() {
+    return current ?? initial.boot
+  },
+  get info() {
+    return initial.info
+  },
+  get pluginVersion() {
+    return initial.pluginVersion
+  },
+  get listenAddr() {
+    return initial.listenAddr
+  },
+  get dataDir() {
+    return initial.dataDir
+  },
+  get clients() {
+    return initial.clients
+  },
 }
+let updatedAt = $state(Date.now())
+export const snapshotTime = () => updatedAt
 let version = 0
 export async function refresh() {
   const request = ++version
   const boot = await call<Bootstrap>('Bootstrap')
-  if (request === version) current = boot
+  if (request === version) {
+    current = boot
+    updatedAt = Date.now()
+  }
+}
+export function updatePreference(key: string, value: string) {
+  if (key === 'login') initial.login = value === 'true'
+  if (key === 'automaticUpdates') initial.automaticUpdates = value === 'true'
+  if (key === 'lang') initial.lang = value
+  if (key === 'theme') initial.theme = value
 }
 export async function load() {
   initial = await call<Snapshot>('Snapshot')

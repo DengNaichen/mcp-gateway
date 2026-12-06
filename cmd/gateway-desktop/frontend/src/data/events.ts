@@ -1,6 +1,6 @@
 import { session, call } from './session.svelte'
 import type { Approval } from './types'
-export const mockNow = Date.now()
+export { snapshotTime as activityTime } from './session.svelte'
 export const events = (_: string) => session.boot.events ?? []
 export const approvals = (_: string) => session.boot.approvals ?? []
 export const pulse = (_: string) => session.boot.pulse ?? []
@@ -9,7 +9,8 @@ export async function decideApproval(id: string, approve: boolean, note: string)
   return call<Approval>('Decide', id, approve, note)
 }
 
-export const bindEventRepository = (id: string, _scope: import('../pages/logs/parse').ParsedScope) => call<import('./types').Repository>('BindEventRepository', id)
+export const bindEventRepository = (id: string, _scope: import('../pages/logs/parse').ParsedScope) =>
+  call<import('./types').Repository>('BindEventRepository', id)
 
 export const tracePage = (_scenario: string, before: string) =>
   call<import('./types').Schemas['EventPage']>('QueryEvents', { HasTrace: true, Limit: 200, Before: before })

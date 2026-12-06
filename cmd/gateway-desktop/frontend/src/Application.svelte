@@ -1,9 +1,4 @@
 <script lang="ts">
-  // Routes:
-  //   #/app/<page>/<…path>   current desktop app, page by page
-  //   #/explore              list of open explorations
-  //   #/explore/<id>         one exploration (usually a <Compare>)
-  // Query (?theme=dark&scenario=attention&layout=…) carries prototype controls.
   import { route } from '$lib/router.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { buildView } from '$pages/services/detail/store.svelte'
@@ -42,6 +37,10 @@
 
   <AppShell active={page.id} {crumb} onnavigate={(id) => { if (id === 'services' && crumb) ls.subtab = 0; route.go(`/app/${id}`) }}>
     {#key page.id + ':' + route.param('lang')}
-      {#await page.load() then m}<m.default path={sub} />{/await}
+      {#await page.load() then m}
+        <div data-view={page.id === 'services' && !sub[0] && ls.subtab === 1 ? 'market' : page.id} style="display: contents">
+          <m.default path={sub} />
+        </div>
+      {/await}
     {/key}
   </AppShell>

@@ -2,8 +2,7 @@
   import { t } from '$lib/i18n'
   import { Button, CodeBlock, Modal } from '$lib/sail'
 
-  let { open = $bindable(false), endpoint, name }: { open?: boolean; endpoint: string; name: string } = $props()
-  const command = $derived(`~/.mcp-gateway/bin/mgw mcp-stdio -url '${endpoint}?agent=gemini'`)
+  let { open = $bindable(false), command, name }: { open?: boolean; command: string; name: string } = $props()
 </script>
 
 <Modal bind:open width={600} padded={false}>

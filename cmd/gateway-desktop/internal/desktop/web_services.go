@@ -6,7 +6,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 )
 
-func (s *overviewService) TestService(ctx context.Context, server apitypes.Server) (apitypes.ConnectionCheck, error) {
+func (s *desktopService) TestService(ctx context.Context, server apitypes.Server) (apitypes.ConnectionCheck, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ConnectionCheck{}, err
@@ -14,7 +14,7 @@ func (s *overviewService) TestService(ctx context.Context, server apitypes.Serve
 	return c.TestSource(ctx, server)
 }
 
-func (s *overviewService) SaveServer(ctx context.Context, server apitypes.Server) (apitypes.SavedServer, error) {
+func (s *desktopService) SaveServer(ctx context.Context, server apitypes.Server) (apitypes.SavedServer, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.SavedServer{}, err
@@ -22,7 +22,7 @@ func (s *overviewService) SaveServer(ctx context.Context, server apitypes.Server
 	return c.SaveServer(ctx, server)
 }
 
-func (s *overviewService) RemoveServer(ctx context.Context, id string) error {
+func (s *desktopService) RemoveServer(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -30,7 +30,7 @@ func (s *overviewService) RemoveServer(ctx context.Context, id string) error {
 	return c.DeleteServer(ctx, id)
 }
 
-func (s *overviewService) SyncTools(ctx context.Context, id string) (int, error) {
+func (s *desktopService) SyncTools(ctx context.Context, id string) (int, error) {
 	c, err := s.client()
 	if err != nil {
 		return 0, err
@@ -38,7 +38,7 @@ func (s *overviewService) SyncTools(ctx context.Context, id string) (int, error)
 	return c.SyncServer(ctx, id)
 }
 
-func (s *overviewService) SetWhitelist(ctx context.Context, id string, ids []string) error {
+func (s *desktopService) SetWhitelist(ctx context.Context, id string, ids []string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -46,7 +46,7 @@ func (s *overviewService) SetWhitelist(ctx context.Context, id string, ids []str
 	return c.EnableServerTools(ctx, id, ids)
 }
 
-func (s *overviewService) PatchTool(ctx context.Context, id string, patch apitypes.PatchToolRequest) (apitypes.Tool, error) {
+func (s *desktopService) PatchTool(ctx context.Context, id string, patch apitypes.PatchToolRequest) (apitypes.Tool, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.Tool{}, err
@@ -54,7 +54,7 @@ func (s *overviewService) PatchTool(ctx context.Context, id string, patch apityp
 	return c.PatchTool(ctx, id, patch)
 }
 
-func (s *overviewService) SetEnabled(ctx context.Context, id string, enabled bool) (apitypes.SavedServer, error) {
+func (s *desktopService) SetEnabled(ctx context.Context, id string, enabled bool) (apitypes.SavedServer, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.SavedServer{}, err
@@ -62,7 +62,7 @@ func (s *overviewService) SetEnabled(ctx context.Context, id string, enabled boo
 	return c.PatchServer(ctx, id, apitypes.PatchServerRequest{Enabled: &enabled})
 }
 
-func (s *overviewService) SaveTool(ctx context.Context, tool apitypes.Tool) (apitypes.Tool, error) {
+func (s *desktopService) SaveTool(ctx context.Context, tool apitypes.Tool) (apitypes.Tool, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.Tool{}, err
@@ -70,7 +70,7 @@ func (s *overviewService) SaveTool(ctx context.Context, tool apitypes.Tool) (api
 	return c.SaveTool(ctx, tool)
 }
 
-func (s *overviewService) SaveCredentials(ctx context.Context, id string, values map[string]string) error {
+func (s *desktopService) SaveCredentials(ctx context.Context, id string, values map[string]string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -78,7 +78,7 @@ func (s *overviewService) SaveCredentials(ctx context.Context, id string, values
 	return c.SaveServerCredentials(ctx, id, values)
 }
 
-func (s *overviewService) ClearOAuth(ctx context.Context, id string) error {
+func (s *desktopService) ClearOAuth(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func (s *overviewService) ClearOAuth(ctx context.Context, id string) error {
 	return c.ClearServerOAuth(ctx, id)
 }
 
-func (s *overviewService) ImportAPI(ctx context.Context, server apitypes.Server, spec, url string, ops []string) (apitypes.ImportOpenAPIResult, error) {
+func (s *desktopService) ImportAPI(ctx context.Context, server apitypes.Server, spec, url string, ops []string) (apitypes.ImportOpenAPIResult, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.ImportOpenAPIResult{}, err
@@ -94,7 +94,7 @@ func (s *overviewService) ImportAPI(ctx context.Context, server apitypes.Server,
 	return c.ImportOpenAPI(ctx, server, []byte(spec), url, ops)
 }
 
-func (s *overviewService) Market(ctx context.Context, query string) (apitypes.MarketSearchResult, error) {
+func (s *desktopService) Market(ctx context.Context, query string) (apitypes.MarketSearchResult, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.MarketSearchResult{}, err
@@ -102,7 +102,7 @@ func (s *overviewService) Market(ctx context.Context, query string) (apitypes.Ma
 	return c.MarketServers(ctx, query)
 }
 
-func (s *overviewService) InstallMarket(ctx context.Context, req apitypes.InstallMarketRequest) (apitypes.InstallMarketResult, error) {
+func (s *desktopService) InstallMarket(ctx context.Context, req apitypes.InstallMarketRequest) (apitypes.InstallMarketResult, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.InstallMarketResult{}, err
@@ -110,7 +110,7 @@ func (s *overviewService) InstallMarket(ctx context.Context, req apitypes.Instal
 	return c.InstallMarketServer(ctx, req)
 }
 
-func (s *overviewService) SaveSkill(ctx context.Context, req apitypes.Skill) (apitypes.Skill, error) {
+func (s *desktopService) SaveSkill(ctx context.Context, req apitypes.Skill) (apitypes.Skill, error) {
 	c, err := s.client()
 	if err != nil {
 		return apitypes.Skill{}, err
@@ -118,7 +118,7 @@ func (s *overviewService) SaveSkill(ctx context.Context, req apitypes.Skill) (ap
 	return c.SaveSkill(ctx, req)
 }
 
-func (s *overviewService) RemoveSkill(ctx context.Context, id string) error {
+func (s *desktopService) RemoveSkill(ctx context.Context, id string) error {
 	c, err := s.client()
 	if err != nil {
 		return err
