@@ -24,6 +24,7 @@
 
 - 控制面 `/api/*` REST 契约以 [docs/api/openapi.json](docs/api/openapi.json) 为准（说明见 [docs/api/README.md](docs/api/README.md)）；桌面端（`cmd/gateway-desktop`）与终端视图（`cmd/mgw/tui`）仅通过 `/api/*` 与后端通信。
 - 包分层、SQLite 存储、并发锁序与 Dev / Stable 渠道隔离以 [docs/design/architecture.md](docs/design/architecture.md) 为准；双 MCP 元工具输入输出边界与追踪字段见 [docs/design/call-flow-and-tracing.md](docs/design/call-flow-and-tracing.md)；安全边界与凭据脱敏不变量见 [docs/design/security-model.md](docs/design/security-model.md)。
+- 数据面热点、SQLite 并发索引、控制面条件同步与桌面端大目录（500+ 工具）前端约束以 [docs/design/performance-invariants.md](docs/design/performance-invariants.md) 为准；改动相关路径时不得破坏其中不变量，后续沉淀的新性能约束直接追加到该文档。
 
 ## Docs
 
