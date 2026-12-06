@@ -4508,6 +4508,14 @@
             }
           },
           {
+            "description": "Only events that carry a trace payload (discover, schema, invoke)",
+            "in": "query",
+            "name": "has_trace",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Approval ID",
             "in": "query",
             "name": "approval_id",

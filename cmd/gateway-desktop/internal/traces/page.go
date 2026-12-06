@@ -1,9 +1,11 @@
 package traces
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
@@ -14,15 +16,65 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const traceQueryPageSize = 200
+
+type traceRemotePage struct {
+	loading    bool
+	loaded     bool
+	err        string
+	items      []apitypes.Event
+	nextCursor string
+	hasMore    bool
+}
+
 type TracePageState struct {
 	source    *apitypes.Bootstrap
 	tasks     []TraceTask
 	ungrouped int
+	remote    traceRemotePage
 	query     string
 	clientIdx int
 	TaskID    string
 	SpanID    string
 	scroll    ui.ScrollState
+}
+
+func mergeTraceEvents(local, remote []apitypes.Event) []apitypes.Event {
+	if len(remote) == 0 {
+		return local
+	}
+	if len(local) == 0 {
+		return remote
+	}
+	seen := make(map[string]struct{}, len(local)+len(remote))
+	out := make([]apitypes.Event, 0, len(local)+len(remote))
+	for _, ev := range local {
+		if ev.ID != "" {
+			if _, dup := seen[ev.ID]; dup {
+				continue
+			}
+			seen[ev.ID] = struct{}{}
+		}
+		out = append(out, ev)
+	}
+	for _, ev := range remote {
+		if ev.ID != "" {
+			if _, dup := seen[ev.ID]; dup {
+				continue
+			}
+			seen[ev.ID] = struct{}{}
+		}
+		out = append(out, ev)
+	}
+	return out
+}
+
+func (st *TracePageState) rebuildTasks(state *apitypes.Bootstrap) {
+	var local []apitypes.Event
+	if state != nil {
+		local = state.Events
+	}
+	st.tasks, st.ungrouped = BuildTraceTasks(mergeTraceEvents(local, st.remote.items))
 }
 
 func (u *Page) TracesState() *TracePageState {
@@ -32,12 +84,50 @@ func (u *Page) TracesState() *TracePageState {
 	st := u.local
 	if st.source != u.State {
 		st.source = u.State
-		st.tasks, st.ungrouped = nil, 0
-		if u.State != nil {
-			st.tasks, st.ungrouped = BuildTraceTasks(u.State.Events)
-		}
+		st.rebuildTasks(u.State)
 	}
 	return st
+}
+
+func (u *Page) fetchTracePage(st *TracePageState, appendPage bool) {
+	if u.Client == nil || st.remote.loading {
+		return
+	}
+	filter := apitypes.EventFilter{
+		HasTrace: true,
+		Limit:    traceQueryPageSize,
+	}
+	if appendPage {
+		if !st.remote.hasMore || st.remote.nextCursor == "" {
+			return
+		}
+		filter.Before = st.remote.nextCursor
+	}
+	st.remote.loading = true
+	st.remote.err = ""
+	client := u.Client
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		page, err := client.QueryEvents(ctx, filter)
+		u.UpdateUI(func() {
+			st.remote.loading = false
+			if err != nil {
+				st.remote.err = err.Error()
+				return
+			}
+			st.remote.loaded = true
+			st.remote.err = ""
+			if appendPage {
+				st.remote.items = append(st.remote.items, page.Items...)
+			} else {
+				st.remote.items = page.Items
+			}
+			st.remote.nextCursor = page.NextCursor
+			st.remote.hasMore = page.HasMore && page.NextCursor != ""
+			st.rebuildTasks(u.State)
+		})
+	}()
 }
 
 func taskForRequest(tasks []TraceTask, group, spanID string) int {
@@ -104,6 +194,9 @@ func (u *Page) RenderTraces(c *ui.Context) {
 		return
 	}
 	st := u.TracesState()
+	if !st.remote.loaded && !st.remote.loading && st.remote.err == "" && u.Client != nil {
+		u.fetchTracePage(st, false)
+	}
 	clients := traceClients(st.tasks)
 	labels := []string{i18n.T("ops.filter-all")}
 	for _, id := range clients {
@@ -125,6 +218,9 @@ func (u *Page) RenderTraces(c *ui.Context) {
 
 	theme.SailSectionHeader(c, i18n.T("nav.traces"), "", func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			if st.remote.loading {
+				ui.Spinner(c).Label(i18n.T("ops.loading"))
+			}
 			label := i18n.T("ops.trace-search")
 			theme.SailSearchField(c.Key("trace-search"), &st.query).Placeholder(label).Label(label).Width(236)
 			if len(labels) > 2 {
@@ -168,6 +264,13 @@ func (u *Page) renderTraceList(c *ui.Context, st *TracePageState, tasks []TraceT
 		ui.Scroll(c.Key("trace-list-scroll")).TrackScroll(&st.scroll).FillWidth().MaxHeight(660).Children(func() {
 			for _, task := range tasks {
 				renderTraceTaskRow(c, st, task, task.ID == activeID)
+			}
+			if st.remote.hasMore {
+				ui.Row(c).FillWidth().Padding(10, 16).Justify(ui.Center).Children(func() {
+					if theme.SailSmallButton(c.Key("trace-load-older"), i18n.T("policy.load-older")).Disabled(st.remote.loading).Clicked() {
+						u.fetchTracePage(st, true)
+					}
+				})
 			}
 			if st.ungrouped > 0 {
 				ui.Column(c).FillWidth().Padding(12, 18).Gap(6).BorderWidth(1, 0, 0, 0).BorderColor(theme.SailDivider).Children(func() {

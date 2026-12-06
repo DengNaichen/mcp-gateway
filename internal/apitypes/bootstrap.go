@@ -50,6 +50,7 @@ type EventPage struct {
 type EventFilter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
 	Kind, RuleID, ApprovalID, After                                               string
+	HasTrace                                                                      bool
 	Limit                                                                         int
 }
 
