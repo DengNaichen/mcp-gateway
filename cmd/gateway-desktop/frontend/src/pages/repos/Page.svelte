@@ -39,7 +39,7 @@
   <SectionHeader title={t('ops.repos-title')}>
     {#snippet right()}
       <div class="enforce">
-        <Toggle checked={store.scopes.enforce} label={t('ops.enable-repo-isolation')} onchange={(v) => store.setEnforce(v)} />
+        <Toggle checked={store.scopes.enforce} disabled={store.enforcing} label={t('ops.enable-repo-isolation')} onchange={(v) => store.setEnforce(v)} />
         <span class="elabel">{t('ops.enable-repo-isolation')}</span>
       </div>
       <Button onclick={() => (store.hookOpen = true)}>{t('ops.manual-hook-config')}</Button>
@@ -71,7 +71,8 @@
     body={t('ops.remove-repo-confirm-body')}
     cancelLabel={t('ops.cancel')}
     confirmLabel={t('ops.remove-binding')}
-    onconfirm={() => { const d = store.deleteRepo; if (d) store.removeRepo(d.id, d.name) }}
+    oncancel={() => (store.deleteRepo = null)}
+    onconfirm={async () => { const d = store.deleteRepo; if (d) await store.removeRepo(d.id, d.name) }}
   />
 {/snippet}
 

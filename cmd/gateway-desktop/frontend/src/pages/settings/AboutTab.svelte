@@ -5,7 +5,26 @@
   import { Badge, Button, Toggle } from '$lib/sail'
   import { t } from '$lib/i18n'
   import { openExternal, setPreference, platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
-  let autoUpdate=$state(platformPreferences().automaticUpdates)
+  let autoUpdate = $state(platformPreferences().automaticUpdates)
+  let autoUpdateSeq = 0
+  let confirmedAutoUpdate: boolean | undefined
+
+  async function toggleAutoUpdate(v: boolean) {
+    if (confirmedAutoUpdate === undefined) confirmedAutoUpdate = autoUpdate
+    const seq = ++autoUpdateSeq
+    autoUpdate = v
+    try {
+      await setPreference('automaticUpdates', String(v))
+      confirmedAutoUpdate = v
+      if (autoUpdateSeq === seq) confirmedAutoUpdate = undefined
+    } catch (e) {
+      if (autoUpdateSeq === seq && confirmedAutoUpdate !== undefined) {
+        autoUpdate = confirmedAutoUpdate
+        confirmedAutoUpdate = undefined
+      }
+      toast(String(e), 'danger')
+    }
+  }
   import Group from './Group.svelte'
   import Row from './Row.svelte'
 
@@ -44,7 +63,7 @@
     {#snippet right()}
       {#if info.updatesSupported}
         <Button size="sm" onclick={()=>setPreference('update','').catch(e=>toast(String(e),'danger'))}>{t('settings.about.check_update')}</Button>
-        <Toggle checked={autoUpdate} onchange={async v=>{try{await setPreference('automaticUpdates',String(v));autoUpdate=v}catch(e){toast(String(e),'danger')}}} label={t('settings.about.auto_update')} />
+        <Toggle checked={autoUpdate} onchange={(v) => void toggleAutoUpdate(v)} label={t('settings.about.auto_update')} />
       {/if}
     {/snippet}
   </Row>

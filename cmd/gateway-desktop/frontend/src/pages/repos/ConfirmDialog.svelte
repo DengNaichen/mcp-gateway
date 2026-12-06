@@ -1,15 +1,50 @@
 <script lang="ts">
   // ui.AlertDialog: title, body, cancel + destructive confirm.
   import { Button, Modal } from '$lib/sail'
-  let { open = $bindable(false), title, body, cancelLabel, confirmLabel, onconfirm }: { open?: boolean; title: string; body: string; cancelLabel: string; confirmLabel: string; onconfirm: () => void } = $props()
+  let {
+    open = $bindable(false),
+    title,
+    body,
+    cancelLabel,
+    confirmLabel,
+    onconfirm,
+    oncancel,
+  }: {
+    open?: boolean
+    title: string
+    body: string
+    cancelLabel: string
+    confirmLabel: string
+    onconfirm: () => void | Promise<void>
+    oncancel?: () => void
+  } = $props()
+
+  let confirming = $state(false)
+
+  function cancel() {
+    if (confirming) return
+    open = false
+    oncancel?.()
+  }
+
+  async function confirm() {
+    if (confirming) return
+    confirming = true
+    try {
+      await onconfirm()
+      open = false
+    } finally {
+      confirming = false
+    }
+  }
 </script>
 
-<Modal bind:open width={440}>
+<Modal bind:open width={440} onclose={oncancel}>
   <span class="title">{title}</span>
   <span class="body">{body}</span>
   <div class="foot">
-    <Button onclick={() => (open = false)}>{cancelLabel}</Button>
-    <Button variant="danger" size="md" onclick={() => { open = false; onconfirm() }}>{confirmLabel}</Button>
+    <Button disabled={confirming} onclick={cancel}>{cancelLabel}</Button>
+    <Button variant="danger" size="md" disabled={confirming} onclick={confirm}>{confirmLabel}</Button>
   </div>
 </Modal>
 

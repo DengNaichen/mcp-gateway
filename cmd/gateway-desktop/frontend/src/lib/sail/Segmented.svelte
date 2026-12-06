@@ -14,8 +14,9 @@
   } = $props()
 
   function pick(i: number) {
-    value = i
-    onchange?.(i)
+    if (i === value) return
+    if (onchange) onchange(i)
+    else value = i
   }
 </script>
 
