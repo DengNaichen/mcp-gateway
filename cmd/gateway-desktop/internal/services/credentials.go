@@ -7,7 +7,6 @@ import (
 
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -24,10 +23,6 @@ func (u *Page) loadServerCredentials(st *ServicesPageState, id string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 		defer cancel()
 		state, err := u.Client.ServerCredentials(ctx, id)
-		if err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.credentialBusy = false })
-			return err
-		}
 		u.UpdateUI(func() {
 			if st.CredentialServerID != id {
 				return
@@ -301,23 +296,9 @@ func (u *Page) saveServerCredentialValues(st *ServicesPageState, server apitypes
 		var probeErr error
 		if err == nil && testAfter {
 			probeCheck, probeErr = u.Client.TestSource(ctx, u.latestServerSnapshot(server))
-			if probeErr != nil && apiclient.IsUnauthorized(probeErr) {
-				u.UpdateUI(func() {
-					st.credentialBusy = false
-					st.connBusy = false
-				})
-				return probeErr
-			}
 		}
 		if err == nil {
 			err = u.RefreshSync()
-		}
-		if err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() {
-				st.credentialBusy = false
-				st.connBusy = false
-			})
-			return err
 		}
 		u.UpdateUI(func() {
 			st.connBusy = false
@@ -365,31 +346,11 @@ func (u *Page) clearServerOAuth(st *ServicesPageState, server apitypes.Server, r
 		var probeErr error
 		if err == nil && reauthorizeAfter {
 			probeCheck, probeErr = u.Client.TestSource(ctx, server)
-			if probeErr != nil && apiclient.IsUnauthorized(probeErr) {
-				u.UpdateUI(func() {
-					st.credentialBusy = false
-					st.connBusy = false
-				})
-				return probeErr
-			}
 		}
 		var state apitypes.ServerCredentials
 		if err == nil {
 			state, _ = u.Client.ServerCredentials(ctx, id)
-			if syncErr := u.RefreshSync(); syncErr != nil && apiclient.IsUnauthorized(syncErr) {
-				u.UpdateUI(func() {
-					st.credentialBusy = false
-					st.connBusy = false
-				})
-				return syncErr
-			}
-		}
-		if err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() {
-				st.credentialBusy = false
-				st.connBusy = false
-			})
-			return err
+			_ = u.RefreshSync()
 		}
 		u.UpdateUI(func() {
 			st.connBusy = false
@@ -450,20 +411,7 @@ func (u *Page) switchServerToOAuth(st *ServicesPageState, server apitypes.Server
 		defer cancel()
 		u.Notify(i18n.T("ops.oauth-switch-started", upg.Title))
 		check, err := u.Client.TestSource(ctx, updated)
-		if err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() {
-				st.connBusy = false
-				st.credentialBusy = false
-			})
-			return err
-		}
-		if syncErr := u.RefreshSync(); syncErr != nil && apiclient.IsUnauthorized(syncErr) {
-			u.UpdateUI(func() {
-				st.connBusy = false
-				st.credentialBusy = false
-			})
-			return syncErr
-		}
+		_ = u.RefreshSync()
 		u.UpdateUI(func() {
 			st.connBusy = false
 			st.credentialBusy = false

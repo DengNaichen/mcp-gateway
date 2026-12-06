@@ -295,7 +295,11 @@ func (u *Page) saveConnection(st *ServicesPageState, orig apitypes.Server) {
 		defer cancel()
 		saved, err := u.Client.SaveServer(ctx, payload)
 		if err != nil {
-			return u.handleConnSaveError(st, err)
+			u.UpdateUI(func() {
+				st.connBusy = false
+				st.connError = formatAPIError(err)
+			})
+			return nil
 		}
 		refreshErr := u.RefreshSync()
 		u.UpdateUI(func() {
@@ -308,18 +312,6 @@ func (u *Page) saveConnection(st *ServicesPageState, orig apitypes.Server) {
 		u.Notify(savedMessage(i18n.T("services.toast.conn_saved"), saved))
 		return refreshErr
 	})
-}
-
-func (u *Page) handleConnSaveError(st *ServicesPageState, callErr error) error {
-	if apiclient.IsUnauthorized(callErr) {
-		u.UpdateUI(func() { st.connBusy = false })
-		return callErr
-	}
-	u.UpdateUI(func() {
-		st.connBusy = false
-		st.connError = formatAPIError(callErr)
-	})
-	return nil
 }
 
 func (u *Page) probeServerConnection(st *ServicesPageState, server apitypes.Server) {
@@ -336,10 +328,6 @@ func (u *Page) probeServerConnection(st *ServicesPageState, server apitypes.Serv
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		check, err := u.Client.TestSource(ctx, server)
-		if apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.connBusy = false })
-			return err
-		}
 		refreshErr := u.RefreshSync()
 		u.UpdateUI(func() {
 			st.connBusy = false

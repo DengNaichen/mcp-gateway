@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -561,15 +560,12 @@ func (u *Page) submitAddMCPService(st *ServicesPageState) {
 		defer cancel()
 		check, err := u.Client.TestSource(ctx, payload)
 		if err != nil {
-			if payload.OAuth && !apiclient.IsUnauthorized(err) {
+			if payload.OAuth {
 				_ = u.RefreshSync()
 			}
 			return u.handleAddServiceError(st, err)
 		}
-		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.Add.busy = false })
-			return err
-		}
+		_ = u.RefreshSync()
 		msg := check.Message
 		if msg == "" {
 			msg = i18n.T("services.toast.connected")
@@ -598,20 +594,13 @@ func (u *Page) submitAddOpenAPIService(st *ServicesPageState) {
 		if err != nil {
 			return u.handleAddServiceError(st, err)
 		}
-		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.Add.busy = false })
-			return err
-		}
+		_ = u.RefreshSync()
 		u.finishAddService(st, req.server.ID, fmt.Sprintf(i18n.T("services.toast.openapi_imported"), result.Imported, req.server.Name))
 		return nil
 	})
 }
 
 func (u *Page) handleAddServiceError(st *ServicesPageState, err error) error {
-	if apiclient.IsUnauthorized(err) {
-		u.UpdateUI(func() { st.Add.busy = false })
-		return err
-	}
 	u.UpdateUI(func() {
 		st.Add.busy = false
 		st.Add.errMsg = formatAPIError(err)

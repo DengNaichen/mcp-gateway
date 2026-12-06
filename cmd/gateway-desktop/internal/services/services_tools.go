@@ -13,7 +13,6 @@ import (
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/telemetry"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -704,22 +703,13 @@ func (u *Page) saveEditedTool(st *ServicesPageState, orig apitypes.Tool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if _, err := u.Client.PatchTool(ctx, orig.ID, patch); err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.toolEdit.busy = false })
-				return err
-			}
 			u.UpdateUI(func() {
 				st.toolEdit.busy = false
 				st.toolEdit.errMsg = formatAPIError(err)
 			})
 			return nil
 		}
-		if err := u.RefreshSync(); err != nil {
-			u.UpdateUI(func() { st.toolEdit.busy = false })
-			if apiclient.IsUnauthorized(err) {
-				return err
-			}
-		}
+		_ = u.RefreshSync()
 		u.UpdateUI(func() {
 			st.toolEdit.busy = false
 			st.toolEdit.show = false
@@ -745,22 +735,13 @@ func (u *Page) submitAddHTTPTool(st *ServicesPageState, serverID string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if _, err := u.Client.SaveTool(ctx, payload); err != nil {
-			if apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.httpTool.busy = false })
-				return err
-			}
 			u.UpdateUI(func() {
 				st.httpTool.busy = false
 				st.httpTool.errMsg = formatAPIError(err)
 			})
 			return nil
 		}
-		if err := u.RefreshSync(); err != nil {
-			u.UpdateUI(func() { st.httpTool.busy = false })
-			if apiclient.IsUnauthorized(err) {
-				return err
-			}
-		}
+		_ = u.RefreshSync()
 		u.UpdateUI(func() {
 			st.httpTool.busy = false
 			st.httpTool.show = false

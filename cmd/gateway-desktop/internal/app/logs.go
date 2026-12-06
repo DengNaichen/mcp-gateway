@@ -414,3 +414,36 @@ func LogsResolveReplayRepoKey(state *apitypes.Bootstrap, sc LogsParsedScope) str
 	}
 	return ""
 }
+
+// SaveRepoRequestFromLogScope builds a repository binding request from a parsed
+// log scope, reusing verified GitCommonDir and RemoteHint from observed repos.
+func SaveRepoRequestFromLogScope(state *apitypes.Bootstrap, sc LogsParsedScope) apitypes.SaveRepositoryRequest {
+	name := strings.TrimSpace(sc.RepoName)
+	if name == "" && sc.Root != "" {
+		name = filepath.Base(sc.Root)
+	}
+	in := apitypes.SaveRepositoryRequest{Name: name}
+	if state != nil {
+		for _, obs := range state.Scopes.Observed {
+			if (sc.Root != "" && obs.Root == sc.Root) || (sc.GitCommonDir != "" && obs.GitCommonDir == sc.GitCommonDir) {
+				if obs.GitCommonDir != "" {
+					in.GitCommonDirs = []string{obs.GitCommonDir}
+				}
+				if obs.RemoteHint != "" {
+					in.RemoteHint = obs.RemoteHint
+				}
+				break
+			}
+		}
+	}
+	if len(in.GitCommonDirs) == 0 && sc.GitCommonDir != "" {
+		in.GitCommonDirs = []string{sc.GitCommonDir}
+	}
+	if in.RemoteHint == "" && sc.RemoteHint != "" {
+		in.RemoteHint = sc.RemoteHint
+	}
+	if len(in.GitCommonDirs) == 0 && sc.Root != "" {
+		in.Path = sc.Root
+	}
+	return in
+}

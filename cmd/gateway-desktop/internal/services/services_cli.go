@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -143,19 +142,13 @@ func (u *Page) submitAddCLIService(st *ServicesPageState) {
 			}
 			check, probeErr := u.Client.TestSource(ctx, saved.Server)
 			switch {
-			case probeErr != nil && apiclient.IsUnauthorized(probeErr):
-				u.UpdateUI(func() { st.Add.busy = false })
-				return probeErr
 			case probeErr != nil:
 				msg = i18n.T("ops.credentials-saved-probe-failed", formatAPIError(probeErr))
 			case check.Message != "":
 				msg = check.Message
 			}
 		}
-		if err := u.RefreshSync(); err != nil && apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { st.Add.busy = false })
-			return err
-		}
+		_ = u.RefreshSync()
 		u.finishAddService(st, saved.ID, msg)
 		return nil
 	})

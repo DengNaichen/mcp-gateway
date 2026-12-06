@@ -9,7 +9,6 @@ import (
 
 	appstate "github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/app"
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -539,19 +538,12 @@ func (u *Page) probeServersBulk(st *ServicesPageState, targets []apitypes.Server
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			check, err := u.Client.TestSource(ctx, s)
 			cancel()
-			if err != nil && apiclient.IsUnauthorized(err) {
-				u.UpdateUI(func() { st.bulkProbeBusy = false })
-				return err
-			}
 			if err == nil && check.Status != "error" {
 				passed++
 			}
 		}
-		syncErr := u.RefreshSync()
+		_ = u.RefreshSync()
 		u.UpdateUI(func() { st.bulkProbeBusy = false })
-		if syncErr != nil && apiclient.IsUnauthorized(syncErr) {
-			return syncErr
-		}
 		u.Notify(fmt.Sprintf(i18n.T("services.toast.bulk_test"), len(targets), passed, len(targets)-passed))
 		return nil
 	})

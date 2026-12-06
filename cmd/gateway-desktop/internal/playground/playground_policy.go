@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/cmd/gateway-desktop/internal/theme"
-	"github.com/DengNaichen/mcp-gateway/internal/apiclient"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
 
@@ -187,10 +186,6 @@ func (u *Page) runPlaygroundPolicyEval(ps *pgPolicyState, req apitypes.PolicyEva
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		res, err := u.Client.EvaluatePolicy(ctx, req)
-		if apiclient.IsUnauthorized(err) {
-			u.UpdateUI(func() { ps.evaluating = false })
-			return err
-		}
 		u.UpdateUI(func() {
 			ps.evaluating = false
 			if err != nil {
