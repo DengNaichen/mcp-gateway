@@ -33,8 +33,8 @@
 ## Prototypes
 
 - UI / 交互原型设计、本地预览与校验流程遵循 [.agents/skills/prototype/SKILL.md](.agents/skills/prototype/SKILL.md)。
-- 原型是 `prototypes/` 下一个长期维护的 Svelte 应用（约定见 [prototypes/README.md](prototypes/README.md)）：通过 `$pages` 加载 `cmd/gateway-desktop/frontend/src/pages/` 的正式页面，`src/explore/` 放方案对比；颜色、API 类型与文案从 `internal/sailpalette`、[docs/api/openapi.json](docs/api/openapi.json) 与 Go i18n 目录派生，mock 数据集中在 `src/lib/mock/`，不在单个原型里另造。
-- 在开发新界面、调整布局层级、精简文案或修改交互流程前，先在 `src/explore/` 做对比，并遵循 [prototypes/README.md](prototypes/README.md#设计原则) 中的信息层级与降噪规则；定稿后只修改共享页面或组件。
+- 原型是 `prototypes/` 下一个长期维护的 Svelte 应用（约定见 [prototypes/README.md](prototypes/README.md)）：通过 `$pages` 加载 `cmd/gateway-desktop/frontend/src/pages/` 的正式页面，`src/explore/` 放原型预览（默认单方案，仅在用户要求对比或存在重大分歧时做多方案对比）；颜色、API 类型与文案从 `internal/sailpalette`、[docs/api/openapi.json](docs/api/openapi.json) 与 Go i18n 目录派生，mock 数据集中在 `src/lib/mock/`，不在单个原型里另造。
+- 在开发新界面、调整布局层级、精简文案或修改交互流程时，可先在 `src/explore/` 出单方案预览并遵循 [prototypes/README.md](prototypes/README.md#设计原则) 中的信息层级与降噪规则；定稿后合入共享页面或组件。
 - 提交前运行 `python3 .agents/skills/prototype/scripts/verify-prototype.py`（生成文件新鲜度、`svelte-check`、构建与文档链接）。
 - 桌面窗口使用 mygo WebView，产品页面、Sail 组件及桌面数据适配器位于 `cmd/gateway-desktop/frontend/src/`；本地 Dev 运行、打包与桌面验收遵循 [.agents/skills/desktop-dev/SKILL.md](.agents/skills/desktop-dev/SKILL.md)。
 

@@ -16,7 +16,7 @@ npm run gen        # 重新生成 tokens.css 与 api.d.ts
 | 路由 | 内容 |
 | --- | --- |
 | `#/app/<page>/…` | **当前应用**：直接挂载桌面 Svelte 页面，是讨论新方案时的基线 |
-| `#/explore/<id>` | **探索**：进行中的方案对比，通常是一个 `<Compare>` |
+| `#/explore/<id>` | **探索**：进行中的原型预览，默认单方案（整页用 `<DesktopFrame>`），仅在需要对比时用 `<Compare>` |
 
 URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dark`、`lang=en`、`scenario=<id>`、`layout=side|stack|single`、`variant=<id>`。页面底部的深色浮条是原型工具，不是产品界面。
 
@@ -50,13 +50,12 @@ src/
 scripts/         生成器
 ```
 
-## 做一次方案对比
+## 做一次原型预览或方案对比
 
 1. 新建 `src/explore/<id>/`，在 `src/explore/index.ts` 登记。
-2. 每个方案一个组件（`A.svelte`、`B.svelte`）；以当前应用为基线时，直接把 `$pages/...` 的组件作为「当前」方案放进去。
-3. `Explore.svelte` 里用 `<Compare variants={[…]} />`；整页方案加 `framed`，会放进按比例缩放的桌面窗口里并排。
-4. 方案要改共享组件时，**先复制到探索目录里改**，不动 `lib/` 与 `pages/`；定稿后把胜出方案移入共享页面，删除探索目录。
-5. `README.md` 写：要解决的问题、每个方案的取舍、结论、需要的后端字段。
+2. 需求明确时只做一个最终方案组件，整页直接包在 `<DesktopFrame>` 里展示完整尺寸；只有用户明确要求对比或存在重大设计分歧时，才用 `<Compare variants={[…]} />`（整页 `framed` 对比不做三视图并排，优先 `layout=single` 或最多两列）。
+3. 方案要改共享组件时，**先复制到探索目录里改**，不动 `lib/` 与 `pages/`；定稿后把胜出方案移入共享页面，删除探索目录。
+4. `README.md` 写：要解决的问题、设计取舍、结论、需要的后端字段。
 
 ## 设计原则
 
