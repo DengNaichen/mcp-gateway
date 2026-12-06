@@ -47,7 +47,6 @@ src/
   lib/           原型专属的 mock/、ProtoBar、Compare 和 DesktopFrame
   App.svelte     原型入口，从桌面前端加载应用
   explore/<id>/  一个探索：Explore.svelte + README.md，登记在 src/explore/index.ts
-design/          已定稿的设计规范文档（历史决策与降噪规则）
 scripts/         生成器
 ```
 
@@ -59,21 +58,14 @@ scripts/         生成器
 4. 方案要改共享组件时，**先复制到探索目录里改**，不动 `lib/` 与 `pages/`；定稿后把胜出方案移入共享页面，删除探索目录。
 5. `README.md` 写：要解决的问题、每个方案的取舍、结论、需要的后端字段。
 
-## 设计规范
+## 设计原则
 
-已定稿的设计决策与降噪规则。
+代码（`internal/sailpalette/palette.go`、`cmd/gateway-desktop/frontend/src/`）是颜色、阴影与布局的单一事实来源；下面只记录代码本身表达不出来的审美与降噪约束：
 
-| 文档 | 内容 |
-| --- | --- |
-| [control_plane_design.md](design/control_plane_design.md) | 控制面整体信息层级、降噪与列表规范 |
-| [observability_split_design.md](design/observability_split_design.md) | 调用追踪与审计日志拆分、瀑布图 |
-| [credentials_design.md](design/credentials_design.md) | 凭据保存、恢复、清除与 OAuth 反馈 |
-| [oauth_callback_design.md](design/oauth_callback_design.md) | OAuth 浏览器回调页 |
-| [settings_design.md](design/settings_design.md) | 设置页 |
-| [tool_updates_design.md](design/tool_updates_design.md) | 工具更新审阅 |
-| [stripe_refresh_design.md](design/stripe_refresh_design.md) | Stripe 新版配色 |
-| [elevation_design.md](design/elevation_design.md) | 控件阴影 |
-| [cli_tui_design.md](design/cli_tui_design.md) | `mgw tui` 终端控制面 |
+- **文案减法**：自明的标题不加副标题与常识性解释，仅保留高价值护栏提醒或空状态引导。
+- **去套娃列表**：严禁卡片套小卡片；容器内列表使用无外框细分割线行，单行最多 3 个信息锚点，次要元数据收进右侧检视面板。
+- **徽标降噪**：在线、只读、放行等常规状态只用状态圆点加柔和灰字；高饱和红/琥珀色只留给写操作风险（`RW`）、待审批、拦截与错误。
+- **呼吸感与对齐**：页面区块间距 `24px`、卡片内边距 `20px`；交互控件收拢为 `md`（`32px`）与 `sm`（`28px`）两档，同排控件等高且垂直居中，同排卡片 `stretch` 底边齐平。
 
 ## 服务与详情
 

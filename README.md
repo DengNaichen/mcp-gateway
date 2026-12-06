@@ -108,8 +108,6 @@ In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`,
 
 ## Documentation
 
-For the full index (including UI prototypes and routing evals) and documentation layering rules, see [docs/README.md](docs/README.md).
-
 ### Guides (`docs/guides/`)
 
 - [Clients, CLI & TUI](docs/guides/clients-and-cli.md): Plugins for 6 clients, MCP setup, `mgw`, TUI, and Decisions model profiles.

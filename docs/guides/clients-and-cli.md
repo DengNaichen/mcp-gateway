@@ -250,8 +250,6 @@ mgw -url http://127.0.0.1:8788 tui -theme auto
 - `tui` 子命令支持 `-theme auto|dark|light`（也可用环境变量 `GATEWAY_TUI_THEME`）和 `-no-color`（也尊重 `NO_COLOR`）。
 - 当 stdin 或 stdout 不是交互终端时，`mgw tui` 会直接报错退出，防止破坏脚本管道。
 
-界面布局、快捷键与交互规范见 [终端控制面设计](../../prototypes/design/cli_tui_design.md)。
-
 ## 4. 路由模式与 Decisions 模型配置
 
 默认情况下（`GATEWAY_ROUTING` 未设置或为 `local`），网关在进程内运行 BM25F 检索已授权工具，不需要配置模型地址或 API Key。新安装的 `max_tools` 默认为 `6`（允许范围 `1` 到 `12`）。

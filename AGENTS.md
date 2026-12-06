@@ -27,14 +27,14 @@
 
 ## Docs
 
-- 仓库文档分层、索引与单一事实来源规则见 [docs/README.md](docs/README.md)；只记录当前代码库已实现的事实，不在 `docs/` 中维护待办清单。
+- 文档只表达代码本身表达不出来的意图、设计取舍、边界与不变量；不在 `docs/` 中维护待办清单或已落地的一次性方案稿。
 - 所有 Markdown 本地链接必须使用仓库相对路径，提交前运行 `python3 scripts/check-doc-links.py`。
 
 ## Prototypes
 
 - UI / 交互原型设计、本地预览与校验流程遵循 [.agents/skills/prototype/SKILL.md](.agents/skills/prototype/SKILL.md)。
 - 原型是 `prototypes/` 下一个长期维护的 Svelte 应用（约定见 [prototypes/README.md](prototypes/README.md)）：通过 `$pages` 加载 `cmd/gateway-desktop/frontend/src/pages/` 的正式页面，`src/explore/` 放方案对比；颜色、API 类型与文案从 `internal/sailpalette`、[docs/api/openapi.json](docs/api/openapi.json) 与 Go i18n 目录派生，mock 数据集中在 `src/lib/mock/`，不在单个原型里另造。
-- 在开发新界面、调整布局层级、精简文案或修改交互流程前，先在 `src/explore/` 做对比，并查阅 [prototypes/design/](prototypes/design/control_plane_design.md) 中已定稿的信息层级与降噪规则；定稿后只修改共享页面或组件。
+- 在开发新界面、调整布局层级、精简文案或修改交互流程前，先在 `src/explore/` 做对比，并遵循 [prototypes/README.md](prototypes/README.md#设计原则) 中的信息层级与降噪规则；定稿后只修改共享页面或组件。
 - 提交前运行 `python3 .agents/skills/prototype/scripts/verify-prototype.py`（生成文件新鲜度、`svelte-check`、构建与文档链接）。
 - 桌面窗口使用 mygo WebView，产品页面、Sail 组件及桌面数据适配器位于 `cmd/gateway-desktop/frontend/src/`；本地 Dev 运行、打包与桌面验收遵循 [.agents/skills/desktop-dev/SKILL.md](.agents/skills/desktop-dev/SKILL.md)。
 
@@ -43,7 +43,3 @@
 - 应用发版、独立插件发版（`plugin-vX.Y.Z`）、GitHub Releases 流水线与本地 macOS 签名公证遵循 [.agents/skills/release/SKILL.md](.agents/skills/release/SKILL.md)。
 - 版本号升级与打标统一通过 [.agents/skills/release/scripts/bump-version.sh](.agents/skills/release/scripts/bump-version.sh) 更新 [internal/buildinfo/profiles.json](internal/buildinfo/profiles.json) 并推送 `v<version>` tag，由 [.github/workflows/release.yml](.github/workflows/release.yml) 完成双端验证后发布。
 - 本地签名公证与打包调试使用 [.agents/skills/release/scripts/release-macos-local.sh](.agents/skills/release/scripts/release-macos-local.sh)。
-
-## Routing Eval（实验性）
-
-- 工具路由评测与上下文 token 测量流程见 [.agents/skills/routing-eval/SKILL.md](.agents/skills/routing-eval/SKILL.md)（该闭环目前尚未完全跑通，依赖本机运行的网关、真实模型凭据与特定上游服务集合，**谨慎使用**，不作为默认或 CI 门禁）。
