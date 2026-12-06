@@ -10,17 +10,22 @@ package retry
 
 import (
 	"context"
+	"math"
 	"math/rand/v2"
 	"time"
 )
 
 // Policy bounds one retried operation. The caller's context deadline is the
 // total time budget; MaxAttempts bounds the number of tries within it. All
-// fields should be set: a zero MaxDelay retries immediately and never honours
-// a server-requested delay.
+// BaseDelay and MaxDelay control local backoff; MaxServerDelay optionally
+// sets a separate limit for server-requested delays.
 type Policy struct {
 	// MaxAttempts is the total number of tries, including the first one.
 	MaxAttempts int
+	// MinRemaining reserves time for the next attempt. Zero uses the previous attempt's duration.
+	MinRemaining time.Duration
+	// MaxServerDelay independently bounds a server-requested delay. Zero uses MaxDelay.
+	MaxServerDelay time.Duration
 	// BaseDelay is the backoff before the second try; it doubles after each
 	// failure and is fully jittered.
 	BaseDelay time.Duration
@@ -55,16 +60,28 @@ func Do[T any](ctx context.Context, p Policy, classify func(error) Verdict, op f
 			return v, err
 		}
 		wait := verdict.After
-		if wait > p.MaxDelay {
+		serverLimit := p.MaxServerDelay
+		if serverLimit <= 0 {
+			serverLimit = p.MaxDelay
+		}
+		if wait > serverLimit {
 			return v, err
 		}
 		if wait <= 0 {
 			wait = backoff(p, attempt)
 		} else {
 			// Spread clients that were all told the same delay.
-			wait += rand.N(wait/10 + 1) //nolint:gosec // G404: jitter only spreads retries; it needs no unpredictability
+			jitter := min(wait/10, time.Duration(math.MaxInt64)-wait)
+			if p.MaxServerDelay > 0 {
+				jitter = min(jitter, serverLimit-wait)
+			}
+			wait += rand.N(jitter + 1) //nolint:gosec // G404: jitter only spreads retries; it needs no unpredictability
 		}
-		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < wait+time.Since(started) {
+		minimum := p.MinRemaining
+		if minimum <= 0 {
+			minimum = time.Since(started)
+		}
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline)-wait < minimum {
 			return v, err
 		}
 		if p.OnRetry != nil {

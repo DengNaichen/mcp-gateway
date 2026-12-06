@@ -154,3 +154,23 @@ func TestBackoffDoesNotOverflowLargeBase(t *testing.T) {
 		t.Fatal("backoff collapsed to zero")
 	}
 }
+
+func TestMinimumExecutionBudgetAndIndependentServerDelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+		defer cancel()
+		p := Policy{MaxAttempts: 2, MinRemaining: time.Second, MaxDelay: time.Second, MaxServerDelay: 5 * time.Second}
+		calls := 0
+		_, err := Do(ctx, p, func(error) Verdict { return Verdict{Retry: true, After: 5 * time.Second} }, func(context.Context) (int, error) {
+			calls++
+			if calls == 1 {
+				time.Sleep(25 * time.Second)
+				return 0, errFlaky
+			}
+			return 1, nil
+		})
+		if err != nil || calls != 2 {
+			t.Fatalf("calls=%d err=%v", calls, err)
+		}
+	})
+}
