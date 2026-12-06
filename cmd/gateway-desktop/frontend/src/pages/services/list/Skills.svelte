@@ -19,18 +19,18 @@
     formErr = ''
     draft = newDraft()
   }
-  function save() {
+  async function save() {
     const r = buildSkill(draft)
     if (r.err || !r.skill) {
       formErr = r.err ?? ''
       return
     }
-    saveSkill(s, r.skill)
+    try { await saveSkill(s,r.skill) } catch(error){formErr=String(error);return}
     adding = false
     toast(t('skills.saved', r.skill.id))
   }
-  function remove() {
-    deleteSkill(s, confirmId)
+  async function remove() {
+    try{await deleteSkill(s,confirmId)}catch(error){toast(String(error),'danger');return}
     confirmOpen = false
     toast(t('skills.deleted', confirmId))
   }
@@ -73,7 +73,7 @@
         {#if sk.name && sk.name !== sk.id}<span class="sname">{sk.name}</span>{/if}
       </div>
       <span class="scope" title={scope}>{scope}</span>
-      <Toggle checked={sk.enabled} label={t('skills.toggle', sk.id)} onchange={(v) => saveSkill(s, { ...sk, enabled: v })} />
+      <Toggle checked={sk.enabled} label={t('skills.toggle', sk.id)} onchange={(v) => saveSkill(s, { ...sk, enabled: v }).catch(error=>toast(String(error),'danger'))} />
       <Button size="sm" onclick={() => { confirmId = sk.id; confirmOpen = true }}>{t('skills.delete')}</Button>
     </div>
   {/each}

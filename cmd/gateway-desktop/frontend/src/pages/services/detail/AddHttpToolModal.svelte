@@ -29,7 +29,7 @@
     wasOpen = open
   })
 
-  function submit() {
+  async function submit() {
     if (busy) return
     errMsg = ''
     const n = name.trim(), p = path.trim(), d = desc.trim()
@@ -37,12 +37,12 @@
     let parsed: Tool['input_schema']
     try { parsed = JSON.parse(schema) } catch (e) { errMsg = t('services.err.schema_invalid', (e as Error).message); return }
     busy = true
-    setTimeout(() => {
-      actions.addHttpTool(v, { id: `${v.server.id}.${n}`, server_id: v.server.id, name: n, description: d, method, path: p, read_only: readOnly, input_schema: parsed, tags: [], enabled: true })
+    try {
+      await actions.addHttpTool(v, { id: `${v.server.id}.${n}`, server_id: v.server.id, name: n, description: d, method, path: p, read_only: readOnly, input_schema: parsed, tags: [], enabled: true })
       busy = false
       open = false
       toast(t('services.toast.http_tool_created'))
-    }, 450)
+    } catch(error){errMsg=String(error)} finally{busy=false}
   }
 </script>
 

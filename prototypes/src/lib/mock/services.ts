@@ -277,3 +277,5 @@ export function checks(s: ScenarioId): Record<string, ConnectionCheck> {
 export function credentials(s: ScenarioId, id: string): CredentialStatus[] {
   return entries(s).find((e) => e.server.id === id)?.credentials ?? []
 }
+
+export const toolDefaults = tools

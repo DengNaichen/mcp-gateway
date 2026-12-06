@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '$lib/i18n'
   import { Button, DescSummary, EmptyState, SearchField, Select, Toggle } from '$lib/sail'
-  import { tools as mockTools } from '$data/services'
+  import { toolDefaults } from '$data/services'
   import { toolHitCounts } from '$data/tool-hits'
   import { toast } from '$lib/toast.svelte'
   import type { Tool } from '$data/types'
@@ -22,7 +22,7 @@
   let menu = $state<HTMLDetailsElement>()
 
   const hits = $derived(toolHitCounts(v.sc))
-  const defaultById = $derived(new Map(mockTools(v.sc, v.server.id).map((item) => [item.id, item])))
+  const defaultById = $derived(new Map(toolDefaults(v.sc, v.server.id).map((item) => [item.id, item])))
   const enabled = $derived(v.tools.filter((tool) => tool.enabled))
   const activeWrites = $derived(v.server.enabled && enabled.some((tool) => !tool.read_only))
 
@@ -50,7 +50,7 @@
     status = 'all'
   }
 
-  function batch(operation: string) {
+  async function batch(operation: string) {
     if (menu) menu.open = false
     const labels: Record<string, string> = {
       read: 'services.toast.opened_read_only',
@@ -64,17 +64,17 @@
       operation === 'open' || (tool.read_only && (operation === 'read' || (operation === 'write' && tool.enabled))),
     ).map((tool) => tool.id)
     if (before.length === after.length && before.every((id) => after.includes(id))) return
-    actions.setWhitelist(snapshot, after)
+    try { await actions.setWhitelist(snapshot, after) } catch(error) { toast(String(error),'danger');return }
     toast(t(labels[operation]), 'default', {
       label: t('services.tools.undo'),
-      run() {
+      async run() {
         const current = buildView(snapshot.sc, snapshot.server.id)
         const ids = current?.tools.filter((tool) => tool.enabled).map((tool) => tool.id)
         if (!current || ids?.length !== after.length || ids.some((id) => !after.includes(id))) {
           toast(t('services.tools.undo_conflict'))
           return
         }
-        actions.setWhitelist(current, before)
+        try { await actions.setWhitelist(current,before) } catch(error){toast(String(error),'danger');return}
         toast(t('services.tools.undo_done'))
       },
     })
@@ -174,7 +174,7 @@
           </button>
           {#if !v.server.demo}
             <Toggle checked={tool.enabled} label={t('services.tools.toggle', tool.name)} disabled={!v.server.enabled}
-              onchange={(checked) => actions.patchTool(v, tool.id, { enabled: checked })} />
+              onchange={async (enabled) => { try { await actions.patchTool(v,tool.id,{enabled}) } catch(error){toast(String(error),'danger')} }} />
           {/if}
         </div>
       {/each}

@@ -84,55 +84,46 @@ export const readOnlyToolIds = (srvTools: Tool[]) => srvTools.filter((x) => x.re
 
 // ------------------------------------------------------------- actions
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-/** probeServerConnection: succeeds unless the gateway still reports a failed connection. */
-async function probeOnce(s: ScenarioId, row: ListRow): Promise<boolean> {
-  await sleep(700)
-  const view = buildView(s, row.server.id)
-  if (!view) return false
-  const result = actions.probe(view)
-  actions.applyProbe(view, result)
-  return result.ok
+async function probeOnce(s:ScenarioId,row:ListRow){
+  const view=buildView(s,row.server.id)
+  return view ? (await actions.probe(view)).ok : false
 }
-
-export async function runRowAction(s: ScenarioId, row: ListRow, action: string, goDetail: () => void) {
-  if (ls.busy || ls.bulkBusy) return
-  if (action === 'fill_credentials') {
-    goDetail()
-    return
-  }
-  if (action === 'oauth_sign_in' || action === 'test_connection') {
-    ls.busy = true
-    if (action === 'oauth_sign_in') toast(t('services.toast.oauth_opened', row.server.name))
-    const ok = await probeOnce(s, row)
-    ls.busy = false
-    toast(ok ? t('services.toast.probe_passed') : t('services.err.probe_failed', row.readiness.rowSummary || row.server.name))
-  } else if (action === 'open_read_only_tools') {
-    ls.busy = true
-    await sleep(300)
-    actions.setWhitelist(row.eff, readOnlyToolIds(row.eff.tools))
-    ls.busy = false
-    toast(t('services.toast.opened_read_only'))
-  }
+export async function runRowAction(s:ScenarioId,row:ListRow,action:string,goDetail:()=>void){
+  if(ls.busy || ls.bulkBusy) return
+  if(action==='fill_credentials'){ goDetail(); return }
+  ls.busy=true
+  try{
+    if(action==='open_read_only_tools'){
+      await actions.setWhitelist(row.eff,readOnlyToolIds(row.eff.tools))
+      toast(t('services.toast.opened_read_only'))
+    } else if(action==='test_connection' || action==='oauth_sign_in'){
+      if(action==='oauth_sign_in') toast(t('services.toast.oauth_opened',row.server.name))
+      const ok=await probeOnce(s,row)
+      toast(ok?t('services.toast.probe_passed'):t('services.err.probe_failed',row.server.name))
+    }
+  } catch(error){toast(String(error),'danger')}
+  finally{ls.busy=false}
 }
-
-export async function probeAll(s: ScenarioId, targets: ListRow[]) {
-  if (ls.bulkBusy || ls.busy || targets.length === 0) return
-  ls.bulkBusy = true
-  let passed = 0
-  for (const row of targets) if (await probeOnce(s, row)) passed++
-  ls.bulkBusy = false
-  toast(t('services.toast.bulk_test', targets.length, passed, targets.length - passed))
+export async function probeAll(s:ScenarioId,targets:ListRow[]){
+  if(ls.busy || ls.bulkBusy || !targets.length)return
+  ls.bulkBusy=true
+  let passed=0
+  try{
+    for(const row of targets){
+      try{if(await probeOnce(s,row))passed++}catch(error){toast(String(error),'danger')}
+    }
+    toast(t('services.toast.bulk_test',targets.length,passed,targets.length-passed))
+  } finally{ls.bulkBusy=false}
 }
-
-export async function toggleEnabled(s: ScenarioId, server: Server, enabled: boolean) {
-  ls.toggleBusyId = server.id
-  await sleep(250)
-  const view = buildView(s, server.id)
-  if (view) actions.setServerEnabled(view, enabled)
-  ls.toggleBusyId = ''
-  toast(enabled ? t('services.toast.server_enabled', server.name) : t('services.toast.server_disabled', server.name))
+export async function toggleEnabled(s:ScenarioId,server:Server,enabled:boolean){
+  const view=buildView(s,server.id)
+  if(!view||ls.toggleBusyId)return
+  ls.toggleBusyId=server.id
+  try{
+    await actions.setServerEnabled(view,enabled)
+    toast(t(enabled?'services.toast.server_enabled':'services.toast.server_disabled',server.name))
+  }catch(error){toast(String(error),'danger')}
+  finally{ls.toggleBusyId=''}
 }
 
 export function resetFilters() {

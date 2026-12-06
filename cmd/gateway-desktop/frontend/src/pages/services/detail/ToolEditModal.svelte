@@ -3,7 +3,7 @@
   import { toast } from '$lib/toast.svelte'
   import { t } from '$lib/i18n'
   import { Badge, Button, CodeBlock, DescriptionDetail, Drawer, Toggle } from '$lib/sail'
-  import { tools as mockTools } from '$data/services'
+  import { toolDefaults } from '$data/services'
   import { toolHitCounts } from '$data/tool-hits'
   import type { Tool } from '$data/types'
   import { actions, type View } from './store.svelte'
@@ -17,7 +17,7 @@
   // svelte-ignore state_referenced_locally
   let write = $state(!tool.read_only)
   const editable = $derived(!v.server.demo && !isCLI(v.server))
-  const defaults = $derived(mockTools(v.sc, v.server.id).find((item) => item.id === tool.id))
+  const defaults = $derived(toolDefaults(v.sc, v.server.id).find((item) => item.id === tool.id))
   const hits = $derived(toolHitCounts(v.sc)[tool.id] ?? 0)
   const dirty = $derived(desc !== tool.description || write === tool.read_only)
 
@@ -32,8 +32,8 @@
     write = !defaults.read_only
   }
 
-  function save() {
-    actions.patchTool(v, tool.id, { description: desc.trim(), read_only: !write })
+  async function save() {
+    try { await actions.patchTool(v, tool.id, { description: desc.trim(), read_only: !write }) } catch(error){toast(String(error),'danger');return}
     toast(t('services.toast.tool_saved'))
     onclose()
   }

@@ -96,26 +96,20 @@
     } catch { return false }
   })
 
-  function clearedMessage(msg: string): string {
-    if (!pendingTargetChange) return msg
-    const names = [...v.creds.credentials.filter((e) => e.saved).map((e) => e.name), ...(v.creds.oauth?.authorized ? ['OAuth'] : [])]
-    if (names.length === 0) return msg
-    for (const n of v.creds.credentials.filter((e) => e.saved)) actions.saveCredentials(v, { [n.name]: '' })
-    if (v.creds.oauth?.authorized) actions.clearOAuth(v)
-    return t('services.toast.credentials_cleared', msg, names.join(', '))
+  async function save() {
+    if(busy.conn)return
+    busy.conn=true
+    error=''
+    try{
+      const result=await actions.saveConfig(v,build())
+      const cleared=[...(result.cleared_credentials??[])]
+      if('oauth_cleared' in result && result.oauth_cleared)cleared.push('OAuth')
+      saved=snapshot()
+      const msg=t('services.toast.conn_saved')
+      toast(cleared.length?t('services.toast.credentials_cleared',msg,cleared.join(', ')):msg)
+    }catch(cause){error=String(cause)}
+    finally{busy.conn=false}
   }
-
-  function save() {
-    if (busy.conn) return
-    error = ''
-    let next: Server
-    try { next = build() } catch (e) { error = (e as Error).message; return }
-    const message = clearedMessage(t('services.toast.conn_saved'))
-    actions.saveConfig(v, next)
-    saved = snapshot()
-    toast(message)
-  }
-
   async function copyJSON() {
     await navigator.clipboard.writeText(pretty(s))
     toast(t('services.conn.json_copied'))

@@ -1,6 +1,6 @@
 // Brand marks bundled with the desktop (theme/assets/clients/*.svg), inlined so
 // currentColor follows --sail-ink-strong like the Go ui.Image(...).TextColor.
-const files = import.meta.glob('../../../cmd/gateway-desktop/internal/theme/assets/clients/*.svg', {
+const files = import.meta.glob('../../../internal/theme/assets/clients/*.svg', {
   eager: true,
   query: '?raw',
   import: 'default',

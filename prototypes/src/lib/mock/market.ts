@@ -112,3 +112,10 @@ export function marketItems(s: ScenarioId, query = ''): MarketSearchResult {
   }
   return { items, registry_error }
 }
+
+export async function installMarket(s: ScenarioId,item:MarketServer,_inputs:Record<string,string>) {
+  const {addService}=await import('./service-detail.svelte')
+  const server={id:item.server_id,name:item.title,description:item.description,kind:'mcp',enabled:true,transport:item.transport,endpoint:item.endpoint??'',command:item.command,args:item.args??undefined,oauth:item.sign_in} as Schemas['Server']
+  addService(s,server,6)
+  return {server,tool_count:6,sync_error:''}
+}

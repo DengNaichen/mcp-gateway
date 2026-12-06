@@ -19,3 +19,6 @@ export function skills(s: ScenarioId): Skill[] {
     seed('incident-triage', '', ['*'], ['*']),
   ]
 }
+
+export const persistSkill = async (skill:Skill) => skill
+export const removeSkill = async (_id:string) => {}

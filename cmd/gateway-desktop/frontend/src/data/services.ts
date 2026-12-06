@@ -6,3 +6,8 @@ export const server = (s: string, id: string) => servers(s).find(row => row.id =
 export const readiness = (_: string) => session.boot.setup.source_readiness ?? {}
 export const checks = (_: string) => session.boot.setup.source_checks ?? {}
 export const credentials = (s: string, id: string) => readiness(s)[id]?.credentials?.credentials ?? []
+
+export const toolDefaults = (s:string,id:string) => tools(s,id).flatMap(t=>{
+  const original=session.boot.tool_defaults?.[t.id]
+  return original?[{id:t.id,...original}]:[]
+})

@@ -2,7 +2,7 @@
 import { t } from '$lib/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Skill } from '$data/types'
-import { skills as baseSkills } from '$data/skills'
+import { persistSkill,removeSkill,skills as baseSkills } from '$data/skills'
 import { scopes } from '$data/scopes'
 import { minutesAgo, servers } from '$data/services'
 
@@ -14,9 +14,14 @@ export const skillsFor = (s: ScenarioId): Skill[] =>
 function write(s: ScenarioId, next: Skill[]) {
   local[s] = next
 }
-export const saveSkill = (s: ScenarioId, sk: Skill) =>
-  write(s, [...(local[s] ?? baseSkills(s)).filter((x) => x.id !== sk.id), sk])
-export const deleteSkill = (s: ScenarioId, id: string) => write(s, (local[s] ?? baseSkills(s)).filter((x) => x.id !== id))
+export async function saveSkill(s:ScenarioId,sk:Skill){
+  const saved=await persistSkill(sk)
+  write(s,[...(local[s]??baseSkills(s)).filter(x=>x.id!==saved.id),saved])
+}
+export async function deleteSkill(s:ScenarioId,id:string){
+  await removeSkill(id)
+  write(s,(local[s]??baseSkills(s)).filter(x=>x.id!==id))
+}
 
 export type SkillDraft = { id: string; name: string; repos: string; services: string }
 export const newDraft = (): SkillDraft => ({ id: '', name: '', repos: '*', services: '*' })
