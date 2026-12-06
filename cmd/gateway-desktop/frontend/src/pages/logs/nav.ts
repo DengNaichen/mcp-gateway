@@ -2,8 +2,7 @@ import type { NavBadge } from '../index'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { pendingApprovals } from '$data/events'
 
-// logsNavItem: badge only pending approvals, in danger ink (shell/app.go).
+// Surface pending approvals as a quiet danger dot without numeric counters.
 export function badge(s: ScenarioId): NavBadge {
-  const n = pendingApprovals(s)
-  return n > 0 ? { text: String(n), tone: 'danger' } : null
+  return pendingApprovals(s) > 0 ? { kind: 'dot', tone: 'danger' } : null
 }

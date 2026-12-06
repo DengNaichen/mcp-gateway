@@ -9,5 +9,5 @@ import { untrack } from 'svelte'
 // survive a restart).
 export function badge(s: ScenarioId): NavBadge {
   const st = untrack(() => settingsSession(s))
-  return modelNeedsAttention(st) ? { text: '●', tone: 'warning' } : { text: '⌘,' }
+  return modelNeedsAttention(st) ? { kind: 'dot', tone: 'warning' } : { kind: 'shortcut', text: '⌘,' }
 }
