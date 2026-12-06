@@ -1,6 +1,6 @@
 # Pi Package for MCP Gateway
 
-Official Pi package providing the `mcp-gateway` extension (`pi.registerMcpServer` + `tool_call` workspace provenance signing + `/mcp-gateway` status command) and skill.
+Official Pi package providing the `mcp-gateway` extension (`pi.registerMcpServer` + `before_agent_start` repository service context injection + `tool_call` workspace provenance signing + `/mcp-gateway` status command) and skill.
 
 ## Install
 

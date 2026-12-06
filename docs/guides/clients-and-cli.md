@@ -120,7 +120,7 @@ mgw [global flags] <command> [arguments]
 网关只运行在本机回环护栏模式，不设共享认证令牌（因此没有 `-token`、`GATEWAY_TOKEN` 或 `auth status`）。与客户端和作用域相关的全局参数如下：
 
 - `-scope <auto|off>`：默认 `auto`，从本机数据目录读取 `scope.key` 对请求体和当前工作目录做 HMAC 签名；`off` 显式发送未签名请求。
-- `-agent <id>`：写入作用域凭证的客户端标识，默认 `gatewayctl`。
+- `-agent <id>`：写入作用域凭证的客户端标识；未指定时自动根据运行环境标记或父进程探测调用方 Coding Agent，未命中时回落为 `gatewayctl`。
 - `-o` / `-output <auto|table|json>`：控制输出格式，默认 `auto`。
 
 ### Agent 命令
@@ -171,6 +171,7 @@ mgw exec -skill release -- pr merge 42 -R owner/repo --squash
 | `events` | `list`, `show`, `follow` | 审计日志查询与持续流式跟踪 |
 | `traces` | `list`, `show` | 按回合查看调用摘要和 Span 树 |
 | `maintenance` | `status`, `run`, `show`, `artifact`, `cancel`, `publish`, `dismiss`, `rollback` | 自动维护任务控制（详见 [自动维护与沙箱适配](maintenance.md)） |
+| `mcp-stdio` | `mcp-stdio` | 将本机网关的 `/mcp` 桥接为 stdio MCP 传输（供 Gemini for Mac 等仅支持 stdio 的客户端使用） |
 
 常用排查命令示例：
 

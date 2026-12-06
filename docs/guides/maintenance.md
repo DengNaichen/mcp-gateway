@@ -32,7 +32,7 @@
 - 直接 URL（`urls`）：仅接受 HTTP `200` 响应，**不跟随重定向**。
 - Git 仓库（`repository`）：填写 `url`（本地绝对路径或 `https://`/`http://`/`ssh://`，HTTP/HTTPS 地址不允许内嵌密码）、`ref`（分支名或 commit SHA）和最多 32 个不含 `..` 的仓库相对文件路径 `files`。网关在 `<data>/maintenance/repositories/<hash>` 下维护独立的 bare 缓存并执行浅拉取（`--depth=1 --no-tags --no-recurse-submodules`，关闭 Git hooks），不修改用户的本地 checkout；仓库认证使用本机 Git credential helper 或 SSH 配置。
 
-本地 OpenAPI 来源配置示例（通过 `PUT /api/maintenance/sources` 或桌面端「服务 → 自动维护」保存）：
+本地 OpenAPI 来源配置示例（通过 `PUT /api/maintenance/sources` 保存）：
 
 ```json
 {

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A local MCP gateway for coding agents. Built with a Go + SQLite backend, a native MyGo desktop console, and `mgw tui` for remote or headless environments. By default, the gateway retrieves candidate tools in-process via BM25F from authorized tools (with optional Decisions routing), exposes a fixed pair of MCP meta-tools (`discover_tools` and `invoke_tool`), and enforces tool access through `gateway-hook` repository scoping, static policies, human approvals, controlled CLI execution, plugins for 6 major clients, native OpenAPI mapping, browser OAuth 2.0, and Pi auto-maintenance.
+A local MCP gateway for coding agents. Built with a Go + SQLite backend, a MyGo WebView desktop console (Svelte frontend), and `mgw tui` for remote or headless environments. By default, the gateway retrieves candidate tools in-process via BM25F from authorized tools (with optional Decisions routing), exposes a fixed pair of MCP meta-tools (`discover_tools` and `invoke_tool`), and enforces tool access through `gateway-hook` repository scoping, static policies, human approvals, controlled CLI execution, plugins for 6 major clients, native OpenAPI mapping, browser OAuth 2.0, and Pi auto-maintenance.
 
 ## Install Release
 
@@ -73,7 +73,7 @@ The gateway exposes two fixed MCP meta-tools without relying on dynamic per-clie
 - `discover_tools({intent, context?, services?})`: Searches the most relevant tool definitions (with full `input_schema`) within the current identity and repository authorization scope.
 - `invoke_tool({tool_id, arguments, approval_id?})`: Re-validates toggles, permissions, policies, and JSON Schema before executing the upstream call.
 
-Use the desktop app's **Clients** page or `mgw plugin` to install official plugins (configuring both the MCP endpoint and `gateway-hook` repository signing) for Codex CLI, Claude Code, Cursor, OpenCode v2, Pi, and Antigravity:
+Use the desktop app's **Clients** page or `mgw plugin` to install official plugins (configuring both the MCP endpoint and `gateway-hook` repository signing) for Codex CLI, Claude Code, Cursor, OpenCode v2, Pi, and Antigravity (the **Clients** page also guides manual setup for Gemini for Mac via `mgw mcp-stdio`):
 
 ```sh
 mgw plugin install -client claude
@@ -84,25 +84,24 @@ For client config details, CLI subcommands, `mgw tui`, and Decisions model profi
 
 ## Console Overview
 
-The native MyGo desktop app (`cmd/gateway-desktop`) provides 9 top-level pages in the sidebar:
+The desktop app (`cmd/gateway-desktop`, Svelte frontend hosted in a MyGo WebView) organizes the sidebar into three groups:
 
 **Workspace**
 
-1. **Overview**: Onboarding wizard, 12-hour runtime pulse, and recent MCP request status.
-2. **Services**: Manage MCP stdio / Streamable HTTP (including browser OAuth), HTTP / OpenAPI, and controlled CLI upstreams, with a built-in MCP Marketplace tab, Keychain credential setup, Skill allowlists, and auto-maintenance entrypoints.
-3. **Catalog**: Browse summaries and schemas of enabled tools filtered by service and read/write capability.
-4. **Repos**: Manage repository anchors, repository authorization matrices, static policy rules (`deny` / `approve`), and the `enforce` isolation toggle.
-5. **Clients**: Install, update, and uninstall official plugins and user-level MCP configurations for the 6 supported clients, and check `mgw` CLI status.
+- **Overview**: Onboarding wizard, 12-hour request activity trend, and recent MCP request status.
+- **Services**: Manage MCP stdio / Streamable HTTP (including browser OAuth), HTTP / OpenAPI, and controlled CLI upstreams, with a built-in MCP Marketplace tab, global tool search (`⌘K`), tool inspection, Keychain/DPAPI credential setup, and Skill allowlists.
+- **Repos**: Manage repository anchors, repository authorization matrices, static policy rules (`deny` / `approve`), and the `enforce` isolation toggle.
+- **Clients**: Install, update, and uninstall official plugins and user-level MCP configurations for the 6 plugin-managed clients, guide manual Gemini for Mac setup, and check `mgw` CLI status.
 
 **Observability & Debugging**
 
-6. **Traces**: Per-agent-turn waterfall view of tool discovery, schema lookup, and upstream calls, with OTLP export support.
-7. **Logs**: Pinned pending approval requests and request audit logs filterable by protocol, decision, repository, and service.
-8. **Playground**: Test routing results with natural-language intents (optionally simulating a repository scope) and run trial tool calls.
+- **Traces**: Per-task waterfall view of tool discovery, schema lookup, and upstream calls, with history pagination and OTLP export support.
+- **Logs**: Pinned pending approval requests and request audit logs filterable by protocol, decision, repository, and service.
+- **Playground**: Test routing results with natural-language intents (optionally simulating a repository scope) and run trial tool calls.
 
 **Settings** (sidebar footer, `⌘,`)
 
-9. **Settings**: Routing model profiles (switch, edit, test, Keychain key status), theme, language, open at login, local gateway addresses, version, and update checks.
+- **Settings**: Routing model profiles (switch, edit, test, credential status), theme, language, open at login, local gateway addresses, version, and update checks.
 
 In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`, `Tools`, `Scopes`, `Traces`, `Audit`, and `Models` across 7 terminal views.
 
@@ -117,7 +116,7 @@ In headless or SSH environments, run `mgw tui` to manage `Overview`, `Services`,
 
 ### Design & Contracts (`docs/design/`, `docs/api/`)
 
-- [System Architecture](docs/design/architecture.md): Three-layer plane, package dependency DAG, lock ordering, 17 SQLite tables, and Dev / Stable channel isolation.
+- [System Architecture](docs/design/architecture.md): Three-layer plane, package dependency DAG, lock ordering, SQLite storage, and Dev / Stable channel isolation.
 - [Call Flow & Tracing Boundaries](docs/design/call-flow-and-tracing.md): End-to-end sequence, dual MCP meta-tool input/output boundaries, and OTel / tooltrace spans.
 - [Routing Strategy](docs/design/routing.md): Default local BM25F discovery and three-step Decisions routing strategy.
 - [Security Model](docs/design/security-model.md): Local loopback, `scope.key`, trust boundaries for policies / Skills / controlled CLI, and redaction invariants.

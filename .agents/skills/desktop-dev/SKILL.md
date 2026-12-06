@@ -94,7 +94,7 @@ python3 .agents/skills/desktop-dev/scripts/verify-build-channels.py
 脚本同时启动 Dev 与 Stable 两个真实 `.app`（使用隔离临时数据目录与共享临时客户端配置目录，并故意反向注入 `GATEWAY_BUILD_CHANNEL` 环境变量），核对：
 - `CFBundleIdentifier`、`CFBundleName`、窗口标题版本号及 `/api/health` 身份一致；
 - 两版端口、数据目录、设置与更新开关完全独立；
-- 五客户端并发写入同时保留 `mcp-gateway` 与 `mcp-gateway-dev` 且分别独立撤回。
+- 六客户端并发写入同时保留 `mcp-gateway` 与 `mcp-gateway-dev` 且分别独立撤回。
 
 ### 3. 系统钥匙串与重启恢复
 
