@@ -15,6 +15,11 @@ export const ENV_FILE = '.env.worktree';
 export const SECRETS_MARKER = '# MCP_GATEWAY_MANAGED_SECRETS_ENV_V1';
 export const SECRETS_ENV_FILE = '.env';
 export const SECRETS_TPL_FILE = '.env.tpl';
+export const FRONTEND_DEP_DIRS = [
+  'cmd/gateway-desktop/frontend',
+  'prototypes',
+  'landing',
+];
 export const BASE_SLOT_API_PORT = 8800;
 export const MAX_SLOT = 99;
 
@@ -213,8 +218,100 @@ export function injectSecrets(targetRoot = scriptRepoRoot, { opBin = 'op', force
   return { injected: true, envPath };
 }
 
+function fileSha256(filePath) {
+  return sha256Hex(fs.readFileSync(filePath));
+}
+
+export function syncFrontendDeps(
+  primary,
+  root,
+  {
+    depDirs = FRONTEND_DEP_DIRS,
+    platform = process.platform,
+    cpBin = '/bin/cp',
+  } = {},
+) {
+  const results = [];
+  for (const relDir of depDirs) {
+    const primaryDir = path.join(primary, relDir);
+    const targetDir = path.join(root, relDir);
+    const targetLock = path.join(targetDir, 'package-lock.json');
+    const primaryLock = path.join(primaryDir, 'package-lock.json');
+    const targetModules = path.join(targetDir, 'node_modules');
+    const primaryModules = path.join(primaryDir, 'node_modules');
+
+    if (!fs.existsSync(targetLock)) {
+      results.push({ dir: relDir, status: 'no-lockfile' });
+      continue;
+    }
+    try {
+      fs.lstatSync(targetModules);
+      results.push({ dir: relDir, status: 'exists' });
+      continue;
+    } catch {
+      // Target node_modules does not exist yet.
+    }
+    if (platform !== 'darwin') {
+      results.push({ dir: relDir, status: 'unsupported-platform' });
+      continue;
+    }
+    let primaryModulesStat;
+    try {
+      primaryModulesStat = fs.lstatSync(primaryModules);
+    } catch {
+      results.push({ dir: relDir, status: 'no-seed' });
+      continue;
+    }
+    if (!primaryModulesStat.isDirectory() || !fs.existsSync(primaryLock)) {
+      results.push({ dir: relDir, status: 'no-seed' });
+      continue;
+    }
+    if (fs.statSync(primaryModules).dev !== fs.statSync(targetDir).dev) {
+      results.push({ dir: relDir, status: 'cross-volume' });
+      console.log(
+        `hint: ${relDir} is on a different volume than primary checkout; run 'npm ci --prefer-offline' in ${relDir}`,
+      );
+      continue;
+    }
+    const targetPkg = path.join(targetDir, 'package.json');
+    const primaryPkg = path.join(primaryDir, 'package.json');
+    const lockMatches = fileSha256(primaryLock) === fileSha256(targetLock);
+    const pkgMatches =
+      (!fs.existsSync(targetPkg) && !fs.existsSync(primaryPkg)) ||
+      (fs.existsSync(targetPkg) &&
+        fs.existsSync(primaryPkg) &&
+        fileSha256(primaryPkg) === fileSha256(targetPkg));
+    if (!lockMatches || !pkgMatches) {
+      results.push({ dir: relDir, status: 'lockfile-mismatch' });
+      console.log(
+        `hint: ${relDir}/package-lock.json differs from primary checkout; run 'npm ci --prefer-offline' in ${relDir}`,
+      );
+      continue;
+    }
+
+    const staging = path.join(targetDir, `.node_modules.cow-${process.pid}-${Date.now()}`);
+    try {
+      execFileSync(cpBin, ['-cR', primaryModules, staging], {
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      fs.rmSync(path.join(staging, '.vite'), { recursive: true, force: true });
+      fs.renameSync(staging, targetModules);
+      results.push({ dir: relDir, status: 'cloned' });
+      console.log(`cloned ${relDir}/node_modules from primary checkout (APFS CoW)`);
+    } catch (error) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      results.push({ dir: relDir, status: 'clone-failed' });
+      const msg = error instanceof Error ? error.message : String(error);
+      console.warn(
+        `warning: APFS clone failed for ${relDir}/node_modules (${msg}); run 'npm ci --prefer-offline' in ${relDir}`,
+      );
+    }
+  }
+  return results;
+}
+
 export function setupWorktree(targetRoot = scriptRepoRoot, options = {}) {
-  const { inject = false, force = false, opBin = 'op' } = options;
+  const { inject = false, force = false, opBin = 'op', depDirs, platform, cpBin } = options;
   const root = fs.realpathSync(targetRoot);
   const primary = primaryRoot(root);
   let runtime = null;
@@ -253,7 +350,12 @@ export function setupWorktree(targetRoot = scriptRepoRoot, options = {}) {
     }
   }
 
-  return { root, primary, runtime, secrets };
+  const deps =
+    root !== primary
+      ? syncFrontendDeps(primary, root, { depDirs, platform, cpBin })
+      : [];
+
+  return { root, primary, runtime, secrets, deps };
 }
 
 export function cleanWorktree(targetPath = scriptRepoRoot) {
