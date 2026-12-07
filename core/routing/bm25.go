@@ -18,6 +18,12 @@ func isCJK(r rune) bool {
 }
 
 func tokenize(text string) []string {
+	return tokenizeExcept(text, nil)
+}
+
+// Skip a known service name as a single word, before emitting its camel-case
+// parts. Otherwise GitHub can still match "git" and "hub" after filtering "github".
+func tokenizeExcept(text string, excluded map[string]bool) []string {
 	runes := []rune(text)
 	var tokens []string
 	for i := 0; i < len(runes); {
@@ -48,6 +54,9 @@ func tokenize(text string) []string {
 			i++
 		}
 		wordRunes := runes[wordStart:i]
+		if len(excluded) > 0 && excluded[normalizeToken(string(wordRunes))] {
+			continue
+		}
 		parts := 0
 		for segStart := 0; segStart < len(wordRunes); {
 			segEnd := segStart + 1
@@ -158,6 +167,7 @@ type bm25Document struct {
 	terms             map[string]bm25Term
 	descriptionLength int
 	localName         []string
+	descriptionLead   []string
 }
 
 // BM25Index stores the tokenized documents for one immutable catalog.
@@ -185,7 +195,9 @@ func indexBM25(tool Tool) bm25Document {
 	if i := strings.LastIndex(local, "__"); i >= 0 {
 		local = local[i+2:]
 	}
-	doc := bm25Document{terms: map[string]bm25Term{}, localName: tokenize(local)}
+	lead, _, _ := strings.Cut(tool.Description, ".")
+	lead, _, _ = strings.Cut(lead, "\n")
+	doc := bm25Document{terms: map[string]bm25Term{}, localName: tokenize(local), descriptionLead: tokenize(lead)}
 	addField := func(value string, weight float64) {
 		seen := map[string]bool{}
 		for _, term := range tokenize(value) {
@@ -219,6 +231,10 @@ func RecallBM25(req Request, tools []Tool, limit int) []Tool {
 // Recall ranks a subset of the indexed catalog. A nil index builds documents
 // for the request, as in RecallBM25.
 func (idx *BM25Index) Recall(req Request, tools []Tool, limit int) []Tool {
+	return idx.recall(req, tools, limit, nil)
+}
+
+func (idx *BM25Index) recall(req Request, tools []Tool, limit int, local *localQuery) []Tool {
 	if limit <= 0 || len(tools) == 0 {
 		return nil
 	}
@@ -306,9 +322,10 @@ func (idx *BM25Index) Recall(req Request, tools []Tool, limit int) []Tool {
 		}
 	}
 	type hit struct {
-		index int
-		score float64
-		exact bool
+		index     int
+		score     float64
+		exact     bool
+		operation bool
 	}
 	var hits []hit
 	for i, doc := range docs {
@@ -338,8 +355,9 @@ func (idx *BM25Index) Recall(req Request, tools []Tool, limit int) []Tool {
 		if exact {
 			score++ // An exact identifier can consist entirely of stop words.
 		}
-		if score > 0 {
-			hits = append(hits, hit{i, score, exact})
+		if score > 0 && (local == nil || exact || local.subjectMatch(doc)) {
+			hits = append(hits, hit{index: i, score: score, exact: exact,
+				operation: local != nil && local.operationMatch(doc)})
 		}
 	}
 	slices.SortFunc(hits, func(a, b hit) int {
@@ -349,12 +367,18 @@ func (idx *BM25Index) Recall(req Request, tools []Tool, limit int) []Tool {
 			}
 			return 1
 		}
+		if a.operation != b.operation {
+			if a.operation {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(cmp.Compare(b.score, a.score), strings.Compare(tools[a.index].ID, tools[b.index].ID))
 	})
 	// When more than limit candidates tie at the top score (for example, a
 	// mixed-language query that only matched one service's name across two
 	// services), cutting at limit would drop tools alphabetically; trigger fallback.
-	if len(hits) > limit && !hits[0].exact && hits[0].score == hits[limit].score {
+	if len(hits) > limit && !hits[0].exact && hits[0].operation == hits[limit].operation && hits[0].score == hits[limit].score {
 		return nil
 	}
 	var result []Tool

@@ -1,6 +1,6 @@
 # 工具路由策略
 
-网关默认在进程内执行 BM25F。收到发现请求后，网关先按 `services`、身份、仓库授权与策略规则过滤候选工具。候选数不超过 `max_tools`（新安装默认 6）时全部返回，词法命中排在前面；超过上限时最多返回 `max_tools` 个命中项；零命中返回 `no_match`，调用方可改用简短英文关键词或指定服务后重试。一次发现可同时返回查找和执行工具，相互独立的调用可以并行发起。
+网关默认在进程内执行 BM25F。收到发现请求后，网关先按 `services`、身份、仓库授权与策略规则过滤候选工具。工具名或 ID 精确匹配时优先。其余结果须匹配意图中的能力对象，单独命中服务名或通用动作词不足以选中工具。工具名及描述开头同时覆盖动作和对象时排在其他 BM25F 命中之前，使一次发现可以同时召回查找和执行工具。候选不超过 `max_tools` 时，已有命中、仅对已知服务发出宽泛请求，或意图缺少可识别的通用动作词时可以补齐小目录。显式动作缺少可信对象匹配时返回 `no_match`。
 
 显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 可启用 Decisions 方案 A：先按服务限定范围，大候选集先经 BM25F 召回，再由 Decisions 逐工具打分并精选。策略实现在 [`core/routing/strategy.go`](../../core/routing/strategy.go) 与 [`core/routing/discovery.go`](../../core/routing/discovery.go)（摘要与 `routing.Client` 接口见 [`capabilities.go`](../../core/routing/capabilities.go) 和 [`types.go`](../../core/routing/types.go)），OpenAI、Gemini 与 SystemOne 的 Decisions 和 Choice 协议调用在 [`core/modelclient/`](../../core/modelclient)（`decisions.go`、`decisions_gemini.go`、`decisions_systemone.go`、`choice.go`），门面串联、授权过滤与路由选项在 [`core/discovery.go`](../../core/discovery.go) 与 [`internal/gateway/routing_strategy.go`](../../internal/gateway/routing_strategy.go)。系统整体架构见 [系统架构总览](architecture.md)，端到端时序与追踪边界见 [MCP 调用链路与追踪边界](call-flow-and-tracing.md)，实验过程记录在 [`evals/routing/NOTES.md`](../../evals/routing/NOTES.md)，本文只写结论与当前机制。
 
