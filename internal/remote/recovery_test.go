@@ -304,3 +304,20 @@ func TestReadRetriesOnlyTransientNetworkFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestRuntimeBudgetIsolation(t *testing.T) {
+	var a, b Budgets
+	_, first := a.Observe(t.Context(), 1, "alice")
+	first.changeBudget("same", 0, time.Hour)
+	for _, tc := range []struct {
+		owner   *Budgets
+		scope   string
+		blocked bool
+	}{{&a, "alice", true}, {&a, "bob", false}, {&b, "alice", false}} {
+		_, r := tc.owner.Observe(t.Context(), 1, tc.scope)
+		left, _ := r.changeBudget("same", 0, 0)
+		if (left > 0) != tc.blocked {
+			t.Fatalf("scope %q cooldown %v", tc.scope, left)
+		}
+	}
+}

@@ -147,7 +147,11 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		deadline = plan.leaseDeadline
 	}
 	ctx, cancel := context.WithDeadline(ctx, deadline)
-	ctx, recovery = remote.Observe(ctx, g.opts.UpstreamRetry)
+	scope := "principal:" + id.Principal.Subject
+	if credentials.RateLimitKey != "" {
+		scope = "quota:" + credentials.RateLimitKey
+	}
+	ctx, recovery = g.budgets.Observe(ctx, g.opts.UpstreamRetry, scope)
 	defer cancel()
 	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
 	var data any

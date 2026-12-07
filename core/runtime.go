@@ -102,6 +102,9 @@ type SnapshotReader func(ctx context.Context, id Identity, skill string, use fun
 // BearerToken supplies per-user OAuth for remote MCP or HTTP. ExtraSecrets may
 // read refreshed tokens after a managed upstream call for response redaction.
 type Credentials struct {
+	// RateLimitKey identifies an upstream quota shared by multiple principals.
+	// When empty, each principal has a separate quota.
+	RateLimitKey string
 	// Transport can provide mTLS, an egress proxy or another per-user transport.
 	Transport    http.RoundTripper
 	Lookup       func(string) string
@@ -153,6 +156,7 @@ type Options struct {
 }
 
 type Runtime struct {
+	budgets remote.Budgets
 	opts    Options
 	mcpPool remote.MCPPool
 }

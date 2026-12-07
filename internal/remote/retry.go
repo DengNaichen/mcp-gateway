@@ -21,6 +21,8 @@ type Report struct {
 	Wait              time.Duration
 	Outcome           string
 	Failures          []AttemptFailure
+	budgets           *Budgets
+	scope             string
 	maxAttempts       int
 	authorizationUsed atomic.Bool
 }
@@ -57,7 +59,7 @@ func Observe(ctx context.Context, attempts int) (context.Context, *Report) {
 	if attempts <= 0 {
 		attempts = 2
 	}
-	r := &Report{maxAttempts: min(attempts, 10), Outcome: "none"}
+	r := &Report{budgets: &standaloneBudgets, maxAttempts: min(attempts, 10), Outcome: "none"}
 	return context.WithValue(ctx, reportKey{}, r), r
 }
 func reportFor(ctx context.Context) (context.Context, *Report) {
@@ -76,20 +78,32 @@ type serviceBudget struct {
 	until  time.Time
 }
 
-var budgets = struct {
+// Budgets holds cooldowns and retry tokens for one owner.
+type Budgets struct {
 	sync.Mutex
-	servers map[string]serviceBudget
-}{servers: make(map[string]serviceBudget)}
+	servers map[budgetKey]serviceBudget
+}
+type budgetKey struct{ scope, service string }
+
+var standaloneBudgets Budgets
+
+func (b *Budgets) Observe(ctx context.Context, attempts int, scope string) (context.Context, *Report) {
+	ctx, r := Observe(ctx, attempts)
+	r.budgets, r.scope = b, scope
+	return ctx, r
+}
 
 // First attempts never spend tokens. Entries at full capacity with no cooldown
 // need no storage. Service IDs are registered local configuration, never URLs.
-func changeBudget(id string, cost int, after time.Duration) (time.Duration, bool) {
+func (r *Report) changeBudget(id string, cost int, after time.Duration) (time.Duration, bool) {
 	if id == "" {
 		return 0, true
 	}
+	budgets := r.budgets
+	key := budgetKey{r.scope, id}
 	budgets.Lock()
 	defer budgets.Unlock()
-	b, ok := budgets.servers[id]
+	b, ok := budgets.servers[key]
 	if !ok {
 		b.tokens = tokenCapacity
 	}
@@ -102,9 +116,12 @@ func changeBudget(id string, cost int, after time.Duration) (time.Duration, bool
 	}
 	left := max(time.Until(b.until), 0)
 	if b.tokens == tokenCapacity && left == 0 {
-		delete(budgets.servers, id)
+		delete(budgets.servers, key)
 	} else {
-		budgets.servers[id] = b
+		if budgets.servers == nil {
+			budgets.servers = make(map[budgetKey]serviceBudget)
+		}
+		budgets.servers[key] = b
 	}
 	if cost == 0 {
 		return left, b.tokens >= 2
@@ -148,7 +165,7 @@ func publicFailure(e *CallError, write bool, timedOut bool) error {
 
 func waitCooldown(ctx context.Context, id string, r *Report) error {
 	for {
-		left, _ := changeBudget(id, 0, 0)
+		left, _ := r.changeBudget(id, 0, 0)
 		if left == 0 {
 			return ctx.Err()
 		}
@@ -200,7 +217,7 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 		if r.authorizationUsed.Load() || !ok || !e.Transient || op.write && !e.NotSent || e.Status == 500 && r.Attempts >= 2 {
 			return retry.Verdict{}
 		}
-		if _, available := changeBudget(op.server, 0, 0); !available {
+		if _, available := r.changeBudget(op.server, 0, 0); !available {
 			throttled = true
 			return retry.Verdict{}
 		}
@@ -220,7 +237,7 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 			return zero, err
 		}
 		if previous != nil {
-			if _, ok := changeBudget(op.server, 2, 0); !ok {
+			if _, ok := r.changeBudget(op.server, 2, 0); !ok {
 				throttled = true
 				return zero, previous
 			}
@@ -241,7 +258,7 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 			r.record(phase, err)
 		}
 		if e, ok := errors.AsType[*CallError](err); ok && e.After > 0 {
-			changeBudget(op.server, 0, e.After)
+			r.changeBudget(op.server, 0, e.After)
 		}
 		return result, err
 	})
@@ -250,7 +267,7 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 	}
 	if err == nil {
 		if !op.handshakeOnly {
-			changeBudget(op.server, -1, 0)
+			r.changeBudget(op.server, -1, 0)
 		}
 		if r.Attempts > 1 {
 			r.Outcome = "recovered"
