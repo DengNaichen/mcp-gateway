@@ -238,7 +238,7 @@ func TestServerHeadersCannotExpandGatewayProcessSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: tool.ID}); err == nil ||
-		!strings.Contains(err.Error(), "gateway process environment is missing") ||
+		!strings.Contains(err.Error(), "Upstream credentials are not configured") ||
 		strings.Contains(err.Error(), "private-gateway-process-value") {
 		t.Fatalf("expected the invocation to reject unavailable credentials: %v", err)
 	}
