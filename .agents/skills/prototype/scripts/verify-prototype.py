@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the Svelte prototype app in prototypes/.
-
-Checks, in order:
-1. generated files (src/lib/tokens.css, ../cmd/gateway-desktop/frontend/src/lib/api.d.ts) match their sources;
-2. every exploration in src/explore/<id>/ has a README.md;
-3. svelte-check passes with zero errors and warnings;
-4. the static build succeeds;
-5. Markdown links are valid (scripts/check-doc-links.py).
-"""
+"""Verify generated assets, the private UI SDK and its two in-repository hosts."""
 import argparse
 import subprocess
 import sys
@@ -30,12 +22,11 @@ def main():
     parser.add_argument("--skip-build", action="store_true", help="skip the vite build")
     args = parser.parse_args()
 
-    if not (APP / "node_modules").is_dir():
-        run("install dependencies", ["npm", "ci", "--no-audit", "--no-fund"])
-
+    ui = ROOT / "ui"
     desktop = ROOT / "cmd/gateway-desktop/frontend"
-    if not (desktop / "node_modules").is_dir():
-        run("install desktop dependencies", ["npm", "ci", "--no-audit", "--no-fund"], cwd=desktop)
+    for package in [ui, desktop, APP]:
+        if not (package / "node_modules").is_dir():
+            run(f"install {package.name} dependencies", ["npm", "ci", "--no-audit", "--no-fund"], cwd=package)
     run("regenerate tokens and API types", ["npm", "run", "-s", "gen"])
     run(
         "generated files are committed and fresh",
@@ -46,9 +37,13 @@ def main():
     if missing:
         sys.exit(f"FAIL: explorations without README.md: {', '.join(missing)}")
 
+    run("UI source boundary and types", ["npm", "run", "-s", "check"], cwd=ui)
+    run("UI unit tests", ["npm", "test"], cwd=ui)
+    run("desktop regression tests", ["npm", "test"], cwd=desktop)
     run("svelte-check", ["npm", "run", "-s", "check"])
     run("check desktop pages", ["npm", "run", "-s", "check"], cwd=desktop)
     if not args.skip_build:
+        run("build, pack and install UI offline", ["npm", "run", "-s", "verify:pack"], cwd=ui)
         run("desktop assets", ["npm", "run", "-s", "build"], cwd=desktop)
         run("vite build", ["npm", "run", "-s", "build"])
     run("markdown links", [sys.executable, "scripts/check-doc-links.py"], cwd=ROOT)

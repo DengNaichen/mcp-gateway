@@ -54,7 +54,7 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 - 已有本地分支直接检出，不要传 `--base`；若分支已在其他 worktree 检出则报错并打印现有路径。
 - 创建后自动运行 `.agents/skills/git-workflow/scripts/setup-worktree --if-needed`（纯文档任务可传 `--no-setup`）：
   - Go module/build cache 跨 worktree 原生共享，无需重复下载。
-  - macOS 同卷 APFS 下，遍历前端目录（`cmd/gateway-desktop/frontend`、`prototypes`、`landing`）：若主 checkout 已有 `node_modules` 且 `package-lock.json` / `package.json` hash 一致，则通过 `cp -cR` 写时复制克隆到临时目录、清掉 `.vite` 缓存后原子重命名发布；不匹配时跳过并提示运行 `npm ci --prefer-offline`。
+  - macOS 同卷 APFS 下，遍历前端目录（`cmd/gateway-desktop/frontend`、`prototypes`、`ui`、`landing`）：若主 checkout 已有 `node_modules` 且 `package-lock.json` / `package.json` hash 一致，则通过 `cp -cR` 写时复制克隆到临时目录、清掉 `.vite` 缓存后原子重命名发布；不匹配时跳过并提示运行 `npm ci --prefer-offline`。
   - 为次级 worktree 生成独占端口槽位与数据目录（见下节）。
 
 ### 运行时隔离

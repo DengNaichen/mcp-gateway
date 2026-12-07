@@ -90,6 +90,12 @@ flowchart LR
     Reg <-->|"Load / Save"| DB
 ```
 
+### Svelte UI SDK 与宿主
+
+[ui/](../../ui) 提供 Sail 样式与组件、语言目录、哈希路由、窗口布局以及概览、调用链、日志、服务和设置的展示组件。[桌面前端](../../cmd/gateway-desktop/frontend) 持有 API 会话、页面路由、授权操作和 Go 文案目录。[原型](../../prototypes) 复用桌面页面，通过自己的数据适配器提供场景。共享视图只接收展示字段与回调，宿主通过 Svelte snippet 插入搜索结果、审批、绑定仓库和服务操作。日志原始 JSON 保留惰性读取。
+
+两个仓内宿主把包名解析到 SDK 源码，以便独立启动和热更新。仓外宿主在 `ui/` 执行 `npm ci && npm pack`，以本地 tarball 安装私有包。子路径契约见 [package.json](../../ui/package.json)，Svelte 运行时由宿主提供。
+
 ## 2. 包分层与依赖边界
 
 模型协议适配由 core/modelclient 提供。模型档案、SQLite 与凭据持久化由本地控制面持有，外部宿主可直接提供模型配置。

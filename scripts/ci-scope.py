@@ -80,7 +80,7 @@ def classify(paths, event):
                 checks["landing"] = landing_check
         elif path.startswith("landing/"):
             checks["landing"] = landing_check
-        elif path.startswith(("prototypes/", ".agents/skills/prototype/scripts/")):
+        elif path.startswith(("ui/", "prototypes/", ".agents/skills/prototype/scripts/")):
             checks["prototypes"] = True
         elif path.startswith("tools/") or path == "lefthook.yml":
             checks["tools"] = True

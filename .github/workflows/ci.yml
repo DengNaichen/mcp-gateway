@@ -70,9 +70,12 @@ jobs:
         with:
           node-version: "22"
           cache: ${{ steps.scope.outputs.prototypes == 'true' && 'npm' || '' }}
-          cache-dependency-path: prototypes/package-lock.json
+          cache-dependency-path: |
+            ui/package-lock.json
+            cmd/gateway-desktop/frontend/package-lock.json
+            prototypes/package-lock.json
 
-      - name: Check UI prototypes
+      - name: Check UI SDK, desktop and prototypes
         if: steps.scope.outputs.prototypes == 'true'
         run: python3 .agents/skills/prototype/scripts/verify-prototype.py
 

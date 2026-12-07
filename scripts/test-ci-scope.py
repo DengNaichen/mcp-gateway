@@ -63,6 +63,8 @@ class JobSelectionTest(unittest.TestCase):
     def test_specialized_checks_without_app_jobs(self):
         cases = {
             "prototypes/design.md": "prototypes",
+            "ui/src/shell/AppShell.svelte": "prototypes",
+            "ui/package-lock.json": "prototypes",
             ".github/workflows/release.yml": "workflows",
             ".agents/skills/git-workflow/scripts/new-worktree": "tooling",
             "tools/go.mod": "tools",
