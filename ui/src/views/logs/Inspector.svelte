@@ -5,7 +5,7 @@
   import { toast } from '../../core/toast.svelte.js'
   import { AlertBox, Badge, Button, CodeBlock, DescSummary, KeyValueRow, QuietStatus, Segmented } from '../../sail/index.js'
   import { formatDate, formatTime, isErrorStatus, statusDotColor } from './status.js'
-  import type { LogEntry, LogDetail } from './model.js'
+  import type { LogEntry, LogDetail, LogJson } from './model.js'
   import InspectorSection from './InspectorSection.svelte'
   import '../../styles/sail.css'
 
@@ -16,6 +16,19 @@
     actions?: Snippet; policy?: Snippet; auditExtra?: Snippet; linked?: Snippet; scope?: Snippet
     toolAction?: Snippet<[toolId: string]>
   } = $props()
+
+  const eventJson = $derived(parsed.fullEventJson)
+  const detailJson = $derived(parsed.detailJson)
+  const hasPayload = $derived(eventJson !== undefined || detailJson !== undefined)
+
+  function readJson(source: LogJson): string {
+    return typeof source === 'function' ? source() : source
+  }
+
+  function copyJson() {
+    if (eventJson !== undefined) return copyWithToast(readJson(eventJson), t('ops.copied-event-json'))
+    if (detailJson !== undefined) return copyWithToast(readJson(detailJson), t('ops.copied-detail-payload'))
+  }
 
   const hasExtraMeta = $derived(Boolean(parsed.model || parsed.eligible !== undefined || parsed.servers.length || parsed.client || parsed.method || parsed.fields.length))
   const tokMain = $derived(parsed.promptTokens !== undefined || parsed.outputTokens !== undefined
@@ -40,10 +53,12 @@
       </div>
       <span class="title" class:mono={entry.kind === 'invoke'}>{entry.title}</span>
     </div>
-    <div class="actions">
-      {@render actions?.()}
-      <Button size="sm" onclick={() => void copyWithToast(parsed.fullEventJson, t('ops.copied-event-json'))}>{t('ops.copy-json')}</Button>
-    </div>
+    {#if actions || hasPayload}
+      <div class="actions">
+        {@render actions?.()}
+        {#if hasPayload}<Button size="sm" onclick={copyJson}>{t('ops.copy-json')}</Button>{/if}
+      </div>
+    {/if}
   </div>
 
   <div class="metrics">
@@ -106,16 +121,20 @@
     <InspectorSection><span class="nocand">{t('ops.no-candidate-tools')}</span></InspectorSection>
   {/if}
 
-  <div class="rawbtn"><Button size="sm" onclick={() => (showRaw = !showRaw)}>{showRaw ? t('ops.raw-hide') : t('ops.raw-show')}</Button></div>
-  {#if showRaw}
-    <div class="raw">
-      <div><Segmented options={[t('ops.raw-event-json'), t('ops.detail-payload')]} bind:value={payloadTab} /></div>
-      {#if payloadTab === 1}
-        <CodeBlock title="DETAIL PAYLOAD" code={parsed.detailJson} onCopied={() => toast(t('ops.copied-detail-payload'))} />
-      {:else}
-        <CodeBlock title="EVENT TRACE" code={parsed.fullEventJson} onCopied={() => toast(t('ops.copied-full-event-json'))} />
-      {/if}
-    </div>
+  {#if hasPayload}
+    <div class="rawbtn"><Button size="sm" onclick={() => (showRaw = !showRaw)}>{showRaw ? t('ops.raw-hide') : t('ops.raw-show')}</Button></div>
+    {#if showRaw}
+      <div class="raw">
+        {#if eventJson !== undefined && detailJson !== undefined}
+          <div><Segmented options={[t('ops.raw-event-json'), t('ops.detail-payload')]} bind:value={payloadTab} /></div>
+        {/if}
+        {#if detailJson !== undefined && (eventJson === undefined || payloadTab === 1)}
+          <CodeBlock title="DETAIL PAYLOAD" code={readJson(detailJson)} onCopied={() => toast(t('ops.copied-detail-payload'))} />
+        {:else if eventJson !== undefined}
+          <CodeBlock title="EVENT TRACE" code={readJson(eventJson)} onCopied={() => toast(t('ops.copied-full-event-json'))} />
+        {/if}
+      </div>
+    {/if}
   {/if}
 </div>
 
