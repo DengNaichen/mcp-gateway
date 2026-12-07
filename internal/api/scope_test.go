@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -715,6 +717,72 @@ func TestEndToEndGatewayHookBinaryToGatewayMCP(t *testing.T) {
 	signed := &mcp.CallToolParams{Name: "invoke_tool", Arguments: agyResult.Overwrite.Arguments}
 	if err := toolCallErr(agySession.CallTool(context.Background(), signed)); err != nil {
 		t.Fatalf("signed Antigravity Lazy call failed: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name, op string
+		lazy     bool
+		args     map[string]any
+		change   func(map[string]any)
+	}{
+		{"direct discover with host metadata", "discover_tools", false,
+			map[string]any{"intent": "list issues", "services": []string{"github"}}, nil},
+		{"lazy discover with host metadata", "discover_tools", true,
+			map[string]any{"intent": "list issues", "context": nil, "services": []string{"github"}}, nil},
+		{"direct discover with changed services", "discover_tools", false,
+			map[string]any{"intent": "list issues", "services": []string{"github"}},
+			func(args map[string]any) { args["services"] = []string{"linear"} }},
+		{"direct discover with omitted optional field", "discover_tools", false,
+			map[string]any{"intent": "list issues", "context": nil},
+			func(args map[string]any) { delete(args, "context") }},
+		{"lazy invoke with changed arguments", "invoke_tool", true,
+			map[string]any{"tool_id": "github.list", "arguments": map[string]any{}},
+			func(args map[string]any) { args["arguments"] = map[string]any{"toolSummary": "a tool argument"} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			callName := "mcp_" + slug + "_" + slug + "_" + tc.op
+			hookArgs := maps.Clone(tc.args)
+			hookArgs["toolSummary"] = "summary visible in the host"
+			if tc.lazy {
+				callName = workspace.AntigravityLazyToolName
+				hookArgs = map[string]any{"ServerName": slug, "ToolName": tc.op, "Arguments": hookArgs}
+			}
+			event := mustJSON(t, map[string]any{
+				"hookEventName": "PreToolUse", "cwd": repoDir,
+				"toolCall": map[string]any{"name": callName, "args": hookArgs},
+			})
+			hook := exec.Command(hookBin, "antigravity", "--data", svcs.DataDir)
+			hook.Stdin = bytes.NewReader(event)
+			output, err := hook.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result struct {
+				Overwrite map[string]json.RawMessage `json:"overwrite"`
+			}
+			if err := json.Unmarshal(output, &result); err != nil {
+				t.Fatal(err)
+			}
+			wireArgs := maps.Clone(tc.args)
+			if tc.lazy {
+				if err := json.Unmarshal(result.Overwrite["Arguments"], &wireArgs); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				wireArgs[workspace.CurrentContextField()] = result.Overwrite[workspace.CurrentContextField()]
+			}
+			wireArgs["toolSummary"] = "summary forwarded by the host"
+			if tc.change != nil {
+				tc.change(wireArgs)
+			}
+			err = toolCallErr(agySession.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.op, Arguments: wireArgs}))
+			if tc.change == nil && err != nil {
+				t.Fatalf("valid signed call failed: %v", err)
+			}
+			if tc.change != nil && (err == nil || !strings.Contains(err.Error(), "arguments hash mismatch")) {
+				t.Fatalf("expected arguments hash mismatch, got %v", err)
+			}
+		})
 	}
 }
 

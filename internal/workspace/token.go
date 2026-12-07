@@ -262,17 +262,28 @@ func CanonicalArgsHashJSON(raw []byte, channelField string) (hash string, tokenV
 	if err != nil {
 		return "", "", false, err
 	}
-	return hashScopedArgs(obj, channelField)
+	return hashScopedArgs(obj, channelField, "")
 }
 
-// VerifyAndStripArgs prepares the argument hash and token for verification, and
-// returns the same arguments with all top-level Gateway context fields removed.
-func VerifyAndStripArgs(raw []byte, channelField string) (hash string, tokenVal string, hasField bool, clean []byte, err error) {
+// StripAntigravityToolSummary removes the host's top-level UI annotation.
+// Nested keys inside invoke_tool.arguments belong to the upstream tool.
+func StripAntigravityToolSummary(args map[string]any) bool {
+	const field = "toolSummary"
+	_, found := args[field]
+	delete(args, field)
+	return found
+}
+
+// VerifyAndStripArgs prepares MCP arguments for scope verification and strict
+// decoding. The agent is the expected host on the MCP endpoint and is checked
+// independently against the signed claims.
+func VerifyAndStripArgs(raw []byte, channelField, agent string) (hash string, tokenVal string, hasField bool, clean []byte, err error) {
 	obj, err := decodeArgsObject(raw)
 	if err != nil {
 		return "", "", false, nil, err
 	}
-	hash, tokenVal, hasField, err = hashScopedArgs(obj, channelField)
+	changed := agent == "antigravity" && StripAntigravityToolSummary(obj)
+	hash, tokenVal, hasField, err = hashScopedArgs(obj, channelField, agent)
 	if err != nil {
 		return "", "", hasField, nil, err
 	}
@@ -280,7 +291,6 @@ func VerifyAndStripArgs(raw []byte, channelField string) (hash string, tokenVal 
 		return hash, tokenVal, hasField, []byte("{}"), nil
 	}
 
-	changed := false
 	for k := range obj {
 		if argbind.IsReservedContextField(k) {
 			delete(obj, k)
@@ -322,7 +332,7 @@ func decodeArgsObject(raw []byte) (map[string]any, error) {
 	return obj, nil
 }
 
-func hashScopedArgs(obj map[string]any, channelField string) (hash, tokenVal string, hasField bool, err error) {
+func hashScopedArgs(obj map[string]any, channelField, agent string) (hash, tokenVal string, hasField bool, err error) {
 	if channelField != "" {
 		if rawCtx, exists := obj[channelField]; exists {
 			hasField = true
@@ -333,8 +343,17 @@ func hashScopedArgs(obj map[string]any, channelField string) (hash, tokenVal str
 			tokenVal = s
 		}
 	}
-	hash, err = argbind.CanonicalArgsHash(obj, channelField)
+	hash, err = ScopeArgsHash(obj, channelField, agent)
 	return hash, tokenVal, hasField, err
+}
+
+// ScopeArgsHash is shared by hook signing and workspace verification.
+// Antigravity can re-encode JSON numbers between its hook and MCP transport.
+func ScopeArgsHash(args map[string]any, channelField, agent string) (string, error) {
+	if agent == "antigravity" {
+		return argbind.ExactArgsHash(args, channelField)
+	}
+	return argbind.CanonicalArgsHash(args, channelField)
 }
 
 // DefaultDataDir returns ~/.<slug>/data for the compiled build channel.
