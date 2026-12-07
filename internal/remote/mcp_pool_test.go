@@ -12,9 +12,46 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
+
+func TestMCPPoolLimitsConcurrentNegotiation(t *testing.T) {
+	pool := &MCPPool{MaxSessions: 1}
+	defer pool.Close()
+	entered := make(chan struct{})
+	var first atomic.Bool
+	release := make(chan struct{})
+	tr := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if first.CompareAndSwap(false, true) {
+			close(entered)
+		}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		return nil, context.Canceled
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	server := Server{ID: "service", Endpoint: "https://pool.test"}
+	go func() { _, err := pool.Open(ctx, server, nil, MCPConnection{Principal: "one", Base: tr}); done <- err }()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("configured transport was not called")
+	}
+	_, err := pool.Open(ctx, server, nil, MCPConnection{Principal: "two", Base: tr})
+	if e, ok := errors.AsType[*fault.Error](err); !ok || e.Code != "mcp_pool_full" {
+		t.Fatalf("capacity error: %v", err)
+	}
+	close(release)
+	cancel()
+	<-done
+}
 
 func TestMCPPoolClosesIdleSessionsAndRejectsStaleGeneration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

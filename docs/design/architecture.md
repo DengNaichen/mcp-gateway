@@ -170,6 +170,8 @@ SDK 在发现和执行前检查快照中的已启用规则。宿主可以在发�
 
 ### 3.2 并发模型与锁层级
 
+宿主级 UpstreamTransport 同时作用于原生 HTTP 和池化 MCP 连接。每用户 Transport 仍由凭据回调提供。MaxMCPSessions 可限制每个 Runtime 的开放会话数，关闭中的会话也占用配额。
+
 1. **目录读路径（[`internal/catalog`](../../internal/catalog)）**。`ReadOnly()` 原子加载 [`core/catalog.Snapshot`](../../core/catalog/snapshot.go)。借用的定义在请求结束前保持只读。对外返回的可变工具定义及交给宿主执行器的定义按项复制，`Snapshot()` 提供完整的可变副本。
 2. **写路径先持久化后发布**。`catalog.Service` 的互斥锁 `mu` 串行化更新。持久化提交成功后，服务原子发布新快照及其 ID 和 BM25F 索引。BM25F 的文档分词随快照复用，词频权重仍按本次授权及服务筛选后的候选集计算。输入 Schema 在快照内按工具延迟编译并缓存，正在运行的请求继续使用原快照的工具和校验器。
 3. **配置与发布协同锁（`Gateway.publicationConfigMu`）**。`Gateway` 持有 `sync.RWMutex` 类型的 `publicationConfigMu`，串行化服务保存与删除、OpenAPI 导入、模型配置与档案修改、静态策略规则增删、Skill 准入增删、OAuth 清理以及维护面的最终路由指纹校验与目录发布（`maintenanceAdapter.UpdateCatalog`）。静态规则与 Skill 的校验在写锁前完成，持久化、配置审计与规则缓存发布在写锁内完成。审批重试（`retryApproval`）从读取审批单到复检和领取租约持有读锁。OAuth 发起/完成检查与维护路由指纹读取也持有读锁。
