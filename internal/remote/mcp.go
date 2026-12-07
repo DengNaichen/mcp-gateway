@@ -111,6 +111,9 @@ func (t headerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		w = nil
 	}
+	if w != nil && !w.handshake && r.Method == http.MethodPost {
+		MarkDispatched(r.Context())
+	}
 	base, _ := transportFor(t.base, write && replayable(r))
 	resp, err := t.roundTrip(r, base)
 	if w != nil && r.Method == http.MethodPost {
@@ -213,8 +216,10 @@ func mcpStatus(resp *http.Response) *CallError {
 		return e
 	}
 	msg, err := jsonrpc.DecodeMessage(raw)
-	if reply, ok := msg.(*jsonrpc.Response); err == nil && ok && reply.Error != nil {
-		return &CallError{Reason: "rpc_error"}
+	if reply, ok := msg.(*jsonrpc.Response); err == nil && ok {
+		if rpc, ok := errors.AsType[*jsonrpc.Error](reply.Error); ok {
+			return &CallError{Reason: "rpc_error", RPCCode: new(int(rpc.Code))}
+		}
 	}
 	return e
 }
@@ -314,6 +319,9 @@ func ClosedStdio(err error) bool {
 func callMCP(ctx context.Context, stdio bool, session *mcp.ClientSession, t Tool, args map[string]any) (any, error) {
 	callCtx := withCallHeaders(ctx, mcpParamHeaders(t.InputSchema, args))
 	callCtx, w := withWire(callCtx, !t.ReadOnly)
+	if stdio {
+		MarkDispatched(ctx)
+	}
 	result, err := session.CallTool(callCtx, &mcp.CallToolParams{Name: t.Name, Arguments: args})
 	if err != nil {
 		classified := w.failure(err, false)

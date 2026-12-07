@@ -28,6 +28,10 @@ type OpenSession func(context.Context) (SessionHandle, error)
 // continue on a session initialized with the new credential.
 var ErrMCPReauthorize = errors.New("MCP authorization changed")
 
+type mcpHandshakeError struct{ error }
+
+func (e *mcpHandshakeError) Unwrap() error { return e.error }
+
 type wireKey struct{}
 type cleanupDeadlineKey struct{}
 type wireObservation struct {
@@ -67,6 +71,9 @@ func (w *wireObservation) failure(err error, handshake bool) error {
 	// The SDK also uses a WireError (-32005) for its local ErrRejected.
 	// A witnessed HTTP/transport failure distinguishes that synthetic error.
 	if rpc, ok := errors.AsType[*jsonrpc.Error](err); ok && (rpc.Code != -32005 || w.last.Load() == nil) {
+		if handshake {
+			return &mcpHandshakeError{err}
+		}
 		return err
 	}
 	if w.authorized.Load() {

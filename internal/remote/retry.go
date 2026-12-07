@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/internal/retry"
 )
@@ -25,22 +27,46 @@ type Report struct {
 	scope             string
 	maxAttempts       int
 	authorizationUsed atomic.Bool
+	dispatched        atomic.Bool
 }
 type AttemptFailure struct {
-	Attempt int
-	Phase   string
-	Reason  string
+	Attempt        int
+	Phase          string
+	Reason         string
+	Status         *int
+	StatusProtocol string
 }
 
+// MarkDispatched records handoff of the tool request to its transport or
+// managed executor. An MCP handshake or a local setup failure is not a handoff.
+func MarkDispatched(ctx context.Context) {
+	if r, ok := ctx.Value(reportKey{}).(*Report); ok {
+		r.dispatched.Store(true)
+	}
+}
+
+func (r *Report) Dispatched() bool { return r.dispatched.Load() }
+
 func (r *Report) record(phase string, err error) {
-	reason := "non_retryable"
+	failure := AttemptFailure{Attempt: r.Attempts, Phase: phase, Reason: "non_retryable"}
 	if e, ok := errors.AsType[*CallError](err); ok {
-		reason = e.Reason
+		failure.Reason = e.Reason
 		if e.phase != "" {
-			phase = e.phase
+			failure.Phase = e.phase
+		}
+		if e.RPCCode != nil {
+			failure.Status, failure.StatusProtocol = e.RPCCode, "mcp"
+		} else if e.Status != 0 && e.Reason != "cooldown" {
+			failure.Status, failure.StatusProtocol = new(e.Status), "http"
 		}
 	}
-	r.Failures = append(r.Failures, AttemptFailure{Attempt: r.Attempts, Phase: phase, Reason: reason})
+	if rpc, ok := errors.AsType[*jsonrpc.Error](err); ok {
+		failure.Status, failure.StatusProtocol = new(int(rpc.Code)), "mcp"
+		if _, handshake := errors.AsType[*mcpHandshakeError](err); handshake {
+			failure.Phase = "handshake"
+		}
+	}
+	r.Failures = append(r.Failures, failure)
 }
 func (r *Report) Reasons() []string {
 	reasons := make([]string, 0, len(r.Failures))
@@ -135,6 +161,7 @@ type CallError struct {
 	phase     string
 	Reason    string
 	Status    int
+	RPCCode   *int
 	After     time.Duration
 	NotSent   bool
 	Transient bool

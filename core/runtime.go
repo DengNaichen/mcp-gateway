@@ -178,14 +178,16 @@ type Options struct {
 	Audit   func(context.Context, Event)
 	Tracer  *tooltrace.Recorder
 	Managed ManagedTools
-	// ErrorDetail supplies a host-redacted diagnostic for discovery audit events.
+	// ErrorDetail optionally supplies a host-redacted diagnostic for discovery audit events.
+	// The default records stable codes and safe diagnostics.
 	ErrorDetail func(error) string
 }
 
 type Runtime struct {
-	budgets remote.Budgets
-	opts    Options
-	mcpPool remote.MCPPool
+	argsDigests argumentDigests
+	budgets     remote.Budgets
+	opts        Options
+	mcpPool     remote.MCPPool
 }
 
 // Close releases the runtime's upstream MCP sessions.
@@ -210,9 +212,6 @@ func New(opts Options) (*Runtime, error) {
 	}
 	if opts.DiscoverAuditTitle == nil {
 		opts.DiscoverAuditTitle = func(string) string { return "discover_tools" }
-	}
-	if opts.ErrorDetail == nil {
-		opts.ErrorDetail = func(error) string { return "Discovery failed" }
 	}
 	return &Runtime{opts: opts, mcpPool: remote.MCPPool{MaxSessions: opts.MaxMCPSessions}}, nil
 }

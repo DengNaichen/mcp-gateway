@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,6 +34,9 @@ func CallHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool
 			return nil, err
 		}
 		resp, err := httpResponse(req, transport, !t.ReadOnly, false)
+		if e, ok := errors.AsType[*CallError](err); !ok || !e.NotSent {
+			MarkDispatched(ctx)
+		}
 		if err != nil {
 			return nil, err
 		}

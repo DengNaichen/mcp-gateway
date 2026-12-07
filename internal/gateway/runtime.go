@@ -16,6 +16,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
 	"github.com/DengNaichen/mcp-gateway/internal/cliexec"
 	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
 )
 
@@ -32,9 +33,13 @@ func (g *Gateway) runtimeOptions() core.Options {
 		},
 		ReadSnapshot: g.readSnapshot,
 		Credentials:  g.runtimeCredentials,
-		Approvals:    g.governance, Managed: localTools{g}, Tracer: g.tracer, ErrorDetail: g.ErrorDetail,
+		Approvals:    g.governance, Managed: localTools{g}, Tracer: g.tracer,
 		Audit: func(_ context.Context, e core.Event) {
-			g.activity.RecordAudit(e.Kind, e.Status, e.Title, e.Started, e.Meta, e.Detail)
+			detail := e.Detail
+			if fields, ok := detail.(map[string]any); ok && e.ErrorCode != "" {
+				fields["error_code"] = e.ErrorCode
+			}
+			g.activity.RecordAudit(e.Kind, e.Status, e.Title, e.Started, e.Meta, detail)
 		},
 	}
 }
@@ -82,7 +87,7 @@ func (localTools) ValidateCLI(s registry.Server, t registry.Tool, args map[strin
 func (l localTools) Call(ctx context.Context, id core.Identity, s registry.Server, t registry.Tool, c core.Credentials, args map[string]any) (any, error) {
 	switch s.Kind {
 	case "cli":
-		return cliexec.Run(ctx, l.g.dir, s, strings.TrimPrefix(t.ID, s.ID+"."), args, c.Lookup("GH_TOKEN"))
+		return cliexec.Run(ctx, l.g.dir, s, strings.TrimPrefix(t.ID, s.ID+"."), args, c.Lookup("GH_TOKEN"), func() { remote.MarkDispatched(ctx) })
 	case "mcp":
 		return l.g.upstream.CallMCPForPrincipal(ctx, s, t, c.Lookup, args, id.Principal.Subject, c.ManagedMCPGeneration)
 	default:
