@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/openapi"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/internal/input"
-	"github.com/DengNaichen/mcp-gateway/internal/openapi"
 	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 

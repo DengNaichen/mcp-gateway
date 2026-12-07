@@ -77,7 +77,7 @@ DOC_RULES: tuple[DocRule, ...] = (
         prefixes=(
             "internal/upstream/",
             "internal/market/",
-            "internal/openapi/",
+            "core/openapi/",
         ),
         docs=("docs/guides/upstreams.md",),
     ),

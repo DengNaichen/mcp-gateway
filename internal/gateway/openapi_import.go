@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/DengNaichen/mcp-gateway/core/openapi"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
-	"github.com/DengNaichen/mcp-gateway/internal/openapi"
 	"github.com/DengNaichen/mcp-gateway/internal/upstream"
 )
 
