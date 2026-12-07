@@ -16,7 +16,7 @@ MCP Gateway 是面向本地 Coding Agent 的工具发现与执行网关。它向
 | --- | --- |
 | [cmd/gateway](../../cmd/gateway)、桌面端内嵌后端 | [internal/gateway/runtime.go](../../internal/gateway/runtime.go) 将 SQLite、治理服务、Hook 作用域、模型配置、受控进程及浏览器 OAuth 接入同一个 Runtime。[internal/api](../../internal/api) 提供控制面、本机访问校验与 Hook 中间件。 |
 | [cmd/gateway-core](../../cmd/gateway-core) | 从标准输入读取静态 JSON，按 `GATEWAY_CORE_TOKEN` 验证单个主体，在 `-listen` 地址提供 `/mcp`。支持远程 HTTP、远程 MCP 和服务专属的凭据环境变量映射。需要审批的调用返回 `approval_unavailable`。 |
-| 外部 Go 宿主 | 在认证中间件后挂载 [mcpserver.Handler](../../core/mcpserver/mcp.go)。已有 MCP 服务用 `RegisterTools` 在自建服务器上注册网关工具，用 `HTTPHandler` 保留 W3C 追踪并设置 HTTP 传输选项。IAM 注入主体、角色及属性，宿主可提供用户 OAuth、事务型审批存储及自定义审计。两个独立 Runtime 共享同一审批后端的示例见 [跨实例集成测试](../../core/mcpserver/runtime_test.go)。 |
+| 外部 Go 宿主 | 在认证中间件后挂载 [mcpserver.Handler](../../core/mcpserver/mcp.go)。已有 MCP 服务用 `RegisterTools` 在自建服务器上注册网关工具，用 `HTTPHandler` 保留 W3C 追踪并设置 HTTP 传输选项。IAM 注入主体、角色及属性，宿主可提供用户 OAuth、事务型审批存储及自定义审计。两个独立 Runtime 共享同一审批后端的示例见 [跨实例集成测试](../../core/mcpserver/runtime_test.go)。使用 Handler 时可通过 Options.HTTP 配置传输限制，按请求选择工具提示的逻辑仍然生效。 |
 
 以下静态快照允许 `support` 角色读取指定 HTTP 服务。启动命令见[源码运行说明](../../README.zh-CN.md)。请求头模板中的 `TOKEN` 仅从该服务映射的 `ISSUES_TOKEN` 环境变量解析。通过反向代理接入时由宿主终止 TLS。
 

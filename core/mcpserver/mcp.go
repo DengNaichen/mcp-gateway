@@ -164,6 +164,9 @@ type Options struct {
 	Implementation        mcp.Implementation
 	PrepareCall           func(context.Context, *mcp.CallToolRequest, string) (context.Context, []byte, error)
 
+	// HTTP configures the streamable handler. Handler always serves stateless JSON responses.
+	HTTP *mcp.StreamableHTTPOptions
+
 	ErrorPayload func(error) map[string]any
 }
 
@@ -183,7 +186,13 @@ func Handler(runtime *core.Runtime, opts Options) http.Handler {
 		}
 		return defaultServer
 	}
-	return httpHandler(getServer, nil)
+	var options mcp.StreamableHTTPOptions
+	if opts.HTTP != nil {
+		options = *opts.HTTP
+	}
+	options.Stateless = true
+	options.JSONResponse = true
+	return httpHandler(getServer, &options)
 }
 
 // HTTPHandler serves a configured MCP server with W3C trace-context propagation.

@@ -81,7 +81,7 @@ sequenceDiagram
 
 ## 2. MCP 出入参边界
 
-面向 Agent 的 `/mcp` 固定只暴露 `discover_tools` 和 `invoke_tool` 两个元工具，与面向桌面端和 CLI 的 `/api/*` 控制面 DTO 保持严格隔离。该边界由 [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) 在 `scripts/check-foundation.py` 中通过 `go/types` 静态强制检查。
+面向 Agent 的 `/mcp` 固定只暴露 `discover_tools` 和 `invoke_tool` 两个元工具，与面向桌面端和 CLI 的 `/api/*` 控制面 DTO 保持严格隔离。该边界由 [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) 在 `scripts/check-foundation.py` 中通过 `go/types` 静态强制检查。宿主的 HTTP 限制和日志配置可传给 Handler。传输方式固定为无状态 JSON。
 
 | 工具 | MCP 入参（严格解码，未知字段报错） | 传输层 Header / 保留字段 | MCP 出参（[`mcp_presentation.go`](../../core/mcpserver/mcp_presentation.go)） |
 | --- | --- | --- | --- |
