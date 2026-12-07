@@ -53,9 +53,13 @@
               {#if s.enabled && c.openWrite > 0}<Badge tone="warning" label={t('common.write_badge', c.openWrite)} />{/if}
             </div>
             {#if r.rowSummary}
-              <span class="sum" class:danger={hasError(r)}>{cleanDescriptionSummary(r.rowSummary)}</span>
+              <span class="sum" class:danger={hasError(r)}><span class="part">{cleanDescriptionSummary(r.rowSummary)}</span></span>
             {:else}
-              <span class="sum">{t('overview.services.protocol_tools', transportLabel(s), c.open, c.total)}</span>
+              <span class="sum">
+                <span class="part">{transportLabel(s)}</span>
+                <span class="sep" aria-hidden="true"></span>
+                <span class="part">{t('overview.services.tools_count', c.open, c.total)}</span>
+              </span>
             {/if}
           </div>
           <span class="arrow"><Icon name="chevronRight" size={15} /></span>
@@ -116,7 +120,10 @@
   .top { display: flex; align-items: center; width: 100%; min-height: 22px; gap: var(--sail-space-2); min-width: 0; }
   .sname { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .off { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
-  .sum { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; }
+  .part { white-space: nowrap; flex-shrink: 0; }
+  .part:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sep { width: 1px; height: 10px; background: var(--sail-border); flex-shrink: 0; }
   .sum.danger { color: var(--sail-danger-ink); }
   .arrow { display: inline-flex; flex-shrink: 0; color: var(--sail-ink-faint); transition: color var(--sail-duration-fast) var(--sail-ease); }
   .row:hover .arrow { color: var(--sail-accent); }

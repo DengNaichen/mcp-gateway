@@ -158,7 +158,7 @@
   "overview.right_tab.switch": "切换服务与高频工具",
   "overview.right_tab.top_tools": "高频工具",
   "overview.services.empty": "尚未接入服务",
-  "overview.services.protocol_tools": "%s · %d/%d 工具",
+  "overview.services.tools_count": "%d/%d 工具",
   "overview.toast.repo_bound": "已绑定仓库 %s",
   "overview.tool.disabled": "已禁用",
   "overview.tool.meta": "%s · 累计调用 %d 次 · %s",

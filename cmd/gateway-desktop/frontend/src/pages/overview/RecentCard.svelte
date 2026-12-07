@@ -8,7 +8,7 @@
   import '$lib/sail/sail.css'
   import { formatTime, parseEventDetail, rowDotColor } from '../logs/parse'
   import ArrowLink from './ArrowLink.svelte'
-  import { formatRecentTime, logSummary } from './logic'
+  import { formatRecentTime, logSummaryParts } from './logic'
   import { ov } from './state.svelte'
 
   let { events, toolByID, now }: { events: Event[]; toolByID: Map<string, Tool>; now: number } = $props()
@@ -38,13 +38,19 @@
   {:else}
     {#each shown as ev, i (ev.id)}
       {@const title = ev.title.trim() || ev.id}
+      {@const parts = logSummaryParts(ev, parseEventDetail(ev, toolByID))}
       <button class="row" class:last={i === shown.length - 1} type="button" onclick={() => ov.openDrawer('log', ev.id)}>
         <div class="main">
           <div class="top">
             <StatusDot color={rowDotColor(ev)} />
             <span class="name" class:mono={ev.kind !== 'discover'}>{title}</span>
           </div>
-          <span class="sum">{logSummary(ev, parseEventDetail(ev, toolByID))}</span>
+          <span class="sum">
+            {#each parts as part, j (j)}
+              {#if j > 0}<span class="sep" aria-hidden="true"></span>{/if}
+              <span class="part">{part}</span>
+            {/each}
+          </span>
         </div>
         <div class="meta">
           <span class="dur mono">{ev.duration_ms} ms</span>
@@ -89,7 +95,10 @@
   .top { display: flex; align-items: center; width: 100%; min-height: 22px; gap: var(--sail-space-2); }
   .name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); }
   .name.mono { font-size: var(--sail-text-xs); }
-  .sum { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum { display: flex; align-items: center; gap: var(--sail-space-2); min-width: 0; font-size: var(--sail-text-xs); color: var(--sail-ink-muted); }
+  .part { white-space: nowrap; flex-shrink: 0; }
+  .part:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sep { width: 1px; height: 10px; background: var(--sail-border); flex-shrink: 0; }
   .meta { display: flex; align-items: center; flex-shrink: 0; gap: var(--sail-space-3); }
   .dur { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .time { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

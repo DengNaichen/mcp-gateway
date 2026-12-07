@@ -33,14 +33,15 @@ export function countTools(list: Tool[]): { total: number; open: number; openWri
 
 const base = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? ''
 
-/** ovFormatLogSummary. */
-export function logSummary(ev: Event, parsed: ParsedDetail): string {
-  let src = ''
+/** Structured metadata parts for overview recent log rows. */
+export function logSummaryParts(ev: Event, parsed: ParsedDetail): string[] {
+  const parts: string[] = []
   const sc = parsed.scope
   if (sc) {
     const agentLbl = agentName(sc.agent) || t('overview.detail.client')
     const repoLbl = sc.repoName || (sc.root ? base(sc.root) : '')
-    src = repoLbl ? `${agentLbl} · ${repoLbl}` : agentLbl
+    if (agentLbl) parts.push(agentLbl)
+    if (repoLbl) parts.push(repoLbl)
   }
   let outcome = ''
   if (isErrorStatus(ev.status)) {
@@ -48,9 +49,9 @@ export function logSummary(ev: Event, parsed: ParsedDetail): string {
     if (!outcome) outcome = t('overview.event.call_failed')
   } else if (ev.status === 'selected') {
     if (ev.kind === 'discover') outcome = t('overview.event.tools_matched', parsed.tools.length)
-    else if (!src) outcome = t('overview.event.executed')
+    else if (parts.length === 0) outcome = t('overview.event.executed')
   } else if (ev.status === 'success') {
-    if (!src) outcome = t('overview.event.executed')
+    if (parts.length === 0) outcome = t('overview.event.executed')
   } else if (ev.status === 'observed') {
     outcome = t('overview.detail.kind_agent')
   } else if (ev.status === 'pending') {
@@ -58,8 +59,8 @@ export function logSummary(ev: Event, parsed: ParsedDetail): string {
   } else if (ev.status === 'needs_context') outcome = t('overview.event.needs_context')
   else if (ev.status === 'no_match') outcome = t('overview.event.no_match')
   else outcome = ev.status
-  if (src && outcome) return `${src} · ${outcome}`
-  return src || outcome
+  if (outcome) parts.push(outcome)
+  return parts
 }
 
 /** ovLogStatusAndKindLabels. */

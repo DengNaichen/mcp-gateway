@@ -158,7 +158,7 @@
   "overview.right_tab.switch": "Switch between services and top tools",
   "overview.right_tab.top_tools": "Top tools",
   "overview.services.empty": "No services connected",
-  "overview.services.protocol_tools": "%s · %d/%d tools",
+  "overview.services.tools_count": "%d/%d tools",
   "overview.toast.repo_bound": "Bound repository %s",
   "overview.tool.disabled": "Disabled",
   "overview.tool.meta": "%s · %d total calls · %s",
