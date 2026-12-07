@@ -1,4 +1,4 @@
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ServiceGrant } from '$data/scopes'
 import type { Tool } from '$data/types'
 

@@ -1,8 +1,8 @@
 <script lang="ts">
   // Market sub-panel: clean full-width search,
   // orthogonal All / Cloud SaaS / Local filters, and clean 2-layer market cards.
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, Card, EmptyState, QuietStatus, SearchField, Segmented, Spinner } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, Card, EmptyState, QuietStatus, SearchField, Segmented, Spinner } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import InstallModal from './InstallModal.svelte'
   import MarketCard from './MarketCard.svelte'

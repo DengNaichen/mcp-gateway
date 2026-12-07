@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderAddHTTPToolModal.
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, Checkbox, Modal, Select, TextArea, TextInput } from '$lib/sail'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, Checkbox, Modal, Select, TextArea, TextInput } from '@mcp-gateway/ui/sail'
   import type { Tool } from '$data/types'
   import { actions, type View } from './store.svelte'
 

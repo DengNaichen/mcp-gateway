@@ -1,8 +1,8 @@
 <script lang="ts">
   // RenderAddServiceModal: 680px dialog with unified tab hierarchy and progressive
   // disclosure ("Advanced options" collapsible matching ConnectionTab.svelte).
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, Checkbox, Modal, Segmented, Select, TextArea, TextInput } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, Checkbox, Modal, Segmented, Select, TextArea, TextInput } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import {
     TAB_CLI, add, applyGHPreset, parsePasteJSON, protoSSE, protoStreamable, resetForm, submit,

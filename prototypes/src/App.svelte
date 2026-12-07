@@ -2,7 +2,7 @@
   import Application from '../../cmd/gateway-desktop/frontend/src/Application.svelte'
   import ProtoBar from './lib/ProtoBar.svelte'
   import { explorations } from '$explore/index'
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
   let systemDark = $state(systemTheme.matches)
   const resolvedTheme = $derived(route.param('theme') || (systemDark ? 'dark' : 'light'))

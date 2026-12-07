@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '$lib/Icon.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import { getMarketIcon, isSvgIconUrl, loadMarketIcon } from '$lib/marketIcons.svelte'
 
   let { id, name, dotColor = '', disabled = false }: {

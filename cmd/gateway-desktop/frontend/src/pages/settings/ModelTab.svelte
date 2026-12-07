@@ -1,7 +1,7 @@
 <script lang="ts">
   // settings/model.go renderModel: empty state, keychain warning, profile list, active parameters.
-  import { Badge, Button, AlertBox, EmptyState, QuietStatus } from '$lib/sail'
-  import { t } from '$lib/i18n'
+  import { Badge, Button, AlertBox, EmptyState, QuietStatus } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ModelProfile } from '$data/types'
   import Group from './Group.svelte'
   import Row from './Row.svelte'

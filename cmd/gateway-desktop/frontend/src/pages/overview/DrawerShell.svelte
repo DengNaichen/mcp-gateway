@@ -1,9 +1,9 @@
 <script lang="ts">
   // ovRenderSlideDrawerShell: header / scrolling body / footer inside the shared right-side Drawer.
   import type { Snippet } from 'svelte'
-  import { t } from '$lib/i18n'
-  import { Button, Drawer } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, Drawer } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { ov } from './state.svelte'
 
   let { header, body, actions }: { header: Snippet; body: Snippet; actions?: Snippet } = $props()

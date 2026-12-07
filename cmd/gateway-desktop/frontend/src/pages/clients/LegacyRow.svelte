@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderClientRow: legacy global-MCP list used when the plugin manager is unavailable.
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ClientConfigStatus } from '$data/clients'
-  import { Button } from '$lib/sail'
+  import { Button } from '@mcp-gateway/ui/sail'
   import Identity from './Identity.svelte'
   import OverflowMenu from './OverflowMenu.svelte'
 

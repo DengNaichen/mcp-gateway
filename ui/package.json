@@ -1,0 +1,65 @@
+{
+  "name": "@mcp-gateway/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./styles/*.css": "./dist/styles/*.css",
+    "./core/i18n": {
+      "types": "./dist/core/i18n.d.ts",
+      "default": "./dist/core/i18n.js"
+    },
+    "./core/router.svelte": {
+      "types": "./dist/core/router.svelte.d.ts",
+      "default": "./dist/core/router.svelte.js"
+    },
+    "./core/toast.svelte": {
+      "types": "./dist/core/toast.svelte.d.ts",
+      "default": "./dist/core/toast.svelte.js"
+    },
+    "./core/clipboard": {
+      "types": "./dist/core/clipboard.d.ts",
+      "default": "./dist/core/clipboard.js"
+    },
+    "./core/description": {
+      "types": "./dist/core/description.d.ts",
+      "default": "./dist/core/description.js"
+    },
+    "./core/icons": {
+      "types": "./dist/core/icons.d.ts",
+      "default": "./dist/core/icons.js"
+    },
+    "./core/Icon.svelte": {
+      "types": "./dist/core/Icon.svelte.d.ts",
+      "svelte": "./dist/core/Icon.svelte"
+    },
+    "./core/ToastHost.svelte": {
+      "types": "./dist/core/ToastHost.svelte.d.ts",
+      "svelte": "./dist/core/ToastHost.svelte"
+    },
+    "./sail": {
+      "types": "./dist/sail/index.d.ts",
+      "default": "./dist/sail/index.js"
+    }
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "build": "svelte-package -i src",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.1",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte-check": "^4.7.9",
+    "typescript": "~5.9.3",
+    "@sveltejs/package": "^2.5.0"
+  }
+}

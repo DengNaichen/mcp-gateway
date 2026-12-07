@@ -1,6 +1,6 @@
 <script lang="ts">
   import Button from './Button.svelte'
-  import { toneStyle, type BadgeTone } from './tone'
+  import { toneStyle, type BadgeTone } from './tone.js'
   let {
     tone = 'neutral',
     title = '',

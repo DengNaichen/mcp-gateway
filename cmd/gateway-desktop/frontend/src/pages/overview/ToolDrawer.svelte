@@ -1,13 +1,13 @@
 <script lang="ts">
   import { openServiceTool } from '../services/search'
   // renderOverviewToolDrawer (drawers.go).
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { openPlayground } from '../playground/state.svelte'
-  import Icon from '$lib/Icon.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import type { Tool } from '$data/types'
-  import { Badge, Button, CodeBlock, DescriptionDetail } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { Badge, Button, CodeBlock, DescriptionDetail } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import DrawerShell from './DrawerShell.svelte'
   import { ov } from './state.svelte'
 

@@ -2,11 +2,11 @@
   // Connection & sync configuration:
   // external section labels, hairline-divided card-groups, subtle field hints,
   // full-width collapsible Advanced bar, and floating sticky dirty save bar.
-  import { copyWithToast } from '$lib/clipboard'
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, KeyValueRow, TextArea, TextInput, Toggle } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, KeyValueRow, TextArea, TextInput, Toggle } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import type { Server } from '$data/types'
   import { serviceProtocolTag } from '../list/format'
   import { isCLI, isStdio, targetText } from './model'

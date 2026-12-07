@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { runToastAction, toasts } from './toast.svelte'
+  import { runToastAction, toasts } from './toast.svelte.js'
   const visible = $derived(toasts.slice(-3))
 </script>
 

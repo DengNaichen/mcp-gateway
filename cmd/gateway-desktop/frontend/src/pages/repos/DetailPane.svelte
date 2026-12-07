@@ -1,7 +1,7 @@
 <script lang="ts">
   // detail.go renderReposRightColumn: header card + default services (draft rule editor).
-  import { t } from '$lib/i18n'
-  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SearchField, Segmented, SubtleCard } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Badge, Button, Checkbox, Card, CardTitle, DescSummary, FlushCard, KeyValueRow, ListCardHeader, QuietStatus, SearchField, Segmented, SubtleCard } from '@mcp-gateway/ui/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import { toolAccess } from './toolAccess'
   import { primaryRepoPath, type ReposStore } from './store.svelte'

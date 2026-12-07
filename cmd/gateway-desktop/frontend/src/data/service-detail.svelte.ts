@@ -1,6 +1,6 @@
 import type { View } from '$pages/services/detail/view'
 import { presentReadiness } from '$pages/services/detail/model'
-import { route } from '$lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 import type { Bootstrap, Server, ServiceReadiness, Tool, Schemas, ConnectionCheck } from './types'
 import { servers, server, tools, readiness, checks } from './services'
 import { call, refresh, session } from './session.svelte'

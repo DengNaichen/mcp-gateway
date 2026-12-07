@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderTraceStepDrawer: the selected request's result and routing process, inline under the waterfall.
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
-  import { Button, KeyValueRow, SubtleCard } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { Button, KeyValueRow, SubtleCard } from '@mcp-gateway/ui/sail'
   import { fmtMs, resultOf, spanName, traceVerb, upstreamOf, type TraceRequest, type TraceTask } from './model'
 
   let { task, spanId }: { task: TraceTask; spanId: string } = $props()

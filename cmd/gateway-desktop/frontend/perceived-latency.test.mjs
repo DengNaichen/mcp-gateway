@@ -20,14 +20,14 @@ test('market search uses incrementing version so newer queries are never dropped
   try {
     const raw = await readFile(new URL('./src/pages/services/add/market/state.svelte.ts', import.meta.url), 'utf8')
     const rewritten = raw
-      .replace("import { t } from '$lib/i18n'", "const t = (k: string) => k")
+      .replace("import { t } from '@mcp-gateway/ui/core/i18n'", "const t = (k: string) => k")
       .replace("import type { ScenarioId } from '$data/scenario.svelte'", 'type ScenarioId = string')
       .replace(
         "import { installMarket, marketItems, type MarketServer } from '$data/market'",
         "type MarketServer = { id: string; server_id: string; title: string }\nconst marketItems = (...a: unknown[]) => (globalThis as any).__marketItems(...a)\nconst installMarket = async () => ({ tool_count: 0, sync_error: '' })",
       )
       .replace("import { buildView } from '../../detail/store.svelte'", 'const buildView = () => null')
-      .replace("import { toast } from '$lib/toast.svelte'", 'const toast = () => {}')
+      .replace("import { toast } from '@mcp-gateway/ui/core/toast.svelte'", 'const toast = () => {}')
 
     const { outputText } = ts.transpileModule(rewritten, {
       compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
@@ -65,7 +65,7 @@ test('market search uses incrementing version so newer queries are never dropped
 })
 
 test('global wildcard *:hover scrollbar selector is removed to avoid WKWebView hover invalidation', async () => {
-  const css = await readFile(new URL('./src/app.css', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../../../ui/src/styles/base.css', import.meta.url), 'utf8')
   assert.doesNotMatch(css, /\*:hover::-webkit-scrollbar/, 'must not use wildcard *:hover scrollbar rule')
   assert.doesNotMatch(css, /\*::-webkit-scrollbar-thumb:hover/, 'must not use wildcard *::-webkit-scrollbar-thumb:hover rule')
   assert.match(css, /\.sail-scroll::-webkit-scrollbar-thumb/, 'must scope scrollbar styles to .sail-scroll')

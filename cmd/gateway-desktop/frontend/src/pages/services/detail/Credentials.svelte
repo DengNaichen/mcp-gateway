@@ -1,10 +1,10 @@
 <script lang="ts">
   // Auth & credentials section:
   // external section label over a hairline-divided card-group.
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, Modal, QuietStatus, TextInput } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, Modal, QuietStatus, TextInput } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { credentialEntryStatus, isCLI } from './model'
   import { actions, type View } from './store.svelte'
   import type { Busy } from './busy'

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import './sail.css'
+  import '../styles/sail.css'
   let { open = $bindable(false), width = 560, padded = true, onclose, children }: { open?: boolean; width?: number; padded?: boolean; onclose?: () => void; children?: Snippet } = $props()
   function close() {
     open = false

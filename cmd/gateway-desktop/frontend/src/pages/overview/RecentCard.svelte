@@ -1,11 +1,11 @@
 <script lang="ts">
   // renderOverviewRecentLogsCard (activity.go).
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
-  import Icon from '$lib/Icon.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import type { Event, Tool } from '$data/types'
-  import { EmptyState, FlushCard, Segmented, StatusDot } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { EmptyState, FlushCard, Segmented, StatusDot } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { formatTime, parseEventDetail, rowDotColor } from '../logs/parse'
   import ArrowLink from './ArrowLink.svelte'
   import { formatRecentTime, logSummaryParts } from './logic'

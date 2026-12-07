@@ -29,7 +29,7 @@ description: "管理 mcp-gateway 的 UI / 交互原型设计、本地预览启�
 
 ## 设计与数据规则
 
-1. **只用权威来源**：颜色用 `var(--sail-*)`（由 `internal/sailpalette` 生成），文案用 `t('key')`（读 Go i18n 目录），数据类型来自 `docs/api/openapi.json` 生成的 `api.d.ts`，基础组件用 `cmd/gateway-desktop/frontend/src/lib/sail/`。生成文件不手改，改源头后 `npm run gen`。
+1. **只用权威来源**：颜色用 `var(--sail-*)`（由 `internal/sailpalette` 生成），文案用 `t('key')`（读 Go i18n 目录），数据类型来自 `docs/api/openapi.json` 生成的 `api.d.ts`，基础组件用 `ui/src/sail/`。生成文件不手改，改源头后 `npm run gen`。
 2. **共享 mock 只扩不造**：数据从 `src/lib/mock/` 取，按场景（`default`、`healthy`、`attention`、`first-run`、`empty`、`dirty`）回答。新数据加进对应领域文件，每个场景都要有合理的值。方案需要 API 里没有的字段时，在探索目录里扩展本地类型，并写进该探索的 README，作为后端差距。
 3. **探索不改共享代码**：方案要改 `lib/` 或 `pages/` 里的组件时，先复制到探索目录里改。定稿后将胜出方案移到产品的共享目录，删除探索目录。
 4. **设计语言**：沿用 [prototypes/README.md](../../../prototypes/README.md#设计原则) 与 [palette.go](../../../internal/sailpalette/palette.go)：

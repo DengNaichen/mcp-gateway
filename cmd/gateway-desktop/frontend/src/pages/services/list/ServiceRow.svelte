@@ -1,10 +1,10 @@
 <script lang="ts">
   // Service list row: clean identity + single status/description line,
   // quiet tool count + amber write pill (or faint read-only), contextual fix action only when needed, and chevron.
-  import { route } from '$lib/router.svelte'
-  import { t } from '$lib/i18n'
-  import Icon from '$lib/Icon.svelte'
-  import { Badge, Button, DescSummary } from '$lib/sail'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { Badge, Button, DescSummary } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import { rowAction } from '../readiness'
   import { cliDigestShort, isCli, serverTargetText } from './format'

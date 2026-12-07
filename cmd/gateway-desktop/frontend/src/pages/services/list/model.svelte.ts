@@ -1,13 +1,13 @@
 // Services list: triage buckets and filters over the shared prototype registry.
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Server, Tool } from '$data/types'
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import {
   TRIAGE_BUCKET_COUNT, bucketLabel, probeable, triageBucket, type PresentedReadiness,
 } from '../readiness'
 import { serverTargetText, serviceProtocolTag } from './format'
 import { actions, buildView, serviceIDs, type View } from '../detail/store.svelte'
-import { toast } from '$lib/toast.svelte'
+import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
 /** Page state that survives navigating into a detail page and back (ServicesPageState). */
 export const ls = $state({

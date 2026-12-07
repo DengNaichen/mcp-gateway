@@ -1,5 +1,5 @@
 // Page-local editable overlay over the skills mock (skills.go).
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Skill } from '$data/types'
 import { persistSkill,removeSkill,skills as baseSkills } from '$data/skills'

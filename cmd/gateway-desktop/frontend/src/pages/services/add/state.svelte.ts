@@ -1,12 +1,12 @@
 // Port of services_add.go serviceAddFormState + services_cli.go (gh preset),
 // with the gateway round trips replaced by mock outcomes.
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Server } from '$data/types'
 import { connectService,registerCLI,importSpec } from '$data/register'
-import { route } from '$lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 import { cliDigestShort } from '../list/format'
-import { toast } from '$lib/toast.svelte'
+import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
 export const TAB_STDIO = 0
 export const TAB_REMOTE = 1

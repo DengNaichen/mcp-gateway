@@ -4,8 +4,10 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 
 export default defineConfig({
   resolve: {
+    dedupe: ['svelte'],
     alias: Object.fromEntries(
       Object.entries({
+        '@mcp-gateway/ui': '../../../ui/src',
         $lib: './src/lib',
         $pages: './src/pages',
         $data: './src/data',

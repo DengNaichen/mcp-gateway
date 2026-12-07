@@ -1,9 +1,9 @@
 <script lang="ts">
   // RenderSkillAllowlistSection: flush card with header, inline form, rows.
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, FlushCard, ListCardHeader, Modal, TextInput, Toggle } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, FlushCard, ListCardHeader, Modal, TextInput, Toggle } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
-  import { toast } from '$lib/toast.svelte'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   import { buildSkill, deleteSkill, newDraft, saveSkill, scopeText, skillsFor, toggleSkill } from './skillStore.svelte'
 
   const s = $derived(scenario())

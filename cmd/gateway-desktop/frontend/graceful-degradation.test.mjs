@@ -11,14 +11,14 @@ test('market fetch failure does not trigger an $effect retry loop and preserves 
   try {
     const raw = await readFile(new URL('./src/pages/services/add/market/state.svelte.ts', import.meta.url), 'utf8')
     const rewritten = raw
-      .replace("import { t } from '$lib/i18n'", "const t = (k, ...a) => [k, ...a].join(':')")
+      .replace("import { t } from '@mcp-gateway/ui/core/i18n'", "const t = (k, ...a) => [k, ...a].join(':')")
       .replace("import type { ScenarioId } from '$data/scenario.svelte'", 'type ScenarioId = string')
       .replace(
         "import { installMarket, marketItems, type MarketServer } from '$data/market'",
         "type MarketServer = { id: string; server_id: string; title: string; featured?: boolean }\nconst marketItems = (...args: unknown[]) => (globalThis as any).__marketItems(...args)\nconst installMarket = async () => ({ tool_count: 0, sync_error: '' })",
       )
       .replace("import { buildView } from '../../detail/store.svelte'", 'const buildView = () => null')
-      .replace("import { toast } from '$lib/toast.svelte'", 'const toast = () => {}')
+      .replace("import { toast } from '@mcp-gateway/ui/core/toast.svelte'", 'const toast = () => {}')
 
     const harness = rewritten + `
 export function watchMarket(getScenario) {
@@ -87,10 +87,10 @@ test('clipboard helper falls back to execCommand and returns false when unavaila
   const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   const origDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
   try {
-    const raw = await readFile(new URL('./src/lib/clipboard.ts', import.meta.url), 'utf8')
+    const raw = await readFile(new URL('../../../ui/src/core/clipboard.ts', import.meta.url), 'utf8')
     const rewritten = raw
-      .replace("import { t } from './i18n'", "const t = (k: string) => k")
-      .replace("import { toast } from './toast.svelte'", "const toast = (msg: string, tone?: string) => (globalThis as any).__toasts.push({ msg, tone })")
+      .replace("import { t } from './i18n.js'", "const t = (k: string) => k")
+      .replace("import { toast } from './toast.svelte.js'", "const toast = (msg: string, tone?: string) => (globalThis as any).__toasts.push({ msg, tone })")
     const { outputText } = ts.transpileModule(rewritten, {
       compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
     })
@@ -172,7 +172,7 @@ test('service-detail buildView falls back gracefully when source_readiness[id] i
         "import { presentReadiness } from '$pages/services/detail/model'",
         'const presentReadiness = (row: any, source: any, check: any) => ({ kind: source.status, row, check })',
       )
-      .replace("import { route } from '$lib/router.svelte'", "const route = { param: () => '' }")
+      .replace("import { route } from '@mcp-gateway/ui/core/router.svelte'", "const route = { param: () => '' }")
       .replace("import type { Bootstrap, Server, ServiceReadiness, Tool, Schemas, ConnectionCheck } from './types'", 'type Bootstrap = any; type Server = any; type ServiceReadiness = any; type Tool = any; type Schemas = any; type ConnectionCheck = any')
       .replace(
         "import { servers, server, tools, readiness, checks } from './services'",

@@ -1,11 +1,11 @@
 <script lang="ts">
   // renderOverviewRightSwitchCard: services / top tools (activity.go).
-  import { t } from '$lib/i18n'
-  import { cleanDescriptionSummary } from '$lib/description'
-  import { route } from '$lib/router.svelte'
-  import Icon from '$lib/Icon.svelte'
-  import { Badge, EmptyState, FlushCard, Segmented, StatusDot } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { cleanDescriptionSummary } from '@mcp-gateway/ui/core/description'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { Badge, EmptyState, FlushCard, Segmented, StatusDot } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { hasError } from '../services/readiness'
   import { requestAddService } from '../services/add/state.svelte'
   import ArrowLink from './ArrowLink.svelte'

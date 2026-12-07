@@ -11,6 +11,7 @@
     "verbatimModuleSyntax": true,
     "types": ["vite/client"],
     "paths": {
+      "@mcp-gateway/ui/*": ["../ui/src/*"],
       "$lib": ["../cmd/gateway-desktop/frontend/src/lib"], "$lib/*": ["../cmd/gateway-desktop/frontend/src/lib/*"],
       "$pages": ["../cmd/gateway-desktop/frontend/src/pages"], "$pages/*": ["../cmd/gateway-desktop/frontend/src/pages/*"],
       "$data/*": ["./src/lib/mock/*"],

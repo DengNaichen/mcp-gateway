@@ -1,4 +1,4 @@
-import { route } from '$lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 
 /**
  * Scenarios are named states of the whole gateway. Every mock domain answers

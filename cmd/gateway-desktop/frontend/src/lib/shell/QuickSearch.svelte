@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { t } from '$lib/i18n'
-  import Icon from '$lib/Icon.svelte'
-  import { route } from '$lib/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { searchRegistry } from '$pages/services/search'
   import ToolSearchRows from '$pages/services/ToolSearchRows.svelte'

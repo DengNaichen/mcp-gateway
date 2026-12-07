@@ -1,4 +1,4 @@
-// gen-tokens writes cmd/gateway-desktop/frontend/src/lib/tokens.css from internal/sailpalette so
+// gen-tokens writes ui/src/styles/tokens.css from internal/sailpalette so
 // the prototypes use the same Sail colors and elevations as the desktop app.
 //
 //	go run ./prototypes/scripts/gen-tokens
@@ -14,7 +14,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/sailpalette"
 )
 
-const out = "cmd/gateway-desktop/frontend/src/lib/tokens.css"
+const out = "ui/src/styles/tokens.css"
 
 func main() {
 	var b strings.Builder

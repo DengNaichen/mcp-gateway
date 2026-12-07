@@ -1,8 +1,8 @@
 <script lang="ts">
   // policy.go renderPolicyRulesSection: extra deny / approve rules above the baseline grants.
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
-  import { AlertBox, Badge, Button, FlushCard, ListCardHeader, Segmented, Select, TextInput, Toggle } from '$lib/sail'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Badge, Button, FlushCard, ListCardHeader, Segmented, Select, TextInput, Toggle } from '@mcp-gateway/ui/sail'
   import type { PolicyRule } from '$data/scopes'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import type { ReposStore } from './store.svelte'

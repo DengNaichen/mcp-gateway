@@ -1,10 +1,10 @@
 <script lang="ts">
   // settings.go renderAbout: version + channel badge, auto update, diagnostics.
-  import { copyWithToast } from '$lib/clipboard'
-  import Icon from '$lib/Icon.svelte'
-  import { toast } from '$lib/toast.svelte'
-  import { Badge, Button, Toggle } from '$lib/sail'
-  import { t } from '$lib/i18n'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { Badge, Button, Toggle } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { openExternal, setPreference, platformPreferences, type DesktopInfo, type SettingsState } from '$data/settings'
   let autoUpdate = $state(platformPreferences().automaticUpdates)
   let autoUpdateSeq = 0

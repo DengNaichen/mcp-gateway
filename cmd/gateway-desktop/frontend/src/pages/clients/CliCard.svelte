@@ -1,9 +1,9 @@
 <script lang="ts">
   // RenderClientCLI (clients_cli.go): bundled CLI status card (non-Windows branch).
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ClientCli } from '$data/clients'
-  import { copyWithToast } from '$lib/clipboard'
-  import { Button, FlushCard, ListCardHeader, QuietStatus } from '$lib/sail'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { Button, FlushCard, ListCardHeader, QuietStatus } from '@mcp-gateway/ui/sail'
 
   let { cli }: { cli: ClientCli } = $props()
   // LocalBinHint

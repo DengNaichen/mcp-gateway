@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderOverviewPulseCard: 48 x 15-minute buckets (metrics.go).
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { Schemas } from '$data/types'
-  import '$lib/sail/sail.css'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { formatPulseBucket } from './logic'
 
   let { buckets }: { buckets: Schemas['PulseBucket'][] } = $props()

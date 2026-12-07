@@ -1,9 +1,9 @@
 <script lang="ts">
   // settings.go renderGateway: MCP URL, listen address, data dir, CLI.
-  import { copyWithToast } from '$lib/clipboard'
-  import { toast } from '$lib/toast.svelte'
-  import { Button } from '$lib/sail'
-  import { t } from '$lib/i18n'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { Button } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { setPreference, type DesktopInfo } from '$data/settings'
   import Group from './Group.svelte'
   import Row from './Row.svelte'

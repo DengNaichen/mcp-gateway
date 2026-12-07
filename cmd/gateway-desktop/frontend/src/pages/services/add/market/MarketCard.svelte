@@ -1,10 +1,10 @@
 <script lang="ts">
   // Market card: 2-layer clean card with
   // avatar + title + concise single-line meta + top-right Connect button (or quiet Installed tag, no green dot).
-  import '$lib/sail/sail.css'
-  import { route } from '$lib/router.svelte'
-  import { t } from '$lib/i18n'
-  import { Button } from '$lib/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import type { MarketServer } from '$data/market'
   import { hasRequiredInputs, installFromMarket, isInstalled, mk, openInputModal } from './state.svelte'

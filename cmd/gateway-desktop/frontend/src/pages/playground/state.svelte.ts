@@ -1,4 +1,4 @@
-import { route } from '$lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 import type { ScenarioId } from '$data/scenario.svelte'
 import type { Schemas } from '$data/types'
 

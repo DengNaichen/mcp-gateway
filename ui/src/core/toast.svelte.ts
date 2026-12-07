@@ -1,4 +1,4 @@
-// Port of mygo ui.Context.Toast / Core.Notify: a toast shows for 4s, a message
+// A toast shows for 4s, a message
 // already showing shows anew (same ID = text), three at most (the newest).
 export type ToastTone = 'default' | 'danger'
 type ToastAction = { label: string; run: () => void }

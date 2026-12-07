@@ -1,9 +1,9 @@
 <script lang="ts">
   // renderDemoServicesCard: collapsible card listing the built-in demo services.
-  import { route } from '$lib/router.svelte'
-  import { t } from '$lib/i18n'
-  import Icon from '$lib/Icon.svelte'
-  import { Button, Card, DescSummary } from '$lib/sail'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { Button, Card, DescSummary } from '@mcp-gateway/ui/sail'
   import type { Server, Tool } from '$data/types'
   import { serverTargetText } from './format'
   import { ls } from './model.svelte'

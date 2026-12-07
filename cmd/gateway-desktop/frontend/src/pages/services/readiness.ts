@@ -1,6 +1,6 @@
 
-import { t } from '$lib/i18n'
-import type { BadgeTone } from '$lib/sail'
+import { t } from '@mcp-gateway/ui/core/i18n'
+import type { BadgeTone } from '@mcp-gateway/ui/sail'
 import type { ConnectionCheck, Server, ServiceReadiness } from '$data/types'
 
 export type ReadinessKind = ServiceReadiness['status']

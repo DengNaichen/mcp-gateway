@@ -1,8 +1,8 @@
 <script lang="ts">
 
   import { untrack } from 'svelte'
-  import { t } from '$lib/i18n'
-  import { Button, Segmented, SectionHeader, Toggle } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, Segmented, SectionHeader, Toggle } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import type { PageProps } from '../index'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -13,7 +13,7 @@
   import Policy from './Policy.svelte'
   import Toolbar from './Toolbar.svelte'
   import { reposStore } from './store.svelte'
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
 
   let { path }: PageProps = $props()
   const s = $derived(scenario())

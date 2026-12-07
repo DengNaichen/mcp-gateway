@@ -1,7 +1,7 @@
 // Pages of the current desktop app, in sidebar order (cmd/gateway-desktop/frontend/src/Application.svelte).
 // Static imports avoid blank frames when switching tabs in the embedded desktop bundle.
 import type { Component } from 'svelte'
-import type { IconName } from '$lib/icons'
+import type { IconName } from '@mcp-gateway/ui/core/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
 
 export type NavBadge =
