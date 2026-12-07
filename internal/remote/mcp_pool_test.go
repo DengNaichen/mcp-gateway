@@ -163,3 +163,65 @@ func TestMCPPoolCompletesAuthorizationOnNewSession(t *testing.T) {
 		})
 	}
 }
+
+func TestMCPPoolFirstWaiterCanLeave(t *testing.T) {
+	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	joined, unblock := make(chan struct{}), make(chan struct{})
+	peer := mcp.NewServer(&mcp.Implementation{Name: "peer", Version: "1"}, nil)
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return peer }, nil)
+	var blocked atomic.Bool
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if blocked.CompareAndSwap(false, true) {
+			close(joined)
+			select {
+			case <-unblock:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	defer host.Close()
+	pool := new(MCPPool)
+	defer pool.Close()
+	open := func(ctx context.Context, done chan<- error) {
+		h, err := pool.Open(ctx, Server{ID: "one", Endpoint: host.URL}, nil, MCPConnection{Implementation: mcp.Implementation{Name: "client", Version: "1"}})
+		if err == nil {
+			h.Release()
+		}
+		done <- err
+	}
+	first, cancel := context.WithCancel(ctx)
+	defer cancel()
+	firstErr, secondErr := make(chan error, 1), make(chan error, 1)
+	go open(first, firstErr)
+	select {
+	case <-joined:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	go open(ctx, secondErr)
+	for {
+		pool.mu.Lock()
+		entry := pool.entries[mcpPoolKey{"one", ""}]
+		waiting := entry != nil && entry.users == 2
+		pool.mu.Unlock()
+		if waiting {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-firstErr; !errors.Is(err, context.Canceled) {
+		t.Fatalf("first caller: %v", err)
+	}
+	close(unblock)
+	if err := <-secondErr; err != nil {
+		t.Fatalf("remaining waiter: %v", err)
+	}
+}
