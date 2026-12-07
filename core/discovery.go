@@ -76,6 +76,9 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 	if !snapshot.Routing.Local && (strings.TrimSpace(snapshot.Model) == "" || snapshot.Client == nil) {
 		return result, fault.New(fault.Conflict, "请先在模型设置中填写模型名称", nil)
 	}
+	if snapshot.MaxTools == 0 {
+		snapshot.MaxTools = 5
+	}
 	var index *routing.BM25Index
 	if snapshot.PreparedCatalog != nil {
 		index = snapshot.PreparedCatalog.BM25()
