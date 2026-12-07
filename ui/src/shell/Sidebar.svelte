@@ -1,29 +1,27 @@
 <script lang="ts">
-  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
-  import { icons } from '@mcp-gateway/ui/core/icons'
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
-  import { openExternal } from '$data/settings'
-  import { scenario } from '$data/scenario.svelte'
-  import { pages } from '$pages/index'
+  import type { Snippet } from 'svelte'
+  import Icon from '../core/Icon.svelte'
+  import type { IconName } from '../core/icons.js'
+  import type { NavGroup, NavItem } from './navigation.js'
 
-  let { active, onnavigate }: { active: string; onnavigate: (id: string) => void } = $props()
-
-  function openQuickSearch() {
-    window.dispatchEvent(new CustomEvent('openquicksearch'))
-  }
-
-  const groups = [
-    { key: 'workspace', heading: 'nav.group.workspace' },
-    { key: 'observability', heading: 'nav.group.observability' },
-  ] as const
+  let { active, brand, logo, groups, footerItems = [], footerAction, searchLabel, onsearch, onnavigate }: {
+    active: string
+    brand: string
+    logo?: Snippet
+    groups: NavGroup[]
+    footerItems?: NavItem[]
+    footerAction?: { label: string; icon: IconName; onclick: () => void }
+    searchLabel?: string
+    onsearch?: () => void
+    onnavigate: (id: string) => void
+  } = $props()
 </script>
 
-{#snippet item(p: (typeof pages)[number])}
-  {@const badge = p.badge(scenario())}
+{#snippet item(p: NavItem)}
+  {@const badge = p.badge}
   <button class="nav-item" class:active={active === p.id} onclick={() => onnavigate(p.id)}>
     <span class="nav-icon"><Icon name={p.icon} /></span>
-    <span class="label ellipsis">{t(p.labelKey)}</span>
+    <span class="label ellipsis">{p.label}</span>
     {#if badge?.kind === 'count'}
       <span class="badge-count tnum {badge.tone}" title={badge.title} aria-label={badge.title}>{badge.count > 99 ? '99+' : badge.count}</span>
     {:else if badge?.kind === 'dot'}
@@ -36,41 +34,41 @@
 
 <aside class="sidebar">
   <div class="brand">
-    <span class="logo">{@html icons.logo}</span>
-    <span class="name ellipsis">MCP Gateway</span>
-    <button
+    {#if logo}<span class="logo">{@render logo()}</span>{/if}
+    <span class="name ellipsis">{brand}</span>
+    {#if onsearch}<button
       type="button"
       class="search-btn"
-      onclick={openQuickSearch}
-      title="{t('services.search.trigger')} (⌘K)"
-      aria-label={t('services.search.trigger')}
+      onclick={onsearch}
+      title="{searchLabel} (⌘K)"
+      aria-label={searchLabel}
     >
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8" />
         <path d="m21 21-4.3-4.3" />
       </svg>
-    </button>
+    </button>{/if}
   </div>
   <nav class="groups sail-scroll">
-    {#each groups as g (g.key)}
+    {#each groups as g}
       <div class="group">
-        <div class="heading">{t(g.heading)}</div>
-        {#each pages.filter((p) => p.group === g.key) as p (p.id)}{@render item(p)}{/each}
+        <div class="heading">{g.label}</div>
+        {#each g.items as p (p.id)}{@render item(p)}{/each}
       </div>
     {/each}
   </nav>
   <div class="footer">
-    {#each pages.filter((p) => p.group === 'footer') as p (p.id)}{@render item(p)}{/each}
-    <button
+    {#each footerItems as p (p.id)}{@render item(p)}{/each}
+    {#if footerAction}<button
       class="gh-btn"
       type="button"
-      title="GitHub · DengNaichen/mcp-gateway ↗"
-      aria-label="GitHub ↗"
-      onclick={() => void openExternal('github').catch((e) => toast(String(e), 'danger'))}
+      title={footerAction.label}
+      aria-label={footerAction.label}
+      onclick={footerAction.onclick}
     >
-      <Icon name="github" size={15} />
+      <Icon name={footerAction.icon} size={15} />
       <Icon name="arrowUpRight" size={10} />
-    </button>
+    </button>{/if}
   </div>
 </aside>
 

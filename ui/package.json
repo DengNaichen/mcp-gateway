@@ -43,6 +43,10 @@
     "./sail": {
       "types": "./dist/sail/index.d.ts",
       "default": "./dist/sail/index.js"
+    },
+    "./shell": {
+      "types": "./dist/shell/index.d.ts",
+      "svelte": "./dist/shell/index.js"
     }
   },
   "peerDependencies": {
