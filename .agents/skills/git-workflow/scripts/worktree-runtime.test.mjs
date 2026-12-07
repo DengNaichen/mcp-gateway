@@ -7,6 +7,7 @@ import path from 'node:path';
 import {
   BASE_SLOT_API_PORT,
   ENV_FILE,
+  FRONTEND_DEP_DIRS,
   MARKER,
   MAX_SLOT,
   SECRETS_ENV_FILE,
@@ -20,6 +21,7 @@ import {
   parseManagedEnv,
   setupWorktree,
   slotPorts,
+  syncFrontendDeps,
   worktreeIdentity,
 } from './worktree-runtime.mjs';
 
@@ -181,6 +183,137 @@ test('injectSecrets and secondary worktree .env sync integrate cleanly with git 
     assert.equal(fs.readFileSync(path.join(wtCustom, SECRETS_ENV_FILE), 'utf8'), 'CUSTOM_SECRET=keep\n');
     assert.throws(() => injectSecrets(wtCustom, { opBin: fakeOp }), /not managed/);
     assert.throws(() => cleanWorktree(wtCustom), /not managed/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('setupWorktree clones matching frontend node_modules via APFS CoW, strips .vite, and handles mismatches safely', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gw-wt-deps-'));
+  try {
+    const primary = path.join(tmp, 'repo');
+    const binDir = path.join(tmp, 'bin');
+    fs.mkdirSync(primary);
+    fs.mkdirSync(binDir);
+
+    const git = (...args) =>
+      execFileSync('git', ['-C', primary, ...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim();
+    git('init', '-b', 'main');
+    git('config', 'user.email', 'test@example.com');
+    git('config', 'user.name', 'Test User');
+    fs.writeFileSync(path.join(primary, '.gitignore'), '/.worktrees/\n.env*\nnode_modules/\n');
+
+    // Create two tracked frontend packages: prototypes (seeded) and landing (unseeded).
+    const protoDir = path.join(primary, 'prototypes');
+    const landingDir = path.join(primary, 'landing');
+    fs.mkdirSync(protoDir, { recursive: true });
+    fs.mkdirSync(landingDir, { recursive: true });
+    fs.writeFileSync(path.join(protoDir, 'package.json'), '{"name":"prototypes"}\n');
+    fs.writeFileSync(path.join(protoDir, 'package-lock.json'), '{"lockfileVersion":3,"a":1}\n');
+    fs.writeFileSync(path.join(landingDir, 'package.json'), '{"name":"landing"}\n');
+    fs.writeFileSync(path.join(landingDir, 'package-lock.json'), '{"lockfileVersion":3,"b":1}\n');
+    git('add', '.gitignore', 'prototypes', 'landing');
+    git('commit', '-m', 'init frontend packages');
+
+    // Seed primary prototypes/node_modules with a real file, a .bin symlink, and a .vite cache.
+    const primaryModules = path.join(protoDir, 'node_modules');
+    fs.mkdirSync(path.join(primaryModules, 'demo', 'bin'), { recursive: true });
+    fs.mkdirSync(path.join(primaryModules, '.bin'), { recursive: true });
+    fs.mkdirSync(path.join(primaryModules, '.vite', 'deps'), { recursive: true });
+    fs.writeFileSync(path.join(primaryModules, 'demo', 'bin', 'cli.js'), '#!/usr/bin/env node\n', {
+      mode: 0o755,
+    });
+    fs.symlinkSync('../demo/bin/cli.js', path.join(primaryModules, '.bin', 'demo'));
+    fs.writeFileSync(path.join(primaryModules, '.vite', 'deps', 'cache.js'), 'cached\n');
+
+    // Use real /bin/cp on macOS, or a portable stub on non-macOS CI so the clone flow is tested everywhere.
+    const cpBin =
+      process.platform === 'darwin'
+        ? '/bin/cp'
+        : (() => {
+            const fakeCp = path.join(binDir, 'fake-cp');
+            fs.writeFileSync(
+              fakeCp,
+              [
+                '#!/usr/bin/env node',
+                'import fs from "node:fs";',
+                'const [, , flag, src, dst] = process.argv;',
+                'if (flag !== "-cR") process.exit(2);',
+                'fs.cpSync(src, dst, { recursive: true, verbatimSymlinks: true });',
+              ].join('\n'),
+              { mode: 0o755 },
+            );
+            return fakeCp;
+          })();
+
+    const wt1 = path.join(primary, '.worktrees', 'feat-deps');
+    git('worktree', 'add', '-b', 'feat/deps', wt1);
+
+    // Non-darwin platform skips cloning cleanly.
+    const linuxDeps = syncFrontendDeps(primary, wt1, { platform: 'linux', cpBin });
+    assert.deepEqual(
+      linuxDeps.find((d) => d.dir === 'prototypes'),
+      { dir: 'prototypes', status: 'unsupported-platform' },
+    );
+
+    // Darwin setup clones prototypes, strips .vite, preserves .bin symlink, and skips unseeded landing.
+    const res1 = setupWorktree(wt1, { platform: 'darwin', cpBin });
+    assert.ok(FRONTEND_DEP_DIRS.includes('prototypes'));
+    assert.deepEqual(
+      res1.deps.find((d) => d.dir === 'prototypes'),
+      { dir: 'prototypes', status: 'cloned' },
+    );
+    assert.deepEqual(
+      res1.deps.find((d) => d.dir === 'landing'),
+      { dir: 'landing', status: 'no-seed' },
+    );
+
+    const wt1Modules = path.join(wt1, 'prototypes', 'node_modules');
+    assert.equal(fs.lstatSync(path.join(wt1Modules, '.bin', 'demo')).isSymbolicLink(), true);
+    assert.equal(fs.readlinkSync(path.join(wt1Modules, '.bin', 'demo')), '../demo/bin/cli.js');
+    assert.equal(fs.existsSync(path.join(wt1Modules, '.vite')), false);
+    assert.equal(fs.existsSync(path.join(primaryModules, '.vite', 'deps', 'cache.js')), true);
+
+    // Rerun is idempotent and keeps existing node_modules untouched.
+    const res1Again = setupWorktree(wt1, { platform: 'darwin', cpBin });
+    assert.deepEqual(
+      res1Again.deps.find((d) => d.dir === 'prototypes'),
+      { dir: 'prototypes', status: 'exists' },
+    );
+
+    // Worktree stays git-clean and removes without --force after cleanWorktree.
+    cleanWorktree(wt1);
+    git('worktree', 'remove', wt1);
+    assert.equal(fs.existsSync(wt1), false);
+
+    // Lockfile mismatch skips cloning instead of seeding stale dependencies.
+    const wt2 = path.join(primary, '.worktrees', 'feat-mismatch');
+    git('worktree', 'add', '-b', 'feat/mismatch', wt2);
+    fs.writeFileSync(path.join(wt2, 'prototypes', 'package-lock.json'), '{"lockfileVersion":3,"a":2}\n');
+    const res2 = setupWorktree(wt2, { platform: 'darwin', cpBin });
+    assert.deepEqual(
+      res2.deps.find((d) => d.dir === 'prototypes'),
+      { dir: 'prototypes', status: 'lockfile-mismatch' },
+    );
+    assert.equal(fs.existsSync(path.join(wt2, 'prototypes', 'node_modules')), false);
+
+    // Clone failure cleans up staging dir and does not abort setupWorktree.
+    const wt3 = path.join(primary, '.worktrees', 'feat-fail');
+    git('worktree', 'add', '-b', 'feat/fail', wt3);
+    const failingCp = path.join(binDir, 'fail-cp');
+    fs.writeFileSync(failingCp, '#!/bin/sh\nmkdir -p "$3"\nexit 1\n', { mode: 0o755 });
+    const res3 = setupWorktree(wt3, { platform: 'darwin', cpBin: failingCp });
+    assert.deepEqual(
+      res3.deps.find((d) => d.dir === 'prototypes'),
+      { dir: 'prototypes', status: 'clone-failed' },
+    );
+    const leftover = fs
+      .readdirSync(path.join(wt3, 'prototypes'))
+      .filter((name) => name.startsWith('.node_modules.cow-'));
+    assert.deepEqual(leftover, []);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
