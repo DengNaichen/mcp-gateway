@@ -8,6 +8,7 @@ import (
 
 // DiscoverRequest describes the capability to look up within the verified identity's grants.
 type DiscoverRequest struct {
+	SkillID     string   `json:"-"`
 	Intent      string   `json:"intent" jsonschema:"Describe the capability needed for the current task, in natural language"`
 	Context     string   `json:"context,omitempty" jsonschema:"Relevant known information and actions already attempted; avoid secrets"`
 	Services    []string `json:"services,omitempty" jsonschema:"Optional service IDs to search within when the task names a service; leave empty to search every service"`

@@ -107,7 +107,7 @@ func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 			return opts.reject(runtime, scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
 		}
 		out, err := runtime.Discover(scopedCtx, core.DiscoverRequest{
-			Intent:   in.Intent,
+			SkillID: opts.skill(scopedCtx, req), Intent: in.Intent,
 			Context:  in.Context,
 			Services: in.Services,
 		})
@@ -140,7 +140,7 @@ func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 			ToolID:     in.ToolID,
 			Arguments:  in.Arguments,
 			ApprovalID: in.ApprovalID,
-			SkillID:    mcpHeader(req, "X-Gateway-Skill"),
+			SkillID:    opts.skill(scopedCtx, req),
 		})
 		if err != nil {
 			return opts.toolError(err)
@@ -149,7 +149,16 @@ func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 	})
 }
 
+func (o Options) skill(ctx context.Context, r *mcp.CallToolRequest) string {
+	if o.ResolveSkill != nil {
+		return o.ResolveSkill(ctx, r)
+	}
+	return mcpHeader(r, "X-Gateway-Skill")
+}
+
 type Options struct {
+	// ResolveSkill supplies the skill for both discovery and invocation. By default callers declare it with X-Gateway-Skill.
+	ResolveSkill          func(context.Context, *mcp.CallToolRequest) string
 	NonDestructiveHint    bool
 	NonDestructiveHintFor func(*http.Request) bool
 	Implementation        mcp.Implementation
