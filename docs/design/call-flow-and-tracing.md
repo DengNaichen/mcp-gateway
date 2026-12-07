@@ -73,7 +73,7 @@ sequenceDiagram
 ### 各阶段说明
 
 1. **阶段 0：服务目录注入（[`cmd/gateway-hook/lifecycle.go`](../../cmd/gateway-hook/lifecycle.go)）**。宿主在 `SessionStart`、Claude/Codex 的 `UserPromptSubmit` 或 Antigravity 的 `PreInvocation` 触发 Hook。`gateway-hook` 携带当前 `cwd` 请求 `GET /api/catalog/services`（带 ETag 缓存，超时 1200 ms），仅在内容变化时将当前仓库已授权的服务 ID 列表注入 Agent 上下文。主模型在 `discover_tools` 中传入 `services` 时，后续路由会跳过 `SelectServices`。
-2. **阶段 1：`discover_tools`（[`core/mcpserver/mcp.go`](../../core/mcpserver/mcp.go)、[`core/discovery.go`](../../core/discovery.go)、[`core/routing/discovery.go`](../../core/routing/discovery.go)）**。默认在进程内执行本地 BM25F：候选数不超过 `max_tools` 时全部返回且词法命中排在前面；超过上限时只返回命中项，零命中返回 `no_match`。本地 `routing.bm25` 的 `gateway.bm25_top_k` 记录 `max_tools`，`gateway.bm25_fallback` 标记是否补入了小候选集中的未命中项。显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 时执行模型路由：
+2. **阶段 1：`discover_tools`（[`core/mcpserver/mcp.go`](../../core/mcpserver/mcp.go)、[`core/discovery.go`](../../core/discovery.go)、[`core/routing/discovery.go`](../../core/routing/discovery.go)）**。默认在进程内执行本地 BM25F：工具名或 ID 精确命中优先。其余命中须覆盖能力对象，动作与对象同时命中排在前面。小目录可在已有命中、仅对已知服务发出宽泛请求，或意图缺少可识别的通用动作时补齐。显式动作的能力对象缺失时返回 `no_match`。本地 `routing.bm25` 的 `gateway.bm25_top_k` 记录 `max_tools`，`gateway.bm25_fallback` 标记是否补入了小候选集中的未命中项。显式设置 `GATEWAY_ROUTING=hierarchical,bm25,refine` 时执行模型路由：
    - 未传 `services` 且候选覆盖至少 2 个服务时，调用 `SelectServices`（最多保留 3 个服务）。
    - 过滤后的 `eligible` 工具数超过 `30` 时，[`core/routing/bm25.go`](../../core/routing/bm25.go) 按工具名/ID、标签、服务 ID、描述与两层 `InputSchema` 属性名召回 Top `30`（英文走 Snowball/Porter2 词干，中日韩走 unigram 与 bigram）；无区分性命中时回退全量候选。
    - `SelectTools` 逐工具打分（阈值 `0.5`，最多取 `8` 个），再由 `refineSelection` 与 `none` 竞争概率分布产出最终结果，并直接附带每个命中工具的完整 `input_schema` 与 `example`。

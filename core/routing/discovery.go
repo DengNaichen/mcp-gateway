@@ -95,13 +95,15 @@ func (idx *BM25Index) Discover(ctx context.Context, client Client, req Request, 
 
 func (idx *BM25Index) selectLocal(ctx context.Context, req Request, eligible []Tool, maxTools int, result Result) Result {
 	finish := startBM25Stage(ctx, len(eligible), maxTools)
-	hits := idx.Recall(req, eligible, maxTools)
+	query := describeLocalQuery(req.Intent, eligible)
+	hits := idx.recall(req, eligible, maxTools, &query)
 	seen := make(map[string]bool, len(hits))
 	for _, tool := range hits {
 		seen[tool.ID] = true
 		result.Tools = append(result.Tools, Selection{Tool: tool, Reason: "BM25F 关键词匹配"})
 	}
-	fallback := len(eligible) <= maxTools && len(hits) < len(eligible)
+	fallback := len(eligible) <= maxTools && len(hits) < len(eligible) &&
+		(len(hits) != 0 || !query.actionSeen || query.serviceOnly)
 	if fallback {
 		for _, tool := range eligible {
 			if !seen[tool.ID] {
