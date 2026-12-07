@@ -168,6 +168,8 @@ func (h *executionOAuth) Authorize(ctx context.Context, req *http.Request, resp 
 	return err
 }
 
+const negotiationTimeout = 8 * time.Second
+
 // OpenMCP bounds negotiation without tying a pooled stdio process's lifetime
 // to one waiter. Interactive authorization retains the enclosing deadline.
 func OpenMCP(ctx context.Context, interactive bool, open OpenSession) (SessionHandle, error) {
@@ -176,7 +178,7 @@ func OpenMCP(ctx context.Context, interactive bool, open OpenSession) (SessionHa
 	}
 	if !interactive {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 8*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, negotiationTimeout)
 		defer cancel()
 	}
 	negotiate := func() (SessionHandle, error) {

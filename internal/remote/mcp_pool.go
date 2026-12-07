@@ -146,6 +146,12 @@ func (p *MCPPool) Open(ctx context.Context, s Server, lookup func(string) string
 }
 
 func (p *MCPPool) start(ctx context.Context, key mcpPoolKey, entry *mcpPoolEntry, s Server, resolve func(string) string, connection MCPConnection) {
+	// A stream of overlapping waiters cannot extend a non-interactive handshake.
+	if connection.OAuth == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, negotiationTimeout)
+		defer cancel()
+	}
 	entry.session, entry.err = entry.connect(ctx, s, resolve, connection)
 	close(entry.ready)
 	if entry.err != nil {
