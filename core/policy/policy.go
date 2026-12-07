@@ -2,7 +2,11 @@
 // and explicit policy rules.
 package policy
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 const (
 	EffectAllow   = "allow"
@@ -210,4 +214,19 @@ func baselineAllows(in Input) bool {
 
 func admits(ids []string, id string) bool {
 	return slices.Contains(ids, "*") || id != "" && slices.Contains(ids, id)
+}
+
+// ValidateRule checks the selectors and effects supported by the evaluator.
+func ValidateRule(r Rule) error {
+	switch {
+	case r.Effect != EffectDeny && r.Effect != EffectApprove:
+		return fmt.Errorf("rule %q: effect must be deny or approve", r.ID)
+	case strings.TrimSpace(r.RepoKey) == "":
+		return fmt.Errorf("rule %q: repo_key is required", r.ID)
+	case strings.TrimSpace(r.ServiceID) == "":
+		return fmt.Errorf("rule %q: service_id is required", r.ID)
+	case r.Access != "ro" && r.Access != "rw" && r.Access != "*":
+		return fmt.Errorf("rule %q: access must be ro, rw or *", r.ID)
+	}
+	return nil
 }

@@ -72,6 +72,9 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	plan := invocation{}
 	err := g.opts.ReadSnapshot(ctx, id, req.SkillID, func(ctx context.Context, snapshot Snapshot) error {
+		if err := snapshot.validateRules(); err != nil {
+			return err
+		}
 		return g.prepare(ctx, id, snapshot, req, &audit, &plan)
 	})
 	serviceFailure = plan.serviceFailure

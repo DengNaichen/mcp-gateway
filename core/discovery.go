@@ -57,6 +57,9 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 	if err := g.opts.ReadSnapshot(ctx, id, "", func(_ context.Context, s Snapshot) error { snapshot = s; return nil }); err != nil {
 		return result, err
 	}
+	if err := snapshot.validateRules(); err != nil {
+		return result, err
+	}
 	servers, eligible, approval := eligibleTools(id, snapshot, req)
 	result = DiscoverResult{ID: newID(), Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
 	if len(eligible) == 0 {
