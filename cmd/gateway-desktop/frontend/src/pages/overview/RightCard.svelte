@@ -9,7 +9,7 @@
   import { hasError } from '../services/readiness'
   import { requestAddService } from '../services/add/state.svelte'
   import ArrowLink from './ArrowLink.svelte'
-  import { countTools, protocolLabel } from './logic'
+  import { countTools, transportLabel } from './logic'
   import type { Snapshot } from './model'
   import { ov } from './state.svelte'
 
@@ -55,7 +55,7 @@
             {#if r.rowSummary}
               <span class="sum" class:danger={hasError(r)}>{cleanDescriptionSummary(r.rowSummary)}</span>
             {:else}
-              <span class="sum">{t('overview.services.protocol_tools', protocolLabel(s), c.open, c.total)}</span>
+              <span class="sum">{t('overview.services.protocol_tools', transportLabel(s), c.open, c.total)}</span>
             {/if}
           </div>
           <span class="arrow"><Icon name="chevronRight" size={15} /></span>

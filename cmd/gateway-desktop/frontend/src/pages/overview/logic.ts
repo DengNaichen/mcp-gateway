@@ -4,11 +4,18 @@ import { cleanDescriptionSummary } from '$lib/description'
 import type { Event, Server, Tool } from '$data/types'
 import { agentName, isErrorStatus, isUnmatchedStatus, type ParsedDetail } from '../logs/parse'
 
-/** serverProtocolLabel. */
+/** serverProtocolLabel (inspector / detail drawer). */
 export function protocolLabel(s: Server): string {
   if (s.kind === 'http') return 'HTTP API'
   if (s.transport === 'stdio') return 'MCP · stdio'
   return 'MCP · HTTP'
+}
+
+/** Compact transport label for overview rows without repeating the MCP prefix. */
+export function transportLabel(s: Server): string {
+  if (s.kind === 'http') return 'HTTP API'
+  if (s.transport === 'stdio') return 'stdio'
+  return 'HTTP'
 }
 
 /** countServerTools: total / open / open-and-write. */
@@ -35,16 +42,24 @@ export function logSummary(ev: Event, parsed: ParsedDetail): string {
     const repoLbl = sc.repoName || (sc.root ? base(sc.root) : '')
     src = repoLbl ? `${agentLbl} · ${repoLbl}` : agentLbl
   }
-  let outcome: string
+  let outcome = ''
   if (isErrorStatus(ev.status)) {
     outcome = parsed.error ? cleanDescriptionSummary(parsed.error) : ''
     if (!outcome) outcome = t('overview.event.call_failed')
   } else if (ev.status === 'selected') {
-    outcome = ev.kind === 'discover' ? t('overview.event.tools_matched', parsed.tools.length) : t('overview.event.executed')
+    if (ev.kind === 'discover') outcome = t('overview.event.tools_matched', parsed.tools.length)
+    else if (!src) outcome = t('overview.event.executed')
+  } else if (ev.status === 'success') {
+    if (!src) outcome = t('overview.event.executed')
+  } else if (ev.status === 'observed') {
+    outcome = t('overview.detail.kind_agent')
+  } else if (ev.status === 'pending') {
+    outcome = t('overview.event.pending_approval')
   } else if (ev.status === 'needs_context') outcome = t('overview.event.needs_context')
   else if (ev.status === 'no_match') outcome = t('overview.event.no_match')
   else outcome = ev.status
-  return src ? `${src} · ${outcome}` : outcome
+  if (src && outcome) return `${src} · ${outcome}`
+  return src || outcome
 }
 
 /** ovLogStatusAndKindLabels. */
@@ -59,6 +74,17 @@ export function statusAndKind(ev: Event): { stText: string; kindText: string } {
 }
 
 export const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** Compact timestamp for overview rows: HH:mm today, MM-DD HH:mm on earlier days. */
+export function formatRecentTime(iso: string | undefined, nowMs: number): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  const ref = new Date(nowMs)
+  const sameDay = d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate()
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  return sameDay ? hm : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`
+}
 
 /** ovFormatPulseBucket. */
 export function formatPulseBucket(b: { start: string; end: string; total: number; error: number }): string {
