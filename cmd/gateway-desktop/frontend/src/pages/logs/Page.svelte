@@ -14,7 +14,8 @@
   import '@mcp-gateway/ui/styles/sail.css'
   import { traceVerb } from '../traces/model'
   import ApprovalQueue from './ApprovalQueue.svelte'
-  import { FilterBar, formatTime, isErrorStatus, rowDotColor } from '@mcp-gateway/ui/views/logs'
+  import LogFilters from './LogFilters.svelte'
+  import { formatTime, isErrorStatus, rowDotColor } from '@mcp-gateway/ui/views/logs'
   import EventInspector from './EventInspector.svelte'
   import PolicyEffect from './PolicyEffect.svelte'
   import { APPROVAL_PENDING, eventSearchText } from './parse'
@@ -254,11 +255,7 @@
 
   {#if st.cursor && filtered.length === 0}<Button size="sm" loading={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   {#if events.length > 0 || st.hasActiveFilters || st.showHandshakes}
-    <FilterBar bind:query={st.query} bind:decisionIdx={st.decisionIdx} bind:protocolIdx={st.protocolIdx}
-      bind:repoLabel={st.repoLabel} bind:serviceLabel={st.serviceLabel}
-      bind:configOnly={st.configOnly} bind:showHandshakes={st.showHandshakes}
-      hasActiveFilters={st.hasActiveFilters} onreset={() => { st.resetFilters(); st.showHandshakes = false }}
-      repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
+    <LogFilters repoOptions={repoLabels} serviceOptions={serviceLabels} filtered={filtered.length} total={events.length} />
   {/if}
 
   {#if queryError}

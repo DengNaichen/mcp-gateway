@@ -6,6 +6,7 @@ import { createServer } from 'vite'
 const server = await createServer({
   configFile: false,
   plugins: [svelte()],
+  ssr: { optimizeDeps: { include: ['svelte/server'] } },
   server: { middlewareMode: true, hmr: false },
 })
 after(() => server.close())
@@ -73,4 +74,51 @@ test('audit decisions take precedence over execution status in log rows', async 
   assert.equal(rowDotColor({ status: 'failed', decision: 'approve' }), 'var(--sail-warning-ink)')
   assert.equal(statusDotColor('no_match'), 'var(--sail-warning-ink)')
   assert.equal(formatTime('invalid'), '—')
+})
+
+test('a search-only filter bar renders without host filter controls', async () => {
+  const { render } = await server.ssrLoadModule('svelte/server')
+  const { default: FilterBar } = await server.ssrLoadModule('/src/views/logs/FilterBar.svelte')
+  const { body } = render(FilterBar, { props: { placeholder: 'Find events', filtered: 2, total: 9 } })
+  assert.match(body, /placeholder="Find events"/)
+  assert.match(body, /2 \/ 9/)
+  assert.doesNotMatch(body, /<button|role="tablist"|<select|type="checkbox"/)
+})
+
+test('the inspector renders only available payloads and serializes only the visible one', async () => {
+  const { render } = await server.ssrLoadModule('svelte/server')
+  const { default: Inspector } = await server.ssrLoadModule('/src/views/logs/Inspector.svelte')
+  const { setLocale } = await server.ssrLoadModule('/src/core/i18n.ts')
+  setLocale('en')
+  const entry = { id: '1', title: 'Request', status: 'success', kind: 'invoke', verb: 'Invoke', durationMs: 1, time: '2026-01-01' }
+  const detail = { servers: [], tools: [], fields: [] }
+  const inspect = (payloads, showRaw = true, payloadTab = 0) => render(Inspector, {
+    props: { entry, detail: { ...detail, ...payloads }, showRaw, payloadTab },
+  }).body
+
+  assert.doesNotMatch(inspect({}), /Copy JSON|rawbtn|role="tablist"|<pre>/)
+  assert.doesNotMatch(inspect({ fullEventJson: undefined, detailJson: undefined }), /Copy JSON|rawbtn|<pre>/)
+
+  const eventOnly = inspect({ fullEventJson: 'event-only' }, true, 1)
+  assert.match(eventOnly, /Copy JSON/)
+  assert.match(eventOnly, /EVENT TRACE/)
+  assert.match(eventOnly, /event-only/)
+  assert.doesNotMatch(eventOnly, /role="tablist"|DETAIL PAYLOAD/)
+
+  const detailOnly = inspect({ detailJson: 'detail-only' })
+  assert.match(detailOnly, /Copy JSON/)
+  assert.match(detailOnly, /DETAIL PAYLOAD/)
+  assert.match(detailOnly, /detail-only/)
+  assert.doesNotMatch(detailOnly, /role="tablist"|EVENT TRACE/)
+
+  const reads = []
+  const both = {
+    fullEventJson: () => { reads.push('event'); return 'event-json' },
+    detailJson: () => { reads.push('detail'); return 'detail-json' },
+  }
+  assert.doesNotMatch(inspect(both, false), /<pre>/)
+  assert.deepEqual(reads, [])
+  assert.match(inspect(both), /role="tablist"/)
+  assert.match(inspect(both, true, 1), /detail-json/)
+  assert.deepEqual(reads, ['event', 'detail'])
 })

@@ -96,13 +96,13 @@ export function parseEventDetail(ev: Event, byId: Map<string, Tool>): ParsedDeta
   const out: ParsedDetail = {
     model: '', summary: '', question: '', error: '', servers: [], tools: [], toolId: '', fields: [],
     client: '', method: '', agentToolName: '', scope: null,
-    get detailJson() {
+    detailJson() {
       if (cachedDetailJson === undefined) {
         cachedDetailJson = ev.detail === undefined || ev.detail === null ? '{}' : JSON.stringify(ev.detail, null, 2)
       }
       return cachedDetailJson
     },
-    get fullEventJson() {
+    fullEventJson() {
       if (cachedFullEventJson === undefined) {
         const env: Obj = {
           id: ev.id, time: ev.time, kind: ev.kind, status: ev.status, title: ev.title, duration_ms: ev.duration_ms,
