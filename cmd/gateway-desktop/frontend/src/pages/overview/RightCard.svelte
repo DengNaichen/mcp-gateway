@@ -113,7 +113,7 @@
   .row:hover { background: var(--sail-bg-hover); }
   .row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }
   .main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: var(--sail-space-1); }
-  .top { display: flex; align-items: center; width: 100%; gap: var(--sail-space-2); min-width: 0; }
+  .top { display: flex; align-items: center; width: 100%; min-height: 22px; gap: var(--sail-space-2); min-width: 0; }
   .sname { font-size: var(--sail-text-sm); font-weight: var(--sail-weight-medium); color: var(--sail-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .off { font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); white-space: nowrap; }
   .sum { font-size: var(--sail-text-xs); color: var(--sail-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
