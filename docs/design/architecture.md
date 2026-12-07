@@ -156,7 +156,7 @@ flowchart TD
 网关在 `discover_tools`、`invoke_tool`、`/api/cli/exec`、`/api/tools/{id}/schema` 与 `/api/catalog` 等入口使用 `core.Snapshot.Authorize` 组装策略输入。本地装配从 [`internal/governance`](../../internal/governance) 读取 Skill 准入与当前规则。快照将工具、主体和授权条件交给纯引擎 [`core/policy`](../../core/policy) 执行有序策略链。引擎在第一个终结阶段立即停止，顺序如下：
 
 1. **可用性（`availability`）**。校验服务与工具均处于 `enabled=true`。
-2. **声明式 Skill 准入（`skill`）**。若请求携带 `skill_id`，从 `skills` 表读取准入记录，校验 `enabled=true` 且当前 `repo_id` 和 `service_id` 分别命中 `allowed_repos` 与 `allowed_services`（列表可为单个 `"*"`）。未准入直接拒绝。
+2. **声明式 Skill 准入（`skill`）**。若请求携带 `skill_id`，从 `skills` 表读取准入记录，校验 `enabled=true` 且当前 `repo_id` 和 `service_id` 分别命中 `allowed_repos` 与 `allowed_services`（列表可为单个 `"*"`）。未准入直接拒绝。宿主可通过 MCP 的 ResolveSkill 提供已经核验的 Skill 声明，发现和执行使用同一解析器。
 3. **静态拒绝规则（`deny`）**。按稳定顺序匹配 `policy_rules` 中已启用的 `deny` 规则（按 `repo_key`、`service_id`、可选 `tool_ids` 与 `access` `*|ro|rw` 匹配），首条命中即拒绝。
 4. **仓库作用域基线（`baseline`）**。当 `scope_state.enforce=true`（或模拟作用域模式）时，应用 [`internal/scope`](../../internal/scope) 解析出的单条覆盖规则：已绑定仓库按 `R > *` 解析，未绑定工作区匹配全局默认 `*`；核对工具是否在授权的 `server_id`、`ro`/`rw`（`ro` 仅放行 `read_only: true`）及可选 `tool_ids` 白名单内。
 5. **静态审批规则（`approve`）**。匹配 `policy_rules` 中已启用的 `approve` 规则。发现阶段在返回项中标记 `needs_approval: true`；执行阶段首次调用返回审批挑战（`approval_required`），待人工批准后携带 `approval_id` 与完全一致的参数重试，由 `governance` 领取一次性执行租约后放行。

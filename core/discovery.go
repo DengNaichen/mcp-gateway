@@ -53,8 +53,11 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 	if len(req.Intent)+len(req.Context) > 24000 {
 		return result, fault.New(fault.Invalid, "任务和上下文合计不能超过 24 KB", nil)
 	}
+	if req.SkillID != "" && !registry.ValidID(req.SkillID) {
+		return result, fault.New(fault.Invalid, "Invalid skill ID", nil)
+	}
 	var snapshot Snapshot
-	if err := g.opts.ReadSnapshot(ctx, id, "", func(_ context.Context, s Snapshot) error { snapshot = s; return nil }); err != nil {
+	if err := g.opts.ReadSnapshot(ctx, id, req.SkillID, func(_ context.Context, s Snapshot) error { snapshot = s; return nil }); err != nil {
 		return result, err
 	}
 	servers, eligible, approval := eligibleTools(id, snapshot, req)
@@ -103,7 +106,7 @@ func eligibleTools(id Identity, snapshot Snapshot, req DiscoverRequest) (map[str
 		if _, ok := servers[t.ServerID]; !ok || len(req.Services) > 0 && !slices.Contains(req.Services, t.ServerID) {
 			continue
 		}
-		decision := snapshot.AuthorizeWithoutTrace(id, t, "")
+		decision := snapshot.AuthorizeWithoutTrace(id, t, req.SkillID)
 		if decision.Effect != policy.EffectDeny {
 			eligible = append(eligible, t)
 			if decision.Effect == policy.EffectApprove {

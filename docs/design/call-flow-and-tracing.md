@@ -85,8 +85,8 @@ sequenceDiagram
 
 | 工具 | MCP 入参（严格解码，未知字段报错） | 传输层 Header / 保留字段 | MCP 出参（[`mcp_presentation.go`](../../core/mcpserver/mcp_presentation.go)） |
 | --- | --- | --- | --- |
-| `discover_tools` | `intent`（必填）、`context`、`services` | `_gw_ctx*`（Hook 注入，服务端剥离）；`X-Gateway-Agent` | `status`、`tools[]`（`tool_id`、`service`、`description`、`read_only`、`needs_approval?`、`input_schema?`、`example?`）；非 `selected` 时附带 `message` 或 `question` |
-| `invoke_tool` | `tool_id`（必填）、`arguments`（必填）、`approval_id` | 同上，另支持 `X-Gateway-Skill` | 正常执行：`{"data": ...}`；需审批：`{"status": ..., "approval": {"approval_id", "expires_in", "message"}}` |
+| `discover_tools` | `intent`（必填）、`context`、`services` | `_gw_ctx*`（Hook 注入，服务端剥离）；`X-Gateway-Agent`、`X-Gateway-Skill` | `status`、`tools[]`（`tool_id`、`service`、`description`、`read_only`、`needs_approval?`、`input_schema?`、`example?`）；非 `selected` 时附带 `message` 或 `question` |
+| `invoke_tool` | `tool_id`（必填）、`arguments`（必填）、`approval_id` | 同上 | 正常执行：`{"data": ...}`；需审批：`{"status": ..., "approval": {"approval_id", "expires_in", "message"}}` |
 
 关键约束：
 
