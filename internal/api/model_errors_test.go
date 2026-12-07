@@ -80,8 +80,15 @@ func TestUpstreamRateLimitSurfacesAs429(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tool failure must be a tool result, not a protocol error: %v", err)
 	}
-	structured, _ := result.StructuredContent.(map[string]any)
-	if !result.IsError || structured["code"] != modelclient.CodeRateLimited || structured["retry_after_seconds"] != float64(120) || structured["status"] != float64(429) {
+	var structured struct {
+		Code              string `json:"code"`
+		RetryAfterSeconds int    `json:"retry_after_seconds"`
+		Status            int    `json:"status"`
+	}
+	if err := json.Unmarshal(mustJSON(t, result.StructuredContent), &structured); err != nil {
+		t.Fatalf("decode structured error: %v (%+v)", err, result)
+	}
+	if !result.IsError || structured.Code != modelclient.CodeRateLimited || structured.RetryAfterSeconds != 120 || structured.Status != 429 {
 		t.Fatalf("MCP result lacks structured rate-limit error: %+v", result)
 	}
 	if text := result.Content[0].(*mcp.TextContent).Text; strings.Contains(text, "live-model-key") || !strings.Contains(text, "[redacted]") {

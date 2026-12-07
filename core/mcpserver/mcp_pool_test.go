@@ -118,17 +118,31 @@ func TestInvokeToolPoolsRemoteMCP(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = session.Close() })
 
-	invoke := func(wantTenant float64) string {
+	invoke := func(wantTenant int) string {
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "invoke_tool", Arguments: map[string]any{"tool_id": "pool.list"}})
 		if err != nil || result.IsError {
 			t.Errorf("invoke_tool returned %+v, %v", result, err)
 			return ""
 		}
-		data := result.StructuredContent.(map[string]any)["data"].(map[string]any)
-		if data["tenant"] != wantTenant {
-			t.Errorf("upstream tenant = %v, want %v", data["tenant"], wantTenant)
+		raw, err := json.Marshal(result.StructuredContent)
+		if err != nil {
+			t.Errorf("marshal StructuredContent: %v", err)
+			return ""
 		}
-		return data["session"].(string)
+		var payload struct {
+			Data struct {
+				Tenant  int    `json:"tenant"`
+				Session string `json:"session"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &payload); err != nil {
+			t.Errorf("unmarshal StructuredContent: %v", err)
+			return ""
+		}
+		if payload.Data.Tenant != wantTenant {
+			t.Errorf("upstream tenant = %v, want %v", payload.Data.Tenant, wantTenant)
+		}
+		return payload.Data.Session
 	}
 
 	first := invoke(1)
