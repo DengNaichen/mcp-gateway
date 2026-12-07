@@ -45,6 +45,10 @@ try {
   const imports = []
   for (const [key, entry] of Object.entries(packed.exports)) {
     const specifier = packed.name + key.slice(1)
+    if (key === './sail' || key === './shell' || key.startsWith('./views/')) {
+      assert.deepEqual(Object.keys(entry), ['types', 'svelte', 'default'], 'barrel export conditions for ' + key)
+      assert.equal(entry.default, entry.svelte, 'default and Svelte entry points differ for ' + key)
+    }
     for (const target of typeof entry === 'string' ? [entry] : Object.values(entry)) {
       assert.ok(existsSync(join(installed, target)), 'missing export ' + target)
     }

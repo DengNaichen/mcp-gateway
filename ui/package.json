@@ -46,31 +46,38 @@
     },
     "./sail": {
       "types": "./dist/sail/index.d.ts",
+      "svelte": "./dist/sail/index.js",
       "default": "./dist/sail/index.js"
     },
     "./shell": {
       "types": "./dist/shell/index.d.ts",
-      "svelte": "./dist/shell/index.js"
+      "svelte": "./dist/shell/index.js",
+      "default": "./dist/shell/index.js"
     },
     "./views/settings": {
       "types": "./dist/views/settings/index.d.ts",
-      "svelte": "./dist/views/settings/index.js"
+      "svelte": "./dist/views/settings/index.js",
+      "default": "./dist/views/settings/index.js"
     },
     "./views/overview": {
       "types": "./dist/views/overview/index.d.ts",
-      "svelte": "./dist/views/overview/index.js"
+      "svelte": "./dist/views/overview/index.js",
+      "default": "./dist/views/overview/index.js"
     },
     "./views/traces": {
       "types": "./dist/views/traces/index.d.ts",
-      "svelte": "./dist/views/traces/index.js"
+      "svelte": "./dist/views/traces/index.js",
+      "default": "./dist/views/traces/index.js"
     },
     "./views/services": {
       "types": "./dist/views/services/index.d.ts",
-      "svelte": "./dist/views/services/index.js"
+      "svelte": "./dist/views/services/index.js",
+      "default": "./dist/views/services/index.js"
     },
     "./views/logs": {
       "types": "./dist/views/logs/index.d.ts",
-      "svelte": "./dist/views/logs/index.js"
+      "svelte": "./dist/views/logs/index.js",
+      "default": "./dist/views/logs/index.js"
     }
   },
   "peerDependencies": {
