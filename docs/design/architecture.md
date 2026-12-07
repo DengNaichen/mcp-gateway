@@ -153,6 +153,8 @@ flowchart TD
 
 ### 3.1 执行授权链与工作区作用域
 
+SDK 在发现和执行前检查快照中的已启用规则。宿主可以在发布策略前调用 policy.ValidateRule，将配置错误反馈给规则作者。
+
 网关在 `discover_tools`、`invoke_tool`、`/api/cli/exec`、`/api/tools/{id}/schema` 与 `/api/catalog` 等入口使用 `core.Snapshot.Authorize` 组装策略输入。本地装配从 [`internal/governance`](../../internal/governance) 读取 Skill 准入与当前规则。快照将工具、主体和授权条件交给纯引擎 [`core/policy`](../../core/policy) 执行有序策略链。引擎在第一个终结阶段立即停止，顺序如下：
 
 1. **可用性（`availability`）**。校验服务与工具均处于 `enabled=true`。

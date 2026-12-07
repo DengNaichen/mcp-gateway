@@ -45,6 +45,16 @@ type Snapshot struct {
 	MaxTools        int
 }
 
+func (s Snapshot) validateRules() error {
+	for _, rule := range s.Rules {
+		if rule.Enabled {
+			if err := policy.ValidateRule(rule); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 func (s Snapshot) tool(id string) (registry.Tool, bool) {
 	if s.PreparedCatalog != nil {
 		return s.PreparedCatalog.Tool(id)
