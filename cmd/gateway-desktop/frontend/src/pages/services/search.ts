@@ -1,7 +1,7 @@
 import type { ScenarioId } from '$data/scenario.svelte'
 import { toolHitCounts } from '$data/tool-hits'
 import type { Tool } from '$data/types'
-import { route } from '$lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 import { buildListData, matchesQuery } from './list/model.svelte'
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: 'accent' })

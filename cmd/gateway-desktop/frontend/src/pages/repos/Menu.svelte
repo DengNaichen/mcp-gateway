@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import '$lib/sail/sail.css'
+  import '@mcp-gateway/ui/styles/sail.css'
   // ui.Menu popover / context menu, anchored at a viewport point.
   let { pos, items, align = 'left', onclose }: { pos: { x: number; y: number } | null; items: MenuItem[]; align?: 'left' | 'right'; onclose: () => void } = $props()
 </script>

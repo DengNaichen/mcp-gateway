@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n'
-  import { Button, CodeBlock, Modal } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, CodeBlock, Modal } from '@mcp-gateway/ui/sail'
 
   let { open = $bindable(false), command, name }: { open?: boolean; command: string; name: string } = $props()
 </script>

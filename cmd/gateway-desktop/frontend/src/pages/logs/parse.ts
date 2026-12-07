@@ -1,5 +1,5 @@
 
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { Approval, Event, Repository, Tool } from '$data/types'
 
 export const isErrorStatus = (status: string) => status === 'error' || status === 'failed'

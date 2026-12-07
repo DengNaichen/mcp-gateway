@@ -1,7 +1,7 @@
 <script lang="ts">
   // renderReadinessActionBanner (services/service_readiness.go).
-  import { t } from '$lib/i18n'
-  import { Button, colorsForTone } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, colorsForTone } from '@mcp-gateway/ui/sail'
   import type { Readiness } from './model'
 
   let { readiness: r, busy, onaction, onswitch }: { readiness: Readiness; busy: boolean; onaction: () => void; onswitch: () => void } = $props()

@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 APP = ROOT / "prototypes"
-GENERATED = ["../cmd/gateway-desktop/frontend/src/lib/tokens.css", "../cmd/gateway-desktop/frontend/src/lib/api.d.ts"]
+GENERATED = ["../ui/src/styles/tokens.css", "../cmd/gateway-desktop/frontend/src/lib/api.d.ts"]
 
 
 def run(step, cmd, cwd=APP):

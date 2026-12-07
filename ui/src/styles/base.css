@@ -1,4 +1,4 @@
-@import './lib/design-tokens.css';
+@import './design-tokens.css';
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Icon from '$lib/Icon.svelte'
-  import { icons } from '$lib/icons'
-  import { t } from '$lib/i18n'
-  import { toast } from '$lib/toast.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { icons } from '@mcp-gateway/ui/core/icons'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   import { openExternal } from '$data/settings'
   import { scenario } from '$data/scenario.svelte'
   import { pages } from '$pages/index'

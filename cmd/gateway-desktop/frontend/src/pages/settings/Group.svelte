@@ -1,7 +1,7 @@
 <script lang="ts">
   // settings.go group(): optional title row over a hairline-divided flush card.
   import type { Snippet } from 'svelte'
-  import { FlushCard } from '$lib/sail'
+  import { FlushCard } from '@mcp-gateway/ui/sail'
   let { title = '', right, children }: { title?: string; right?: Snippet; children: Snippet } = $props()
 </script>
 

@@ -1,9 +1,9 @@
 <script lang="ts">
   // renderOverviewSetupBanner: day-0 / unverified setup guard.
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
-  import { Button, StatusDot } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { Button, StatusDot } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { requestAddService } from '../services/add/state.svelte'
   import { ov } from './state.svelte'
 

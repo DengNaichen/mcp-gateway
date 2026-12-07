@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cleanDescriptionSummary } from '$lib/description'
+  import { cleanDescriptionSummary } from '../core/description.js'
   let { raw, emptyFallback = '', maxLines = 1 }: { raw: string; emptyFallback?: string; maxLines?: number } = $props()
   const summary = $derived(cleanDescriptionSummary(raw))
 </script>

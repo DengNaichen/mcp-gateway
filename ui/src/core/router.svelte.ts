@@ -13,7 +13,10 @@ class Route {
   historyIndex = $state(0)
   historyMax = $state(0)
 
+  persistParams: 'all' | readonly string[] = 'all'
+
   constructor() {
+    if (typeof window === 'undefined') return
     const sync = () => {
       Object.assign(this, parse())
       const state = history.state as { gwIdx?: number } | null
@@ -54,7 +57,13 @@ class Route {
 
   /** Navigate to a path, keeping the current query (theme, scenario …). */
   go(path: string) {
-    const q = this.query.toString()
+    const params = new URLSearchParams(this.query)
+    if (this.persistParams !== 'all') {
+      for (const key of new Set(params.keys())) {
+        if (!this.persistParams.includes(key)) params.delete(key)
+      }
+    }
+    const q = params.toString()
     const hash = '#' + path + (q ? `?${q}` : '')
     if (location.hash !== hash) {
       const next = this.historyIndex + 1

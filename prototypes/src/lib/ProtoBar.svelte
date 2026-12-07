@@ -1,6 +1,6 @@
 <script lang="ts">
   // Prototype controls (not product UI): where am I, theme, scenario.
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { scenario, scenarios } from '$data/scenario.svelte'
 
   let { theme }: { theme: string } = $props()

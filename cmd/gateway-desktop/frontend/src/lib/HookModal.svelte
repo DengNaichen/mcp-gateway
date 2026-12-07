@@ -2,14 +2,14 @@
   // Core.RenderHookSnippetModal (app/hook_modal.go): manual Hook configuration,
   // shared by Connected clients and Repositories.
   import { untrack } from 'svelte'
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { clientAgents } from '$data/clients'
   import { hookSnippet } from '$data/scopes'
   import type { Schemas } from '$data/types'
-  import { AlertBox, Button, CodeBlock, KeyValueRow, Modal, Segmented, Spinner, SubtleCard } from '$lib/sail'
-  import { copyWithToast } from '$lib/clipboard'
-  import { toast } from '$lib/toast.svelte'
+  import { AlertBox, Button, CodeBlock, KeyValueRow, Modal, Segmented, Spinner, SubtleCard } from '@mcp-gateway/ui/sail'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
   let { open = $bindable(false), agentIdx = $bindable(1) }: { open?: boolean; agentIdx?: number } = $props()
 

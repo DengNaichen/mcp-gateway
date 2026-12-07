@@ -1,6 +1,6 @@
 <script lang="ts">
   // ovRenderArrowLinkBtn: quiet text link with a trailing arrow.
-  import Icon from '$lib/Icon.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   let { label, onclick }: { label: string; onclick: () => void } = $props()
 </script>
 

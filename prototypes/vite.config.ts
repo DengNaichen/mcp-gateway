@@ -10,6 +10,7 @@ export default defineConfig({
   resolve: {
     dedupe: ["svelte"],
     alias: {
+      '@mcp-gateway/ui': r('../ui/src'),
       $lib: r('../cmd/gateway-desktop/frontend/src/lib'),
       $data: r('./src/lib/mock'),
       $pages: r('../cmd/gateway-desktop/frontend/src/pages'),

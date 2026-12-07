@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { copyText } from '$lib/clipboard'
-  import { t } from '$lib/i18n'
-  import { toast as showToast } from '$lib/toast.svelte'
+  import { copyText } from '../core/clipboard.js'
+  import { t } from '../core/i18n.js'
+  import { toast as showToast } from '../core/toast.svelte.js'
   let { title = '', code, onCopied }: { title?: string; code: string; onCopied?: () => void } = $props()
   let copied = $state(false)
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Brand icon when available from the shared market icon cache, else the generic server glyph.
-  import Icon from '$lib/Icon.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import { getMarketIcon, isSvgIconUrl, loadMarketIcon } from '$lib/marketIcons.svelte'
 
   let { id = '', size = 15 }: { id?: string; size?: number } = $props()

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Spinner from './Spinner.svelte'
-  import './sail.css'
+  import '../styles/sail.css'
   let {
     variant = 'secondary',
     size = 'md',

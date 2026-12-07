@@ -1,8 +1,8 @@
 <script lang="ts">
   // list.go renderReposLeftColumn: 284px flush list (global row, bound repos, unbound observed).
-  import { t } from '$lib/i18n'
-  import Icon from '$lib/Icon.svelte'
-  import { Button, FlushCard, GroupHeader } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { Button, FlushCard, GroupHeader } from '@mcp-gateway/ui/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
   import MidTruncate from './MidTruncate.svelte'
   import { primaryRepoPath, shortRemoteHint, type ReposStore } from './store.svelte'

@@ -1,13 +1,14 @@
+import '$lib/catalogs.svelte'
 import { mount } from 'svelte'
 import Application from './src/Application.svelte'
 import { load, nextPollDelayMs, recordSyncFailure, recordSyncSuccess, refresh, session, syncState } from './src/data/session.svelte'
-import './src/lib/tokens.css'
-import './src/app.css'
-import { t } from './src/lib/i18n'
-import { toast } from './src/lib/toast.svelte'
+import '@mcp-gateway/ui/styles/tokens.css'
+import '@mcp-gateway/ui/styles/base.css'
+import { t } from '@mcp-gateway/ui/core/i18n'
+import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
 import { refreshClients } from './src/pages/clients/state.svelte'
-import { route } from './src/lib/router.svelte'
+import { route } from '@mcp-gateway/ui/core/router.svelte'
 import { ls } from './src/pages/services/list/model.svelte'
 
 type DesktopBridge = {

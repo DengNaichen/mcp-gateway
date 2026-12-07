@@ -1,6 +1,6 @@
 <script lang="ts">
   // renderTraceWaterfall: one row per gateway request; time outside the gateway is cut out.
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { isErrorStatus, isUnmatchedStatus } from '../logs/parse'
   import {
     SLOW_GATEWAY, fmtMs, gatewayOwn, makeScale, opColor, resultOf, traceRows, traceVerb, type Row, type TraceTask,

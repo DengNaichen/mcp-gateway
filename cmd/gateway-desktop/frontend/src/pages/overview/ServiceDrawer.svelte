@@ -1,10 +1,10 @@
 <script lang="ts">
   // renderOverviewServiceDrawer (drawers.go).
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
-  import Icon from '$lib/Icon.svelte'
-  import { AlertBox, Badge, Button, DescriptionDetail, KeyValueRow, StatusDot, SubtleCard } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
+  import { AlertBox, Badge, Button, DescriptionDetail, KeyValueRow, StatusDot, SubtleCard } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import DrawerShell from './DrawerShell.svelte'
   import { countTools, protocolLabel } from './logic'
   import type { ServiceRow } from './model'

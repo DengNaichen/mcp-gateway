@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from '$lib/i18n'
-  import { Button, DescSummary } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, DescSummary } from '@mcp-gateway/ui/sail'
   import { openServiceTool, type searchRegistry } from './search'
 
   const DEFAULT_PAGE_SIZE = 50

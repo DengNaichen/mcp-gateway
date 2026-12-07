@@ -1,6 +1,6 @@
 <script lang="ts">
   // ui.AlertDialog: title, body, cancel + destructive confirm.
-  import { Button, Modal } from '$lib/sail'
+  import { Button, Modal } from '@mcp-gateway/ui/sail'
   let {
     open = $bindable(false),
     title,

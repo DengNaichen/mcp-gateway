@@ -2,8 +2,8 @@
   // renderClientRowIdentity: brand icon, name, "reveal config" arrow, optional extra (subtitle).
   import type { Snippet } from 'svelte'
   import { revealClient } from '$data/clients'
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import ClientIcon from '$lib/ClientIcon.svelte'
   import { pathArrow } from '$lib/clientIcons'
   let { id, name, path, extra }: { id: string; name: string; path: string; extra?: Snippet } = $props()

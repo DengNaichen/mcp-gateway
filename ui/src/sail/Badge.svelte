@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { toneStyle, type BadgeTone } from './tone'
+  import { toneStyle, type BadgeTone } from './tone.js'
   let { tone = 'neutral', dot = false, label, children }: { tone?: BadgeTone; dot?: boolean; label?: string; children?: Snippet } = $props()
 </script>
 

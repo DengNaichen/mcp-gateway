@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n'
-  import { inlineSpans, parseStructuredDescription } from '$lib/description'
-  import Icon from '$lib/Icon.svelte'
+  import { t } from '../core/i18n.js'
+  import { inlineSpans, parseStructuredDescription } from '../core/description.js'
+  import Icon from '../core/Icon.svelte'
 
   let { raw }: { raw: string } = $props()
   const trimmed = $derived(raw.trim())

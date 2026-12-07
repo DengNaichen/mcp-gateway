@@ -6,7 +6,7 @@
 // Go compares localized `State` strings; here `state` holds the i18n key
 // (`client.state.*`) and the page runs it through t(). detail / warnings are
 // already localized (mock functions call t() like the Go managers do).
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from './scenario.svelte'
 import type { Schemas } from './types'
 

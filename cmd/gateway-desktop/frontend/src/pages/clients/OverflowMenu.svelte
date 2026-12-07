@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '$lib/sail/sail.css'
+  import '@mcp-gateway/ui/styles/sail.css'
   // renderMoreOverflowMenu: 28x28 "⋯" button opening a popover menu.
   // The list card clips overflow, so the menu is positioned fixed.
   export type OverflowMenuItem =

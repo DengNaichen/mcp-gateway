@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { route } from '$lib/router.svelte'
-  import { t } from '$lib/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { buildView } from '$pages/services/detail/store.svelte'
   import { ls } from '$pages/services/list/model.svelte'
-  import { AlertBox } from '$lib/sail'
+  import { AlertBox } from '@mcp-gateway/ui/sail'
   import AppShell from '$lib/shell/AppShell.svelte'
   import { pages } from '$pages/index'
 

@@ -2,14 +2,14 @@
 
   import { untrack } from 'svelte'
   import { clientSession, refreshClients } from './state.svelte'
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { clientIcon } from '$lib/clientIcons'
   import { scenario } from '$data/scenario.svelte'
   import {
     geminiCommand, showGemini, changeClients, clientAgents, clientVerificationPrompt, revealClient,
     type ClientsSnapshot, type ConfigAction, type PluginAction,
   } from '$data/clients'
-  import { AlertBox, Button, FlushCard, Modal, Spinner } from '$lib/sail'
+  import { AlertBox, Button, FlushCard, Modal, Spinner } from '@mcp-gateway/ui/sail'
   import type { PageProps } from '../index'
   import CliCard from './CliCard.svelte'
   import GeminiGuide from './GeminiGuide.svelte'
@@ -17,8 +17,8 @@
   import LegacyRow from './LegacyRow.svelte'
   import PluginRow from './PluginRow.svelte'
   import VerifyModal from './VerifyModal.svelte'
-  import { copyWithToast } from '$lib/clipboard'
-  import { toast } from '$lib/toast.svelte'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
   let { path: _path }: PageProps = $props()
 

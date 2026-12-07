@@ -1,11 +1,11 @@
 <script lang="ts">
   // playground_policy.go: policy simulation card.
   import { tick } from 'svelte'
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { evaluatePolicy, policyTools } from '$data/playground'
   import type { PlaygroundState } from './state.svelte'
-  import { AlertBox, Badge, Button, Card, CardTitle, QuietStatus, SearchField, Select, StatusDot } from '$lib/sail'
+  import { AlertBox, Badge, Button, Card, CardTitle, QuietStatus, SearchField, Select, StatusDot } from '@mcp-gateway/ui/sail'
 
   let { repoOptions, repoLabelToKey, st }: { repoOptions: string[]; repoLabelToKey: Record<string, string>; st: PlaygroundState } = $props()
 

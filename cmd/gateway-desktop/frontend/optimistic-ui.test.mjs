@@ -17,9 +17,9 @@ function deferred() {
 
 test('Toggle, Checkbox, and Segmented remain strictly controlled when onchange is passed', async () => {
   for (const [file, propName] of [
-    ['./src/lib/sail/Toggle.svelte', 'checked'],
-    ['./src/lib/sail/Checkbox.svelte', 'checked'],
-    ['./src/lib/sail/Segmented.svelte', 'value'],
+    ['../../../ui/src/sail/Toggle.svelte', 'checked'],
+    ['../../../ui/src/sail/Checkbox.svelte', 'checked'],
+    ['../../../ui/src/sail/Segmented.svelte', 'value'],
   ]) {
     const src = await readFile(new URL(file, import.meta.url), 'utf8')
     // Verify compiled cleanly and source guards local mutation behind `!onchange`.
@@ -43,7 +43,7 @@ test('service-detail optimistic overlay updates immediately, coalesces refresh, 
         "import { presentReadiness } from '$pages/services/detail/model'",
         'const presentReadiness = (row: any, source: any) => ({ kind: source.status, enabled: row.enabled })',
       )
-      .replace("import { route } from '$lib/router.svelte'", "const route = { param: () => '' }")
+      .replace("import { route } from '@mcp-gateway/ui/core/router.svelte'", "const route = { param: () => '' }")
       .replace(
         "import type { Bootstrap, Server, ServiceReadiness, Tool, Schemas, ConnectionCheck } from './types'",
         'type Bootstrap = any; type Server = any; type ServiceReadiness = any; type Tool = any; type Schemas = any; type ConnectionCheck = any',
@@ -166,8 +166,8 @@ test('ReposStore performs latest-wins optimistic matrix/cell/policy updates and 
   try {
     const raw = await readFile(new URL('./src/pages/repos/store.svelte.ts', import.meta.url), 'utf8')
     const rewritten = raw
-      .replace("import { toast } from '$lib/toast.svelte'", 'const toast = (m: string, tone?: string) => (globalThis as any).__toasts.push({ m, tone })')
-      .replace("import { t } from '$lib/i18n'", 'const t = (k: string) => k')
+      .replace("import { toast } from '@mcp-gateway/ui/core/toast.svelte'", 'const toast = (m: string, tone?: string) => (globalThis as any).__toasts.push({ m, tone })')
+      .replace("import { t } from '@mcp-gateway/ui/core/i18n'", 'const t = (k: string) => k')
       .replace("import type { ScenarioId } from '$data/scenario.svelte'", 'type ScenarioId = string')
       .replace(
         "import { repoActions, policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$data/scopes'",

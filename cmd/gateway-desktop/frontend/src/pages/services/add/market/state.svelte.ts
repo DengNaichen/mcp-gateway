@@ -1,9 +1,9 @@
 // MarketPageState + FetchMarket / installFromMarket from market.go, over the mock market.
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { installMarket, marketItems, type MarketServer } from '$data/market'
 import { buildView } from '../../detail/store.svelte'
-import { toast } from '$lib/toast.svelte'
+import { toast } from '@mcp-gateway/ui/core/toast.svelte'
 
 export type MarketFilter = 'all' | 'http' | 'stdio'
 

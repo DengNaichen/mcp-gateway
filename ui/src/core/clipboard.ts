@@ -1,5 +1,5 @@
-import { t } from './i18n'
-import { toast } from './toast.svelte'
+import { t } from './i18n.js'
+import { toast } from './toast.svelte.js'
 
 export async function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {

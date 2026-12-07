@@ -1,5 +1,5 @@
 
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { Event } from '$data/types'
 import { agentName, isErrorStatus, isUnmatchedStatus } from '../logs/parse'
 

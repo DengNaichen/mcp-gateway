@@ -1,10 +1,10 @@
 <script lang="ts">
   // renderLogsApprovalQueue: pending approvals above the ledger, with inline approve / deny.
-  import { toast } from '$lib/toast.svelte'
-  import { t } from '$lib/i18n'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { Approval } from '$data/types'
-  import { Button, ListCardHeader, StatusDot, SubtleCard, CodeBlock, KeyValueRow, TextInput } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { Button, ListCardHeader, StatusDot, SubtleCard, CodeBlock, KeyValueRow, TextInput } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import PolicyEffect from './PolicyEffect.svelte'
   import { approvalBlock, approvalExpired, approvalSourceLine, approvalTTLLabel } from './parse'
   import { logsState as st, DECISION_APPROVE_IDX } from './state.svelte'

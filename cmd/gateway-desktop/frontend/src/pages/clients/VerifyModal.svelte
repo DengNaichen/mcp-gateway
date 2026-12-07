@@ -1,9 +1,9 @@
 <script lang="ts">
   // renderClientVerifyModal: width 560, clipped surface, own header/footer padding.
-  import { copyWithToast } from '$lib/clipboard'
-  import { t } from '$lib/i18n'
-  import { Button, CodeBlock, Modal } from '$lib/sail'
-  import { toast } from '$lib/toast.svelte'
+  import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, CodeBlock, Modal } from '@mcp-gateway/ui/sail'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   let { open = $bindable(false), clientName, prompt }: { open?: boolean; clientName: string; prompt: string } = $props()
 
   const copied = () => toast(t('ops.copied-verify-prompt-for', clientName))

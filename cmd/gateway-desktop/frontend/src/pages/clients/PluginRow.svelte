@@ -1,9 +1,9 @@
 <script lang="ts">
   // renderPluginRow / renderPluginPrimaryAction / populatePluginOverflowMenu.
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ClientConfigStatus, ClientPluginStatus } from '$data/clients'
-  import { Button, QuietStatus } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { Button, QuietStatus } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import Identity from './Identity.svelte'
   import OverflowMenu, { type OverflowMenuItem } from './OverflowMenu.svelte'
 

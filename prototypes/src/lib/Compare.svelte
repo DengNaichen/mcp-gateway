@@ -13,7 +13,7 @@
 <script lang="ts">
   // Shared comparison harness. Variants all render against the current
   // scenario and theme. URL: ?layout=side|stack|single&variant=<id>.
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import DesktopFrame from './DesktopFrame.svelte'
 
   let {

@@ -1,7 +1,7 @@
 // MCP market: curated catalog (internal/market/market.go curatedMarketServers)
 // plus a few official-registry results returned for a search query.
 // `installed` is derived from the scenario's registry, like the gateway does.
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from './scenario.svelte'
 import { servers } from './services'
 import type { Schemas } from './types'

@@ -1,10 +1,10 @@
 <script lang="ts">
   // settings.go renderGeneral: appearance (theme, language) and startup.
-  import { Segmented, Toggle } from '$lib/sail'
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
+  import { Segmented, Toggle } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { platformPreferences, setPreference } from '$data/settings'
-  import { toast } from '$lib/toast.svelte'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   let login = $state(platformPreferences().login)
   let alwaysShowInDock = $state(platformPreferences().alwaysShowInDock)
   const isMac = $derived(platformPreferences().platform.startsWith('darwin/'))

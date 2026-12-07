@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   // settings/model.go renderProfileDialog: 580px dialog, form rows, ping result, delete confirm.
-  import { Modal, Button, AlertBox, QuietStatus, Spinner, TextInput } from '$lib/sail'
-  import { t } from '$lib/i18n'
+  import { Modal, Button, AlertBox, QuietStatus, Spinner, TextInput } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ModelProfile } from '$data/types'
   import { pingModel } from '$data/settings'
   import { displayEndpoint, minTools, maxTools, minTimeout, maxTimeout, newProfileTools, newProfileTimeout } from './lib'

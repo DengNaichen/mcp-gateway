@@ -1,10 +1,10 @@
 <script lang="ts">
   // renderOverviewApprovalStrip: absent when nothing waits.
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import type { Approval } from '$data/types'
-  import { Button, StatusDot } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { Button, StatusDot } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { approvalSourceLine, approvalTTLLabel } from '../logs/parse'
 
   let { pending, now }: { pending: Approval[]; now: number } = $props()

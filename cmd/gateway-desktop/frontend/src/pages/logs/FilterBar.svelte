@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderLogsFilterBar: primary search + Decision quick filter + collapsible "More filters"
   // carrying the 5 low-frequency dimensions with an active count badge.
-  import { t } from '$lib/i18n'
-  import { Button, Card, Checkbox, SearchField, Segmented, Select } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, Card, Checkbox, SearchField, Segmented, Select } from '@mcp-gateway/ui/sail'
   import { logsState as st } from './state.svelte'
 
   let { repoOptions, serviceOptions, filtered, total }: { repoOptions: string[]; serviceOptions: string[]; filtered: number; total: number } = $props()

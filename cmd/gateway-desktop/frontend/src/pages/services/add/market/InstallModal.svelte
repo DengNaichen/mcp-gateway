@@ -1,7 +1,7 @@
 <script lang="ts">
   // renderMarketInstallModal: 500px dialog with the item's required / optional inputs.
-  import { t } from '$lib/i18n'
-  import { AlertBox, Button, Modal, TextInput } from '$lib/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { AlertBox, Button, Modal, TextInput } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import Chip from './Chip.svelte'
   import MarketIcon from './MarketIcon.svelte'

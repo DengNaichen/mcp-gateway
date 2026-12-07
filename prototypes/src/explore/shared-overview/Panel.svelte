@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   const src = $derived('#/app/overview?' + new URLSearchParams({ ...Object.fromEntries(route.query), panel: '1' }))
 </script>
 

@@ -1,6 +1,6 @@
 // Overview helpers: overview.go snapshot, activity.go ovFormatLogSummary, drawers.go labels, protocol.go.
-import { t } from '$lib/i18n'
-import { cleanDescriptionSummary } from '$lib/description'
+import { t } from '@mcp-gateway/ui/core/i18n'
+import { cleanDescriptionSummary } from '@mcp-gateway/ui/core/description'
 import type { Event, Server, Tool } from '$data/types'
 import { agentName, isErrorStatus, isUnmatchedStatus, type ParsedDetail } from '../logs/parse'
 

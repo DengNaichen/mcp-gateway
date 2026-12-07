@@ -3,9 +3,9 @@
   // transparent sidebar + inset rounded content card.
   import type { Snippet } from 'svelte'
   import QuickSearch from './QuickSearch.svelte'
-  import { t } from '$lib/i18n'
-  import { route } from '$lib/router.svelte'
-  import ToastHost from '$lib/ToastHost.svelte'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
+  import ToastHost from '@mcp-gateway/ui/core/ToastHost.svelte'
   import Sidebar from './Sidebar.svelte'
 
   let {

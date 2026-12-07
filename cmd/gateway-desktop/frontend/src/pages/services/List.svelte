@@ -1,8 +1,8 @@
 <script lang="ts">
 
-  import { t } from '$lib/i18n'
-  import { Button, EmptyState, FlushCard, GroupHeader, SearchField, Segmented } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Button, EmptyState, FlushCard, GroupHeader, SearchField, Segmented } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import { scenario } from '$data/scenario.svelte'
   import AddServiceModal from './add/AddServiceModal.svelte'
   import { TAB_CLI, applyGHPreset, openAdd, pending } from './add/state.svelte'

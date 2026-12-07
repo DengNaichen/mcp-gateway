@@ -2,10 +2,10 @@
 
   import { untrack } from 'svelte'
   import { preferences, settingsSession } from './state.svelte'
-  import { toast } from '$lib/toast.svelte'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   import type { PageProps } from '../index'
-  import { SectionHeader, Segmented } from '$lib/sail'
-  import { t } from '$lib/i18n'
+  import { SectionHeader, Segmented } from '@mcp-gateway/ui/sail'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { changeProfile, desktopInfo } from '$data/settings'
   import type { ModelProfile } from '$data/types'

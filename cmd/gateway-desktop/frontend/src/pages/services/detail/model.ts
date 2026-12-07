@@ -1,7 +1,7 @@
 // Pure helpers ported from the desktop service detail page:
 //   app/service_readiness.go (PresentServiceReadiness), services/format.go,
 //   services/credentials.go (credentialEntryStatus), telemetry.FormatTime.
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { CredentialStatus, Server } from '$data/types'
 import { presentReadiness, type CheckDisplay, type PresentedReadiness } from '../readiness'
 

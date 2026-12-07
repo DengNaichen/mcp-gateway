@@ -1,7 +1,7 @@
 import type { NavBadge } from '../index'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { pendingApprovals } from '$data/events'
-import { t } from '$lib/i18n'
+import { t } from '@mcp-gateway/ui/core/i18n'
 
 // Surface pending approvals as a semantic count badge with a descriptive tooltip.
 export function badge(s: ScenarioId): NavBadge {

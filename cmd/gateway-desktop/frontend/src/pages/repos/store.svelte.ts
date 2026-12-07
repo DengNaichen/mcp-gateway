@@ -1,8 +1,8 @@
 // Local page state for the repository bindings page (repos.go reposPageState,
 // ruleDraft, policyRulesState). High-frequency matrix and policy toggles apply
 // optimistically with latest-wins serialization and rollback on failure.
-import { toast } from '$lib/toast.svelte'
-import { t } from '$lib/i18n'
+import { toast } from '@mcp-gateway/ui/core/toast.svelte'
+import { t } from '@mcp-gateway/ui/core/i18n'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { repoActions, policies, scopes, type PolicyOverview, type PolicyRule, type Repository, type ScopeOverview, type ServiceGrant } from '$data/scopes'
 import { buildView, serviceIDs } from '../services/detail/store.svelte'

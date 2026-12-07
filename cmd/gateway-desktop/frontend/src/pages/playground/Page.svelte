@@ -2,9 +2,9 @@
 
   import { untrack } from 'svelte'
   import { playgroundState, replay } from './state.svelte'
-  import { toast } from '$lib/toast.svelte'
+  import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   import type { PageProps } from '../index'
-  import { t } from '$lib/i18n'
+  import { t } from '@mcp-gateway/ui/core/i18n'
   import { scenario } from '$data/scenario.svelte'
   import { servers } from '$data/services'
   import { discover, eligibleTools, initialArgsForTool, invoke } from '$data/playground'
@@ -14,7 +14,7 @@
     AlertBox, Badge, Button, Card, CardTitle, Checkbox, CodeBlock, DescriptionDetail, DescSummary, EmptyState,
     FlushCard, ListCardHeader, QuietStatus, SectionHeader, Segmented, Select,
     Spinner, TextArea, TextInput,
-} from '$lib/sail'
+} from '@mcp-gateway/ui/sail'
   import PolicyPanel from './PolicyPanel.svelte'
 
   let {}: PageProps = $props()

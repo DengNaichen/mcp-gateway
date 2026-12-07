@@ -1,6 +1,6 @@
 <script lang="ts">
 
-  import { route } from '$lib/router.svelte'
+  import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { buildView } from './store.svelte'
   import Body from './Body.svelte'

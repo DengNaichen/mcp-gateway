@@ -1,8 +1,8 @@
 <script lang="ts">
   // renderOverviewKPIGrid: 4-column runtime signal cards (metrics.go).
-  import { t } from '$lib/i18n'
-  import { Badge } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Badge } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import type { Snapshot } from './model'
 
   let { snap, maxTools }: { snap: Snapshot; maxTools: number } = $props()

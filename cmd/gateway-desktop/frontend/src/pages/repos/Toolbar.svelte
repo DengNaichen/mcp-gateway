@@ -1,8 +1,8 @@
 <script lang="ts">
   // matrix_toolbar.go: "Service columns (n/m)" button + customize-columns popover.
-  import { t } from '$lib/i18n'
-  import { Checkbox } from '$lib/sail'
-  import '$lib/sail/sail.css'
+  import { t } from '@mcp-gateway/ui/core/i18n'
+  import { Checkbox } from '@mcp-gateway/ui/sail'
+  import '@mcp-gateway/ui/styles/sail.css'
   import ServiceIcon from './ServiceIcon.svelte'
   import { reorderIDs, shiftID } from './order'
   import type { ReposStore } from './store.svelte'
