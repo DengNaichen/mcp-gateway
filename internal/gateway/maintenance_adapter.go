@@ -7,6 +7,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/openapi"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/request"
 	"github.com/DengNaichen/mcp-gateway/internal/activity"
@@ -14,7 +15,6 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/jsonutil"
 	"github.com/DengNaichen/mcp-gateway/internal/maintenance"
 	"github.com/DengNaichen/mcp-gateway/internal/maintenance/sandbox"
-	"github.com/DengNaichen/mcp-gateway/internal/openapi"
 	"github.com/DengNaichen/mcp-gateway/internal/remote"
 	"github.com/DengNaichen/mcp-gateway/internal/scope"
 	"github.com/DengNaichen/mcp-gateway/internal/upstream"

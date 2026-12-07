@@ -8,7 +8,7 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 catalog_deps = {"github.com/DengNaichen/mcp-gateway/core/catalog", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/routing"}
 output = subprocess.check_output(
-    ["go", "list", "-json", "./core/...", "./internal/catalog", "./internal/argbind", "./internal/httpfault", "./internal/remote", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/openapi", "./internal/model", "./internal/scope", "./internal/governance", "./internal/cliexec", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
+    ["go", "list", "-json", "./core/...", "./internal/catalog", "./internal/argbind", "./internal/httpfault", "./internal/remote", "./internal/store", "./internal/secrets", "./internal/activity", "./internal/model", "./internal/scope", "./internal/governance", "./internal/cliexec", "./internal/tracetask", "./internal/antigravitytrace", "./internal/upstream", "./internal/maintenance", "./internal/maintenance/sandbox", "./internal/access", "./internal/market", "./internal/demo", "./internal/procutil", "./internal/input", "./internal/jsonutil", "./internal/mcputil", "./internal/contractmock", "./internal/retry", "./internal/apitypes", "./internal/apiclient", "./internal/buildinfo", "./internal/i18n", "./internal/workspace", "./internal/clientconfig", "./internal/clientplugin", "./internal/clientplugin/github", "./internal/uitext", "./internal/sailpalette", "./internal/pluginapitest"],
     cwd=root, text=True,
 )
 allowed = {
@@ -25,12 +25,13 @@ allowed = {
     "github.com/DengNaichen/mcp-gateway/core/tooltrace": set(),
     "github.com/DengNaichen/mcp-gateway/internal/tracetask": set(),
     "github.com/DengNaichen/mcp-gateway/internal/antigravitytrace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
-    "github.com/DengNaichen/mcp-gateway/internal/upstream": catalog_deps | {"github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/retry"},
+    "github.com/DengNaichen/mcp-gateway/internal/upstream": catalog_deps | {"github.com/DengNaichen/mcp-gateway/core/ingest", "github.com/DengNaichen/mcp-gateway/internal/catalog", "github.com/DengNaichen/mcp-gateway/internal/remote", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input", "github.com/DengNaichen/mcp-gateway/internal/jsonutil", "github.com/DengNaichen/mcp-gateway/internal/sailpalette", "github.com/DengNaichen/mcp-gateway/internal/retry"},
 }
 remote_deps = {"github.com/DengNaichen/mcp-gateway/internal/retry", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/internal/input"}
 runtime_deps = remote_deps | catalog_deps | {"github.com/DengNaichen/mcp-gateway/core/approval", "github.com/DengNaichen/mcp-gateway/core/policy", "github.com/DengNaichen/mcp-gateway/core/request",
                                            "github.com/DengNaichen/mcp-gateway/core/tooltrace", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/remote"}
 allowed.update({
+    "github.com/DengNaichen/mcp-gateway/core/ingest": {"github.com/DengNaichen/mcp-gateway/core/fault", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/input"},
     "github.com/DengNaichen/mcp-gateway/core": runtime_deps,
     "github.com/DengNaichen/mcp-gateway/core/mcpserver": runtime_deps | {"github.com/DengNaichen/mcp-gateway/internal/httpfault", "github.com/DengNaichen/mcp-gateway/core", "github.com/DengNaichen/mcp-gateway/internal/mcputil"},
     "github.com/DengNaichen/mcp-gateway/core/approval": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/argbind"},
@@ -43,7 +44,7 @@ allowed.update({
 allowed.update({
     "github.com/DengNaichen/mcp-gateway/internal/secrets": set(),
     "github.com/DengNaichen/mcp-gateway/internal/activity": {"github.com/DengNaichen/mcp-gateway/core/request", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/core/registry"},
-    "github.com/DengNaichen/mcp-gateway/internal/openapi": {"github.com/DengNaichen/mcp-gateway/core/registry"},
+    "github.com/DengNaichen/mcp-gateway/core/openapi": {"github.com/DengNaichen/mcp-gateway/core/registry"},
 })
 allowed.update({
     "github.com/DengNaichen/mcp-gateway/internal/model": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/secrets", "github.com/DengNaichen/mcp-gateway/internal/retry"},
@@ -102,7 +103,7 @@ while output.strip():
 
 # SQLite ownership stays in store as the remaining domains are extracted.
 def domain_dir(name):
-    return root / ("core" if name in {"registry", "policy", "routing", "fault"} else "internal") / name
+    return root / ("core" if name in {"registry", "policy", "routing", "fault", "openapi"} else "internal") / name
 
 for path in sorted(p for name in ("gateway", "secrets", "activity", "openapi", "model", "scope", "policy", "governance", "cliexec", "routing", "upstream", "maintenance", "maintenance/sandbox", "access", "market", "demo", "input", "jsonutil", "mcputil", "procutil", "contractmock", "fault", "apiclient", "buildinfo", "workspace", "clientconfig", "clientplugin", "catalog", "remote")
                    for p in domain_dir(name).glob("*.go")):

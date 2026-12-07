@@ -248,3 +248,5 @@ mgw exec -skill release -- pr merge 42 -R owner/repo --squash
 ```sh
 mgw server cred set gh GH_TOKEN --from-env GH_TOKEN
 ```
+
+嵌入式宿主使用 core/ingest 下载用户指定的文档时，应让自己的 HTTP client 对初始地址和每次重定向执行相同的出口限制。
