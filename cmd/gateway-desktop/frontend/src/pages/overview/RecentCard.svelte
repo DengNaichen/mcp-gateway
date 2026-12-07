@@ -4,38 +4,51 @@
   import { route } from '$lib/router.svelte'
   import Icon from '$lib/Icon.svelte'
   import type { Event, Tool } from '$data/types'
-  import { EmptyState, FlushCard, ListCardHeader, StatusDot } from '$lib/sail'
+  import { EmptyState, FlushCard, Segmented, StatusDot } from '$lib/sail'
   import '$lib/sail/sail.css'
-  import { formatTime, parseEventDetail, statusDotColor } from '../logs/parse'
+  import { formatTime, parseEventDetail, rowDotColor } from '../logs/parse'
   import ArrowLink from './ArrowLink.svelte'
-  import { logSummary } from './logic'
+  import { formatRecentTime, logSummary } from './logic'
   import { ov } from './state.svelte'
 
-  let { events, toolByID }: { events: Event[]; toolByID: Map<string, Tool> } = $props()
-  const shown = $derived(events.slice(0, 7))
+  let { events, toolByID, now }: { events: Event[]; toolByID: Map<string, Tool>; now: number } = $props()
+  const filtered = $derived(
+    ov.recentTab === 0
+      ? events.filter((ev) => ev.kind === 'invoke' || ev.kind === 'agent_tool')
+      : ov.recentTab === 1
+        ? events.filter((ev) => ev.kind === 'discover')
+        : events,
+  )
+  const shown = $derived(filtered.slice(0, 7))
 </script>
 
 <FlushCard>
-  <ListCardHeader title={t('overview.recent.title')}>
-    {#snippet right()}<ArrowLink label={t('overview.recent.all_logs')} onclick={() => route.go('/app/logs')} />{/snippet}
-  </ListCardHeader>
+  <div class="head">
+    <Segmented
+      bind:value={ov.recentTab}
+      options={[t('overview.recent_tab.calls'), t('overview.recent_tab.discover'), t('overview.recent_tab.all')]}
+    />
+    <ArrowLink label={t('overview.recent.all_logs')} onclick={() => route.go('/app/logs')} />
+  </div>
 
   {#if events.length === 0}
     <div class="empty"><EmptyState title={t('overview.recent.empty')} /></div>
+  {:else if shown.length === 0}
+    <div class="empty"><EmptyState title={t('overview.recent_tab.empty_filtered')} /></div>
   {:else}
     {#each shown as ev, i (ev.id)}
       {@const title = ev.title.trim() || ev.id}
       <button class="row" class:last={i === shown.length - 1} type="button" onclick={() => ov.openDrawer('log', ev.id)}>
         <div class="main">
           <div class="top">
-            <StatusDot color={statusDotColor(ev.status)} />
+            <StatusDot color={rowDotColor(ev)} />
             <span class="name" class:mono={ev.kind !== 'discover'}>{title}</span>
           </div>
           <span class="sum">{logSummary(ev, parseEventDetail(ev, toolByID))}</span>
         </div>
         <div class="meta">
           <span class="dur mono">{ev.duration_ms} ms</span>
-          <span class="time">{formatTime(ev.time)}</span>
+          <span class="time" title={formatTime(ev.time)}>{formatRecentTime(ev.time, now)}</span>
           <span class="arrow"><Icon name="chevronRight" size={14} /></span>
         </div>
       </button>
@@ -44,6 +57,16 @@
 </FlushCard>
 
 <style>
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+    padding: var(--sail-space-2) var(--sail-space-5);
+    gap: var(--sail-space-3);
+    border-bottom: 1px solid var(--sail-divider);
+  }
   .empty { width: 100%; padding: var(--sail-space-5); }
   .row {
     display: flex;

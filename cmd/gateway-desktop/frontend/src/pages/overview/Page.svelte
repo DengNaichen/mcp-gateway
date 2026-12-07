@@ -85,7 +85,7 @@
   {/if}
 
   <div class="split">
-    <div class="cell"><RecentCard {events} toolByID={snap.toolByID} /></div>
+    <div class="cell"><RecentCard {events} toolByID={snap.toolByID} now={activityTime()} /></div>
     <div class="cell"><RightCard {snap} /></div>
   </div>
 </div>
