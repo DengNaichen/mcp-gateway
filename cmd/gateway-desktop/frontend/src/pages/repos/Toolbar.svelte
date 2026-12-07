@@ -3,7 +3,7 @@
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { Checkbox } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
-  import ServiceIcon from './ServiceIcon.svelte'
+  import RegistryIcon from '$lib/RegistryIcon.svelte'
   import { reorderIDs, shiftID } from './order'
   import type { ReposStore } from './store.svelte'
 
@@ -56,7 +56,7 @@
             >
               <svg class="grip" viewBox="0 0 12 12" width="11" height="11" fill="currentColor"><circle cx="4" cy="2.5" r="1" /><circle cx="8" cy="2.5" r="1" /><circle cx="4" cy="6" r="1" /><circle cx="8" cy="6" r="1" /><circle cx="4" cy="9.5" r="1" /><circle cx="8" cy="9.5" r="1" /></svg>
               <Checkbox checked={!store.hidden.includes(sv.id)} label={sv.name} onchange={(v) => setHidden(sv.id, v)} />
-              <ServiceIcon id={sv.id} />
+              <RegistryIcon id={sv.id} name={sv.name} compact glyph="server" />
               <span class="name ellipsis" title={sv.name}>{sv.name}</span>
               <span class="usage tnum">{usage > 0 ? t('ops.matrix-usage-repos', usage) : t('ops.matrix-usage-unused')}</span>
               <button class="tiny" type="button" disabled={idx === 0} aria-label={t('ops.matrix-move-service-up', sv.name)} onclick={() => order(shiftID(ids(), sv.id, -1))}>↑</button>

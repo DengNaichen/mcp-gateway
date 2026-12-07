@@ -1,6 +1,4 @@
-// Hash router: #/<path>?<query>. Path segments pick the page; the query holds
-// prototype controls (theme, scenario, variant, layout) so any view is a
-// shareable link.
+// Hash routes keep path and view parameters in a shareable URL.
 function parse() {
   const raw = location.hash.replace(/^#/, '') || '/'
   const [path, query = ''] = raw.split('?')
@@ -55,7 +53,7 @@ class Route {
     if (this.canForward) history.forward()
   }
 
-  /** Navigate to a path, keeping the current query (theme, scenario …). */
+  /** Navigate to a path, retaining only the configured query parameters. */
   go(path: string) {
     const params = new URLSearchParams(this.query)
     if (this.persistParams !== 'all') {

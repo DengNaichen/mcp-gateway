@@ -1,4 +1,4 @@
-import type { NavBadge } from '../index'
+import type { NavBadge } from '@mcp-gateway/ui/shell'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { modelNeedsAttention } from '$data/settings'
 import { settingsSession } from './state.svelte'

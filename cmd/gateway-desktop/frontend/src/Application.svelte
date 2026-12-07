@@ -10,8 +10,8 @@
   import ToastHost from '@mcp-gateway/ui/core/ToastHost.svelte'
   import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   import { openExternal } from '$data/settings'
-  import { searchRegistry } from '$pages/services/search'
-  import ToolSearchRows from '$pages/services/ToolSearchRows.svelte'
+  import { searchRegistry, openServiceTool } from '$pages/services/search'
+  import { ToolSearchRows } from '@mcp-gateway/ui/views/services'
   import { onMount } from 'svelte'
   import { pages } from '$pages/index'
 
@@ -83,7 +83,7 @@
       <QuickSearch bind:this={search} hideTrigger label={t('services.search.trigger')} placeholder={t('services.search.placeholder')}>
         {#snippet results(query, close)}
           {@const results = searchRegistry(scenario(), query)}
-          <ToolSearchRows results={results.tools.slice(0, 10)} compact onselect={close} />
+          <ToolSearchRows results={results.tools.slice(0, 10)} compact onselect={(tool) => { openServiceTool(tool); close() }} />
           {#each results.services.slice(0, 10) as service (service.id)}
             <button type="button" class="service" onclick={() => { route.go(`/app/services/${service.id}`); close() }}>
               <Icon name="server" size={14} /><span>{service.name}</span><small>{t('nav.services')}</small>

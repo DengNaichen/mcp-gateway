@@ -8,7 +8,7 @@
   import '@mcp-gateway/ui/styles/sail.css'
   import { hasError } from '../services/readiness'
   import { requestAddService } from '../services/add/state.svelte'
-  import ArrowLink from './ArrowLink.svelte'
+  import { ArrowLink } from '@mcp-gateway/ui/views/overview'
   import { countTools, transportLabel } from './logic'
   import type { Snapshot } from './model'
   import { ov } from './state.svelte'

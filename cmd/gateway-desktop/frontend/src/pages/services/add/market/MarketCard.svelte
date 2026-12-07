@@ -8,7 +8,7 @@
   import { scenario } from '$data/scenario.svelte'
   import type { MarketServer } from '$data/market'
   import { hasRequiredInputs, installFromMarket, isInstalled, mk, openInputModal } from './state.svelte'
-  import MarketIcon from './MarketIcon.svelte'
+  import RegistryIcon from '$lib/RegistryIcon.svelte'
 
   let { item }: { item: MarketServer } = $props()
   const installed = $derived(isInstalled(scenario(), item))
@@ -38,7 +38,7 @@
 <div class="card sail-elev-card">
   <div class="top">
     <div class="brand">
-      <MarketIcon {item} />
+      <RegistryIcon id={item.id} name={item.title} iconUrl={item.icon} --service-initial-size="var(--sail-text-sm)" />
       <div class="meta">
         <span class="title ellipsis">{item.title}</span>
         <span class="auth ellipsis">{metaLine}</span>

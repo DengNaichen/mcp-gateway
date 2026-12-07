@@ -1,22 +1,12 @@
 <script lang="ts">
   // renderOverviewSetupBanner: day-0 / unverified setup guard.
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { route } from '@mcp-gateway/ui/core/router.svelte'
-  import { Button, StatusDot } from '@mcp-gateway/ui/sail'
-  import '@mcp-gateway/ui/styles/sail.css'
-  import { requestAddService } from '../services/add/state.svelte'
-  import { ov } from './state.svelte'
+  import { t } from '../../core/i18n.js'
+  import { Button, StatusDot } from '../../sail/index.js'
+  import '../../styles/sail.css'
 
-  let { toolsReady, realServerCount }: { toolsReady: boolean; realServerCount: number } = $props()
-
-  function addService() {
-    requestAddService()
-    route.go('/app/services')
-  }
-  function toolsAction() {
-    if (realServerCount === 0) addService()
-    else route.go('/app/services')
-  }
+  let { toolsReady, actionLabel, onaction, ondismiss }: {
+    toolsReady: boolean; actionLabel: string; onaction: () => void; ondismiss: () => void
+  } = $props()
 </script>
 
 <div class="banner">
@@ -25,12 +15,8 @@
     <span class="title">{toolsReady ? t('overview.banner.await_client') : t('overview.banner.no_tools')}</span>
   </div>
   <div class="right">
-    {#if !toolsReady}
-      <Button size="sm" onclick={toolsAction}>{realServerCount === 0 ? t('overview.banner.connect_service') : t('overview.banner.enable_tools')}</Button>
-    {:else}
-      <Button size="sm" onclick={() => route.go('/app/clients')}>{t('nav.clients')}</Button>
-    {/if}
-    <button class="x" type="button" aria-label={t('overview.banner.dismiss')} title={t('overview.banner.dismiss')} onclick={() => (ov.bannerDismissed = true)}>
+    <Button size="sm" onclick={onaction}>{actionLabel}</Button>
+    <button class="x" type="button" aria-label={t('overview.banner.dismiss')} title={t('overview.banner.dismiss')} onclick={ondismiss}>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
     </button>
   </div>

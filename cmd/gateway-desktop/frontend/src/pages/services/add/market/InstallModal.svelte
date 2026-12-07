@@ -4,7 +4,7 @@
   import { AlertBox, Button, Modal, TextInput } from '@mcp-gateway/ui/sail'
   import { scenario } from '$data/scenario.svelte'
   import Chip from './Chip.svelte'
-  import MarketIcon from './MarketIcon.svelte'
+  import RegistryIcon from '$lib/RegistryIcon.svelte'
   import { confirmModal, mk, runsLabel } from './state.svelte'
 
   const item = $derived(mk.modalItem)
@@ -18,7 +18,7 @@
   {#if item}
     <div class="head">
       <div class="who">
-        <MarketIcon {item} />
+        <RegistryIcon id={item.id} name={item.title} iconUrl={item.icon} --service-initial-size="var(--sail-text-sm)" />
         <div class="names">
           <span class="title">{t('market.modal.title', item.title)}</span>
           <span class="sub">{item.publisher} · {runsLabel(item.runs)}</span>

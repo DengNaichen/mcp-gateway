@@ -8,8 +8,7 @@
   let login = $state(platformPreferences().login)
   let alwaysShowInDock = $state(platformPreferences().alwaysShowInDock)
   const isMac = $derived(platformPreferences().platform.startsWith('darwin/'))
-  import Group from './Group.svelte'
-  import Row from './Row.svelte'
+  import { Group, Row } from '@mcp-gateway/ui/views/settings'
 
   const themeParam = ['', 'light', 'dark']
   const themeIdx = $derived(Math.max(0, themeParam.indexOf(route.param('theme'))))

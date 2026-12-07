@@ -4,7 +4,7 @@
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { Button, FlushCard } from '@mcp-gateway/ui/sail'
   import Menu, { type MenuItem } from './Menu.svelte'
-  import ServiceIcon from './ServiceIcon.svelte'
+  import RegistryIcon from '$lib/RegistryIcon.svelte'
   import { reorderIDs, shiftID } from './order'
   import { primaryRepoPath, shortRemoteHint, type ReposStore } from './store.svelte'
 
@@ -94,7 +94,7 @@
             ondrop={(e) => { e.preventDefault(); setSvcOrder(reorderIDs(svcIds(), dragSvc, sv.id)); dragSvc = ''; overSvc = '' }}
             oncontextmenu={(e) => headerMenu(e, ci, sv.id, sv.name)}
           >
-            <ServiceIcon id={sv.id} />
+            <RegistryIcon id={sv.id} name={sv.name} compact glyph="server" />
             <span class="svc-name ellipsis" title={sv.name}>{sv.name}</span>
             <button class="hide" type="button" aria-label={t('ops.matrix-hide-col', sv.name)} title={t('ops.matrix-hide-col', sv.name)} onclick={() => hide(sv.id)}>×</button>
           </div>

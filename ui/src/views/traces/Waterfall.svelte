@@ -1,38 +1,22 @@
 <script lang="ts">
-  // renderTraceWaterfall: one row per gateway request; time outside the gateway is cut out.
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { isErrorStatus, isUnmatchedStatus } from '../logs/parse'
-  import {
-    SLOW_GATEWAY, fmtMs, gatewayOwn, makeScale, opColor, resultOf, traceRows, traceVerb, type Row, type TraceTask,
-  } from './model'
+  import { t } from '../../core/i18n.js'
+  import { SLOW_GATEWAY, fmtMs, gatewayOwn, makeScale, opColor, splitBar, traceRows, type Row, type WaterfallSpan } from './waterfall.js'
 
-  let { task, selected, onselect }: { task: TraceTask; selected: string; onselect: (spanId: string) => void } = $props()
-
-  const rows = $derived(traceRows(task))
-  const sc = $derived(makeScale(task, rows))
+  let { start, end, spans, selected, onselect }: {
+    start: number; end: number; spans: WaterfallSpan[]; selected: string; onselect: (spanId: string) => void
+  } = $props()
+  const rows = $derived(traceRows(spans))
+  const sc = $derived(makeScale(start, end, rows))
 
   function geom(row: Row) {
     const left = sc.x(row.start)
     return { left, width: Math.max(sc.x(row.end) - left, 0.4) }
   }
 
-  function barColor(row: Row, failed: boolean): string {
-    const ev = row.req.event
-    if (failed) return 'var(--sail-danger-ink)'
-    if (isUnmatchedStatus(ev.status) || ev.status === 'pending') return 'var(--sail-warning-ink)'
-    return opColor(ev.kind)
-  }
-
-  function split(row: Row, failed: boolean) {
-    const ev = row.req.event
-    const g = gatewayOwn(row.req)
-    if (ev.kind !== 'invoke' || !g) return null
-    let base = 'var(--sail-success-border)'
-    let solid = 'var(--sail-success-ink)'
-    if (failed) { base = 'var(--sail-danger-border)'; solid = 'var(--sail-danger-ink)' }
-    else if (g.own >= SLOW_GATEWAY) base = 'var(--sail-warning-ink)'
-    const total = row.end - row.start
-    return { base, solid, offset: Math.max((100 * (g.up.start - row.start)) / total, 0), span: (100 * (g.up.end - g.up.start)) / total }
+  function barColor(span: WaterfallSpan) {
+    if (span.failed) return 'var(--sail-danger-ink)'
+    if (span.warning) return 'var(--sail-warning-ink)'
+    return opColor(span.kind)
   }
 </script>
 
@@ -45,15 +29,13 @@
     </div>
     <span class="dcol"></span>
   </div>
-  {#each rows as row (row.req.trace.root.span_id)}
-    {@const root = row.req.trace.root}
-    {@const ev = row.req.event}
-    {@const failed = root.error || isErrorStatus(ev.status)}
+  {#each rows as row (row.span.id)}
+    {@const span = row.span}
     {@const g = geom(row)}
-    {@const sp = split(row, failed)}
-    {@const res = resultOf(row.req)}
-    {@const own = gatewayOwn(row.req)}
-    <button type="button" class="line" class:sel={selected === root.span_id} onclick={() => onselect(root.span_id)}>
+    {@const sp = splitBar(span)}
+    {@const res = span.result}
+    {@const own = gatewayOwn(span)}
+    <button type="button" class="line" class:sel={selected === span.id} onclick={() => onselect(span.id)}>
       <div class="label">
         <div class="gutter">
           {#if row.batch === 'first'}
@@ -65,18 +47,18 @@
           {/if}
         </div>
         <span class="pick">
-          <span class="verb">{traceVerb(ev.kind)}</span>
+          <span class="verb">{span.label}</span>
           {#if res.tone === 'danger' || res.tone === 'warning'}
             <span class="desc" class:danger={res.tone === 'danger'} class:warning={res.tone === 'warning'} title={res.text}>{res.text}</span>
           {:else}
-            <span class="desc" class:mono={ev.kind !== 'discover'} title={ev.title}>{ev.title}</span>
+            <span class="desc" class:mono={span.kind !== 'discover'} title={span.title}>{span.title}</span>
           {/if}
-          {#if own && own.own >= SLOW_GATEWAY}<span class="own">{t('ops.trace-gateway-own', fmtMs(own.own))}</span>{/if}
+          {#if span.upstream && own >= SLOW_GATEWAY}<span class="own">{t('ops.trace-gateway-own', fmtMs(own))}</span>{/if}
           {#if row.after > 0}<span class="after" title={t('ops.trace-gap-before')}>+{fmtMs(row.after)}</span>{/if}
         </span>
       </div>
       <div class="track">
-        <div class="bar" class:split={sp !== null} style:left="{g.left}%" style:width="{g.width}%" style:background={sp ? sp.base : barColor(row, failed)}>
+        <div class="bar" class:split={sp !== null} style:left="{g.left}%" style:width="{g.width}%" style:background={sp ? sp.base : barColor(span)}>
           {#if sp}<span class="solid" style:left="{sp.offset}%" style:width="{sp.span}%" style:background={sp.solid}></span>{/if}
         </div>
       </div>

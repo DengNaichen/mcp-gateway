@@ -9,7 +9,7 @@
   import { actions, buildView } from './store.svelte'
   import { ls } from '../list/model.svelte'
   import { isHealthyReady } from '../readiness'
-  import Banner from './Banner.svelte'
+  import { Banner } from '@mcp-gateway/ui/views/services'
   import ToolsTab from './ToolsTab.svelte'
   import ConnectionTab from './ConnectionTab.svelte'
   import ToolEditModal from './ToolEditModal.svelte'
@@ -154,7 +154,17 @@
   </Modal>
 
   {#if !server.demo}
-    {#if banner}<Banner readiness={banner} busy={busy.conn || busy.credential} onaction={bannerAction} onswitch={switchToOAuth} />{/if}
+    {#if banner}<Banner title={banner.alertTitle} detail={banner.alertDetail} tone={banner.alertTone}>
+      {#snippet actions()}
+        {#if banner.oauthUpgrade}
+          <Button variant="primary" size="sm" disabled={busy.conn || busy.credential} onclick={switchToOAuth}>{t('readiness.action.switch_oauth')}</Button>
+        {/if}
+        {#if banner.alertAction !== 'none' && banner.alertActionLabel}
+          <Button variant={banner.alertTone === 'danger' && !banner.oauthUpgrade ? 'primary' : 'secondary'} size="sm"
+            disabled={busy.conn || busy.credential} onclick={bannerAction}>{banner.alertActionLabel}</Button>
+        {/if}
+      {/snippet}
+    </Banner>{/if}
     <div class="tabs" role="tablist">
       <button type="button" role="tab" aria-selected={!config} onclick={() => route.go(basePath)}>{t('services.tabs.tools')} {#if tools.length}<small class="tnum">{tools.length}</small>{/if}</button>
       <button type="button" role="tab" aria-selected={config} onclick={() => route.go(`${basePath}/config`)}>{t('services.tabs.config')}</button>

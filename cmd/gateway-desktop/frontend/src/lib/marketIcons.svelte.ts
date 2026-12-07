@@ -23,10 +23,6 @@ function cacheKey(id: string, iconUrl: string): string {
   return iconUrl ? `${id}\0${iconUrl}` : id
 }
 
-export function isSvgIconUrl(url: string): boolean {
-  return url.startsWith('data:image/svg+xml') || url.toLowerCase().endsWith('.svg')
-}
-
 export function getMarketIcon(id: string, iconUrl = ''): string | undefined {
   if (!id && !iconUrl) return undefined
   const key = cacheKey(id, iconUrl)

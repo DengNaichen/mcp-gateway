@@ -19,5 +19,8 @@
     "svelte-check": "^4.7.9",
     "typescript": "~5.9.3",
     "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@mcp-gateway/ui": "file:../ui"
   }
 }

@@ -1,11 +1,18 @@
 <script lang="ts">
   // renderOverviewPulseCard: 48 x 15-minute buckets (metrics.go).
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import type { Schemas } from '$data/types'
-  import '@mcp-gateway/ui/styles/sail.css'
-  import { formatPulseBucket } from './logic'
+  import { t } from '../../core/i18n.js'
+  import type { PulseBucket } from './model.js'
+  import '../../styles/sail.css'
+  /** ovFormatPulseBucket. */
+  function formatPulseBucket(b: PulseBucket): string {
+    const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+    const slot = `${hm(b.start)}–${hm(b.end)}`
+    if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
+    if (b.error > 0) return t('overview.pulse.bucket_stats', slot, b.total, Math.max(0, b.total - b.error), b.error)
+    return t('overview.pulse.bucket_all_ok', slot, b.total)
+  }
 
-  let { buckets }: { buckets: Schemas['PulseBucket'][] } = $props()
+  let { buckets }: { buckets: PulseBucket[] } = $props()
 
   // Local hover index only drives the top readout; bar highlights are pure CSS.
   let hoveredIdx = $state(-1)
@@ -32,7 +39,7 @@
     const ratio = Math.sqrt(total) / Math.sqrt(stats.max)
     return Math.max(6, Math.min(42, Math.round(6 + ratio * 36)))
   }
-  const errH = (b: Schemas['PulseBucket'], h: number) => Math.max(3, Math.min(h - 3, Math.round(h * (b.error / b.total))))
+  const errH = (b: PulseBucket, h: number) => Math.max(3, Math.min(h - 3, Math.round(h * (b.error / b.total))))
 </script>
 
 <div class="card sail-elev-card">

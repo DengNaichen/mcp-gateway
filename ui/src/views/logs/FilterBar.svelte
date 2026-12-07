@@ -1,22 +1,25 @@
 <script lang="ts">
   // renderLogsFilterBar: primary search + Decision quick filter + collapsible "More filters"
   // carrying the 5 low-frequency dimensions with an active count badge.
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { Button, Card, Checkbox, SearchField, Segmented, Select } from '@mcp-gateway/ui/sail'
-  import { logsState as st } from './state.svelte'
+  import { t } from '../../core/i18n.js'
+  import { Button, Card, Checkbox, SearchField, Segmented, Select } from '../../sail/index.js'
 
-  let { repoOptions, serviceOptions, filtered, total }: { repoOptions: string[]; serviceOptions: string[]; filtered: number; total: number } = $props()
+  let {
+    query = $bindable(''), decisionIdx = $bindable(0), protocolIdx = $bindable(0), repoLabel = $bindable(''), serviceLabel = $bindable(''), configOnly = $bindable(false), showHandshakes = $bindable(false),
+    hasActiveFilters, onreset, repoOptions, serviceOptions, filtered, total }: {
+    query?: string; decisionIdx?: number; protocolIdx?: number; repoLabel?: string; serviceLabel?: string; configOnly?: boolean; showHandshakes?: boolean
+    hasActiveFilters: boolean; onreset: () => void; repoOptions: string[]; serviceOptions: string[]; filtered: number; total: number } = $props()
 
   let expanded = $state(false)
 
   const extraActiveCount = $derived.by(() => {
     const all = t('ops.filter-all')
     let count = 0
-    if (st.protocolIdx !== 0) count += 1
-    if (st.repoLabel !== '' && st.repoLabel !== all) count += 1
-    if (st.serviceLabel !== '' && st.serviceLabel !== all) count += 1
-    if (st.configOnly) count += 1
-    if (st.showHandshakes) count += 1
+    if (protocolIdx !== 0) count += 1
+    if (repoLabel !== '' && repoLabel !== all) count += 1
+    if (serviceLabel !== '' && serviceLabel !== all) count += 1
+    if (configOnly) count += 1
+    if (showHandshakes) count += 1
     return count
   })
 </script>
@@ -25,8 +28,8 @@
   <div class="wrap">
     <div class="bar">
       <div class="left">
-        <div class="search"><SearchField bind:value={st.query} placeholder={t('ops.search-logs-placeholder')} /></div>
-        <Segmented options={[t('ops.filter-all'), 'allow', 'approve', 'deny']} bind:value={st.decisionIdx} />
+        <div class="search"><SearchField bind:value={query} placeholder={t('ops.search-logs-placeholder')} /></div>
+        <Segmented options={[t('ops.filter-all'), 'allow', 'approve', 'deny']} bind:value={decisionIdx} />
         <button
           type="button"
           class="more-toggle"
@@ -40,8 +43,8 @@
         </button>
       </div>
       <div class="right">
-        {#if st.hasActiveFilters || st.showHandshakes}
-          <Button size="sm" onclick={() => { st.resetFilters(); st.showHandshakes = false }}>{t('ops.reset')}</Button>
+        {#if hasActiveFilters || showHandshakes}
+          <Button size="sm" onclick={onreset}>{t('ops.reset')}</Button>
         {/if}
         <span class="count tnum">{filtered} / {total}</span>
       </div>
@@ -49,17 +52,17 @@
 
     {#if expanded}
       <div class="extra">
-        <Segmented options={[t('ops.filter-all'), 'MCP', 'HTTP', 'CLI']} bind:value={st.protocolIdx} />
+        <Segmented options={[t('ops.filter-all'), 'MCP', 'HTTP', 'CLI']} bind:value={protocolIdx} />
         <div class="field">
           <span class="label">{t('ops.repo-label')}</span>
-          <div class="sel"><Select options={repoOptions} bind:value={st.repoLabel} /></div>
+          <div class="sel"><Select options={repoOptions} bind:value={repoLabel} /></div>
         </div>
         <div class="field">
           <span class="label">{t('ops.services')}</span>
-          <div class="sel"><Select options={serviceOptions} bind:value={st.serviceLabel} /></div>
+          <div class="sel"><Select options={serviceOptions} bind:value={serviceLabel} /></div>
         </div>
-        <Checkbox bind:checked={st.configOnly} text={t('ops.config-only')} />
-        <Checkbox bind:checked={st.showHandshakes} text={t('ops.show-handshakes')} />
+        <Checkbox bind:checked={configOnly} text={t('ops.config-only')} />
+        <Checkbox bind:checked={showHandshakes} text={t('ops.show-handshakes')} />
       </div>
     {/if}
   </div>

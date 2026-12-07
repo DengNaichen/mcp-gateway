@@ -7,10 +7,10 @@
   import AddServiceModal from './add/AddServiceModal.svelte'
   import { TAB_CLI, applyGHPreset, openAdd, pending } from './add/state.svelte'
   import Market from './add/market/Market.svelte'
-  import ToolSearchRows from './ToolSearchRows.svelte'
-  import { searchRegistry } from './search'
+  import { ToolSearchRows } from '@mcp-gateway/ui/views/services'
+  import { searchRegistry, openServiceTool } from './search'
   import DemoCard from './list/DemoCard.svelte'
-  import ServiceRow from './list/ServiceRow.svelte'
+  import RegistryRow from './list/RegistryRow.svelte'
   import Skills from './list/Skills.svelte'
   import { bucketLabel, TRIAGE_READY } from './readiness'
   import {
@@ -127,7 +127,7 @@
           {#if multiGroup && (idx === 0 || filtered[idx - 1].bucket !== row.bucket)}
             <GroupHeader label={bucketLabel(row.bucket)} count={data.bucketCounts[row.bucket]} padX={16} first={idx === 0} />
           {/if}
-          <ServiceRow {row} noDivider={idx === filtered.length - 1 || (multiGroup && filtered[idx + 1].bucket !== row.bucket)} />
+          <RegistryRow {row} noDivider={idx === filtered.length - 1 || (multiGroup && filtered[idx + 1].bucket !== row.bucket)} />
         {/each}
       {/if}
     </FlushCard>
@@ -135,7 +135,7 @@
   {#if searching}
     {#if matches.length}
       <span class="result-label tnum">{t('services.search.matched_tools', matches.length)}</span>
-      <FlushCard><ToolSearchRows results={matches} resetKey={ls.query.trim()} /></FlushCard>
+      <FlushCard><ToolSearchRows results={matches} onselect={openServiceTool} resetKey={ls.query.trim()} /></FlushCard>
     {:else if !filtered.length}
       <EmptyState title={t('services.search.no_match')} />
     {/if}
