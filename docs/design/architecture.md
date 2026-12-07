@@ -209,3 +209,5 @@ flowchart TD
 | MCP 保留上下文字段 | `_gw_ctx_mcp_gateway_dev` | `_gw_ctx` |
 | 环境变量覆盖前缀 | `GATEWAY_DEV_*`（如 `GATEWAY_DEV_DATA_DIR`） | `GATEWAY_*`（如 `GATEWAY_DATA_DIR`） |
 | 自动更新 | 关闭（版本号附加 `-dev.<sha>[.dirty]`） | 启用 GitHub Releases Ed25519 签名更新源 |
+
+宿主通过 tooltrace.NewWithProvider 复用现有 TracerProvider，并负责关闭该 provider。审计记录器拥有自己的本地 span 收集器。

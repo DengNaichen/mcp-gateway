@@ -131,3 +131,5 @@ sequenceDiagram
 收到 `upstream_outcome_unknown` 表示写可能已经生效，应先查询上游记录。握手补试和工具执行共用一次审批，返回该错误时已成功核销的审批单不能再次使用。stdio 会话默认包含进程状态，进程中断后，只有宿主明确声明能跨进程读取的工具可以自动恢复执行。
 
 自托管采集配置与并发查询见[工具调用遥测](../../examples/call-telemetry/README.md)。
+
+外部宿主的 OTel 采样率仅控制遥测导出。本地审计独立记录网关 span，传给下游的 trace context 继续使用宿主的采样标志。

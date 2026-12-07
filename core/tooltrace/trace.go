@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -33,10 +34,23 @@ type Snapshot struct {
 	Steps   []Span `json:"steps,omitempty"`
 }
 
-type Recorder struct{ provider *sdktrace.TracerProvider }
+type Recorder struct {
+	provider     *mirrorProvider
+	owned, audit *sdktrace.TracerProvider
+}
 
 func New(options ...sdktrace.TracerProviderOption) *Recorder {
-	return &Recorder{provider: sdktrace.NewTracerProvider(append(options, sdktrace.WithSpanProcessor(&localSpans{}))...)}
+	host := sdktrace.NewTracerProvider(options...)
+	r := NewWithProvider(host)
+	r.owned = host
+	return r
+}
+
+// NewWithProvider records every gateway audit span and exports through the host provider.
+// Its caller retains ownership of the host provider.
+func NewWithProvider(host trace.TracerProvider) *Recorder {
+	audit := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()), sdktrace.WithIDGenerator(auditIDs{}), sdktrace.WithSpanProcessor(&localSpans{}))
+	return &Recorder{provider: &mirrorProvider{TracerProvider: host, audit: audit}, audit: audit}
 }
 
 // Close shuts down the trace provider and its processors. The host calls Close
@@ -44,7 +58,11 @@ func New(options ...sdktrace.TracerProviderOption) *Recorder {
 func (r *Recorder) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	return r.provider.Shutdown(ctx)
+	err := r.audit.Shutdown(ctx)
+	if r.owned != nil {
+		return errors.Join(err, r.owned.Shutdown(ctx))
+	}
+	return err
 }
 
 type Request struct {
@@ -74,7 +92,7 @@ func (c Correlation) group(parent trace.SpanContext) string {
 	switch {
 	case c.Turn != "":
 		return TurnGroup(c.Agent, c.Session, c.Turn)
-	case parent.IsRemote():
+	case parent.IsValid():
 		return groupDigest("trace\x00" + parent.TraceID().String())
 	default:
 		return ""
@@ -117,8 +135,9 @@ func (r *Request) Finish(outcome string, ended time.Time) Snapshot {
 		r.span.SetStatus(codes.Error, "")
 	}
 	r.span.End(trace.WithTimestamp(ended))
-	rootID := r.span.SpanContext().SpanID().String()
-	snapshot := Snapshot{TraceID: r.span.SpanContext().TraceID().String(), Group: r.group}
+	auditContext := r.span.(*mirrorSpan).audit.SpanContext()
+	rootID := auditContext.SpanID().String()
+	snapshot := Snapshot{TraceID: auditContext.TraceID().String(), Group: r.group}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, span := range r.spans {
