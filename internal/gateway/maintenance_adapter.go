@@ -109,7 +109,7 @@ func (u maintenanceUpstream) CallHTTP(ctx context.Context, s registry.Server, t 
 	return remote.CallHTTP(ctx, nil, s, t, args, u.g.serverLookup(s))
 }
 func (g *Gateway) callAdapter(ctx context.Context, s registry.Server, t registry.Tool, lookup func(string) string, args map[string]any) (any, error) {
-	if err := remote.CheckEnvironment(s, lookup); err != nil {
+	if err := remote.CheckProcessEnvironment(s, lookup); err != nil {
 		return nil, err
 	}
 	p, err := g.maintenance.AdapterPath(t)

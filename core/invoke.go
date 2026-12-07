@@ -185,7 +185,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
-			serviceFailure = fe.Kind != fault.Invalid
+			serviceFailure = fe.Kind != fault.Invalid && fe.Code != "credential_missing"
 			return result, err
 		}
 		serviceFailure = true

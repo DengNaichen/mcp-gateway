@@ -26,10 +26,20 @@ func closeBody(resp *http.Response) {
 }
 
 func CheckEnvironment(s Server, lookup func(string) string) error {
+	if s.Transport != "stdio" && s.Kind != "cli" {
+		s.Env = nil
+	}
+	return CheckProcessEnvironment(s, lookup)
+}
+
+// CheckProcessEnvironment also validates the variables passed to a subprocess,
+// including HTTP adapters implemented by a local executable.
+func CheckProcessEnvironment(s Server, lookup func(string) string) error {
 	if lookup == nil {
 		lookup = func(string) string { return "" }
 	}
-	for _, values := range []map[string]string{s.Headers, s.Env} {
+	sources := []map[string]string{s.Headers, s.Env}
+	for _, values := range sources {
 		for _, value := range values {
 			missing := []string{}
 			os.Expand(value, func(key string) string {
@@ -40,7 +50,7 @@ func CheckEnvironment(s Server, lookup func(string) string) error {
 				return v
 			})
 			if len(missing) > 0 {
-				return fmt.Errorf("gateway process environment is missing: %s; export the variables and restart the gateway", strings.Join(missing, ", "))
+				return fault.NewDetailed(fault.Unavailable, "credential_missing", "Upstream credentials are not configured", 0, fmt.Errorf("missing credential references: %s", strings.Join(missing, ", ")))
 			}
 		}
 	}
