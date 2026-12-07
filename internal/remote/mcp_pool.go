@@ -7,9 +7,12 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,6 +22,8 @@ const mcpIdleTimeout = time.Minute
 
 // MCPPool owns Streamable HTTP sessions. Its zero value is ready to use.
 type MCPPool struct {
+	MaxSessions int
+	active      int
 	mu          sync.Mutex
 	entries     map[mcpPoolKey]*mcpPoolEntry
 	generations map[string]MCPGeneration
@@ -42,6 +47,7 @@ type mcpPoolEntry struct {
 }
 
 type MCPConnection struct {
+	Base           http.RoundTripper
 	Principal      string
 	Generation     MCPGeneration
 	Bearer         string
@@ -99,6 +105,14 @@ func (p *MCPPool) Open(ctx context.Context, s Server, lookup func(string) string
 	entry := p.entries[key]
 	start := entry == nil || entry.fingerprint != fingerprint
 	if start {
+		if p.MaxSessions > 0 && p.active >= p.MaxSessions {
+			if entry != nil {
+				p.retire(key, entry)
+			}
+			p.mu.Unlock()
+			return SessionHandle{}, fault.NewDetailed(fault.Unavailable, "mcp_pool_full", "MCP session capacity reached", 0, nil)
+		}
+		p.active++
 		if entry != nil {
 			p.retire(key, entry)
 		}
@@ -177,7 +191,7 @@ func (e *mcpPoolEntry) connect(ctx context.Context, s Server, resolve func(strin
 	stop := context.AfterFunc(e.lifetime, cancel)
 	defer stop()
 	return connectMCP(startup, s.Endpoint, mcp.NewClient(&connection.Implementation, nil), connection.OAuth, headerTransport{
-		headers: headers, lifetime: e.lifetime,
+		headers: headers, lifetime: e.lifetime, base: connection.Base,
 	})
 }
 
@@ -225,7 +239,7 @@ func (p *MCPPool) retire(key mcpPoolKey, entry *mcpPoolEntry) {
 		entry.idle.Stop()
 	}
 	go func() {
-		defer p.closing.Done()
+		defer func() { p.mu.Lock(); p.active--; p.mu.Unlock(); p.closing.Done() }()
 		<-entry.ready
 		if entry.session != nil {
 			if err := entry.session.Close(); err != nil {

@@ -141,6 +141,11 @@ type Options struct {
 	// Zero uses GATEWAY_UPSTREAM_MAX_ATTEMPTS, defaulting to two.
 	UpstreamRetry int
 
+	// UpstreamTransport is shared by credential-independent HTTP and pooled MCP connections.
+	UpstreamTransport http.RoundTripper
+	// MaxMCPSessions bounds live and retiring sessions. Zero preserves unlimited capacity.
+	MaxMCPSessions int
+
 	ResolveIdentity func(context.Context) (Identity, error)
 	ReadSnapshot    SnapshotReader
 	Credentials     func(context.Context, Identity, registry.Server) (Credentials, error)
@@ -184,7 +189,7 @@ func New(opts Options) (*Runtime, error) {
 	if opts.ErrorDetail == nil {
 		opts.ErrorDetail = func(error) string { return "Discovery failed" }
 	}
-	return &Runtime{opts: opts}, nil
+	return &Runtime{opts: opts, mcpPool: remote.MCPPool{MaxSessions: opts.MaxMCPSessions}}, nil
 }
 
 func newID() string { return strconv.FormatInt(time.Now().UnixNano(), 16) }

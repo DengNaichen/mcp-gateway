@@ -310,7 +310,7 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 	}
 	if s.Kind == "mcp" && c.Transport == nil {
 		connection := remote.MCPConnection{
-			Principal: id.Principal.Subject, Generation: mcpGeneration,
+			Base: g.opts.UpstreamTransport, Principal: id.Principal.Subject, Generation: mcpGeneration,
 			Bearer: c.BearerToken, Implementation: g.opts.UpstreamImplementation,
 		}
 		return remote.InvokeMCP(ctx, s, t, args, false, func(ctx context.Context) (remote.SessionHandle, error) {
@@ -320,6 +320,9 @@ func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t re
 	// A custom RoundTripper can resolve credentials internally. Its identity
 	// and request behavior cannot be captured by the session fingerprint.
 	transport := c.Transport
+	if transport == nil {
+		transport = g.opts.UpstreamTransport
+	}
 	if c.BearerToken != "" {
 		s.Headers = maps.Clone(s.Headers)
 		maps.DeleteFunc(s.Headers, func(k, _ string) bool { return strings.EqualFold(k, "Authorization") })
