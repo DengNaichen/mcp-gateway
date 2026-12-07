@@ -3,9 +3,7 @@
   import { Badge, Button, AlertBox, EmptyState, QuietStatus } from '@mcp-gateway/ui/sail'
   import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ModelProfile } from '$data/types'
-  import Group from './Group.svelte'
-  import Row from './Row.svelte'
-  import MonoValue from './MonoValue.svelte'
+  import { Group, Row, MonoValue } from '@mcp-gateway/ui/views/settings'
   import { displayEndpoint, endpointLabel } from './lib'
 
   let { profiles, credentialsPersistent, activating, onedit, onactivate }: {

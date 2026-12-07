@@ -5,7 +5,6 @@ import type { IconName } from '@mcp-gateway/ui/core/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
 
 import type { NavBadge } from '@mcp-gateway/ui/shell'
-export type { NavBadge } from '@mcp-gateway/ui/shell'
 export type PageProps = { path: string[] }
 type PageDef = {
   id: string

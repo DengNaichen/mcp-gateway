@@ -1,12 +1,13 @@
 <script lang="ts">
   // renderOverviewKPIGrid: 4-column runtime signal cards (metrics.go).
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { Badge } from '@mcp-gateway/ui/sail'
-  import '@mcp-gateway/ui/styles/sail.css'
-  import type { Snapshot } from './model'
+  import { t } from '../../core/i18n.js'
+  import { Badge } from '../../sail/index.js'
+  import '../../styles/sail.css'
+  import type { OverviewMetrics, ServiceCounts } from './model.js'
 
-  let { snap, maxTools }: { snap: Snapshot; maxTools: number } = $props()
-  const tel = $derived(snap.telemetry)
+  let { telemetry: tel, services, serviceCount, maxTools }: {
+    telemetry: OverviewMetrics; services: ServiceCounts; serviceCount: number; maxTools: number
+  } = $props()
 
   const rateStr = $derived(tel.successRatePct === null ? '—' : `${tel.successRatePct.toFixed(1)}%`)
   const unmatched = $derived(tel.noMatchCount + tel.needsContextCount)
@@ -23,9 +24,9 @@
   const compStr = $derived(tel.compressionPct === null ? '—' : `~${Math.round(tel.compressionPct)}%`)
   const keptPct = $derived(tel.compressionPct === null ? 0 : Math.max(4, Math.min(100, Math.round(100 - tel.compressionPct))))
   const svcHint = $derived(
-    t('overview.metric.tools_available', snap.enabledRealToolCount, snap.realToolCount) +
-      (snap.errServerCount > 0 ? t('overview.metric.tools_need_fix', snap.errServerCount)
-        : snap.pendingServerCount > 0 ? t('overview.metric.tools_pending', snap.pendingServerCount) : ''),
+    t('overview.metric.tools_available', services.enabledRealToolCount, services.realToolCount) +
+      (services.errServerCount > 0 ? t('overview.metric.tools_need_fix', services.errServerCount)
+        : services.pendingServerCount > 0 ? t('overview.metric.tools_pending', services.pendingServerCount) : ''),
   )
 </script>
 
@@ -63,15 +64,15 @@
   <div class="card sail-elev-card">
     <div class="lrow">
       <span class="label">{t('overview.metric.services')}</span>
-      {#if snap.errServerCount > 0}
-        <Badge tone="danger" label={t('overview.metric.services_errors', snap.errServerCount)} />
-      {:else if snap.pendingServerCount > 0}
-        <Badge tone="warning" label={t('overview.metric.services_pending', snap.pendingServerCount)} />
+      {#if services.errServerCount > 0}
+        <Badge tone="danger" label={t('overview.metric.services_errors', services.errServerCount)} />
+      {:else if services.pendingServerCount > 0}
+        <Badge tone="warning" label={t('overview.metric.services_pending', services.pendingServerCount)} />
       {/if}
     </div>
     <div class="base">
-      <span class="value tnum">{snap.readyServerCount}</span>
-      <span class="of tnum">{t('overview.metric.services_ready', snap.realServers.length)}</span>
+      <span class="value tnum">{services.readyServerCount}</span>
+      <span class="of tnum">{t('overview.metric.services_ready', serviceCount)}</span>
     </div>
     <span class="hint tnum">{svcHint}</span>
   </div>

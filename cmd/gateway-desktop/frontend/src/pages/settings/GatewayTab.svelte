@@ -5,9 +5,7 @@
   import { Button } from '@mcp-gateway/ui/sail'
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { setPreference, type DesktopInfo } from '$data/settings'
-  import Group from './Group.svelte'
-  import Row from './Row.svelte'
-  import MonoValue from './MonoValue.svelte'
+  import { Group, Row, MonoValue } from '@mcp-gateway/ui/views/settings'
 
   let { info }: { info: DesktopInfo } = $props()
 

@@ -1,7 +1,9 @@
+import { fmtMs, type StepDetail, type WaterfallSpan } from '@mcp-gateway/ui/views/traces'
 
 import { t } from '@mcp-gateway/ui/core/i18n'
 import type { Event } from '$data/types'
-import { agentName, isErrorStatus, isUnmatchedStatus } from '../logs/parse'
+import { agentName } from '../logs/parse'
+import { isErrorStatus, isUnmatchedStatus } from '@mcp-gateway/ui/views/logs'
 
 export type TraceSpan = {
   span_id: string; parent_span_id: string; name: string; start: number; end: number; error: boolean; attributes: Record<string, unknown>
@@ -57,14 +59,6 @@ export function traceVerb(kind: string): string {
     case 'agent': case 'agent_tool': return t('ops.verb-connect')
     default: return kind
   }
-}
-
-/** fmtDurationMS. */
-export function fmtMs(ms: number): string {
-  ms = Math.trunc(ms)
-  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`
-  if (ms === 0) return '<1 ms'
-  return `${ms} ms`
 }
 
 export type TaskState = 'done' | 'failed' | 'no_tool' | 'pending' | 'not_run'
@@ -231,16 +225,6 @@ export function stateTone(state: TaskState): { dot: string; tone: Tone } {
   }
 }
 
-export function opColor(op: string): string {
-  switch (op) {
-    case 'discover': return 'var(--sail-accent)'
-    case 'schema': return 'var(--sail-ink-faint)'
-    case 'invoke': return 'var(--sail-success-ink)'
-    case 'upstream.call': return 'var(--sail-success-border)'
-    default: return 'var(--sail-accent-border)'
-  }
-}
-
 export function spanName(name: string): string {
   switch (name) {
     case 'routing.select_services': return t('ops.trace-service-selection')
@@ -253,14 +237,6 @@ export function spanName(name: string): string {
 }
 
 export const upstreamOf = (r: TraceRequest) => r.trace.steps.find((x) => x.name === 'upstream.call')
-
-/** gatewayOwn: request time not spent in the upstream call. */
-export function gatewayOwn(r: TraceRequest): { up: TraceSpan; own: number } | null {
-  const up = upstreamOf(r)
-  if (!up) return null
-  const root = r.trace.root
-  return { up, own: root.end - root.start - (up.end - up.start) }
-}
 
 /** result: what the gateway saw for one request, never more. */
 export function resultOf(r: TraceRequest): { text: string; tone: Tone } {
@@ -281,55 +257,35 @@ export function resultOf(r: TraceRequest): { text: string; tone: Tone } {
   return { text: t('ops.trace-result-ok'), tone: 'success' }
 }
 
-// ---- waterfall
-
-export const GAP_THRESHOLD = 300
-export const SLOW_GATEWAY = 300
-
-export type Batch = 'none' | 'first' | 'middle' | 'last'
-export type Row = { req: TraceRequest; start: number; end: number; after: number; batch: Batch }
-
-/** TraceRows: pause since the previous request (>=300 ms) and batch brackets. */
-export function traceRows(task: TraceTask): Row[] {
-  const rows: Row[] = []
-  let lastEnd = 0
-  task.requests.forEach((req, i) => {
-    const root = req.trace.root
-    const row: Row = { req, start: root.start, end: root.end, after: 0, batch: 'none' }
-    if (i > 0) {
-      const gap = root.start - lastEnd
-      if (gap >= GAP_THRESHOLD) row.after = gap
-    }
-    if (root.end > lastEnd) lastEnd = root.end
-    rows.push(row)
-  })
-  for (let i = 0; i < rows.length;) {
-    let j = i + 1
-    while (j < rows.length && rows[j].after === 0) j++
-    if (j - i > 1) {
-      rows[i].batch = 'first'
-      rows[j - 1].batch = 'last'
-      for (let k = i + 1; k < j - 1; k++) rows[k].batch = 'middle'
-    }
-    i = j
+export function waterfallSpan(req: TraceRequest): WaterfallSpan {
+  const root = req.trace.root
+  const ev = req.event
+  return {
+    id: root.span_id, start: root.start, end: root.end, kind: ev.kind,
+    label: traceVerb(ev.kind), title: ev.title, result: resultOf(req),
+    failed: root.error || isErrorStatus(ev.status), warning: isUnmatchedStatus(ev.status) || ev.status === 'pending',
+    upstream: upstreamOf(req),
   }
-  return rows
 }
 
-/** traceScale: percent of the waterfall width with every out-of-gateway pause cut out. */
-export function makeScale(task: TraceTask, rows: Row[]) {
-  const cuts = rows.filter((r) => r.after > 0)
-  const shown = Math.max(task.end - task.start - cuts.reduce((n, r) => n + r.after, 0), 1)
-  return {
-    shown,
-    x(time: number): number {
-      let d = time - task.start
-      for (const cut of cuts) {
-        const gapStart = cut.start - cut.after
-        if (time >= cut.start) d -= cut.after
-        else if (time > gapStart) d -= time - gapStart
-      }
-      return (100 * d) / shown
-    },
+export function stepDetail(req: TraceRequest, start: number): StepDetail {
+  const root = req.trace.root
+  const ev = req.event
+  const upstream = upstreamOf(req)
+  const callId = root.attributes['gen_ai.tool.call.id']
+  const fields = req.trace.steps.filter(sp => sp.name.startsWith('routing.')).map(sp => ({
+    label: spanName(sp.name), value: `${sp.attributes['gateway.candidates']} → ${sp.attributes['gateway.selected']} · ${fmtMs(sp.end - sp.start)}`, mono: true,
+  }))
+  function add(key: string, value: string | undefined, mono = true) {
+    if (value) fields.push({ label: t(key), value, mono })
   }
+  add('ops.routing-model', req.model)
+  if (req.promptTokens > 0) add('ops.trace-input-tokens', String(req.promptTokens))
+  if (ev.service_id) add('ops.trace-service', `${ev.service_id} · ${ev.protocol ?? ''}`.trim())
+  if (ev.decision) add('ops.trace-decision', t('ops.decision-' + ev.decision), false)
+  add('ops.trace-rule', ev.rule_id)
+  add('ops.trace-approval', ev.approval_id)
+  if (upstream) add('ops.trace-upstream', fmtMs(upstream.end - upstream.start))
+  if (callId !== undefined) add('ops.trace-call-id', String(callId))
+  return { title: `${traceVerb(ev.kind)} · ${ev.title}`, duration: root.end - root.start, offset: root.start - start, result: resultOf(req), fields }
 }

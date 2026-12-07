@@ -1,13 +1,13 @@
-<script lang="ts">
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { Button, DescSummary } from '@mcp-gateway/ui/sail'
-  import { openServiceTool, type searchRegistry } from './search'
+<script lang="ts" generics="T extends SearchTool">
+  import { t } from '../../core/i18n.js'
+  import { Button, DescSummary } from '../../sail/index.js'
+  import type { SearchTool } from './model.js'
 
   const DEFAULT_PAGE_SIZE = 50
 
   let { results, onselect, compact = false, pageSize = DEFAULT_PAGE_SIZE, resetKey = '' }: {
-    results: ReturnType<typeof searchRegistry>['tools']
-    onselect?: () => void
+    results: { tool: T; service: string; hits: number }[]
+    onselect: (tool: T) => void
     compact?: boolean
     pageSize?: number
     resetKey?: string
@@ -24,7 +24,7 @@
 </script>
 
 {#each visible as { tool, service, hits } (tool.id)}
-  <button type="button" class="row" class:compact onclick={() => { openServiceTool(tool); onselect?.() }}>
+  <button type="button" class="row" class:compact onclick={() => onselect(tool)}>
     <span class="details">
       <span class="title">
         <span class="mono ellipsis">{tool.name}</span>

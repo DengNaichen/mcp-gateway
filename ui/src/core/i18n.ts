@@ -15,9 +15,9 @@ export function registerMessages(language: string, messages: Record<string, stri
 
 function lookup(language: string, key: string): string | undefined {
   const host = overrides.get(language)
-  const base = baseMessages[language]
-  if (host && Object.hasOwn(host, key)) return host[key]
-  if (base && Object.hasOwn(base, key)) return base[key]
+  const base = Object.prototype.hasOwnProperty.call(baseMessages, language) && baseMessages[language]
+  if (host && Object.prototype.hasOwnProperty.call(host, key)) return host[key]
+  if (base && Object.prototype.hasOwnProperty.call(base, key)) return base[key]
 }
 
 function message(key: string) {

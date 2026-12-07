@@ -1,4 +1,4 @@
-import type { NavBadge } from '../index'
+import type { NavBadge } from '@mcp-gateway/ui/shell'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { navCounts } from './list/model.svelte'
 

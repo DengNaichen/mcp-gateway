@@ -26,8 +26,7 @@
       toast(String(e), 'danger')
     }
   }
-  import Group from './Group.svelte'
-  import Row from './Row.svelte'
+  import { Group, Row } from '@mcp-gateway/ui/views/settings'
 
   let { info, state: st }: { info: DesktopInfo; state: SettingsState } = $props()
 

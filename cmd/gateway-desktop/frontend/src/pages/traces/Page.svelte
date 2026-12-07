@@ -9,11 +9,10 @@
   import { AlertBox, Badge, Button, EmptyState, ListCardHeader, SearchField, SectionHeader, Segmented, Spinner, StatusDot } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
   import ClientIcon from '$lib/ClientIcon.svelte'
-  import { formatTime } from '../logs/parse'
-  import StepCard from './StepCard.svelte'
-  import Waterfall from './Waterfall.svelte'
+  import { formatTime } from '@mcp-gateway/ui/views/logs'
+  import { StepCard, fmtMs, opColor, Waterfall } from '@mcp-gateway/ui/views/traces'
   import {
-    clientName, defaultSpan, fmtMs, opColor, stateLabel, stateTone, taskForRequest, tasksOfMerged, type TraceTask,
+    clientName, defaultSpan, stepDetail, waterfallSpan, stateLabel, stateTone, taskForRequest, tasksOfMerged, type TraceTask,
   } from './model'
   import { tracesState as st } from './state.svelte'
 
@@ -112,6 +111,7 @@
   ]
 
   const position = (task: TraceTask) => (task.of > 1 ? t('ops.trace-task-position', task.index, task.of) : '')
+  const selectedRequest = $derived(active?.requests.find(req => req.trace.root.span_id === activeSpan))
 </script>
 
 <div class="page">
@@ -196,9 +196,13 @@
               <span class="li"><span class="sw" style:background={item.color}></span><span class="ll">{item.label}</span></span>
             {/each}
           </div>
-          <Waterfall task={active} selected={activeSpan} onselect={(id) => (st.spanId = id)} />
+          <Waterfall start={active.start} end={active.end} spans={active.requests.map(waterfallSpan)} selected={activeSpan} onselect={(id) => (st.spanId = id)} />
         </div>
-        <StepCard task={active} spanId={activeSpan} />
+        <StepCard step={selectedRequest ? stepDetail(selectedRequest, active.start) : undefined}>
+          {#snippet actions()}
+            {#if selectedRequest}<Button size="sm" onclick={() => route.go(`/app/logs/event/${selectedRequest!.event.id}`)}>{t('ops.trace-open-event')}</Button>{/if}
+          {/snippet}
+        </StepCard>
         {#if active.state === 'pending'}
           <AlertBox
             tone="warning"

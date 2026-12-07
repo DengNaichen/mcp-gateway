@@ -1,4 +1,4 @@
-import type { NavBadge } from '../index'
+import type { NavBadge } from '@mcp-gateway/ui/shell'
 import type { ScenarioId } from '$data/scenario.svelte'
 import { pendingApprovals } from '$data/events'
 import { t } from '@mcp-gateway/ui/core/i18n'

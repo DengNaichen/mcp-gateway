@@ -1,39 +1,30 @@
 <script lang="ts">
-  import Icon from '@mcp-gateway/ui/core/Icon.svelte'
-  import { getMarketIcon, isSvgIconUrl, loadMarketIcon } from '$lib/marketIcons.svelte'
+  import Icon from '../../core/Icon.svelte'
+  import type { IconName } from '../../core/icons.js'
 
-  let { id, name, dotColor = '', disabled = false }: {
-    id: string
-    name: string
-    dotColor?: string
-    disabled?: boolean
+  let { name, src, compact = false, glyph, dotColor = '', disabled = false }: {
+    name: string; src?: string; compact?: boolean; glyph?: IconName; dotColor?: string; disabled?: boolean
   } = $props()
-
-  $effect(() => {
-    loadMarketIcon(id)
-  })
-
-  const src = $derived(getMarketIcon(id))
-  const isSvg = $derived(src ? isSvgIconUrl(src) : false)
+  const isSvg = $derived(src?.startsWith('data:image/svg+xml') || src?.toLowerCase().endsWith('.svg'))
   const initial = $derived(([...name.trim()][0] ?? '?').toUpperCase())
 </script>
 
-<div class="wrap" class:off={disabled}>
-  <div class="tile" class:filled={Boolean(src && !isSvg)} aria-hidden="true">
+<span class="wrap" class:off={disabled}>
+  <span class="tile" class:compact class:filled={Boolean(src && !isSvg)} aria-hidden="true">
     {#if src && !isSvg}
       <img class="fill" {src} alt="" />
     {:else if src}
       <img class="svg" {src} alt="" />
-    {:else if id === 'billing-api'}
-      <span class="glyph"><Icon name="server" size={15} /></span>
+    {:else if glyph}
+      <span class="glyph"><Icon name={glyph} size={15} /></span>
     {:else}
       <span class="initial">{initial}</span>
     {/if}
-  </div>
+  </span>
   {#if dotColor}
     <span class="dot" style:background={dotColor} aria-hidden="true"></span>
   {/if}
-</div>
+</span>
 
 <style>
   .wrap { position: relative; display: inline-flex; flex-shrink: 0; }
@@ -48,11 +39,14 @@
     color: var(--sail-ink-strong);
     overflow: hidden;
   }
+  .tile.compact { width: 15px; height: 15px; background: transparent; border-radius: 0; }
+  .compact .fill { border-radius: 3px; }
+  .compact .svg { width: 100%; height: 100%; }
   .tile.filled { background: transparent; }
   .off .tile { opacity: 0.55; }
   .fill { width: 100%; height: 100%; object-fit: cover; display: block; }
   .svg { width: 20px; height: 20px; object-fit: contain; display: block; }
   .glyph { display: inline-flex; color: var(--sail-ink-muted); }
-  .initial { font-size: var(--sail-text-xs); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); }
+  .initial { font-size: var(--service-initial-size, var(--sail-text-xs)); font-weight: var(--sail-weight-semibold); color: var(--sail-ink-strong); }
   .dot { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: var(--sail-radius-pill); border: 2px solid var(--sail-bg-surface); }
 </style>

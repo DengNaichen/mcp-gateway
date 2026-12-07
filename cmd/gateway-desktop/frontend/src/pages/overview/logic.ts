@@ -2,7 +2,8 @@
 import { t } from '@mcp-gateway/ui/core/i18n'
 import { cleanDescriptionSummary } from '@mcp-gateway/ui/core/description'
 import type { Event, Server, Tool } from '$data/types'
-import { agentName, isErrorStatus, isUnmatchedStatus, type ParsedDetail } from '../logs/parse'
+import { agentName, type ParsedDetail } from '../logs/parse'
+import { isErrorStatus, isUnmatchedStatus } from '@mcp-gateway/ui/views/logs'
 
 /** serverProtocolLabel (inspector / detail drawer). */
 export function protocolLabel(s: Server): string {
@@ -85,13 +86,4 @@ export function formatRecentTime(iso: string | undefined, nowMs: number): string
   const sameDay = d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate()
   const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
   return sameDay ? hm : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`
-}
-
-/** ovFormatPulseBucket. */
-export function formatPulseBucket(b: { start: string; end: string; total: number; error: number }): string {
-  const hm = (iso: string) => { const d = new Date(iso); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}` }
-  const slot = `${hm(b.start)}–${hm(b.end)}`
-  if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
-  if (b.error > 0) return t('overview.pulse.bucket_stats', slot, b.total, Math.max(0, b.total - b.error), b.error)
-  return t('overview.pulse.bucket_all_ok', slot, b.total)
 }

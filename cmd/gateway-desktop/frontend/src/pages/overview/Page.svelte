@@ -15,14 +15,12 @@
   import { logsState } from '../logs/state.svelte'
   import { requestAddService } from '../services/add/state.svelte'
   import ApprovalStrip from './ApprovalStrip.svelte'
-  import KpiGrid from './KpiGrid.svelte'
+  import { KpiGrid, PulseCard, SetupBanner } from '@mcp-gateway/ui/views/overview'
   import LogDrawer from './LogDrawer.svelte'
   import { buildSnapshot } from './model'
-  import PulseCard from './PulseCard.svelte'
   import RecentCard from './RecentCard.svelte'
   import RightCard from './RightCard.svelte'
   import ServiceDrawer from './ServiceDrawer.svelte'
-  import SetupBanner from './SetupBanner.svelte'
   import { ov } from './state.svelte'
   import ToolDrawer from './ToolDrawer.svelte'
 
@@ -76,10 +74,12 @@
 
   <ApprovalStrip {pending} now={activityTime()} />
 
-  {#if showBanner}<SetupBanner toolsReady={snap.toolsReady} realServerCount={snap.realServers.length} />{/if}
+  {#if showBanner}<SetupBanner toolsReady={snap.toolsReady} actionLabel={snap.toolsReady ? t('nav.clients') : t(snap.realServers.length ? 'overview.banner.enable_tools' : 'overview.banner.connect_service')}
+    onaction={() => snap.toolsReady ? route.go('/app/clients') : snap.realServers.length ? route.go('/app/services') : addService()}
+    ondismiss={() => (ov.bannerDismissed = true)} />{/if}
 
   {#if !isDayZero}
-    <KpiGrid {snap} {maxTools} />
+    <KpiGrid telemetry={snap.telemetry} services={snap} serviceCount={snap.realServers.length} {maxTools} />
 
     <PulseCard {buckets} />
   {/if}

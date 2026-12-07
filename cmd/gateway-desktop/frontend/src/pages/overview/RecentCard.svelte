@@ -6,8 +6,9 @@
   import type { Event, Tool } from '$data/types'
   import { EmptyState, FlushCard, Segmented, StatusDot } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
-  import { formatTime, parseEventDetail, rowDotColor } from '../logs/parse'
-  import ArrowLink from './ArrowLink.svelte'
+  import { parseEventDetail } from '../logs/parse'
+  import { formatTime, rowDotColor } from '@mcp-gateway/ui/views/logs'
+  import { ArrowLink } from '@mcp-gateway/ui/views/overview'
   import { formatRecentTime, logSummaryParts } from './logic'
   import { ov } from './state.svelte'
 

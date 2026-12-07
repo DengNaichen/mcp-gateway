@@ -1,20 +1,10 @@
+import type { OverviewMetrics } from '@mcp-gateway/ui/views/overview'
 
 import type { Event, Server, Tool } from '$data/types'
 
 export type TopToolItem = { id: string; name: string; serverId: string; serverName: string; readOnly: boolean; hits: number }
 
-export type GatewayTelemetry = {
-  sampleSize: number
-  discoverCount: number
-  invokeCount: number
-  agentCount: number
-  noMatchCount: number
-  needsContextCount: number
-  errorCount: number
-  successRatePct: number | null
-  avgEligible: number | null
-  avgSelectedOnHit: number | null
-  compressionPct: number | null
+export type GatewayTelemetry = OverviewMetrics & {
   toolHitCounts: Record<string, number>
   topTools: TopToolItem[]
 }

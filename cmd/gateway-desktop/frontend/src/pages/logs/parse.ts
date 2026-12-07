@@ -1,38 +1,7 @@
+import type { LogDetail, MatchedTool as ToolPresentation } from '@mcp-gateway/ui/views/logs'
 
 import { t } from '@mcp-gateway/ui/core/i18n'
 import type { Approval, Event, Repository, Tool } from '$data/types'
-
-export const isErrorStatus = (status: string) => status === 'error' || status === 'failed'
-export const isUnmatchedStatus = (status: string) => status === 'no_match' || status === 'needs_context'
-
-/** LogsStatusDotColor as a CSS color. */
-export function statusDotColor(status: string): string {
-  if (isErrorStatus(status)) return 'var(--sail-danger-ink)'
-  if (isUnmatchedStatus(status)) return 'var(--sail-warning-ink)'
-  return 'var(--sail-success-ink)'
-}
-
-/** logsRowDotColor: policy decisions override the execution status dot. */
-export function rowDotColor(ev: Event): string {
-  if (ev.decision === 'deny') return 'var(--sail-danger-ink)'
-  if (ev.decision === 'approve') return 'var(--sail-warning-ink)'
-  return statusDotColor(ev.status)
-}
-
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** telemetry.FormatTime: local "01-02 15:04:05". */
-export function formatTime(iso: string | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
-
-export function formatDate(iso: string): string {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 const agentNames: Record<string, string> = {
   codex: 'Codex CLI', claude: 'Claude Code', cursor: 'Cursor', opencode: 'OpenCode v2', pi: 'Pi', antigravity: 'Antigravity', gemini: 'Gemini for Mac',
@@ -57,10 +26,6 @@ export function cliCommand(ev: Event): string {
   return cliCommandSummary(ev.service_id ?? '', ev.action || ev.title)
 }
 
-export function hasAuditMeta(ev: Event): boolean {
-  return Boolean(ev.protocol || ev.decision || ev.rule_id || ev.service_id || ev.action || ev.approval_id || ev.skill_id)
-}
-
 type Obj = Record<string, unknown>
 const asObj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
 const str = (m: Obj, k: string) => (typeof m[k] === 'string' ? (m[k] as string).trim() : '')
@@ -73,20 +38,11 @@ export function skillTrust(ev: Event): string {
   return d ? str(d, 'skill_trust') : ''
 }
 
-export type MatchedTool = {
-  id: string; name: string; serverId: string; description: string; reason: string; readOnly: boolean; hasReadOnly: boolean
-}
 export type ParsedScope = {
   agent: string; repoId: string; repoName: string; kind: string; root: string; gitCommonDir: string; remoteHint: string; matchedRule: string; status: string
 }
-export type ParsedDetail = {
-  model: string; summary: string; question: string; error: string
-  eligible?: number; promptTokens?: number; outputTokens?: number
-  servers: string[]; tools: MatchedTool[]; toolId: string; fields: string[]
-  client: string; method: string; agentToolName: string
-  scope: ParsedScope | null
-  detailJson: string; fullEventJson: string
-}
+type MatchedTool = ToolPresentation & { serverId: string }
+export type ParsedDetail = LogDetail & { scope: ParsedScope | null; toolId: string; tools: MatchedTool[] }
 
 const list = (m: Obj, k: string): string[] =>
   Array.isArray(m[k]) ? (m[k] as unknown[]).filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : []
