@@ -18,6 +18,7 @@ export const SECRETS_TPL_FILE = '.env.tpl';
 export const FRONTEND_DEP_DIRS = [
   'cmd/gateway-desktop/frontend',
   'prototypes',
+  'ui',
   'landing',
 ];
 export const BASE_SLOT_API_PORT = 8800;

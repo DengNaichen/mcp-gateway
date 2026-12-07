@@ -35,7 +35,7 @@ DOC_RULES: tuple[DocRule, ...] = (
     ),
     DocRule(
         prefixes=(
-            "cmd/gateway-desktop/frontend/src/lib/shell/",
+            "ui/src/shell/",
             "cmd/gateway-desktop/frontend/src/pages/",
         ),
         docs=("README.md", "README.zh-CN.md"),

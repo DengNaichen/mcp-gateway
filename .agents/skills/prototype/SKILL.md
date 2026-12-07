@@ -51,13 +51,13 @@ npm run dev          # http://127.0.0.1:5173；--port <n> 指定端口
 
 ## 校验
 
-提交前运行（CI 在 `prototypes/`、OpenAPI 契约、`internal/sailpalette`、`internal/i18n/locales` 变更时也会运行）：
+提交前运行（CI 在 `ui/`、`prototypes/`、OpenAPI 契约、`internal/sailpalette`、`internal/i18n/locales` 变更时也会运行）：
 
 ```sh
 python3 .agents/skills/prototype/scripts/verify-prototype.py
 ```
 
-[verify-prototype.py](scripts/verify-prototype.py) 依次检查：生成文件与源头一致（`tokens.css`、`api.d.ts`）、每个探索有 `README.md`、`svelte-check` 零错误零警告、`vite build` 成功、Markdown 链接有效。
+[verify-prototype.py](scripts/verify-prototype.py) 依次检查：生成文件与源头一致（`tokens.css`、`api.d.ts`）、每个探索有 `README.md`、`svelte-check` 零错误零警告、`vite build` 成功、Markdown 链接有效，并运行 UI SDK 的依赖边界、单元测试、离线安装检查及桌面回归测试。
 
 ## 桌面交付
 

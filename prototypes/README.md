@@ -28,8 +28,8 @@ URL 查询参数承载原型控制，任何画面都能直接分享：`theme=dar
 | --- | --- | --- |
 | 颜色、阴影、边框 | [internal/sailpalette/palette.go](../internal/sailpalette/palette.go) | `ui/src/styles/tokens.css`（`npm run gen:tokens` 生成，勿手改） |
 | API 数据结构 | [docs/api/openapi.json](../docs/api/openapi.json) | `cmd/gateway-desktop/frontend/src/lib/api.d.ts`（`npm run gen:api` 生成，勿手改） |
-| 界面文案 | `internal/i18n/locales/zh-CN/*.json` | `t('key')`，与 Go `i18n.T` 同 key、同 printf 语义 |
-| 图标 | [palette.go](../internal/sailpalette/palette.go) | `ui/src/core/icons.ts` + `<Icon name>` |
+| 界面文案 | `internal/i18n/locales/zh-CN/*.json` | `t('key')`，宿主注册 Go 目录，与 Go `i18n.T` 同 key、同 printf 语义 |
+| 图标 | [SDK 图标目录](../ui/src/core/icons.ts) | `ui/src/core/icons.ts` + `<Icon name>` |
 | 基础组件 | [Sail 组件](../ui/src/sail) | `@mcp-gateway/ui/sail`（`Card`、`Button`、`Badge`、`Drawer` …） |
 | 描述清洗 | `internal/uitext/description.go` | `ui/src/core/description.ts` |
 
@@ -59,7 +59,7 @@ scripts/         生成器
 
 ## 设计原则
 
-代码（`internal/sailpalette/palette.go`、`cmd/gateway-desktop/frontend/src/`）是颜色、阴影与布局的单一事实来源；下面只记录代码本身表达不出来的审美与降噪约束：
+代码（`internal/sailpalette/palette.go`、`ui/src/`、`cmd/gateway-desktop/frontend/src/pages/`）是颜色、阴影与布局的单一事实来源；下面只记录代码本身表达不出来的审美与降噪约束：
 
 - **文案减法**：自明的标题不加副标题与常识性解释，仅保留高价值护栏提醒或空状态引导。
 - **去套娃列表**：严禁卡片套小卡片；容器内列表使用无外框细分割线行，单行最多 3 个信息锚点，次要元数据收进右侧检视面板。
