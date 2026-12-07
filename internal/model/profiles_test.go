@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/internal/secrets"
 	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
@@ -221,9 +223,9 @@ func TestVerifyModelConnectionReusesRecentPing(t *testing.T) {
 		t.Fatalf("expected 3 upstream calls after timeout change, got %d", calls.Load())
 	}
 
-	// Invalid profile fields return ErrInvalid immediately without touching upstream.
-	if err := g.VerifyModelConnection(context.Background(), ModelProfile{BaseURL: srv.URL + "/v1", Model: "", MaxTools: 4, TimeoutSeconds: 15}, "ok-key", false); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("expected ErrInvalid, got %v", err)
+	// Invalid profile fields return modelclient.ErrInvalid immediately without touching upstream.
+	if err := g.VerifyModelConnection(context.Background(), ModelProfile{BaseURL: srv.URL + "/v1", Model: "", MaxTools: 4, TimeoutSeconds: 15}, "ok-key", false); !errors.Is(err, modelclient.ErrInvalid) {
+		t.Fatalf("expected modelclient.ErrInvalid, got %v", err)
 	}
 	if calls.Load() != 3 {
 		t.Fatalf("invalid profile should not call upstream, got %d", calls.Load())

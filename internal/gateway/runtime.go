@@ -6,6 +6,8 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core"
 	"github.com/DengNaichen/mcp-gateway/core/approval"
 	"github.com/DengNaichen/mcp-gateway/core/fault"
@@ -42,7 +44,7 @@ func (g *Gateway) readSnapshot(ctx context.Context, _ core.Identity, skill strin
 	s := g.policySnapshot(ctx, skill)
 	s.PreparedCatalog = g.registry.ReadOnly()
 	settings, key := g.model.RuntimeConfig()
-	s.Model, s.MaxTools, s.Routing, s.Client = settings.Model, settings.MaxTools, g.routing, routingModel{settings, key}
+	s.Model, s.MaxTools, s.Routing, s.Client = settings.Model, settings.MaxTools, g.routing, modelclient.New(settings, func() string { return key }, nil)
 	return use(ctx, s)
 }
 

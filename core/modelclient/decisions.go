@@ -1,4 +1,4 @@
-package model
+package modelclient
 
 import (
 	"bytes"
@@ -218,7 +218,7 @@ func (c decisionsClient) post(ctx context.Context, call decisionsCall, key strin
 	}
 	var limited error
 	b, err := retry.Do(ctx, policy, retryVerdict, func(ctx context.Context) ([]byte, error) {
-		b, err := postDecisionsOnce(ctx, call, key)
+		b, err := c.postDecisionsOnce(ctx, call, key)
 		if errors.Is(err, ErrRateLimited) {
 			limited = err
 		}
@@ -234,7 +234,7 @@ func (c decisionsClient) post(ctx context.Context, call decisionsCall, key strin
 
 const maxDecisionsResponse = 2 << 20
 
-func postDecisionsOnce(ctx context.Context, call decisionsCall, key string) ([]byte, error) {
+func (c decisionsClient) postDecisionsOnce(ctx context.Context, call decisionsCall, key string) ([]byte, error) {
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, call.endpoint, bytes.NewReader(call.body))
 	if err != nil {
 		return nil, fmt.Errorf("create decisions request: %w", err)
@@ -243,7 +243,7 @@ func postDecisionsOnce(ctx context.Context, call decisionsCall, key string) ([]b
 	if key != "" {
 		hreq.Header.Set(call.keyHeader, call.keyPrefix+key)
 	}
-	resp, err := (&http.Client{CheckRedirect: noRedirect}).Do(hreq)
+	resp, err := (&http.Client{Transport: c.transport, CheckRedirect: noRedirect}).Do(hreq)
 	if err != nil {
 		return nil, transportError(ctx, err)
 	}

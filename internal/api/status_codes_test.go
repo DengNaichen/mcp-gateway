@@ -8,9 +8,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
-	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 const invalidJSONMessage = "请求不是有效的 JSON"
@@ -144,7 +145,7 @@ func TestSetupModelReportsWhetherSettingsWereSaved(t *testing.T) {
 	unreachable := start.Settings
 	unreachable.BaseURL, unreachable.Model, unreachable.TimeoutSeconds = "http://127.0.0.1:1/v1", "offline", 5
 	out := f.call(t, "POST", "/api/setup/model", "", string(mustJSON(t, unreachable)))
-	if e := decodeM1Response[apitypes.Error](t, out, out.Code); out.Code < 500 || e.Code != model.CodeUnavailable || e.Error != "模型连接测试失败，未保存配置" || settings() != start {
+	if e := decodeM1Response[apitypes.Error](t, out, out.Code); out.Code < 500 || e.Code != modelclient.CodeUnavailable || e.Error != "模型连接测试失败，未保存配置" || settings() != start {
 		t.Fatalf("unreachable model: %d %+v settings=%+v", out.Code, e, settings())
 	}
 
@@ -207,7 +208,7 @@ func TestErrorCodeFallsBackOnlyWhenTheFailureHasNoCode(t *testing.T) {
 		err  error
 		want string
 	}{
-		"provider code": {&model.Error{Kind: model.ErrRateLimited, Code: model.CodeRateLimited, Message: "slow down"}, model.CodeRateLimited},
+		"provider code": {&modelclient.Error{Kind: modelclient.ErrRateLimited, Code: modelclient.CodeRateLimited, Message: "slow down"}, modelclient.CodeRateLimited},
 		"fault code":    {fault.WithCode(fault.New(fault.Conflict, "changed", nil), "cli_binary_changed"), "cli_binary_changed"},
 		"no code":       {fault.New(fault.Upstream, "failed", nil), "model_not_saved"},
 		"unmapped":      {fmt.Errorf("plain failure"), "model_not_saved"},
@@ -217,7 +218,7 @@ func TestErrorCodeFallsBackOnlyWhenTheFailureHasNoCode(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	failWithCode(w, "配置已保存", "detail", "model_saved_unverified", &model.Error{Kind: model.ErrRateLimited, Code: model.CodeRateLimited, Message: "slow down"})
+	failWithCode(w, "配置已保存", "detail", "model_saved_unverified", &modelclient.Error{Kind: modelclient.ErrRateLimited, Code: modelclient.CodeRateLimited, Message: "slow down"})
 	if e := decodeM1Response[apitypes.Error](t, w, 429); e.Code != "model_saved_unverified" || e.Error != "配置已保存" || e.Detail != "detail" {
 		t.Fatalf("failWithCode: %+v", e)
 	}

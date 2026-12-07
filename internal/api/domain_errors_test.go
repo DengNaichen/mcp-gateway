@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
@@ -37,7 +39,7 @@ func TestDomainErrorHTTPCompatibility(t *testing.T) {
 		{"fault-not-found", fault.New(fault.NotFound, "资源不存在", nil), 404, `{"error":"资源不存在"}`, ""},
 		{"fault-forbidden", fault.New(fault.Forbidden, "访问被拒绝", nil), 403, `{"error":"访问被拒绝"}`, ""},
 		{"fault-conflict", fault.New(fault.Conflict, "配置冲突", nil), 409, `{"error":"配置冲突"}`, ""},
-		{"fault-upstream", fault.New(fault.Upstream, "下游工具调用失败", &model.Error{Kind: model.ErrInvalid, Message: "配置无效"}), 502, `{"error":"下游工具调用失败"}`, ""},
+		{"fault-upstream", fault.New(fault.Upstream, "下游工具调用失败", &modelclient.Error{Kind: modelclient.ErrInvalid, Message: "配置无效"}), 502, `{"error":"下游工具调用失败"}`, ""},
 		{"fault-internal", fault.New(fault.Internal, "内部错误", nil), 500, `{"error":"内部错误"}`, ""},
 		{"fault-unauthorized", fault.New(fault.Unauthorized, "未认证", nil), 401, `{"error":"未认证"}`, ""},
 		{"fault-rate-limited", fault.NewDetailed(fault.RateLimited, "gw_rate_limited", "请求过多", 1200*time.Millisecond, cause), 429, `{"error":"请求过多","code":"gw_rate_limited","retry_after_seconds":2}`, "2"},
@@ -45,13 +47,13 @@ func TestDomainErrorHTTPCompatibility(t *testing.T) {
 		{"fault-timeout", fault.NewDetailed(fault.Timeout, "gw_timeout", "上游超时", 0, nil), 504, `{"error":"上游超时","code":"gw_timeout"}`, ""},
 		{"fault-unavailable", fault.NewDetailed(fault.Unavailable, "gw_unavailable", "服务不可用", 3*time.Second, nil), 503, `{"error":"服务不可用","code":"gw_unavailable","retry_after_seconds":3}`, "3"},
 		{"fault-unknown", fault.New(fault.Kind(255), "未知故障", nil), 500, `{"error":"未知故障"}`, ""},
-		{"model-invalid", &model.Error{Kind: model.ErrInvalid, Message: "配置无效"}, 400, `{"error":"配置无效"}`, ""},
-		{"model-missing", &model.Error{Kind: model.ErrNotFound, Message: "配置不存在"}, 404, `{"error":"配置不存在"}`, ""},
-		{"model-upstream", &model.Error{Kind: model.ErrUpstream, Message: "模型不可达", Cause: cause}, 502, `{"error":"模型不可达"}`, ""},
-		{"model-rate-limited", &model.Error{Kind: model.ErrRateLimited, Code: model.CodeRateLimited, Message: "模型限流", RetryAfter: 1200 * time.Millisecond}, 429, `{"error":"模型限流","code":"model_rate_limited","retry_after_seconds":2}`, "2"},
-		{"model-timeout", &model.Error{Kind: model.ErrTimeout, Code: model.CodeTimeout, Message: "模型超时", RetryAfter: -time.Second}, 504, `{"error":"模型超时","code":"model_timeout"}`, ""},
-		{"model-default", &model.Error{Kind: cause, Message: "模型错误"}, 400, `{"error":"模型错误"}`, ""},
-		{"model-matching-cause", &model.Error{Kind: model.ErrUpstream, Message: "模型错误", Cause: model.ErrRateLimited}, 429, `{"error":"模型错误"}`, ""},
+		{"model-invalid", &modelclient.Error{Kind: modelclient.ErrInvalid, Message: "配置无效"}, 400, `{"error":"配置无效"}`, ""},
+		{"model-missing", &modelclient.Error{Kind: model.ErrNotFound, Message: "配置不存在"}, 404, `{"error":"配置不存在"}`, ""},
+		{"model-upstream", &modelclient.Error{Kind: modelclient.ErrUpstream, Message: "模型不可达", Cause: cause}, 502, `{"error":"模型不可达"}`, ""},
+		{"model-rate-limited", &modelclient.Error{Kind: modelclient.ErrRateLimited, Code: modelclient.CodeRateLimited, Message: "模型限流", RetryAfter: 1200 * time.Millisecond}, 429, `{"error":"模型限流","code":"model_rate_limited","retry_after_seconds":2}`, "2"},
+		{"model-timeout", &modelclient.Error{Kind: modelclient.ErrTimeout, Code: modelclient.CodeTimeout, Message: "模型超时", RetryAfter: -time.Second}, 504, `{"error":"模型超时","code":"model_timeout"}`, ""},
+		{"model-default", &modelclient.Error{Kind: cause, Message: "模型错误"}, 400, `{"error":"模型错误"}`, ""},
+		{"model-matching-cause", &modelclient.Error{Kind: modelclient.ErrUpstream, Message: "模型错误", Cause: modelclient.ErrRateLimited}, 429, `{"error":"模型错误"}`, ""},
 		{"scope-invalid", &scope.Error{Kind: scope.ErrInvalid, Message: "范围无效"}, 400, `{"error":"范围无效"}`, ""},
 		{"scope-conflict", &scope.Error{Kind: scope.ErrConflict, Message: "范围变化"}, 409, `{"error":"范围变化"}`, ""},
 		{"scope-forbidden", &scope.Error{Kind: scope.ErrForbidden, Code: "scope_required", Message: "需要范围"}, 403, `{"error":"需要范围","code":"scope_required"}`, ""},
