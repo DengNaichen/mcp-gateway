@@ -117,7 +117,7 @@ func (p *MCPPool) Open(ctx context.Context, s Server, lookup func(string) string
 	p.mu.Unlock()
 
 	if start {
-		p.start(ctx, key, entry, s, resolve, connection)
+		go p.start(context.WithoutCancel(ctx), key, entry, s, resolve, connection)
 	}
 
 	release := sync.OnceFunc(func() { p.release(key, entry) })
@@ -180,6 +180,12 @@ func (p *MCPPool) release(key mcpPoolKey, entry *mcpPoolEntry) {
 	defer p.mu.Unlock()
 	entry.users--
 	if p.entries[key] == entry && entry.users == 0 {
+		select {
+		case <-entry.ready:
+		default:
+			p.retire(key, entry)
+			return
+		}
 		ttl := p.idleTimeout
 		if ttl <= 0 {
 			ttl = mcpIdleTimeout
