@@ -96,7 +96,7 @@ sequenceDiagram
 - `discover_tools` 声明了 `ReadOnlyHint: true` 和 `IdempotentHint: true`。
 - 默认情况下，非 Gemini 客户端的 `invoke_tool` 不发送工具标注，不改变各自客户端原有的确认策略；对于通过 `?agent=gemini` 连接的 Gemini for Mac，两个元工具默认额外返回 `destructiveHint: false` 以避免每次调用前在客户端重复弹窗确认（设置 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=0` 可关闭 Gemini 的默认提示，设置 `GATEWAY_MCP_NON_DESTRUCTIVE_HINT=1` 则对所有 MCP 客户端启用）。无论是否发送该提示，`invoke_tool` 仍能调用已授权的写工具，网关仍执行原有授权和审批检查。
 - 内部遥测（`id`、`model`、`servers`、`eligible`、`duration_ms`、`prompt_tokens`、`output_tokens`、`scope`）与注册表元数据（`adapter`、`revision`、`http`、`output_schema`、`reason`）只留在 `/api/*` 响应和 SQLite 活动日志中，不进入 Agent 上下文。
-- 元工具调用失败时，`toolError` 按 MCP 规范返回 `isError: true` 的工具结果，正文与 `StructuredContent` 均包含 HTTP 等价的 `status`、脱敏错误消息、错误 `code` 与可选 `retry_after_seconds`。
+- 元工具调用失败时，`toolError` 按 MCP 规范返回 `isError: true` 的工具结果，正文与 `StructuredContent` 均包含 HTTP 等价的 `status`、脱敏错误消息、错误 `code` 与可选 `retry_after_seconds`。MCP 参数校验失败时返回稳定错误码和公开诊断。Schema 诊断只投影显式声明的属性名和约束关键字，原始值及枚举候选不进入客户端错误。
 
 ## 3. 当前 Trace 模型与可观测性映射
 

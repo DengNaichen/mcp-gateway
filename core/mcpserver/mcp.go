@@ -104,7 +104,7 @@ func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 		}
 		var in mcpDiscoverInput
 		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
-			return opts.reject(runtime, scopedCtx, "discover_tools", started, invalid(fmt.Sprintf("discover_tools 参数无效: %v", err)))
+			return opts.reject(runtime, scopedCtx, "discover_tools", started, invalidInput("discover_tools", err))
 		}
 		out, err := runtime.Discover(scopedCtx, core.DiscoverRequest{
 			Intent:   in.Intent,
@@ -134,7 +134,7 @@ func RegisterTools(s *mcp.Server, runtime *core.Runtime, opts Options) {
 		}
 		var in mcpInvokeInput
 		if err := decodeMCPArgs(cleanArgs, &in); err != nil {
-			return opts.reject(runtime, scopedCtx, "invoke_tool", started, invalid(fmt.Sprintf("invoke_tool 参数无效: %v", err)))
+			return opts.reject(runtime, scopedCtx, "invoke_tool", started, invalidInput("invoke_tool", err))
 		}
 		out, err := runtime.Invoke(scopedCtx, core.InvokeRequest{
 			ToolID:     in.ToolID,
@@ -204,7 +204,13 @@ func (o Options) prepare(ctx context.Context, r *mcp.CallToolRequest, name strin
 	}
 	return ctx, r.Params.Arguments, nil
 }
-func invalid(s string) error { return fault.New(fault.Invalid, s, nil) }
+func invalidInput(name string, err error) error {
+	message := "Invalid " + name + " input. Use only fields declared in its input schema."
+	if e, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && e.Field != "" {
+		message = fmt.Sprintf("Field %q must match its declared type (%s).", e.Field, e.Type)
+	}
+	return &fault.Error{Kind: fault.Invalid, Code: "invalid_tool_input", Message: name + " 参数无效", Cause: err, PublicMessage: message}
+}
 func (o Options) reject(runtime *core.Runtime, ctx context.Context, name string, start time.Time, err error) (*mcp.CallToolResult, error) {
 	runtime.RecordRejectedTool(ctx, name, name, start, nil, err)
 	return o.toolError(err)
@@ -218,8 +224,11 @@ func (o Options) toolError(err error) (*mcp.CallToolResult, error) {
 		status := http.StatusInternalServerError
 		body = map[string]any{}
 		if e, ok := errors.AsType[*fault.Error](err); ok {
-			status = httpfault.Status(e.Kind)
+			status = HTTPStatus(e.Kind)
 			publicMessage = e.RecoveryMessage()
+			if publicMessage == "" {
+				publicMessage = e.PublicMessage
+			}
 			if e.Code != "" {
 				body["code"] = e.Code
 			}
@@ -238,3 +247,6 @@ func (o Options) toolError(err error) (*mcp.CallToolResult, error) {
 	}
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}, StructuredContent: body}, nil
 }
+
+// HTTPStatus maps a domain fault to its transport status for custom MCP error payloads.
+func HTTPStatus(kind fault.Kind) int { return httpfault.Status(kind) }

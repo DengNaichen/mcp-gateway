@@ -23,6 +23,8 @@ const (
 )
 
 type Error struct {
+	// PublicMessage contains host-approved diagnostics suitable for the MCP client.
+	PublicMessage string
 	Kind          Kind
 	Code, Message string
 	Cause         error

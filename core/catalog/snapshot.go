@@ -4,7 +4,10 @@ package catalog
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
@@ -48,7 +51,7 @@ func NewSnapshot(r registry.Registry) *Snapshot {
 					if err := schema.Validate(value); err != nil {
 						// Validation diagnostics can reference data owned by
 						// the compiled schema, such as allowed enum values.
-						return errors.New(err.Error())
+						return ArgumentError(err, tool.InputSchema)
 					}
 					return nil
 				}, nil
@@ -91,3 +94,35 @@ func (s *Snapshot) InputValidator(id string) (func(any) error, error) {
 }
 
 func (s *Snapshot) BM25() *routing.BM25Index { return s.bm25 }
+
+type ArgumentDiagnostic struct{ message, public string }
+
+func (d *ArgumentDiagnostic) Error() string         { return d.message }
+func (d *ArgumentDiagnostic) PublicMessage() string { return d.public }
+
+// ArgumentError copies diagnostics out of the compiled schema. Only names
+// explicitly declared in the schema are included in the public projection.
+func ArgumentError(err error, schema map[string]any) error {
+	e, ok := errors.AsType[*jsonschema.ValidationError](err)
+	if !ok {
+		return errors.New(err.Error())
+	}
+	for len(e.Causes) > 0 {
+		e = e.Causes[0]
+	}
+	names := []string{"arguments"}
+	for _, field := range e.InstanceLocation {
+		props, _ := schema["properties"].(map[string]any)
+		child, found := props[field]
+		if !found {
+			break
+		}
+		names = append(names, field)
+		schema, _ = child.(map[string]any)
+	}
+	msg := strings.Join(names, ".") + " violates its input schema"
+	if keys := e.ErrorKind.KeywordPath(); len(keys) > 0 {
+		msg += " (" + keys[0] + ")"
+	}
+	return &ArgumentDiagnostic{message: err.Error(), public: msg}
+}
