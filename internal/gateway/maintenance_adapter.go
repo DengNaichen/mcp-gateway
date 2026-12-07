@@ -116,7 +116,10 @@ func (g *Gateway) callAdapter(ctx context.Context, s registry.Server, t registry
 	if err != nil {
 		return nil, err
 	}
-	return sandbox.CallAdapterFileWithLookup(ctx, g.execution, s, t, args, p, lookup)
+	return sandbox.CallAdapterFile(ctx, sandbox.AdapterCallOptions{
+		Policy: g.execution, Server: s, Tool: t, Args: args, Path: p, Lookup: lookup,
+		AfterStart: func() { remote.MarkDispatched(ctx) },
+	})
 }
 
 func (u maintenanceUpstream) CallMCP(ctx context.Context, s registry.Server, t registry.Tool, args map[string]any) (any, error) {

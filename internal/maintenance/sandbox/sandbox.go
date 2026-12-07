@@ -96,16 +96,17 @@ func (p Policy) dockerArgs(opts dockerRunOptions) ([]string, error) {
 }
 
 type NodeRunOptions struct {
-	Dir     string
-	Args    []string
-	Input   []byte
-	Network bool
-	Limit   int
+	Dir        string
+	Args       []string
+	Input      []byte
+	Network    bool
+	Limit      int
+	AfterStart func()
 }
 
 func (p Policy) RunNode(ctx context.Context, opts NodeRunOptions) ([]byte, error) {
 	if p.Mode == "local" {
-		return RunCommand(ctx, CommandOptions{Name: "node", Args: opts.Args, Dir: opts.Dir, Input: opts.Input, Limit: opts.Limit})
+		return RunCommand(ctx, CommandOptions{Name: "node", Args: opts.Args, Dir: opts.Dir, Input: opts.Input, Limit: opts.Limit, AfterStart: opts.AfterStart})
 	}
 	name := containerName()
 	dockerArgs, err := p.dockerArgs(dockerRunOptions{Name: name, Dir: opts.Dir, Network: opts.Network})
@@ -120,7 +121,7 @@ func (p Policy) RunNode(ctx context.Context, opts NodeRunOptions) ([]byte, error
 		}
 		dockerArgs = append(dockerArgs, arg)
 	}
-	out, err := RunCommand(ctx, CommandOptions{Name: "docker", Args: dockerArgs, Input: opts.Input, Limit: opts.Limit})
+	out, err := RunCommand(ctx, CommandOptions{Name: "docker", Args: dockerArgs, Input: opts.Input, Limit: opts.Limit, AfterStart: opts.AfterStart})
 	if err != nil {
 		return nil, fmt.Errorf("sandbox execution failed (Docker and the configured image must be installed): %w", err)
 	}

@@ -106,12 +106,14 @@ sequenceDiagram
 
 SDK 的 Event.ID 与对应调用结果使用同一个 UUID；TraceID 用于关联同一条分布式链路上的多个调用。
 
-- **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
+- **归组键（`trace.group`）**。根 Span 的 `gateway.group_source` 记录 `host_turn` 或 `traceparent`。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
 - **Antigravity 回合标识**。工具 Hook 用 `stepIdx` 在 `transcriptPath` 指向的当前会话记录中查找前一条用户消息，以其步骤编号和创建时间作为签名凭证的 `turn`，并签入 `toolCall.id`。查找限于文件末尾 2 MiB，只使用步骤元数据。无法定位用户消息时仍按通用归组规则处理。
+- **结构化审计字段**。失败详情记录 `error_class`，有稳定错误码时记录 `error_code`。调用详情用 `phase` 和 `dispatched` 区分校验、凭据、审批、连接准备与执行。HTTP 状态或 MCP JSON-RPC 错误码分别记录在 `upstream_status` 和 `upstream_status_protocol`。Schema 校验只保存已声明路径及约束关键字（`validation`）。已知工具版本记录为 `revision`。带已验签会话或回合的调用可用 `args_digest` 比较短时间内的实参是否相同，审计详情不保存实参值、原始下游错误正文或响应正文。
+- **发现详情**。`services` 记录调用方指定的服务。`servers` 记录分层路由选出的服务。`tools` 保存日志界面所需的名称、ID、匹配理由及版本等摘要字段。MCP 和 REST 发现响应仍提供完整输入 Schema。
 - **服务故障标记（`detail.service_failure`）**。失败的调用事件保存布尔标记，供控制面判定服务就绪。调用方拒绝记为 `false`。旧事件缺少标记时，后端用失败的 `upstream.call` span 识别仍可判断的服务故障。事件错误描述用于展示。
 - **历史补写**。升级后的首次启动会用本地 Antigravity 会话里的工具计划，按时间、工具和目标匹配旧调用。只有能唯一确定回合的记录才补写 `trace.group`。有匹配时先在数据目录创建 SQLite 备份，再通过同一事务写入分组键和完成标记，随后加载审计记录。补写失败时网关继续启动，并在下次启动重试。
 - **单次请求快照与导出**。每次元工具调用生成一个 Root Span，连同按开始时间排序的子 Steps 写入 SQLite `activity.detail.trace`。配置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，通过 OTLP/HTTP 异步批量导出。
-- **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gateway.attempts`、`gateway.retries`、`gateway.retry_wait_ms`、`gateway.retry_outcome`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
+- **属性白名单**。本地快照处理器 `localSpans` 仅保留以下安全属性键：`gateway.outcome`、`gateway.candidates`、`gateway.selected`、`gateway.service`、`gateway.protocol`、`gateway.agent`、`gateway.group_source`、`gateway.phase`、`gateway.dispatched`、`gateway.bm25_top_k`、`gateway.bm25_fallback`、`gateway.attempts`、`gateway.retries`、`gateway.retry_wait_ms`、`gateway.retry_outcome`、`gen_ai.tool.name`、`gen_ai.tool.call.id`、`gen_ai.request.model`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens`。
 
 | 环节 | 是否进入 Trace | Span 名称 | 当前记录的主要属性 |
 | --- | --- | --- | --- |
@@ -128,7 +130,7 @@ SDK 的 Event.ID 与对应调用结果使用同一个 UUID；TraceID 用于关�
 
 桌面端 `frontend/src/pages/traces/model.ts` 与终端控制台 `vm_traces.go` 均识别上述全部 Span（含 `routing.bm25`），并将 `discover`、`schema`、`invoke` 三类事件按 `trace.group` 聚合为回合，再由 `internal/tracetask` 按「找工具」意图与执行服务切成任务逐条展示。通过控制面 `GET /api/tools/{id}/schema`（如 `mgw schema`）发起的查询会记录 `get_tool_schema` Root Span（`kind=schema`），供历史记录与 CLI 追踪兼容。
 
-一次执行只产生一个 `upstream.call`。握手、只读补试和退避都计入同一个耗时，OTLP 的 `upstream.retry` 事件与本地 `detail.upstream` 仅记录尝试次数、受控原因等诊断信息。网关默认最多尝试两次。嵌入宿主可设置 `core.Options.UpstreamRetry`，环境变量 `GATEWAY_UPSTREAM_MAX_ATTEMPTS` 在该选项为零时生效。设为 1 可关闭补试，最大值为 10。使用前置代理时应关闭代理对整个 `invoke_tool` 请求的自动重放。
+进入执行器的调用至多产生一个 `upstream.call`。`gateway.dispatched` 表示工具请求已交给传输或已启动执行进程。`gateway.phase` 用于区分本地准备、MCP 握手和执行。握手、只读补试和退避都计入同一个耗时，OTLP 的 `upstream.retry` 事件与本地 `detail.upstream` 仅记录尝试次数、受控原因等诊断信息。网关默认最多尝试两次。嵌入宿主可设置 `core.Options.UpstreamRetry`，环境变量 `GATEWAY_UPSTREAM_MAX_ATTEMPTS` 在该选项为零时生效。设为 1 可关闭补试，最大值为 10。使用前置代理时应关闭代理对整个 `invoke_tool` 请求的自动重放。
 
 收到 `upstream_outcome_unknown` 表示写可能已经生效，应先查询上游记录。握手补试和工具执行共用一次审批，返回该错误时已成功核销的审批单不能再次使用。stdio 会话默认包含进程状态，进程中断后，只有宿主明确声明能跨进程读取的工具可以自动恢复执行。
 

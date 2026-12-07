@@ -149,7 +149,7 @@ func (r AuditRedactor) redactMap(value map[string]any, depth int) (any, error) {
 			return r.redactTyped(value)
 		}
 		outKey := replaceSecrets(r.replace, key)
-		if sensitiveKey(key) {
+		if SensitiveKey(key) {
 			out[outKey] = redacted
 			continue
 		}
@@ -254,7 +254,7 @@ func replaceSecrets(replace *strings.Replacer, text string) string {
 	return text
 }
 
-func sensitiveKey(key string) bool {
+func SensitiveKey(key string) bool {
 	normalized := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
 	switch normalized {
 	case "password", "secret", "clientsecret", "authorization", "apikey", "accesstoken", "refreshtoken", "token":
@@ -279,7 +279,7 @@ func redact(data any, s Server, replace *strings.Replacer, audit bool) any {
 				if audit {
 					outKey = replaceSecrets(replace, key)
 				}
-				if sensitiveKey(key) {
+				if SensitiveKey(key) {
 					out[outKey] = redacted
 					continue
 				}

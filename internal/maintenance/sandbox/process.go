@@ -39,12 +39,13 @@ func (w *limitedOutput) Write(p []byte) (int, error) {
 }
 
 type CommandOptions struct {
-	Name  string
-	Args  []string
-	Dir   string
-	Input []byte
-	Env   map[string]string
-	Limit int
+	Name       string
+	Args       []string
+	Dir        string
+	Input      []byte
+	Env        map[string]string
+	Limit      int
+	AfterStart func()
 }
 
 func RunCommand(ctx context.Context, opts CommandOptions) ([]byte, error) {
@@ -58,11 +59,15 @@ func RunCommand(ctx context.Context, opts CommandOptions) ([]byte, error) {
 	out := &limitedOutput{limit: opts.Limit}
 	cmd.Stdout = out
 	cmd.Stderr = &limitedOutput{limit: 4096}
-	if err := procutil.Run(cmd); err != nil {
+	runErr := procutil.Run(cmd)
+	if opts.AfterStart != nil && cmd.Process != nil {
+		opts.AfterStart()
+	}
+	if runErr != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("run %s: %w", opts.Name, err)
+		return nil, fmt.Errorf("run %s: %w", opts.Name, runErr)
 	}
 	if out.overflow {
 		return nil, fmt.Errorf("process output exceeds %d bytes", opts.Limit)
@@ -261,12 +266,13 @@ func checkPiOutcome(ctx context.Context, state *piEventState, waitErr error) err
 }
 
 type AdapterCallOptions struct {
-	Policy Policy
-	Server registry.Server
-	Tool   registry.Tool
-	Args   map[string]any
-	Path   string
-	Lookup func(string) string
+	Policy     Policy
+	Server     registry.Server
+	Tool       registry.Tool
+	Args       map[string]any
+	Path       string
+	Lookup     func(string) string
+	AfterStart func()
 }
 
 func CallAdapterFile(ctx context.Context, opts AdapterCallOptions) (any, error) {
@@ -287,11 +293,12 @@ func CallAdapterFile(ctx context.Context, opts AdapterCallOptions) (any, error) 
 		return nil, fmt.Errorf("encode adapter input: %w", err)
 	}
 	b, err := opts.Policy.RunNode(ctx, NodeRunOptions{
-		Dir:     filepath.Dir(opts.Path),
-		Args:    []string{opts.Path},
-		Input:   payload,
-		Network: true,
-		Limit:   8 << 20,
+		Dir:        filepath.Dir(opts.Path),
+		Args:       []string{opts.Path},
+		Input:      payload,
+		Network:    true,
+		Limit:      8 << 20,
+		AfterStart: opts.AfterStart,
 	})
 	if err != nil {
 		return nil, err

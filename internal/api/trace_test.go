@@ -184,6 +184,15 @@ func TestMCPToolTraces(t *testing.T) {
 			t.Fatal(err)
 		}
 		snapshot := payload.Trace
+		if snapshot.Group != "" {
+			want := "host_turn"
+			if snapshot.TraceID == "123456789012345678901234567890ab" {
+				want = "traceparent"
+			}
+			if snapshot.Root.Attributes["gateway.group_source"] != want {
+				t.Fatalf("wrong group source: %+v", snapshot.Root)
+			}
+		}
 		if snapshot.Root.ID == "" {
 			continue
 		}

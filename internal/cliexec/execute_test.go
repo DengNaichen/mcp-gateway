@@ -23,7 +23,7 @@ printf '%s' "${4#--body=}"
 `)
 	dataDir := privateTestDataDir(t)
 	for _, body := range []string{"--admin", "$(id)"} {
-		got, err := Run(t.Context(), dataDir, src, "issue.comment", map[string]any{"number": 1, "repo": "owner/repo", "body": body}, "test-token")
+		got, err := Run(t.Context(), dataDir, src, "issue.comment", map[string]any{"number": 1, "repo": "owner/repo", "body": body}, "test-token", nil)
 		if err != nil || got.(map[string]any)["output"] != body {
 			t.Fatalf("body changed at execution: %v %v", got, err)
 		}
@@ -34,14 +34,14 @@ func TestRunBoundsOutputAndTimesOut(t *testing.T) {
 	dataDir := privateTestDataDir(t)
 	args := map[string]any{"number": 1, "repo": "owner/repo"}
 	src := fakeGH(t, "#!/bin/sh\n/usr/bin/head -c 524289 /dev/zero\n")
-	_, err := Run(t.Context(), dataDir, src, "pr.view", args, "test-token")
+	_, err := Run(t.Context(), dataDir, src, "pr.view", args, "test-token", nil)
 	assertCLIError(t, err, "cli_output_limit")
 
 	src = fakeGH(t, "#!/bin/sh\nsleep 20 &\nwait\n")
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	_, err = Run(ctx, dataDir, src, "pr.view", args, "test-token")
+	_, err = Run(ctx, dataDir, src, "pr.view", args, "test-token", nil)
 	assertCLIError(t, err, "cli_timeout")
 	if elapsed := time.Since(started); elapsed > 2*time.Second {
 		t.Fatalf("child process kept pipes open after group cancellation: %v", elapsed)
@@ -101,7 +101,7 @@ fi
 : > "$TMPDIR/fixture" || exit 15
 printf '%s' "$HOME"
 `)
-	out, err := Run(t.Context(), dataDir, src, "issue.comment", map[string]any{"number": 1, "repo": "owner/repo", "body": "ok"}, "test-token")
+	out, err := Run(t.Context(), dataDir, src, "issue.comment", map[string]any{"number": 1, "repo": "owner/repo", "body": "ok"}, "test-token", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

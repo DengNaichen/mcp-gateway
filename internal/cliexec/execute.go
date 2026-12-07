@@ -19,7 +19,7 @@ import (
 
 const outputLimit = 512 << 10
 
-func Run(ctx context.Context, dataDir string, s registry.Server, action string, args map[string]any, token string) (any, error) {
+func Run(ctx context.Context, dataDir string, s registry.Server, action string, args map[string]any, token string, dispatched func()) (any, error) {
 	argv, err := RenderGHArgs(action, args)
 	if err != nil {
 		return nil, err
@@ -73,6 +73,9 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 	}
 	// Leave stderr on the null device. Diagnostics can contain credentials.
 	runErr := procutil.Run(cmd)
+	if dispatched != nil && cmd.Process != nil {
+		dispatched()
+	}
 	if ctx.Err() != nil {
 		return nil, fault.WithCode(fault.New(fault.Timeout, "GitHub CLI execution timed out or was cancelled", nil), "cli_timeout")
 	}

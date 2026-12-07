@@ -33,6 +33,8 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	callID := newID()
 	id, identityErr := g.opts.ResolveIdentity(ctx)
 	scopeEv := id.Scope
+	phase := "request"
+	plan := invocation{}
 	audit := request.AuditMeta{RepoID: scopeEv.RepoID, Action: req.ToolID, SkillID: req.SkillID}
 	if req.CLIServiceID != "" {
 		audit.ServiceID, audit.Protocol = req.CLIServiceID, "cli"
@@ -50,13 +52,28 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			status = "pending"
 			audit.ApprovalID = result.Approval.ApprovalID
 		}
+		var failure remote.AttemptFailure
+		dispatched := recovery != nil && recovery.Dispatched()
+		if recovery != nil {
+			if n := len(recovery.Failures); n > 0 {
+				failure = recovery.Failures[n-1]
+			}
+
+			detail["upstream"] = map[string]any{"attempts": recovery.Attempts, "retries": max(0, recovery.Attempts-1), "retry_wait_ms": recovery.Wait.Milliseconds(), "retry_outcome": recovery.Outcome, "reasons": recovery.Reasons()}
+		}
 		if retErr != nil {
 			status = "error"
-			detail["error"] = auditError(retErr)
+			addAuditFailure(detail, retErr, phase, failure)
 			detail["service_failure"] = serviceFailure
 		}
-		if recovery != nil {
-			detail["upstream"] = map[string]any{"attempts": recovery.Attempts, "retries": max(0, recovery.Attempts-1), "retry_wait_ms": recovery.Wait.Milliseconds(), "retry_outcome": recovery.Outcome, "reasons": recovery.Reasons()}
+		detail["phase"], detail["dispatched"] = phase, dispatched
+		if plan.tool.Revision != "" {
+			detail["revision"] = plan.tool.Revision
+		}
+		if identityErr == nil {
+			if digest := g.argsDigests.digest(id, req.ToolID, req.Arguments, plan.server.RedactFields); digest != "" {
+				detail["args_digest"] = digest
+			}
 		}
 		snapshot := span.Finish(status, time.Now())
 		detail["trace"] = snapshot
@@ -73,7 +90,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if req.Arguments == nil {
 		req.Arguments = map[string]any{}
 	}
-	plan := invocation{}
+	phase = "policy"
 	err := g.opts.ReadSnapshot(ctx, id, req.SkillID, func(ctx context.Context, snapshot Snapshot) error {
 		if err := snapshot.validateRules(); err != nil {
 			return err
@@ -84,6 +101,9 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if plan.lease != "" {
 		defer func() {
 			consumeErr := g.opts.Approvals.Consume(context.WithoutCancel(ctx), req.ApprovalID, plan.lease)
+			if retErr == nil && consumeErr != nil {
+				phase = "approval"
+			}
 			if fe, ok := errors.AsType[*fault.Error](retErr); ok && consumeErr == nil && (fe.Code == "upstream_outcome_unknown" || fe.Code == "upstream_not_dispatched") {
 				copyErr := *fe
 				copyErr.Message += " 原审批已核销。"
@@ -93,9 +113,15 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		}()
 	}
 	if err != nil {
+		if strings.HasPrefix(auditFaultCode(err), "approval_") {
+			phase = "approval"
+		}
 		return result, err
 	}
 	if plan.refusal != nil || plan.result.Approval != nil {
+		if plan.result.Approval != nil {
+			phase = "approval"
+		}
 		return plan.result, plan.refusal
 	}
 	if plan.tool.ID == "" {
@@ -103,6 +129,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	srv, tool := plan.server, plan.tool
 	req.Arguments = plan.arguments
+	phase = "validation"
 	if srv.Kind == "cli" {
 		if g.opts.Managed == nil {
 			return result, missingManaged()
@@ -119,11 +146,13 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if srv.Kind == "mcp" && srv.Transport != "stdio" {
 		mcpGeneration = g.mcpPool.Generation(srv.ID)
 	}
+	phase = "credentials"
 	credentials, err := g.opts.Credentials(ctx, id, registry.CloneServer(srv))
 	if err != nil {
 		return result, err
 	}
 	if req.ApprovalID == "" && plan.decision.Effect == policy.EffectApprove {
+		phase = "approval"
 		redacted, err := credentials.redact(req.Arguments, srv)
 		if err != nil {
 			return result, err
@@ -148,6 +177,10 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		}
 		return InvokeResult{ToolID: tool.ID, Protocol: srv.Kind, Status: prompt.Status, Approval: &prompt.Challenge}, nil
 	}
+	if err := checkInvokeEnvironment(srv, tool, credentials); err != nil {
+		return result, err
+	}
+	phase = "setup"
 	deadline := time.Now().Add(g.opts.UpstreamTimeout)
 	if !plan.leaseDeadline.IsZero() && plan.leaseDeadline.Before(deadline) {
 		deadline = plan.leaseDeadline
@@ -159,25 +192,33 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	ctx, recovery = g.budgets.Observe(ctx, g.opts.UpstreamRetry, scope)
 	defer cancel()
-	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
-	var data any
-	if err = callCtx.Err(); err == nil {
-		data, err = g.call(callCtx, id, srv, tool, req.Arguments, credentials, mcpGeneration)
-	} else {
+	if ctx.Err() != nil {
 		recovery.Outcome = "budget_exceeded"
-		err = fault.NewRecovery(fault.Timeout, "upstream_not_dispatched", 0)
+		return result, fault.NewRecovery(fault.Timeout, "upstream_not_dispatched", 0)
 	}
+	callCtx, upspan := trace.SpanFromContext(ctx).TracerProvider().Tracer("mcp-gateway/upstream").Start(ctx, UpstreamCallSpan, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.String("gateway.service", srv.ID), attribute.String("gateway.protocol", srv.Kind), attribute.String("gen_ai.tool.name", tool.ID)))
+	data, err := g.call(callCtx, id, srv, tool, req.Arguments, credentials, mcpGeneration)
 	if err != nil {
 		upspan.SetStatus(codes.Error, "")
 	}
-	if recovery.Attempts == 0 && recovery.Outcome == "none" {
+	dispatched := recovery.Dispatched()
+	if dispatched {
+		phase = "dispatch"
+	} else if code := auditFaultCode(err); code == "credential_missing" || code == "cli_credential_missing" {
+		phase = "credentials"
+	} else if n := len(recovery.Failures); n > 0 {
+		switch failure := recovery.Failures[n-1]; failure.Phase {
+		case "handshake", "cooldown":
+			phase = failure.Phase
+		}
+	}
+	if recovery.Attempts == 0 && dispatched {
 		recovery.Attempts = 1
-
-		if err != nil {
+		if err != nil && recovery.Outcome == "none" {
 			recovery.Outcome = "non_retryable"
 		}
 	}
-	upspan.SetAttributes(attribute.Int("gateway.attempts", recovery.Attempts), attribute.Int("gateway.retries", max(0, recovery.Attempts-1)), attribute.Int64("gateway.retry_wait_ms", recovery.Wait.Milliseconds()), attribute.String("gateway.retry_outcome", recovery.Outcome))
+	upspan.SetAttributes(attribute.Bool("gateway.dispatched", dispatched), attribute.String("gateway.phase", phase), attribute.Int("gateway.attempts", recovery.Attempts), attribute.Int("gateway.retries", max(0, recovery.Attempts-1)), attribute.Int64("gateway.retry_wait_ms", recovery.Wait.Milliseconds()), attribute.String("gateway.retry_outcome", recovery.Outcome))
 	for _, failure := range recovery.Failures {
 		upspan.AddEvent("upstream.retry", trace.WithAttributes(attribute.Int("gateway.attempt", failure.Attempt), attribute.String("gateway.phase", failure.Phase), attribute.String("gateway.reason", failure.Reason)))
 	}
@@ -185,12 +226,13 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
-			serviceFailure = fe.Kind != fault.Invalid && fe.Code != "credential_missing"
+			serviceFailure = fe.Kind != fault.Invalid && phase != "credentials"
 			return result, err
 		}
 		serviceFailure = true
 		return result, fault.New(fault.Upstream, "下游工具调用失败", err)
 	}
+	phase = "response"
 	data, err = credentials.redact(data, srv)
 	if err != nil {
 		return result, err
@@ -198,6 +240,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if len(req.Fields) > 0 {
 		data = remote.Project(data, req.Fields)
 	}
+	phase = "dispatch"
 	return InvokeResult{ID: callID, ToolID: tool.ID, Protocol: srv.Kind, Data: data, DurationMS: time.Since(started).Milliseconds()}, nil
 }
 
@@ -303,8 +346,26 @@ func (c Credentials) redact(data any, s registry.Server) (any, error) {
 	return remote.RedactResponse(value, s, c.Lookup, secrets...), nil
 }
 
+func usesManaged(s registry.Server, t registry.Tool, c Credentials) bool {
+	return s.Kind == "cli" || s.Kind == "http" && t.Adapter != "" ||
+		s.Kind == "mcp" && (s.Transport == "stdio" || s.OAuth && c.BearerToken == "" && s.Headers["Authorization"] == "")
+}
+
+func checkInvokeEnvironment(s registry.Server, t registry.Tool, c Credentials) error {
+	if usesManaged(s, t, c) {
+		// The host owns credential handling for managed tools. It reports
+		// dispatch only once its executor has started.
+		return nil
+	}
+	if c.BearerToken != "" {
+		s.Headers = maps.Clone(s.Headers)
+		maps.DeleteFunc(s.Headers, func(k, _ string) bool { return strings.EqualFold(k, "Authorization") })
+	}
+	return remote.CheckEnvironment(s, c.Lookup)
+}
+
 func (g *Runtime) call(ctx context.Context, id Identity, s registry.Server, t registry.Tool, args map[string]any, c Credentials, mcpGeneration remote.MCPGeneration) (any, error) {
-	if s.Kind == "cli" || s.Kind == "http" && t.Adapter != "" || s.Kind == "mcp" && (s.Transport == "stdio" || s.OAuth && c.BearerToken == "" && s.Headers["Authorization"] == "") {
+	if usesManaged(s, t, c) {
 		if g.opts.Managed == nil {
 			return nil, missingManaged()
 		}
@@ -416,7 +477,7 @@ func validateInvokeArguments(snapshot *catalog.Snapshot, t registry.Tool, req In
 		return fault.New(fault.Internal, "工具 schema 无效", err)
 	}
 	if err := validate(req.Arguments); err != nil {
-		e := &fault.Error{Kind: fault.Invalid, Code: "invalid_tool_arguments", Message: fmt.Sprintf("参数不符合工具 schema: %v", err)}
+		e := &fault.Error{Kind: fault.Invalid, Code: "invalid_tool_arguments", Message: "参数不符合工具 schema", Cause: err}
 		if d, ok := errors.AsType[*catalog.ArgumentDiagnostic](err); ok {
 			e.PublicMessage = d.PublicMessage()
 		}

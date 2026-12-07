@@ -14,6 +14,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
 	"github.com/DengNaichen/mcp-gateway/core/tooltrace"
+	"github.com/DengNaichen/mcp-gateway/internal/remote"
 )
 
 func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result DiscoverResult, retErr error) {
@@ -22,7 +23,7 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 	id, err := g.opts.ResolveIdentity(ctx)
 	scopeEv := id.Scope
 	ctx, request := g.opts.Tracer.Start(ctx, "discover_tools", started, id.Trace)
-	record := func(status string, detail any, t tooltrace.Snapshot) {
+	record := func(status string, detail map[string]any, t tooltrace.Snapshot) {
 		g.opts.Audit(ctx, Event{ID: callID, TraceID: t.TraceID, ErrorCode: auditFaultCode(retErr), Duration: time.Since(started), Subject: id.Principal.Subject, Kind: "discover", Status: status, Title: g.opts.DiscoverAuditTitle(req.Intent), Started: started, Detail: detail})
 	}
 	defer func() {
@@ -31,9 +32,13 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 		if retErr != nil {
 			result.ID = callID
 			t := request.Finish("error", time.Now())
-			record("error", map[string]any{
-				"error": g.opts.ErrorDetail(retErr), "scope": scopeEv, "trace": t,
-			}, t)
+			detail := map[string]any{"scope": scopeEv, "trace": t, "services": req.Services}
+			addAuditFailure(detail, retErr, "discovery", remote.AttemptFailure{})
+			if g.opts.ErrorDetail != nil {
+				detail["error"] = g.opts.ErrorDetail(retErr)
+			}
+			detail["phase"], detail["dispatched"] = "discovery", false
+			record("error", detail, t)
 		} else {
 			selected := make([]string, len(result.Tools))
 			for i, tool := range result.Tools {
@@ -42,10 +47,7 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 			trace.SpanFromContext(ctx).SetAttributes(attribute.StringSlice("gateway.selected_tools", selected))
 			result.Scope = &scopeEv
 			t := request.Finish(result.Status, time.Now())
-			record(result.Status, struct {
-				DiscoverResult
-				Trace tooltrace.Snapshot `json:"trace"`
-			}{result, t}, t)
+			record(result.Status, discoveryAuditDetail(result, req.Services, t), t)
 		}
 	}()
 	if err != nil {
@@ -125,4 +127,40 @@ func eligibleTools(id Identity, snapshot Snapshot, req DiscoverRequest) (map[str
 		}
 	}
 	return servers, eligible, approval
+}
+
+// The log inspector uses these display fields. Keep schemas and examples in
+// discovery responses and the catalog, where callers can request them.
+func discoveryAuditDetail(result DiscoverResult, services []string, trace tooltrace.Snapshot) map[string]any {
+	tools := make([]map[string]any, 0, len(result.Tools))
+	for _, selection := range result.Tools {
+		tool := map[string]any{
+			"id": selection.ID, "server_id": selection.ServerID, "name": selection.Name,
+			"description": selection.Description, "read_only": selection.ReadOnly,
+			"reason": selection.Reason, "needs_approval": selection.NeedsApproval,
+		}
+		if selection.Revision != "" {
+			tool["revision"] = selection.Revision
+		}
+		tools = append(tools, tool)
+	}
+	detail := map[string]any{
+		"id": result.ID, "status": result.Status, "summary": result.Summary, "tools": tools,
+		"eligible": result.Eligible, "duration_ms": result.DurationMS,
+		"prompt_tokens": result.PromptTokens, "output_tokens": result.OutputTokens,
+		"scope": result.Scope, "trace": trace,
+	}
+	if len(services) != 0 {
+		detail["services"] = services
+	}
+	if len(result.Servers) != 0 {
+		detail["servers"] = result.Servers
+	}
+	if result.Model != "" {
+		detail["model"] = result.Model
+	}
+	if result.Question != "" {
+		detail["question"] = result.Question
+	}
+	return detail
 }

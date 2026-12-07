@@ -4,10 +4,13 @@ package catalog
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
@@ -123,34 +126,87 @@ func (s *Snapshot) InputValidator(id string) (func(any) error, error) {
 
 func (s *Snapshot) BM25() *routing.BM25Index { return s.bm25 }
 
-type ArgumentDiagnostic struct{ message, public string }
+type ArgumentViolation struct {
+	Path    string `json:"path"`
+	Keyword string `json:"keyword"`
+}
 
-func (d *ArgumentDiagnostic) Error() string         { return d.message }
-func (d *ArgumentDiagnostic) PublicMessage() string { return d.public }
+type ArgumentDiagnostic struct {
+	message    string
+	violations []ArgumentViolation
+}
 
-// ArgumentError copies diagnostics out of the compiled schema. Only names
-// explicitly declared in the schema are included in the public projection.
+func (d *ArgumentDiagnostic) Error() string { return d.message }
+
+func (d *ArgumentDiagnostic) PublicMessage() string {
+	if len(d.violations) == 0 {
+		return "arguments violate the input schema"
+	}
+	v := d.violations[0]
+	return v.Path + " violates its input schema (" + v.Keyword + ")"
+}
+
+func (d *ArgumentDiagnostic) Violations() []ArgumentViolation { return slices.Clone(d.violations) }
+
+// ArgumentError projects validation locations onto schema-declared property
+// names. Unknown keys and values supplied by the caller never enter the projection.
 func ArgumentError(err error, schema map[string]any) error {
 	e, ok := errors.AsType[*jsonschema.ValidationError](err)
 	if !ok {
 		return errors.New(err.Error())
 	}
-	for len(e.Causes) > 0 {
-		e = e.Causes[0]
-	}
-	names := []string{"arguments"}
-	for _, field := range e.InstanceLocation {
-		props, _ := schema["properties"].(map[string]any)
-		child, found := props[field]
-		if !found {
-			break
+	diagnostic := &ArgumentDiagnostic{message: err.Error()}
+	var visit func(*jsonschema.ValidationError)
+	visit = func(e *jsonschema.ValidationError) {
+		if len(diagnostic.violations) == 16 {
+			return
 		}
-		names = append(names, field)
-		schema, _ = child.(map[string]any)
+		if len(e.Causes) != 0 {
+			for _, cause := range e.Causes {
+				visit(cause)
+			}
+			return
+		}
+		keywords := e.ErrorKind.KeywordPath()
+		if len(keywords) == 0 {
+			return
+		}
+		path, node := schemaArgumentPath(e.InstanceLocation, schema)
+		if required, ok := e.ErrorKind.(*kind.Required); ok && node != nil {
+			for _, key := range required.Missing {
+				props, _ := node["properties"].(map[string]any)
+				if _, declared := props[key]; declared {
+					path += "." + key
+					break
+				}
+			}
+		}
+		item := ArgumentViolation{Path: path, Keyword: keywords[0]}
+		if !slices.Contains(diagnostic.violations, item) {
+			diagnostic.violations = append(diagnostic.violations, item)
+		}
 	}
-	msg := strings.Join(names, ".") + " violates its input schema"
-	if keys := e.ErrorKind.KeywordPath(); len(keys) > 0 {
-		msg += " (" + keys[0] + ")"
+	visit(e)
+	return diagnostic
+}
+
+func schemaArgumentPath(location []string, schema map[string]any) (string, map[string]any) {
+	names := []string{"arguments"}
+	for _, field := range location {
+		props, _ := schema["properties"].(map[string]any)
+		if child, found := props[field]; found {
+			names = append(names, field)
+			schema, _ = child.(map[string]any)
+			continue
+		}
+		if items, ok := schema["items"].(map[string]any); ok {
+			if _, err := strconv.ParseUint(field, 10, 64); err == nil {
+				names[len(names)-1] += "[]"
+				schema = items
+				continue
+			}
+		}
+		return strings.Join(names, "."), nil
 	}
-	return &ArgumentDiagnostic{message: err.Error(), public: msg}
+	return strings.Join(names, "."), schema
 }
