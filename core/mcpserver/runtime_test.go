@@ -281,6 +281,7 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 		Servers: []registry.Server{{ID: "svc", Kind: "mcp", Transport: "http", Enabled: true, OAuth: true, Endpoint: "https://remote.example/mcp", RedactFields: []string{"items.private"}}},
 		Tools:   []registry.Tool{{ID: "svc.list", Name: "list", Enabled: true, ReadOnly: true, ServerID: "svc", InputSchema: schema}},
 	}, Grants: []policy.BaselineGrant{{ServerID: "svc", Access: "ro"}}}
+	var audit core.Event
 	runtime, err := core.New(core.Options{
 		UpstreamTimeout:        5 * time.Second,
 		UpstreamImplementation: mcp.Implementation{Name: "test-host", Version: "2"},
@@ -293,7 +294,7 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 		Credentials: func(_ context.Context, i core.Identity, _ registry.Server) (core.Credentials, error) {
 			return core.Credentials{BearerToken: i.Principal.Subject + "-token", Transport: upstream}, nil
 		},
-		Audit: func(context.Context, core.Event) {}, Tracer: tracer,
+		Audit: func(_ context.Context, event core.Event) { audit = event }, Tracer: tracer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -301,6 +302,9 @@ func TestRemoteMCPUsesRequestCredentialsBeforeProjection(t *testing.T) {
 	out, err := runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: "svc.list", Arguments: map[string]any{"repo": "docs"}, Fields: []string{"items.owner", "items.private"}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if audit.ID == "" || audit.ID != out.ID || audit.TraceID == "" || audit.Duration <= 0 {
+		t.Fatalf("invoke %q, event %+v", out.ID, audit)
 	}
 	raw, err := json.Marshal(out.Data)
 	if err != nil || string(raw) != `{"items":[{"owner":"[redacted]","private":"[redacted]"}]}` {

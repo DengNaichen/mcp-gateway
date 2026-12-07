@@ -30,6 +30,7 @@ const UpstreamCallSpan = "upstream.call"
 
 func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeResult, retErr error) {
 	started := time.Now()
+	callID := newID()
 	id, identityErr := g.opts.ResolveIdentity(ctx)
 	scopeEv := id.Scope
 	audit := request.AuditMeta{RepoID: scopeEv.RepoID, Action: req.ToolID, SkillID: req.SkillID}
@@ -57,8 +58,10 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 		if recovery != nil {
 			detail["upstream"] = map[string]any{"attempts": recovery.Attempts, "retries": max(0, recovery.Attempts-1), "retry_wait_ms": recovery.Wait.Milliseconds(), "retry_outcome": recovery.Outcome, "reasons": recovery.Reasons()}
 		}
-		detail["trace"] = span.Finish(status, time.Now())
-		g.opts.Audit(ctx, Event{Subject: id.Principal.Subject, Kind: "invoke", Status: status, Title: req.ToolID, Started: started, Meta: audit, Detail: detail})
+		snapshot := span.Finish(status, time.Now())
+		detail["trace"] = snapshot
+		result.ID = callID
+		g.opts.Audit(ctx, Event{ID: callID, TraceID: snapshot.TraceID, ErrorCode: auditFaultCode(retErr), Duration: time.Since(started), ServiceFailure: serviceFailure, Subject: id.Principal.Subject, Kind: "invoke", Status: status, Title: req.ToolID, Started: started, Meta: audit, Detail: detail})
 	}()
 
 	if identityErr != nil {
@@ -195,7 +198,7 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	if len(req.Fields) > 0 {
 		data = remote.Project(data, req.Fields)
 	}
-	return InvokeResult{ID: newID(), ToolID: tool.ID, Protocol: srv.Kind, Data: data, DurationMS: time.Since(started).Milliseconds()}, nil
+	return InvokeResult{ID: callID, ToolID: tool.ID, Protocol: srv.Kind, Data: data, DurationMS: time.Since(started).Milliseconds()}, nil
 }
 
 type invocation struct {

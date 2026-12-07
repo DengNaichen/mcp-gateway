@@ -192,6 +192,8 @@ SDK 在发现和执行前检查快照中的已启用规则。宿主可以在发�
 
 ### 4.1 SQLite 存储模型
 
+宿主可用 Event.ID 关联发现或执行结果；错误和审批事件也有独立调用 ID。默认审计标题为 discover_tools。需要记录意图的宿主通过 DiscoverAuditTitle 显式脱敏，并可用 NewAuditRedactor 清理结构化详情。
+
 所有持久化均由 [`internal/store`](../../internal/store) 统一管理，完整表结构与 `PRAGMA user_version` 迁移定义以 [`internal/store/database.go`](../../internal/store/database.go) 为准。数据库位于 `<data>/gateway.db`（`0600` 权限，开启 WAL、`synchronous=NORMAL`、外键约束与 `busy_timeout(5000)`，单连接写入串行化并配只读连接池服务并发活动/审批查询），按领域分为五组：
 
 - **注册表与模型配置**：`servers`、`tools`、`settings`、`model_profiles`（仅存 `${ENV_VAR}` 占位符与元数据，不落明文密钥）。

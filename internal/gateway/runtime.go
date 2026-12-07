@@ -24,6 +24,7 @@ func (g *Gateway) identity(ctx context.Context) core.Identity {
 
 func (g *Gateway) runtimeOptions() core.Options {
 	return core.Options{
+		DiscoverAuditTitle: func(intent string) string { return g.auditRedactor().RedactString(intent) },
 		ResolveIdentity: func(ctx context.Context) (core.Identity, error) {
 			return g.identity(ctx), g.scope.CheckExecutionScope(ctx)
 		},
