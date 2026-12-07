@@ -1,37 +1,28 @@
 <script lang="ts">
-  // Desktop window chrome: unified baseplate + tabless titlebar (back/forward) +
-  // transparent sidebar + inset rounded content card.
   import type { Snippet } from 'svelte'
-  import QuickSearch from './QuickSearch.svelte'
-  import { t } from '@mcp-gateway/ui/core/i18n'
-  import { route } from '@mcp-gateway/ui/core/router.svelte'
-  import ToastHost from '@mcp-gateway/ui/core/ToastHost.svelte'
-  import Sidebar from './Sidebar.svelte'
+  import { t } from '../core/i18n.js'
 
-  let {
-    active,
-    crumb = null,
-    onnavigate,
-    children,
-  }: {
-    active: string
-    /** Second breadcrumb level, e.g. the service name on a service detail page. */
+  let { title, crumb, onparent, onback, onforward, insetTitlebar = false, sidebar, children, overlays }: {
+    title: string
     crumb?: string | null
-    onnavigate: (id: string) => void
+    onparent?: () => void
+    onback?: () => void
+    onforward?: () => void
+    insetTitlebar?: boolean
+    sidebar: Snippet
     children: Snippet
+    overlays?: Snippet
   } = $props()
-
-  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
 </script>
 
 <div class="window">
-  <header class="chrome-bar" class:mac={isMac}>
+  <header class="chrome-bar" class:mac={insetTitlebar}>
     <div class="nav-history" role="group" aria-label={t('app.topbar.history')}>
       <button
         type="button"
         class="chrome-btn"
-        disabled={!route.canBack}
-        onclick={() => route.back()}
+        disabled={!onback}
+        onclick={onback}
         title="{t('app.topbar.back')} (⌘[)"
         aria-label={t('app.topbar.back')}
       >
@@ -42,8 +33,8 @@
       <button
         type="button"
         class="chrome-btn"
-        disabled={!route.canForward}
-        onclick={() => route.forward()}
+        disabled={!onforward}
+        onclick={onforward}
         title="{t('app.topbar.forward')} (⌘])"
         aria-label={t('app.topbar.forward')}
       >
@@ -55,17 +46,17 @@
   </header>
 
   <div class="body">
-    <Sidebar {active} {onnavigate} />
+    {@render sidebar()}
     <div class="card-stage">
       <div class="card">
         <header class="card-header">
           <div class="crumbs">
             {#if crumb}
-              <button class="crumb-link" onclick={() => onnavigate(active)}>{t('app.topbar.services')}</button>
+              <button class="crumb-link" onclick={onparent}>{title}</button>
               <span class="sep">/</span>
               <span class="crumb-current ellipsis">{crumb}</span>
             {:else}
-              <span class="crumb-title">{t(`nav.${active}`)}</span>
+              <span class="crumb-title">{title}</span>
             {/if}
           </div>
         </header>
@@ -76,8 +67,7 @@
     </div>
   </div>
 
-  <QuickSearch hideTrigger />
-  <ToastHost />
+  {@render overlays?.()}
 </div>
 
 <style>

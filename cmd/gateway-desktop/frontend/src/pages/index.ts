@@ -4,11 +4,8 @@ import type { Component } from 'svelte'
 import type { IconName } from '@mcp-gateway/ui/core/icons'
 import type { ScenarioId } from '$data/scenario.svelte'
 
-export type NavBadge =
-  | { kind: 'dot'; tone: 'danger' | 'warning'; title?: string }
-  | { kind: 'count'; tone: 'danger' | 'warning'; count: number; title?: string }
-  | { kind: 'shortcut'; text: string }
-  | null
+import type { NavBadge } from '@mcp-gateway/ui/shell'
+export type { NavBadge } from '@mcp-gateway/ui/shell'
 export type PageProps = { path: string[] }
 type PageDef = {
   id: string
