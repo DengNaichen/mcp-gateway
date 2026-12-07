@@ -398,14 +398,23 @@ func validateInvokeArguments(snapshot *catalog.Snapshot, t registry.Tool, req In
 		schema, compileErr := registry.CompileSchema(t.InputSchema)
 		err = compileErr
 		if err == nil {
-			validate = schema.Validate
+			validate = func(v any) error {
+				if err := schema.Validate(v); err != nil {
+					return catalog.ArgumentError(err, t.InputSchema)
+				}
+				return nil
+			}
 		}
 	}
 	if err != nil {
 		return fault.New(fault.Internal, "工具 schema 无效", err)
 	}
 	if err := validate(req.Arguments); err != nil {
-		return fault.New(fault.Invalid, fmt.Sprintf("参数不符合工具 schema: %v", err), nil)
+		e := &fault.Error{Kind: fault.Invalid, Code: "invalid_tool_arguments", Message: fmt.Sprintf("参数不符合工具 schema: %v", err)}
+		if d, ok := errors.AsType[*catalog.ArgumentDiagnostic](err); ok {
+			e.PublicMessage = d.PublicMessage()
+		}
+		return e
 	}
 	return nil
 }

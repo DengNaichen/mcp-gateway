@@ -104,6 +104,8 @@ flowchart LR
 
 ### API 调用领域服务
 
+宿主可通过 mcpserver.HTTPStatus 复用 SDK 的状态映射。自定义错误只有显式写入 PublicMessage 的诊断才适合通过默认 MCP 错误投影公开。
+
 [`api.server`](../../internal/api/server.go) 持有 `gw *gateway.Gateway`，并从 [`gateway.Services`](../../internal/gateway/services.go) 接收 `activity`、`maintenance`、`scope`、`market`、`registry` 和 `model`。调用入口由操作的协调职责决定。
 
 - 领域服务拥有操作入口时，API 直接调用注入的服务，包含它负责的读写。比如 `scope` 解析请求作用域，并负责仓库绑定、覆盖规则与作用域开关的修改。API 也直接读取活动记录和管理端注册表快照，通过 `ModelQueries` 读取模型配置和档案。
