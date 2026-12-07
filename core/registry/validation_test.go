@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // FuzzValidateMapping checks the promise that a mapping accepted by
@@ -38,4 +40,36 @@ func FuzzValidateMapping(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestCompileSchemaRejectsExternalResources(t *testing.T) {
+	for _, ref := range []string{"file:///schema-test/definition.json", "https://schemas.invalid/definition.json", "definition.json"} {
+		t.Run(ref, func(t *testing.T) {
+			_, err := CompileSchema(map[string]any{"$id": "https://schemas.invalid/root.json", "$ref": ref})
+			load, ok := errors.AsType[*jsonschema.LoadURLError](err)
+			if !ok {
+				t.Fatalf("expected external resource rejection, got %v", err)
+			}
+			if _, ok := errors.AsType[*jsonschema.UnsupportedURLSchemeError](load.Err); !ok {
+				t.Fatalf("expected rejection before I/O, got %v", load.Err)
+			}
+		})
+	}
+}
+
+func TestCompileSchemaResolvesInlineReference(t *testing.T) {
+	schema, err := CompileSchema(map[string]any{
+		"$schema": "https://json-schema.org/draft/2020-12/schema",
+		"$defs":   map[string]any{"name": map[string]any{"type": "string"}},
+		"$ref":    "#/$defs/name",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate("name"); err != nil {
+		t.Fatal(err)
+	}
+	if err := schema.Validate(17); err == nil {
+		t.Fatal("inline string constraint was ignored")
+	}
 }
