@@ -27,6 +27,11 @@ type Identity struct {
 	Trace     tooltrace.Correlation
 }
 
+// NewSnapshot returns a local-routing view with the default discovery limit.
+func NewSnapshot(r registry.Registry) Snapshot {
+	return Snapshot{Catalog: r, Routing: routing.Options{Local: true}, MaxTools: 5}
+}
+
 // Snapshot is an immutable view for one principal and declared skill.
 // The zero scope mode enforces the supplied grants.
 type Snapshot struct {
