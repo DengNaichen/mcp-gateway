@@ -45,6 +45,8 @@ func CompileSchema(schema map[string]any) (*jsonschema.Schema, error) {
 		return nil, fmt.Errorf("normalize input schema: %w", err)
 	}
 	c := jsonschema.NewCompiler()
+	// Resolve registered resources and built-in metaschemas in memory.
+	c.UseLoader(jsonschema.SchemeURLLoader{})
 	if err := c.AddResource("urn:gateway:input", normalized); err != nil {
 		return nil, fmt.Errorf("register input schema: %w", err)
 	}
