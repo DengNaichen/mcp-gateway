@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { after, test } from 'node:test'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createServer } from 'vite'
@@ -26,6 +27,23 @@ test('host messages override the active base catalog and preserve locale fallbac
   assert.equal(t('missing'), 'missing')
   setLocale('zh-CN')
   assert.equal(t('common.copy'), '复制')
+})
+
+test('base UI messages match the Go catalogs in both locales', async () => {
+  const { baseMessages } = await server.ssrLoadModule('/src/core/messages.ts')
+  const keys = Object.keys(baseMessages.en).sort()
+  assert.deepEqual(Object.keys(baseMessages['zh-CN']).sort(), keys)
+
+  for (const locale of ['en', 'zh-CN']) {
+    const dir = new URL(`../../internal/i18n/locales/${locale}/`, import.meta.url)
+    const catalog = {}
+    for (const file of readdirSync(dir).filter(name => name.endsWith('.json')).sort()) {
+      Object.assign(catalog, JSON.parse(readFileSync(new URL(file, dir), 'utf8')))
+    }
+    for (const key of keys) {
+      assert.equal(baseMessages[locale][key], catalog[key], `${locale}: ${key}`)
+    }
+  }
 })
 
 test('hash navigation retains all, selected or zero query parameters', async (t) => {
