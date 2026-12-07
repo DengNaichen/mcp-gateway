@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/openapi"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
@@ -29,16 +31,16 @@ var maintenanceFaultKinds = map[error]fault.Kind{
 // fault, as well as upstream's compatibility errors. Match types in precedence
 // order so a wrapped error keeps the same response classification.
 func domainFault(err error) *fault.Error {
-	if e, ok := errors.AsType[*model.Error](err); ok {
+	if e, ok := errors.AsType[*modelclient.Error](err); ok {
 		kind := fault.Invalid
 		switch {
 		case errors.Is(e, model.ErrNotFound):
 			kind = fault.NotFound
-		case errors.Is(e, model.ErrRateLimited):
+		case errors.Is(e, modelclient.ErrRateLimited):
 			kind = fault.RateLimited
-		case errors.Is(e, model.ErrTimeout):
+		case errors.Is(e, modelclient.ErrTimeout):
 			kind = fault.Timeout
-		case errors.Is(e, model.ErrUpstream):
+		case errors.Is(e, modelclient.ErrUpstream):
 			kind = fault.Upstream
 		}
 		return &fault.Error{Kind: kind, Code: e.Code, Message: e.Message, Cause: e.Cause, RetryAfter: e.RetryAfter}

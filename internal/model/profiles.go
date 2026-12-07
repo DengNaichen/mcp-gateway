@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/google/uuid"
 
 	"github.com/DengNaichen/mcp-gateway/core/registry"
@@ -582,7 +584,7 @@ func (g *Service) PingModel(ctx context.Context, s Settings, profileID, apiKey s
 	}
 
 	started := time.Now()
-	if _, err := AskDecisions(ctx, s, effectiveKey, "ping", []string{"Connectivity check."}); err != nil {
+	if _, err := modelclient.AskDecisions(ctx, s, effectiveKey, "ping", []string{"Connectivity check."}); err != nil {
 		return PingModelResult{}, err
 	}
 	g.recordVerifiedPing(s, effectiveKey)

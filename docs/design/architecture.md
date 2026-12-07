@@ -92,6 +92,8 @@ flowchart LR
 
 ## 2. 包分层与依赖边界
 
+模型协议适配由 core/modelclient 提供。模型档案、SQLite 与凭据持久化由本地控制面持有，外部宿主可直接提供模型配置。
+
 `core/*` 与 `internal/*` 包严格遵循自底向上的有向无环依赖（DAG）。上层组合根与传输层向下编排领域服务，禁止任何同层循环或反向依赖；完整包级白名单以 [`scripts/check-foundation.py`](../../scripts/check-foundation.py) 与 [`.golangci.yml`](../../.golangci.yml) 为准。
 
 | 层级 | 代表包 | 职责与硬性约束 |
@@ -143,7 +145,7 @@ flowchart TD
 
 | 护栏工具 / 测试 | 强制检查内容 |
 | --- | --- |
-| [`scripts/check-foundation.py`](../../scripts/check-foundation.py) | 基于 `go list -json` 校验所有受控包的传递依赖白名单；检查 Core 及无数据库命令的生产依赖闭包，禁止 SQLite、database/sql、文件锁与本机领域包；强制 `routing` 与 `policy` 零 I/O 纯度及 `policy`/`uitext`/`sailpalette`/`tracetask` 仅依赖标准库；确保 SQL 仅存在于 `internal/store`；禁止领域层映射 HTTP 状态码；确保 Decisions/Choice 协议只在 `internal/model` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边、`gateway-desktop` HTTP 边界与 `mgw` 传递隔离（`mgw-http-contract`），并调用下方两个 Go AST 边界检查脚本。 |
+| [`scripts/check-foundation.py`](../../scripts/check-foundation.py) | 基于 `go list -json` 校验所有受控包的传递依赖白名单；检查 Core 及无数据库命令的生产依赖闭包，禁止 SQLite、database/sql、文件锁与本机领域包；强制 `routing` 与 `policy` 零 I/O 纯度及 `policy`/`uitext`/`sailpalette`/`tracetask` 仅依赖标准库；确保 SQL 仅存在于 `internal/store`；禁止领域层映射 HTTP 状态码；确保 Decisions/Choice 协议只在 `core/modelclient` 实现；校验 `maintenance/sandbox` 无 `Gateway` 或 `upstream` 耦合；校验 `procutil` 原语唯一实现；检查 `cmd -> api -> gateway` 反向边、`gateway-desktop` HTTP 边界与 `mgw` 传递隔离（`mgw-http-contract`），并调用下方两个 Go AST 边界检查脚本。 |
 | [`scripts/check-api-boundaries.go`](../../scripts/check-api-boundaries.go) | 通过 Go AST 检查 `internal/` 下的非测试 Go 源文件，禁止 `internal/gateway` 导入 `net/http`，禁止 `internal/api` 与 `internal/contractmock` 之外出现 HTTP handler 原语（`upstream/oauth.go` 本机临时回调例外），确保 `httptest` 仅用于 `contractmock`。 |
 | [`scripts/check-mcp-boundaries.go`](../../scripts/check-mcp-boundaries.go) | 使用 `go/types` 检查 `core/mcpserver` 与 `internal/api` 的 MCP 文件：禁止 `/mcp` 直接传递或嵌入 `apitypes`/`core`/`approval`/`gateway`/`registry` 类型、禁止调用控制面展示函数、强制使用严格解码包装器 `decodeMCPArgs` 而非原始 `json.Unmarshal`/`NewDecoder`、禁止泛型 `mcp.AddTool`、保护保留 Hook 字段 `_gw_ctx*`、要求 Schema 属性带有非空描述，并确保所有 MCP 工具仅在 `mcp.go` / `mcp_*.go` 中注册。 |
 | [`.golangci.yml`](../../.golangci.yml) (`depguard` / `gosec`) | 在 lint 阶段静态拦截直接导入违规（各叶节点零内部依赖、`policy`/`routing` 纯度、`governance`、`cliexec` 与 `sandbox` 的领域依赖边界、`clientconfig`/`clientplugin` 本机隔离、`mgw` 严格 HTTP 契约白名单、`gateway-desktop` 除 `server.go` 外仅允许指定本地与契约包）。 |

@@ -5,13 +5,15 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 func (g *server) verifyModelConnection(ctx context.Context, w http.ResponseWriter, p model.ModelProfile, apiKey string, clearKey bool) bool {
 	if err := g.gw.VerifyModelConnection(ctx, p, apiKey, clearKey); err != nil {
-		if errors.Is(err, model.ErrInvalid) {
+		if errors.Is(err, modelclient.ErrInvalid) {
 			fail(w, err)
 			return false
 		}

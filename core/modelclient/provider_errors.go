@@ -1,4 +1,4 @@
-package model
+package modelclient
 
 import (
 	"context"
@@ -19,7 +19,8 @@ import (
 // TimeoutSeconds context is the total budget; retry.Do never sleeps past it.
 // Server-requested delays above MaxDelay are surfaced to the caller instead.
 type decisionsClient struct {
-	retry retry.Policy
+	transport http.RoundTripper
+	retry     retry.Policy
 }
 
 func defaultClient() decisionsClient {

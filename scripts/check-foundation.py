@@ -47,7 +47,8 @@ allowed.update({
     "github.com/DengNaichen/mcp-gateway/core/openapi": {"github.com/DengNaichen/mcp-gateway/core/registry"},
 })
 allowed.update({
-    "github.com/DengNaichen/mcp-gateway/internal/model": {"github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/secrets", "github.com/DengNaichen/mcp-gateway/internal/retry"},
+    "github.com/DengNaichen/mcp-gateway/core/modelclient":{"github.com/DengNaichen/mcp-gateway/core/routing","github.com/DengNaichen/mcp-gateway/core/registry","github.com/DengNaichen/mcp-gateway/internal/retry"},
+    "github.com/DengNaichen/mcp-gateway/internal/model": {"github.com/DengNaichen/mcp-gateway/core/modelclient","github.com/DengNaichen/mcp-gateway/core/routing","github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/secrets", "github.com/DengNaichen/mcp-gateway/internal/retry"},
     "github.com/DengNaichen/mcp-gateway/internal/scope": {"github.com/DengNaichen/mcp-gateway/core/request", "github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/core/registry", "github.com/DengNaichen/mcp-gateway/internal/store", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
 })
 allowed.update({
@@ -124,18 +125,18 @@ for path in (root / "internal" / "apiclient").glob("*.go"):
     assert not re.search(r'\b(?:appError|problem)\b', path.read_text()), f"transport error in {path.relative_to(root)}"
 print("PASS: policy domain errors contain no HTTP status mapping")
 
-# Provider protocols have one implementation, in model. Keep composition and
+# Provider protocols have one implementation, in core/modelclient. Keep composition and
 # policy packages from silently growing a second request builder/parser.
 provider_function = re.compile(
     r"^func (?:resolveDecisionProtocol|postDecisions|buildDecisionsCalls|"
     r"(?:openAI|gemini|systemOne)(?:Choice)?Calls?|parse(?:OpenAI|Map)(?:Answers(?:Range)?|Choice))\(",
     re.MULTILINE,
 )
-for name in ("gateway", "routing"):
+for name in ("gateway", "routing", "model"):
     for path in domain_dir(name).glob("*.go"):
         if not path.name.endswith("_test.go"):
-            assert not provider_function.search(path.read_text()), f"provider implementation outside model: {path.relative_to(root)}"
-print("PASS: provider request/parsing implementation stays in model")
+            assert not provider_function.search(path.read_text()), f"provider implementation outside core/modelclient: {path.relative_to(root)}"
+print("PASS: provider request/parsing implementation stays in core/modelclient")
 
 # Maintenance owns its state and depends on injected capabilities, never Gateway.
 for path in sorted((root / "internal/maintenance").rglob("*.go")):

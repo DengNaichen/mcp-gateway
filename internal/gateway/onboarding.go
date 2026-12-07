@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core"
 	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
@@ -348,7 +350,7 @@ func (g *Gateway) SetupModel(ctx context.Context, settings model.Settings, apiKe
 			TimeoutSeconds: settings.TimeoutSeconds,
 		}
 		if err := g.VerifyModelConnection(ctx, prof, apiKey, clearKey); err != nil {
-			if errors.Is(err, model.ErrInvalid) {
+			if errors.Is(err, modelclient.ErrInvalid) {
 				return core.DiscoverResult{}, err
 			}
 			return core.DiscoverResult{}, &SetupModelError{Saved: false, Err: err}

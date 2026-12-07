@@ -9,17 +9,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/core"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
 	"github.com/DengNaichen/mcp-gateway/core/routing"
 	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
-const systemOneMaxQuestions = model.SystemOneMaxQuestions
-const openAIMaxTools = model.OpenAIMaxTools
-const choiceQuestionName = model.ChoiceQuestionName
+const systemOneMaxQuestions = modelclient.SystemOneMaxQuestions
+const openAIMaxTools = modelclient.OpenAIMaxTools
+const choiceQuestionName = modelclient.ChoiceQuestionName
 
-type decisionQuestion = model.Question
+type decisionQuestion = modelclient.Question
 
 func toolQuestionName(i int) string { return fmt.Sprintf("tool_%d", i) }
 
@@ -27,7 +29,7 @@ func selectWithModel(ctx context.Context, s model.Settings, key string, req core
 	return selectTools(ctx, s, key, req, tools, routing.Options{})
 }
 func selectTools(ctx context.Context, s model.Settings, key string, req core.DiscoverRequest, tools []registry.Tool, opts routing.Options) (routing.Decision, routing.Usage, error) {
-	d, u, err := routing.SelectTools(ctx, routingModel{s, key}, s.MaxTools, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, tools, opts)
+	d, u, err := routing.SelectTools(ctx, modelclient.New(s, func() string { return key }, nil), s.MaxTools, routing.Request{Intent: req.Intent, Context: req.Context, Services: req.Services}, tools, opts)
 	return d, u, err
 }
 
@@ -43,14 +45,14 @@ func TestRoutingModelErrorMapping(t *testing.T) {
 		for _, invalidConfig := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/invalid=%v", method, invalidConfig), func(t *testing.T) {
 				settings := model.Settings{BaseURL: host.URL, Model: "fixture", TimeoutSeconds: 5}
-				wantKind := model.ErrUpstream
+				wantKind := modelclient.ErrUpstream
 				wantMessage := "Decisions 服务返回 HTTP 401: provider echoed [redacted]"
 				if invalidConfig {
 					settings.BaseURL += "/chat/completions"
-					wantKind = model.ErrInvalid
+					wantKind = modelclient.ErrInvalid
 					wantMessage = "当前使用 Decisions API，请将 Base URL 改为 https://api.openai.com/v1 或完整 /decisions 地址"
 				}
-				client := routingModel{settings: settings, key: "live-key"}
+				client := modelclient.New(settings, func() string { return "live-key" }, nil)
 				var err error
 				if method == "decisions" {
 					_, err = client.Decisions(context.Background(), "task", []string{"relevant?"})

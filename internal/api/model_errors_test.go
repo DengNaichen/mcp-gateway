@@ -12,10 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/DengNaichen/mcp-gateway/internal/gateway"
-	"github.com/DengNaichen/mcp-gateway/internal/model"
 )
 
 // useRateLimitedModel points the gateway at a provider that always answers 429
@@ -59,7 +60,7 @@ func TestUpstreamRateLimitSurfacesAs429(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		t.Fatal(err)
 	}
-	if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "120" || payload["code"] != model.CodeRateLimited || payload["retry_after_seconds"] != float64(120) {
+	if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "120" || payload["code"] != modelclient.CodeRateLimited || payload["retry_after_seconds"] != float64(120) {
 		t.Fatalf("got %d Retry-After=%q %v", resp.StatusCode, resp.Header.Get("Retry-After"), payload)
 	}
 	if strings.Contains(fmt.Sprint(payload), "live-model-key") {
@@ -80,7 +81,7 @@ func TestUpstreamRateLimitSurfacesAs429(t *testing.T) {
 		t.Fatalf("tool failure must be a tool result, not a protocol error: %v", err)
 	}
 	structured, _ := result.StructuredContent.(map[string]any)
-	if !result.IsError || structured["code"] != model.CodeRateLimited || structured["retry_after_seconds"] != float64(120) || structured["status"] != float64(429) {
+	if !result.IsError || structured["code"] != modelclient.CodeRateLimited || structured["retry_after_seconds"] != float64(120) || structured["status"] != float64(429) {
 		t.Fatalf("MCP result lacks structured rate-limit error: %+v", result)
 	}
 	if text := result.Content[0].(*mcp.TextContent).Text; strings.Contains(text, "live-model-key") || !strings.Contains(text, "[redacted]") {
@@ -95,11 +96,11 @@ func TestModelErrorStatusMapping(t *testing.T) {
 		code       string
 		retryAfter string
 	}{
-		{&model.Error{Kind: model.ErrRateLimited, Code: model.CodeRateLimited, Message: "限速", RetryAfter: 10500 * time.Millisecond}, 429, model.CodeRateLimited, "11"},
-		{&model.Error{Kind: model.ErrRateLimited, Code: model.CodeQuotaExhausted, Message: "配额用尽"}, 429, model.CodeQuotaExhausted, ""},
-		{&model.Error{Kind: model.ErrTimeout, Code: model.CodeTimeout, Message: "超时"}, 504, model.CodeTimeout, ""},
-		{&model.Error{Kind: model.ErrUpstream, Code: model.CodeAuthFailed, Message: "key 无效"}, 502, model.CodeAuthFailed, ""},
-		{&model.Error{Kind: model.ErrUpstream, Code: model.CodeUnavailable, Message: "上游故障"}, 502, model.CodeUnavailable, ""},
+		{&modelclient.Error{Kind: modelclient.ErrRateLimited, Code: modelclient.CodeRateLimited, Message: "限速", RetryAfter: 10500 * time.Millisecond}, 429, modelclient.CodeRateLimited, "11"},
+		{&modelclient.Error{Kind: modelclient.ErrRateLimited, Code: modelclient.CodeQuotaExhausted, Message: "配额用尽"}, 429, modelclient.CodeQuotaExhausted, ""},
+		{&modelclient.Error{Kind: modelclient.ErrTimeout, Code: modelclient.CodeTimeout, Message: "超时"}, 504, modelclient.CodeTimeout, ""},
+		{&modelclient.Error{Kind: modelclient.ErrUpstream, Code: modelclient.CodeAuthFailed, Message: "key 无效"}, 502, modelclient.CodeAuthFailed, ""},
+		{&modelclient.Error{Kind: modelclient.ErrUpstream, Code: modelclient.CodeUnavailable, Message: "上游故障"}, 502, modelclient.CodeUnavailable, ""},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			w := httptest.NewRecorder()
@@ -261,7 +262,7 @@ func TestModelEndpointsPreserveUpstreamStatusAndRetryAfter(t *testing.T) {
 			if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
 				t.Fatal(err)
 			}
-			if res.Code != 429 || res.Header().Get("Retry-After") != "120" || payload["code"] != model.CodeRateLimited || payload["retry_after_seconds"] != float64(120) {
+			if res.Code != 429 || res.Header().Get("Retry-After") != "120" || payload["code"] != modelclient.CodeRateLimited || payload["retry_after_seconds"] != float64(120) {
 				t.Fatalf("got %d Retry-After=%q %v", res.Code, res.Header().Get("Retry-After"), payload)
 			}
 		})
@@ -271,7 +272,7 @@ func TestModelEndpointsPreserveUpstreamStatusAndRetryAfter(t *testing.T) {
 			if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
 				t.Fatal(err)
 			}
-			if res.Code != 502 || payload["code"] != model.CodeAuthFailed {
+			if res.Code != 502 || payload["code"] != modelclient.CodeAuthFailed {
 				t.Fatalf("got %d %v", res.Code, payload)
 			}
 		})
@@ -283,7 +284,7 @@ func TestModelEndpointsPreserveUpstreamStatusAndRetryAfter(t *testing.T) {
 			if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
 				t.Fatal(err)
 			}
-			if res.Code != 504 || payload["code"] != model.CodeTimeout {
+			if res.Code != 504 || payload["code"] != modelclient.CodeTimeout {
 				t.Fatalf("got %d %v", res.Code, payload)
 			}
 		})

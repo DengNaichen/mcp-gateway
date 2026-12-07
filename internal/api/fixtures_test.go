@@ -4,11 +4,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/DengNaichen/mcp-gateway/internal/model"
+	"github.com/DengNaichen/mcp-gateway/core/modelclient"
+
 	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
-type decisionQuestion = model.Question
+type decisionQuestion = modelclient.Question
 
 func scopeKey(t *testing.T, dataDir string) []byte {
 	t.Helper()
