@@ -342,7 +342,7 @@ func TestScopeKeyTokensAndChannelContextFields(t *testing.T) {
 		t.Fatalf("Dev Gateway rejected token from combined payload: %v", err)
 	}
 
-	_, _, _, stripped, err := VerifyAndStripArgs(combinedJSON, "_gw_ctx")
+	_, _, _, stripped, err := VerifyAndStripArgs(combinedJSON, "_gw_ctx", "cursor")
 	if err != nil {
 		t.Fatal(err)
 	}

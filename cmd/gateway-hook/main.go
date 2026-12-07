@@ -15,7 +15,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/DengNaichen/mcp-gateway/internal/argbind"
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
@@ -415,7 +414,7 @@ func injectSignedToken(req tokenInjection) (map[string]any, error) {
 		updated[k] = v
 	}
 
-	argsHash, err := argbind.CanonicalArgsHash(updated, ctxField)
+	argsHash, err := workspace.ScopeArgsHash(updated, ctxField, req.Agent)
 	if err != nil {
 		return nil, err
 	}
@@ -464,29 +463,14 @@ func matchCursorMetaTool(toolName string) (string, bool) {
 	return matchSubmatch(cursorMetaToolRe, toolName)
 }
 
-const antigravityHostToolSummaryKey = "toolSummary"
-
-func stripAntigravityHostArgs(args map[string]any) map[string]any {
-	if _, exists := args[antigravityHostToolSummaryKey]; !exists {
-		return args
-	}
-	cleaned := make(map[string]any, len(args)-1)
-	for k, v := range args {
-		if k == antigravityHostToolSummaryKey {
-			continue
-		}
-		cleaned[k] = v
-	}
-	return cleaned
-}
-
 func extractAntigravityMetaTool(toolName string, args map[string]any) (string, map[string]any, bool) {
 	if toolName != workspace.AntigravityLazyToolName {
 		op, ok := matchAntigravityMetaTool(toolName)
 		if !ok {
 			return "", nil, false
 		}
-		return op, stripAntigravityHostArgs(args), true
+		workspace.StripAntigravityToolSummary(args)
+		return op, args, true
 	}
 
 	slug := buildinfo.Current().Slug
@@ -499,7 +483,8 @@ func extractAntigravityMetaTool(toolName string, args map[string]any) (string, m
 	if !ok {
 		return "", nil, false
 	}
-	return op, stripAntigravityHostArgs(arguments), true
+	workspace.StripAntigravityToolSummary(arguments)
+	return op, arguments, true
 }
 
 func matchAntigravityMetaTool(toolName string) (string, bool) {

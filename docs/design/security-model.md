@@ -18,6 +18,7 @@
 
 - **密钥与凭证格式**。网关启动时在数据目录下生成 `<data>/scope.key`（32 字节随机数，Unix 上为 `0600`，Windows 使用当前用户专属 ACL），仅由网关进程与本机 Hook / `mgw` 共享。凭证格式为 `v1.<claims>.<hmac_sha256>`，有效期 `60s`，携带 128-bit 随机 `jti`。
 - **请求完整性绑定**。签发方采集会话 `cwd`、渠道身份（`channel`）、操作名（`op`）、可选宿主追踪 ID（`sid`、`turn`、`call_id`，每项上限 256 字节）以及剥离保留字段 `_gw_ctx*` 后的规范化参数哈希（`args_hash`）。MCP 入口经 `_gw_ctx`（Dev 渠道为 `_gw_ctx_mcp_gateway_dev`）传递并由服务端剥离；REST 入口经 `X-Gateway-Scope` 请求头传递。
+- **Antigravity MCP 参数**。Hook 对直接调用及 lazy 调用内层 `Arguments` 使用同一规则。标为 `agent=antigravity` 的 MCP 入口在计算哈希和严格解码前同样移除顶层 `toolSummary`。该字段供宿主界面使用。所有实参及其嵌套字段仍受签名绑定，可选字段的缺失和显式 `null` 分别参与哈希。JSON 数字按精确十进制值绑定，等值小数或指数写法产生同一个哈希。
 - **JTI 防重放与满载 fail-closed**。[`jtiCache`](../../internal/scope/verify.go) 跟踪有效窗口内的已消费 `jti`，上限为 `65536` 条。达到阈值或每 256 次消费时先清理已过期条目；若未过期条目仍达上限，缓存采取 fail-closed 拒绝新凭证，绝不提前淘汰未过期的 `jti`。
 - **服务端独立锚点解析**。网关不信任客户端上报的仓库 ID 或远端 URL，而是根据验签后的 `cwd` 调用 `workspace.Identify` 独立重算锚点：Git 仓库严格按本地 `common_dir` 匹配已绑定仓库，非 Git 目录按最长路径前缀匹配 `root_paths`。**未绑定的 Git 仓库绝不回退继承父级非 Git 目录的 `root_paths`**；`remote_hint` 仅作观测记录，永不作为授权依据。
 - **Hook fail-open vs 服务端 fail-closed**。Hook 在内部异常或缺少 `scope.key` 时 fail-open 返回空操作，避免阻塞宿主编辑器；当服务端 `scope_state.enforce=true` 时严格执行 fail-closed：缺少凭证返回 `403 scope_required`，多根工作区歧义返回 `403 ambiguous_workspace`，渠道不匹配、超时、`args_hash` 不符或 `jti` 重放返回 `403 scope_invalid`。只读调试路由（`/api/discover`、`/api/catalog`、`/api/catalog/services`、`/api/tools/{id}/schema`）允许显式传入 `sim_scope` 模拟作用域；真实工具执行路由（`/api/invoke`、`/api/cli/exec`）一律禁止传入 `sim_scope`（返回 `403 scope_invalid`），防止本机调用方绕过签名工作区作用域。

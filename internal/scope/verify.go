@@ -109,7 +109,7 @@ func (g *Service) ResolveMCPToolCallScope(ctx context.Context, urlAgent, toolNam
 	}
 
 	ctxField := workspace.CurrentContextField()
-	argsHash, tokenVal, hasField, cleanArgs, err := workspace.VerifyAndStripArgs(rawArgs, ctxField)
+	argsHash, tokenVal, hasField, cleanArgs, err := workspace.VerifyAndStripArgs(rawArgs, ctxField, urlAgent)
 	if err != nil {
 		if hasField || errors.Is(err, workspace.ErrTokenInvalid) {
 			return ctx, rawArgs, scopeProblem(ErrForbidden, "scope_invalid", "上下文凭证格式无效")
