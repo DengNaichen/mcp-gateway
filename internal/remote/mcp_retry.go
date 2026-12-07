@@ -258,13 +258,13 @@ func InvokeMCP(ctx context.Context, s Server, t Tool, args map[string]any, inter
 			return nil, e
 		}
 		if e.After > 0 {
-			changeBudget(s.ID, 0, e.After)
+			r.changeBudget(s.ID, 0, e.After)
 		}
 		r.Outcome = "skipped_non_idempotent"
 		return nil, publicFailure(e, true, errors.Is(ctx.Err(), context.DeadlineExceeded))
 	}
 	if err == nil {
-		changeBudget(s.ID, -1, 0)
+		r.changeBudget(s.ID, -1, 0)
 	} else {
 		r.Outcome = "non_retryable"
 	}
