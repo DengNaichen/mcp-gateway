@@ -5,8 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -115,11 +116,14 @@ type Credentials struct {
 }
 
 type Event struct {
-	Subject             string
-	Kind, Status, Title string
-	Started             time.Time
-	Meta                request.AuditMeta
-	Detail              any
+	ID, TraceID, ErrorCode string
+	Duration               time.Duration
+	ServiceFailure         bool
+	Subject                string
+	Kind, Status, Title    string
+	Started                time.Time
+	Meta                   request.AuditMeta
+	Detail                 any
 }
 
 // ManagedTools supplies host-owned CLI, adapter and stateful MCP sessions.
@@ -131,6 +135,9 @@ type ManagedTools interface {
 }
 
 type Options struct {
+	// DiscoverAuditTitle optionally redacts an intent for the audit sink.
+	// By default discovery events carry only the operation name.
+	DiscoverAuditTitle func(string) string
 	// UpstreamImplementation identifies the client when dialing a remote MCP server.
 	// Empty Name and Version fields default to "mcp-gateway-core" and "1".
 	UpstreamImplementation mcp.Implementation
@@ -181,10 +188,13 @@ func New(opts Options) (*Runtime, error) {
 	if opts.UpstreamTimeout <= 0 {
 		opts.UpstreamTimeout = 45 * time.Second
 	}
+	if opts.DiscoverAuditTitle == nil {
+		opts.DiscoverAuditTitle = func(string) string { return "discover_tools" }
+	}
 	if opts.ErrorDetail == nil {
 		opts.ErrorDetail = func(error) string { return "Discovery failed" }
 	}
 	return &Runtime{opts: opts}, nil
 }
 
-func newID() string { return strconv.FormatInt(time.Now().UnixNano(), 16) }
+func newID() string { return uuid.NewString() }

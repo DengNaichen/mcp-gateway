@@ -104,6 +104,8 @@ sequenceDiagram
 
 ### 回合归组与 Span 结构
 
+SDK 的 Event.ID 与对应调用结果使用同一个 UUID；TraceID 用于关联同一条分布式链路上的多个调用。
+
 - **归组键（`trace.group`）**。优先取已验签 Scope 凭证中的宿主 `turn` ID，按 `turn + agent + session + turn` 求 SHA-256；缺失时回退到远端 W3C `traceparent`（HTTP Header 或 MCP `params._meta.traceparent`），按 `trace + trace_id` 求 SHA-256。两者都缺失的请求保留在审计日志中，不伪造回合，避免未签名请求拼入他人回合。
 - **Antigravity 回合标识**。工具 Hook 用 `stepIdx` 在 `transcriptPath` 指向的当前会话记录中查找前一条用户消息，以其步骤编号和创建时间作为签名凭证的 `turn`，并签入 `toolCall.id`。查找限于文件末尾 2 MiB，只使用步骤元数据。无法定位用户消息时仍按通用归组规则处理。
 - **服务故障标记（`detail.service_failure`）**。失败的调用事件保存布尔标记，供控制面判定服务就绪。调用方拒绝记为 `false`。旧事件缺少标记时，后端用失败的 `upstream.call` span 识别仍可判断的服务故障。事件错误描述用于展示。

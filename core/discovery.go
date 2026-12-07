@@ -18,19 +18,22 @@ import (
 
 func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result DiscoverResult, retErr error) {
 	started := time.Now()
+	callID := newID()
 	id, err := g.opts.ResolveIdentity(ctx)
 	scopeEv := id.Scope
 	ctx, request := g.opts.Tracer.Start(ctx, "discover_tools", started, id.Trace)
-	record := func(status string, detail any) {
-		g.opts.Audit(ctx, Event{Subject: id.Principal.Subject, Kind: "discover", Status: status, Title: req.Intent, Started: started, Detail: detail})
+	record := func(status string, detail any, t tooltrace.Snapshot) {
+		g.opts.Audit(ctx, Event{ID: callID, TraceID: t.TraceID, ErrorCode: auditFaultCode(retErr), Duration: time.Since(started), Subject: id.Principal.Subject, Kind: "discover", Status: status, Title: g.opts.DiscoverAuditTitle(req.Intent), Started: started, Detail: detail})
 	}
 	defer func() {
 		result.DurationMS = time.Since(started).Milliseconds()
 
 		if retErr != nil {
+			result.ID = callID
+			t := request.Finish("error", time.Now())
 			record("error", map[string]any{
-				"error": g.opts.ErrorDetail(retErr), "scope": scopeEv, "trace": request.Finish("error", time.Now()),
-			})
+				"error": g.opts.ErrorDetail(retErr), "scope": scopeEv, "trace": t,
+			}, t)
 		} else {
 			selected := make([]string, len(result.Tools))
 			for i, tool := range result.Tools {
@@ -38,10 +41,11 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 			}
 			trace.SpanFromContext(ctx).SetAttributes(attribute.StringSlice("gateway.selected_tools", selected))
 			result.Scope = &scopeEv
+			t := request.Finish(result.Status, time.Now())
 			record(result.Status, struct {
 				DiscoverResult
 				Trace tooltrace.Snapshot `json:"trace"`
-			}{result, request.Finish(result.Status, time.Now())})
+			}{result, t}, t)
 		}
 	}()
 	if err != nil {
@@ -58,7 +62,7 @@ func (g *Runtime) Discover(ctx context.Context, req DiscoverRequest) (result Dis
 		return result, err
 	}
 	servers, eligible, approval := eligibleTools(id, snapshot, req)
-	result = DiscoverResult{ID: newID(), Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
+	result = DiscoverResult{ID: callID, Status: "no_match", Tools: []Selection{}, Eligible: len(eligible)}
 	if len(eligible) == 0 {
 		result.Summary = "当前身份下没有已启用的可用工具"
 		return result, nil
