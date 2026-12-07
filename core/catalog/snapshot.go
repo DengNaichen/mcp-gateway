@@ -27,6 +27,34 @@ type Snapshot struct {
 	bm25     *routing.BM25Index
 }
 
+// NewValidatedSnapshot checks catalog identity and references before publication.
+// Validators are compiled lazily on first use.
+func NewValidatedSnapshot(r registry.Registry) (*Snapshot, error) {
+	servers := make(map[string]bool, len(r.Servers))
+	for _, s := range r.Servers {
+		if !registry.ValidID(s.ID) || servers[s.ID] {
+			return nil, fmt.Errorf("invalid or duplicate server ID %q", s.ID)
+		}
+		switch s.Kind {
+		case "http", "mcp", "cli":
+		default:
+			return nil, fmt.Errorf("server %q has unknown kind %q", s.ID, s.Kind)
+		}
+		servers[s.ID] = true
+	}
+	tools := make(map[string]bool, len(r.Tools))
+	for _, t := range r.Tools {
+		if !registry.ValidID(t.ID) || tools[t.ID] {
+			return nil, fmt.Errorf("invalid or duplicate tool ID %q", t.ID)
+		}
+		if !servers[t.ServerID] {
+			return nil, fmt.Errorf("tool %q references unknown server %q", t.ID, t.ServerID)
+		}
+		tools[t.ID] = true
+	}
+	return NewSnapshot(r), nil
+}
+
 func NewSnapshot(r registry.Registry) *Snapshot {
 	r = registry.Clone(r)
 	s := &Snapshot{
