@@ -10,7 +10,7 @@
     @media (prefers-color-scheme: dark) {
       :root { --boot-sidebar: #0d1117; --boot-canvas: #141921; --boot-border: #222936; --boot-shimmer: #1e2532; }
     }
-    html, body, #app { height: 100%; margin: 0; background: var(--boot-sidebar); }
+    html, body, #app { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--boot-sidebar); }
     .boot-shell { display: flex; flex-direction: column; height: 100%; background: var(--boot-sidebar); }
     .boot-chrome { height: 36px; flex-shrink: 0; }
     .boot-body { flex: 1; min-height: 0; display: flex; }
