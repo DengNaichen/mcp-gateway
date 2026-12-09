@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,8 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/DengNaichen/mcp-gateway/core"
+	"github.com/DengNaichen/mcp-gateway/core/fault"
 	"github.com/DengNaichen/mcp-gateway/core/registry"
+	"github.com/DengNaichen/mcp-gateway/internal/activity"
 	"github.com/DengNaichen/mcp-gateway/internal/store"
 )
 
@@ -337,4 +342,109 @@ func TestReadinessIncrementalMatchesSQLiteAndRestart(t *testing.T) {
 	if after := setup(); !reflect.DeepEqual(before, after) {
 		t.Fatalf("cold snapshot differs from incremental readiness: before=%+v after=%+v", before, after)
 	}
+}
+
+func TestReadinessDecouplesToolBusinessErrorsFromServiceHealth(t *testing.T) {
+	t.Setenv("GATEWAY_AUTH_FILE", "")
+	g, _, err := New(t.TempDir(), "http://localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = g.Close() })
+
+	const secretToken = "fixture-mcp-secret-token"
+	ms := mcp.NewServer(&mcp.Implementation{Name: "cua", Version: "1"}, nil)
+	ms.AddTool(&mcp.Tool{Name: "run_steps", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{
+			IsError: true,
+			Content: []mcp.Content{&mcp.TextContent{Text: "hotkey: element did not take focus (" + secretToken + ")"}},
+		}, nil
+	})
+	mcpHost := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return ms }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	defer mcpHost.Close()
+
+	mcpSrv := registry.Server{
+		ID: "cua", Name: "CUA", Kind: "mcp", Transport: "http", Endpoint: mcpHost.URL, Enabled: true,
+		Headers: map[string]string{"Authorization": "Bearer ${CUA_TOKEN}"},
+	}
+	if err := g.saveServerCredentials(mcpSrv, map[string]string{"CUA_TOKEN": secretToken}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.TestSource(t.Context(), mcpSrv); err != nil {
+		t.Fatal(err)
+	}
+	mcpTool := registry.Tool{ID: "cua.run_steps", ServerID: mcpSrv.ID, Name: "run_steps", Description: "Run steps", Enabled: true, InputSchema: map[string]any{"type": "object"}}
+	if err := g.SaveTool(mcpTool); err != nil {
+		t.Fatal(err)
+	}
+
+	var httpStatus atomic.Int32
+	httpStatus.Store(http.StatusOK)
+	httpHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(int(httpStatus.Load()))
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer httpHost.Close()
+
+	httpSrv := registry.Server{ID: "gh", Name: "GH", Kind: "http", Endpoint: httpHost.URL, Enabled: true}
+	if _, err := g.TestSource(t.Context(), httpSrv); err != nil {
+		t.Fatal(err)
+	}
+	httpTool := registry.Tool{ID: "gh.get", ServerID: httpSrv.ID, Name: "get", Description: "Get", Enabled: true, ReadOnly: true, InputSchema: map[string]any{"type": "object"}}
+	if err := g.SaveTool(httpTool); err != nil {
+		t.Fatal(err)
+	}
+
+	expectStatus := func(serverID string, want ReadinessStatus) {
+		t.Helper()
+		setup, err := g.Setup()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := setup.SourceReadiness[serverID].Status; got != want {
+			t.Fatalf("server %s readiness = %q, want %q (%+v)", serverID, got, want, setup.SourceReadiness[serverID])
+		}
+	}
+
+	// 1. MCP isError: true -> 422 tool_execution_error, secret redacted, audit scrubbed, service stays Ready.
+	_, err = g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: mcpTool.ID})
+	fe, ok := errors.AsType[*fault.Error](err)
+	if !ok || fe.Kind != fault.Unprocessable || fe.Code != "tool_execution_error" {
+		t.Fatalf("expected Unprocessable/tool_execution_error, got %T: %v", err, err)
+	}
+	if strings.Contains(fe.Error(), secretToken) || !strings.Contains(fe.Error(), "hotkey: element did not take focus") {
+		t.Fatalf("unexpected error text: %q", fe.Error())
+	}
+	expectStatus(mcpSrv.ID, ReadinessReady)
+
+	page, err := g.activity.Query(activity.Filter{Kind: "invoke", Limit: 1})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("audit query: %+v, %v", page, err)
+	}
+	if detail := string(page.Items[0].Detail); strings.Contains(detail, "hotkey:") || !strings.Contains(detail, `"service_failure":false`) || !strings.Contains(detail, `"error_class":"upstream_execution"`) {
+		t.Fatalf("unexpected audit detail: %s", detail)
+	}
+
+	// 2. HTTP 404 & 403 -> tool_rejected / tool_permission_denied, service stays Ready.
+	httpStatus.Store(http.StatusNotFound)
+	_, err = g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: httpTool.ID})
+	if fe, ok := errors.AsType[*fault.Error](err); !ok || fe.Kind != fault.NotFound || fe.Code != "tool_rejected" {
+		t.Fatalf("404: got %T: %v", err, err)
+	}
+	expectStatus(httpSrv.ID, ReadinessReady)
+
+	httpStatus.Store(http.StatusForbidden)
+	_, err = g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: httpTool.ID})
+	if fe, ok := errors.AsType[*fault.Error](err); !ok || fe.Kind != fault.Forbidden || fe.Code != "tool_permission_denied" {
+		t.Fatalf("403: got %T: %v", err, err)
+	}
+	expectStatus(httpSrv.ID, ReadinessReady)
+
+	// 3. HTTP 401 -> tool_auth_failed, service becomes ReadinessInvokeFailed.
+	httpStatus.Store(http.StatusUnauthorized)
+	_, err = g.Runtime.Invoke(t.Context(), core.InvokeRequest{ToolID: httpTool.ID})
+	if fe, ok := errors.AsType[*fault.Error](err); !ok || fe.Kind != fault.Unauthorized || fe.Code != "tool_auth_failed" {
+		t.Fatalf("401: got %T: %v", err, err)
+	}
+	expectStatus(httpSrv.ID, ReadinessInvokeFailed)
 }

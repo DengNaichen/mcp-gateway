@@ -244,7 +244,7 @@ func TestMCPImportAndResultShapes(t *testing.T) {
 		{"json", &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"answer":42}`}}}, `{"answer":42}`, ""},
 		{"text", &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "hello"}}}, `{"text":"hello"}`, ""},
 		{"many", &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "a"}, &mcp.TextContent{Text: "b"}}}, `{"content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}`, ""},
-		{"error", &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "failed"}}}, "", "native mcp tool returned an execution error: failed"},
+		{"error", &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "failed"}}}, "", "failed"},
 	} {
 		server.AddTool(&mcp.Tool{Name: tc.name, Description: "Fixture " + strconv.Itoa(i), InputSchema: map[string]any{"type": "object"}, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) { return tc.result, nil })
 	}
@@ -272,7 +272,8 @@ func TestMCPImportAndResultShapes(t *testing.T) {
 			defer wg.Done()
 			raw, err := service.CallMCP(context.Background(), source, tool, service.serverLookup(source), map[string]any{})
 			if tool.Name == "error" {
-				if err == nil || err.Error() != "native mcp tool returned an execution error: failed" {
+				var fe *fault.Error
+				if !errors.As(err, &fe) || fe.Kind != fault.Unprocessable || fe.Code != "tool_execution_error" || fe.Message != "failed" {
 					t.Errorf("error=%v", err)
 				}
 				return

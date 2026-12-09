@@ -20,6 +20,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/net/http2"
 
 	"github.com/DengNaichen/mcp-gateway/core/fault"
@@ -319,5 +321,105 @@ func TestRuntimeBudgetIsolation(t *testing.T) {
 		if (left > 0) != tc.blocked {
 			t.Fatalf("scope %q cooldown %v", tc.scope, left)
 		}
+	}
+}
+
+func TestCallHTTPNonRetryable4xxClassification(t *testing.T) {
+	for _, tc := range []struct {
+		status   int
+		wantKind fault.Kind
+		wantCode string
+	}{
+		{http.StatusBadRequest, fault.Invalid, "tool_rejected"},
+		{http.StatusUnauthorized, fault.Unauthorized, "tool_auth_failed"},
+		{http.StatusForbidden, fault.Forbidden, "tool_permission_denied"},
+		{http.StatusNotFound, fault.NotFound, "tool_rejected"},
+		{http.StatusConflict, fault.Conflict, "tool_rejected"},
+		{http.StatusUnprocessableEntity, fault.Unprocessable, "tool_rejected"},
+	} {
+		t.Run(strconv.Itoa(tc.status), func(t *testing.T) {
+			var calls atomic.Int32
+			host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, "raw-upstream-body-must-not-leak")
+			}))
+			defer host.Close()
+			_, err := CallHTTP(t.Context(), nil, Server{ID: t.Name(), Endpoint: host.URL}, Tool{ReadOnly: true}, nil, nil)
+			if calls.Load() != 1 {
+				t.Fatalf("calls = %d, want 1", calls.Load())
+			}
+			fe, ok := errors.AsType[*fault.Error](err)
+			if !ok {
+				t.Fatalf("expected *fault.Error, got %T: %v", err, err)
+			}
+			if fe.Kind != tc.wantKind || fe.Code != tc.wantCode {
+				t.Fatalf("got kind=%v code=%q, want kind=%v code=%q", fe.Kind, fe.Code, tc.wantKind, tc.wantCode)
+			}
+			if strings.Contains(fe.Error(), "raw-upstream-body-must-not-leak") {
+				t.Fatalf("raw HTTP response body leaked: %q", fe.Error())
+			}
+		})
+	}
+}
+
+func TestInvokeMCPBusinessAndJSONRPCErrorClassification(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "fixture", Version: "1"}, nil)
+	server.AddTool(&mcp.Tool{Name: "reject", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{
+			IsError: true,
+			Content: []mcp.Content{&mcp.TextContent{Text: "hotkey: element did not take focus"}},
+		}, nil
+	})
+	server.AddTool(&mcp.Tool{Name: "empty_err", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{IsError: true}, nil
+	})
+	server.AddTool(&mcp.Tool{Name: "bad_params", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return nil, &jsonrpc.Error{Code: -32602, Message: "missing required field"}
+	})
+	host := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	defer host.Close()
+
+	s := Server{ID: "mcp-err", Kind: "mcp", Endpoint: host.URL}
+	open := func(ctx context.Context) (SessionHandle, error) {
+		session, err := ConnectMCP(ctx, nil, s, mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil), nil, func(string) string { return "" })
+		if err != nil {
+			return SessionHandle{}, err
+		}
+		return SessionHandle{Session: session, Release: func() { _ = session.Close() }}, nil
+	}
+
+	for _, tc := range []struct {
+		name     string
+		tool     Tool
+		wantKind fault.Kind
+		wantCode string
+		wantMsg  string
+	}{
+		{"mcp_is_error_write", Tool{Name: "reject", ReadOnly: false}, fault.Unprocessable, "tool_execution_error", "hotkey: element did not take focus"},
+		{"mcp_is_error_read", Tool{Name: "reject", ReadOnly: true}, fault.Unprocessable, "tool_execution_error", "hotkey: element did not take focus"},
+		{"mcp_is_error_empty", Tool{Name: "empty_err", ReadOnly: true}, fault.Unprocessable, "tool_execution_error", "Tool returned an error"},
+		{"mcp_invalid_params", Tool{Name: "bad_params", ReadOnly: true}, fault.Invalid, "tool_rejected", "missing required field"},
+		{"mcp_missing_tool", Tool{Name: "does_not_exist", ReadOnly: true}, fault.Invalid, "tool_rejected", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := InvokeMCP(t.Context(), s, tc.tool, map[string]any{}, false, open)
+			fe, ok := errors.AsType[*fault.Error](err)
+			if !ok {
+				t.Fatalf("expected *fault.Error, got %T: %v", err, err)
+			}
+			if fe.Kind != tc.wantKind || fe.Code != tc.wantCode {
+				t.Fatalf("got kind=%v code=%q msg=%q, want kind=%v code=%q", fe.Kind, fe.Code, fe.Message, tc.wantKind, tc.wantCode)
+			}
+			if tc.wantMsg != "" && fe.Message != tc.wantMsg {
+				t.Fatalf("got message=%q, want %q", fe.Message, tc.wantMsg)
+			}
+		})
+	}
+	// Direct -32601 classification check.
+	err := classifyNonRetryableError(&jsonrpc.Error{Code: -32601, Message: "method not found"})
+	fe, ok := errors.AsType[*fault.Error](err)
+	if !ok || fe.Kind != fault.NotFound || fe.Code != "tool_missing" {
+		t.Fatalf("got %T %v, want NotFound/tool_missing", err, err)
 	}
 }

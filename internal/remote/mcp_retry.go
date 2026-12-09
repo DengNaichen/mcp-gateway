@@ -205,7 +205,7 @@ func InvokeMCP(ctx context.Context, s Server, t Tool, args map[string]any, inter
 	ctx, cancel := boundedCall(ctx)
 	defer cancel()
 	ctx, r := reportFor(ctx)
-	op := operation{server: s.ID, write: !t.ReadOnly, interactive: interactive}
+	op := operation{server: s.ID, write: !t.ReadOnly, interactive: interactive, toolCall: true}
 	acquire := func(ctx context.Context) (SessionHandle, error) { return OpenMCP(ctx, interactive, open) }
 	execute := func(ctx context.Context, h SessionHandle) (any, error) {
 		defer h.Release()
@@ -276,6 +276,7 @@ func InvokeMCP(ctx context.Context, s Server, t Tool, args map[string]any, inter
 		r.changeBudget(s.ID, -1, 0)
 	} else {
 		r.Outcome = "non_retryable"
+		err = classifyNonRetryableError(err)
 	}
 	return data, err
 }

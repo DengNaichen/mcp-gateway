@@ -20,6 +20,7 @@ const (
 	TooLarge
 	Timeout
 	Unavailable
+	Unprocessable
 )
 
 type Error struct {

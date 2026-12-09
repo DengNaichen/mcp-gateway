@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
-
-	"github.com/DengNaichen/mcp-gateway/internal/input"
-
 	"github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DengNaichen/mcp-gateway/core/fault"
+	"github.com/DengNaichen/mcp-gateway/internal/input"
 )
 
 type callHeadersKey struct{}
@@ -337,11 +337,19 @@ func callMCP(ctx context.Context, stdio bool, session *mcp.ClientSession, t Tool
 				messages = append(messages, text.Text)
 			}
 		}
-		message := strings.Join(messages, "\n")
+		message := strings.TrimSpace(strings.Join(messages, "\n"))
 		if len(message) > 4000 {
 			message = message[:4000]
 		}
-		return nil, fmt.Errorf("native mcp tool returned an execution error: %s", message)
+		if message == "" {
+			message = "Tool returned an error"
+		}
+		return nil, &fault.Error{
+			Kind:          fault.Unprocessable,
+			Code:          "tool_execution_error",
+			Message:       message,
+			PublicMessage: message,
+		}
 	}
 	if result.StructuredContent != nil {
 		return result.StructuredContent, nil
