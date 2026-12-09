@@ -22,8 +22,8 @@ func TestPulseReloadAndHostQuery(t *testing.T) {
 	}
 	slot := PulseSlot(time.Now()).Add(-time.Hour)
 	rows := []store.ActivityRow{
-		{Kind: "invoke", Status: "failed", Time: slot.Add(-1), ServiceID: "acct.prod", Detail: []byte(`{"scope":{"agent":"codex"},"read_only":false,"dispatched":true}`)},
-		{Kind: "invoke", Status: "pending", ServiceID: "acct.prod", Detail: []byte(`{"scope":{"agent":"codex"},"read_only":false,"dispatched":false}`)},
+		{Kind: "invoke", Status: "failed", Time: slot.Add(-1), ServiceID: "acct.prod", Detail: []byte(`{"scope":{"agent":"codex"},"server_id":"wrong","read_only":false,"dispatched":true}`)},
+		{Kind: "invoke", Status: "pending", Detail: []byte(`{"server_id":"acct.prod","scope":{"agent":"codex"},"read_only":false,"dispatched":false}`)},
 		{Kind: "agent", Status: "observed", Detail: []byte(`{"agent":"codex","client":"Codex CLI"}`)},
 		{Kind: "agent", Status: "observed", Detail: []byte(`{"client":"codex"}`)},
 		{Kind: "discover", Status: "selected", Detail: []byte(`{"eligible":1,"tools":[{"id":"acct.prod.send","name":"Send","server_id":"acct.prod","read_only":false}]}`)},
@@ -63,7 +63,7 @@ func TestPulseReloadAndHostQuery(t *testing.T) {
 	if cur.Total != 2006 || cur.Success != 2003 || cur.Pending != 1 || cur.NoMatch != 1 || cur.NeedsContext != 1 {
 		t.Fatal(cur)
 	}
-	if cur.Hosts["agent:codex"].Calls != 2 || cur.Hosts["client:codex"].Calls != 1 || cur.Services["acct.prod"].UnknownAccess != 2000 || cur.Services["acct.prod"].Writes != 0 {
+	if cur.Hosts["agent:codex"].Calls != 2 || cur.Hosts["client:codex"].Calls != 1 || cur.Services["acct.prod"].Calls != 2001 || cur.Services["acct.prod"].UnknownAccess != 2000 || cur.Services["acct.prod"].Writes != 0 {
 		t.Fatal(cur)
 	}
 	hit := cur.Tools["acct.prod.send"]

@@ -51,6 +51,8 @@ func (b PulseBucket) clone() PulseBucket {
 }
 
 type requestDetail struct {
+	ServiceID  string                 `json:"service_id"`
+	ServerID   string                 `json:"server_id"`
 	Dispatched bool                   `json:"dispatched"`
 	Scope      struct{ Agent string } `json:"scope"`
 	Agent      string                 `json:"agent"`
@@ -124,7 +126,16 @@ func (s *Service) count(e Event) {
 	write := invoke && d.Dispatched && d.ReadOnly != nil && !*d.ReadOnly
 	unknown := invoke && d.ReadOnly == nil
 	addTraffic(b.Hosts, d.host(e.Kind), failed, write, unknown)
-	addTraffic(b.Services, e.ServiceID, failed, write, unknown)
+	service := e.ServiceID
+	if service == "" && invoke {
+		switch {
+		case d.ServiceID == "":
+			service = d.ServerID
+		case d.ServerID == "" || d.ServiceID == d.ServerID:
+			service = d.ServiceID
+		}
+	}
+	addTraffic(b.Services, service, failed, write, unknown)
 	if e.Kind != "discover" || e.Status != "selected" {
 		return
 	}

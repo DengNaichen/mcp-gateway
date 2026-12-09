@@ -41,7 +41,7 @@ func (g *server) registerEvents(mux *http.ServeMux) {
 		}
 		page, err := g.activity.Query(filter)
 		if errors.Is(err, activity.ErrInvalidQuery) {
-			fail(w, invalid("before 必须为 RFC3339Nano 时间戳或 time|id 游标；after 还可以是上一页返回的 next_cursor"))
+			fail(w, invalid("since、until 必须为 RFC3339Nano 时间戳；before 必须为 RFC3339Nano 时间戳或 time|id 游标；after 还可以是上一页返回的 next_cursor"))
 			return
 		}
 		if err != nil {

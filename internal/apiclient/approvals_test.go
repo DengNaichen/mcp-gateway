@@ -3,6 +3,7 @@ package apiclient
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -63,5 +64,32 @@ func TestApprovalClient(t *testing.T) {
 	r, err = c.Invoke(t.Context(), req)
 	if err != nil || r.Data != "done" || r.Approval != nil {
 		t.Fatalf("200 result: %+v %v", r, err)
+	}
+}
+
+func TestPendingApprovalsFollowsLastID(t *testing.T) {
+	pages := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		if r.URL.Query().Get("status") != "pending" {
+			t.Error("missing pending filter")
+		}
+		var rows []apitypes.Approval
+		switch r.URL.Query().Get("before_id") {
+		case "":
+			for i := range 200 {
+				rows = append(rows, apitypes.Approval{ID: fmt.Sprint(i)})
+			}
+		case "199":
+			rows = []apitypes.Approval{{ID: "last"}}
+		default:
+			t.Error("unexpected cursor")
+		}
+		_ = json.NewEncoder(w).Encode(rows)
+	}))
+	defer srv.Close()
+	rows, err := New(srv.URL).PendingApprovals(t.Context())
+	if err != nil || len(rows) != 201 || rows[200].ID != "last" || pages != 2 {
+		t.Fatalf("rows=%d pages=%d err=%v", len(rows), pages, err)
 	}
 }

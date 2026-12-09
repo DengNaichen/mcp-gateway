@@ -33,6 +33,7 @@
 ## 5. 控制面增量状态与条件同步
 
 - **读路径零 SQLite 扫库**：服务就绪态（最近 1,000 条 `invoke` 滑动窗口）、最近 Agent 请求、连接检查（[internal/gateway/setup_cache.go](../../internal/gateway/setup_cache.go)）与 Skill 准入（[internal/governance/skills.go](../../internal/governance/skills.go)）均在启动时从 SQLite 加载并随写入同步增量更新，`SetupSnapshot` 与 `/api/bootstrap` 正常读路径不做全表扫描或 N+1 查询。
+- **Overview 窗口**：启动时按时间索引分页读取当前 48 个 15 分钟槽内的完整请求，写入时增量更新各槽。快照中的请求数、宿主、服务与发现命中必须使用同一窗口；宿主日志按相同标识与左闭右开的时间区间查询。最近 100 条审计预览独立限长。
 - **空闲轮询走 `ETag` / `304`，任何状态变化必须失效**：`GET /api/bootstrap`（[internal/api/bootstrap.go](../../internal/api/bootstrap.go)）结合实例 ID、目录/活动/审批/检查修订号、Pulse 时间槽与其余实时字段摘要生成 `ETag`；命中 `If-None-Match` 时在投影大字段之前直接返回无 body 的 `304 Not Modified`。新增会影响 `apitypes.Bootstrap` 的写入路径或定时器状态，必须同步推进对应修订号或纳入校验输入，严禁返回陈旧 `304`。
 - **桌面端条件刷新静默保活**：桌面端桥接（[cmd/gateway-desktop/internal/desktop/web.go](../../cmd/gateway-desktop/internal/desktop/web.go)）与 [session.svelte.ts](../../cmd/gateway-desktop/frontend/src/data/session.svelte.ts) 串行化刷新并在 `304` 时跳过目录传输与 `boot` 引用替换，空闲周期保持零 Svelte 重渲染。
 - **回归守卫**：[internal/api/bootstrap_test.go](../../internal/api/bootstrap_test.go)、[internal/gateway/readiness_test.go](../../internal/gateway/readiness_test.go)、[internal/gateway/bootstrap_bench_test.go](../../internal/gateway/bootstrap_bench_test.go)、[cmd/gateway-desktop/internal/desktop/bootstrap_test.go](../../cmd/gateway-desktop/internal/desktop/bootstrap_test.go)、[cmd/gateway-desktop/frontend/session.test.mjs](../../cmd/gateway-desktop/frontend/session.test.mjs)。
