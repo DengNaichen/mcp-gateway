@@ -22,7 +22,7 @@ func (g *server) registerApprovals(mux *http.ServeMux) {
 				return
 			}
 		}
-		out, _, err := g.gw.Approvals(r.Context(), q.Get("status"), limit)
+		out, _, err := g.gw.Approvals(r.Context(), q.Get("status"), q.Get("before_id"), limit)
 		if err != nil {
 			fail(w, err)
 			return

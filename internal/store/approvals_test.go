@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,7 @@ func TestApprovalLeaseRecoveryAfterRestart(t *testing.T) {
 	if err != nil || before.Status != "executing" {
 		t.Fatalf("before deadline: %+v %v", before, err)
 	}
-	rows, pending, err := s.ListApprovals("consumed", 1, deadline)
+	rows, pending, err := s.ListApprovals("consumed", "", 1, deadline)
 	if err != nil || pending != 0 || len(rows) != 1 || rows[0].ConsumedAt != activityTimestamp(deadline) || !strings.Contains(rows[0].DecisionNote, "lease expired") {
 		t.Fatalf("lease recovery: %+v %d %v", rows, pending, err)
 	}
@@ -124,7 +125,7 @@ func TestListApprovalsOrderAndExpiry(t *testing.T) {
 		{"pending", 5, []string{"pending-z", "pending-a"}},
 		{"expired", 5, []string{"expired-approved", "expired-pending"}},
 	} {
-		rows, pending, err := s.ListApprovals(tc.status, tc.limit, boundary)
+		rows, pending, err := s.ListApprovals(tc.status, "", tc.limit, boundary)
 		if err != nil || pending != 2 || len(rows) != len(tc.ids) {
 			t.Fatalf("status %q, limit %d: %v, pending %d, %v", tc.status, tc.limit, rows, pending, err)
 		}
@@ -203,4 +204,24 @@ func TestApprovalSnapshotTransitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(now.Add(30*time.Second), "denied", 0, true)
+}
+
+func TestPendingQueueBeyondBootstrapPreview(t *testing.T) {
+	s := openTestStore(t)
+	now := time.Now()
+	for i := range 51 {
+		id := fmt.Sprintf("queued-%02d", i)
+		_, err := s.FindOrCreateApproval(ApprovalRow{Approval: Approval{ID: id, Agent: fmt.Sprint(i % 3), ArgsRedacted: "{}"}, RequestHash: id}, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	preview, total, _, err := s.ApprovalSnapshot(50, now)
+	if err != nil || total != 51 || len(preview) != 50 {
+		t.Fatalf("preview=%d total=%d err=%v", len(preview), total, err)
+	}
+	last, _, err := s.ListApprovals("pending", preview[49].ID, 50, now)
+	if err != nil || len(last) != 1 || last[0].ID != "queued-00" {
+		t.Fatalf("tail=%v err=%v", last, err)
+	}
 }

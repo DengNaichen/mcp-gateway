@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +45,7 @@ func (g *server) bootstrap(w http.ResponseWriter, r *http.Request, now time.Time
 	boot := apitypes.Bootstrap{
 		Skills:                mapSlice(skills, wireSkill),
 		PendingApprovals:      pending,
+		ApprovalRevision:      g.instanceID + ":" + strconv.FormatUint(approvalRev, 10),
 		Settings:              apitypes.Settings(settings),
 		KeyConfigured:         key,
 		CredentialsPersistent: g.credentialsPersistent,

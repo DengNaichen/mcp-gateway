@@ -190,16 +190,20 @@ const (
 	approvalsByStatusQuery = "SELECT " + approvalColumns + " FROM approvals WHERE status=? ORDER BY created_at DESC,id DESC LIMIT ?"
 )
 
-func (s *Store) ListApprovals(status string, limit int, now time.Time) ([]Approval, int, error) {
-	return listApprovals(status, limit, func(read func(DBTX) error) error { return s.readApprovals(now, read) })
+func (s *Store) ListApprovals(status, beforeID string, limit int, now time.Time) ([]Approval, int, error) {
+	return listApprovals(status, beforeID, limit, func(read func(DBTX) error) error { return s.readApprovals(now, read) })
 }
 
-func listApprovals(status string, limit int, read func(func(DBTX) error) error) ([]Approval, int, error) {
+func listApprovals(status, beforeID string, limit int, read func(func(DBTX) error) error) ([]Approval, int, error) {
 	items := []Approval{}
 	var pending int
 	query, args := allApprovalsQuery, []any{limit}
 	if status != "" {
 		query, args = approvalsByStatusQuery, []any{status, limit}
+		if beforeID != "" {
+			query = "SELECT " + approvalColumns + " FROM approvals WHERE status=? AND (created_at,id) < (SELECT created_at,id FROM approvals WHERE id=?) ORDER BY created_at DESC,id DESC LIMIT ?"
+			args = []any{status, beforeID, limit}
+		}
 	}
 	err := read(func(tx DBTX) error {
 		if err := tx.QueryRow("SELECT COUNT(*) FROM approvals WHERE status='pending'").Scan(&pending); err != nil {
@@ -236,7 +240,7 @@ func (s *Store) ApprovalSnapshot(limit int, now time.Time) ([]Approval, int, uin
 	defer s.approvalMu.Unlock()
 	cached := &s.approvalSnapshot
 	if cached.rows == nil || cached.limit != limit || cached.revision != s.approvalRevision || cached.deadline != "" && cached.deadline <= activityTimestamp(now) {
-		rows, pending, err := listApprovals("", limit, func(read func(DBTX) error) error {
+		rows, pending, err := listApprovals("", "", limit, func(read func(DBTX) error) error {
 			return s.readApprovalsWithExpiry(now, read, func(expire func() error) error { return expire() })
 		})
 		if err != nil {

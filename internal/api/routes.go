@@ -33,7 +33,7 @@ var apiRoutes = []route{
 	}, Responses: ok(apitypes.EventPage{})},
 	{Method: "GET", Path: "/api/events/{id}", Summary: "One audit event with its full detail", Responses: ok(apitypes.Event{})},
 
-	{Method: "GET", Path: "/api/approvals", Summary: "List recent approvals, pending first", Query: []query{{"status", "string", "Approval status"}, {"limit", "integer", "Page size. Default 100, maximum 500"}}, Responses: ok([]apitypes.Approval{})},
+	{Method: "GET", Path: "/api/approvals", Summary: "List recent approvals, pending first", Query: []query{{"status", "string", "Approval status"}, {"before_id", "string", "Continue a status-filtered list after the last approval ID"}, {"limit", "integer", "Page size. Default 100, maximum 500"}}, Responses: ok([]apitypes.Approval{})},
 	{Method: "GET", Path: "/api/approvals/{id}", Summary: "One approval", Responses: ok(apitypes.Approval{})},
 	{Method: "POST", Path: "/api/approvals/{id}/approve", Summary: "Approve a pending request for one execution", Request: apitypes.ApprovalDecisionRequest{}, OptionalBody: true, Responses: ok(apitypes.Approval{})},
 	{Method: "POST", Path: "/api/approvals/{id}/deny", Summary: "Deny a pending request", Request: apitypes.ApprovalDecisionRequest{}, OptionalBody: true, Responses: ok(apitypes.Approval{})},

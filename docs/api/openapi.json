@@ -239,6 +239,9 @@
       "Bootstrap": {
         "additionalProperties": false,
         "properties": {
+          "approval_revision": {
+            "type": "string"
+          },
           "approvals": {
             "items": {
               "$ref": "#/components/schemas/Approval"
@@ -322,6 +325,7 @@
           }
         },
         "required": [
+          "approval_revision",
           "approvals",
           "credentials_persistent",
           "events",
@@ -4022,6 +4026,14 @@
             "description": "Approval status",
             "in": "query",
             "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Continue a status-filtered list after the last approval ID",
+            "in": "query",
+            "name": "before_id",
             "schema": {
               "type": "string"
             }

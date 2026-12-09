@@ -475,7 +475,10 @@ export async function queryActivity(s: ScenarioId, _filter: Record<string, strin
   return { items: events(s), next_cursor: '', has_more: false }
 }
 
-export const activityTime = () => mockNow
+const clockStart = Date.now()
+export const activityTime = () => mockNow + (Date.now() - clockStart)
+export const approvalRevision = (s: ScenarioId) => s
+export const fetchPendingApprovals = async (s: ScenarioId) => approvals(s).filter(a => a.status === 'pending')
 export const syncState = {
   status: 'ok' as 'ok' | 'retrying' | 'offline',
   lastSyncAt: mockNow,

@@ -1325,6 +1325,7 @@ export interface components {
             note?: string;
         };
         Bootstrap: {
+            approval_revision: string;
             approvals: components["schemas"]["Approval"][] | null;
             credentials_persistent: boolean;
             events: components["schemas"]["Event"][] | null;
@@ -2199,6 +2200,8 @@ export interface operations {
             query?: {
                 /** @description Approval status */
                 status?: string;
+                /** @description Continue a status-filtered list after the last approval ID */
+                before_id?: string;
                 /** @description Page size. Default 100, maximum 500 */
                 limit?: number;
             };

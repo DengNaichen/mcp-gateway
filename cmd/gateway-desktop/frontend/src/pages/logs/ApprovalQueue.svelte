@@ -6,11 +6,14 @@
   import { Button, ListCardHeader, StatusDot, SubtleCard, CodeBlock, KeyValueRow, TextInput } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
   import PolicyEffect from './PolicyEffect.svelte'
+  import { deadlineClock } from './deadline-clock.svelte'
   import { approvalBlock, approvalExpired, approvalSourceLine, approvalTTLLabel } from './parse'
   import { logsState as st, DECISION_APPROVE_IDX } from './state.svelte'
 
-  let { pending, now, onDecide }: { pending: Approval[]; now: number; onDecide: (a: Approval, approve: boolean) => Promise<void> } = $props()
+  let { pending, onDecide }: { pending: Approval[]; onDecide: (a: Approval, approve: boolean) => Promise<void> } = $props()
 
+  const clock = deadlineClock(() => pending.some(a => Boolean(a.pending_expires_at)))
+  const now = $derived(clock())
   let deciding = $state(false)
   async function submit(row: Approval, approve: boolean) {
     if (deciding) return

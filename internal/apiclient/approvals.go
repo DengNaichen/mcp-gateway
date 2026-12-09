@@ -10,7 +10,31 @@ import (
 )
 
 func (c *Client) Approvals(ctx context.Context, status string, limit int) ([]apitypes.Approval, error) {
+	return c.approvalPage(ctx, status, "", limit)
+}
+
+func (c *Client) PendingApprovals(ctx context.Context) ([]apitypes.Approval, error) {
+	const pageSize = 200
+	var out []apitypes.Approval
+	var before string
+	for {
+		rows, err := c.approvalPage(ctx, "pending", before, pageSize)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rows...)
+		if len(rows) < pageSize {
+			return out, nil
+		}
+		before = rows[len(rows)-1].ID
+	}
+}
+
+func (c *Client) approvalPage(ctx context.Context, status, beforeID string, limit int) ([]apitypes.Approval, error) {
 	q := url.Values{}
+	if beforeID != "" {
+		q.Set("before_id", beforeID)
+	}
 	if status != "" {
 		q.Set("status", status)
 	}
