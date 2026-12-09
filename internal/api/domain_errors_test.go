@@ -46,6 +46,7 @@ func TestDomainErrorHTTPCompatibility(t *testing.T) {
 		{"fault-too-large", fault.New(fault.TooLarge, "请求过大", nil), 413, `{"error":"请求过大"}`, ""},
 		{"fault-timeout", fault.NewDetailed(fault.Timeout, "gw_timeout", "上游超时", 0, nil), 504, `{"error":"上游超时","code":"gw_timeout"}`, ""},
 		{"fault-unavailable", fault.NewDetailed(fault.Unavailable, "gw_unavailable", "服务不可用", 3*time.Second, nil), 503, `{"error":"服务不可用","code":"gw_unavailable","retry_after_seconds":3}`, "3"},
+		{"fault-unprocessable", fault.NewDetailed(fault.Unprocessable, "tool_execution_error", "element did not take focus", 0, nil), 422, `{"error":"element did not take focus","code":"tool_execution_error"}`, ""},
 		{"fault-unknown", fault.New(fault.Kind(255), "未知故障", nil), 500, `{"error":"未知故障"}`, ""},
 		{"model-invalid", &modelclient.Error{Kind: modelclient.ErrInvalid, Message: "配置无效"}, 400, `{"error":"配置无效"}`, ""},
 		{"model-missing", &modelclient.Error{Kind: model.ErrNotFound, Message: "配置不存在"}, 404, `{"error":"配置不存在"}`, ""},

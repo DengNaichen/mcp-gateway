@@ -116,8 +116,14 @@ func auditClass(err error, phase string, attempt remote.AttemptFailure) string {
 	case strings.HasPrefix(code, "approval_"):
 		return "approval"
 	case code == "credential_missing", code == "cli_credential_missing", strings.HasPrefix(code, "oauth_"),
-		code == "scope_required", code == "scope_invalid":
+		code == "scope_required", code == "scope_invalid", code == "tool_auth_failed":
 		return "auth"
+	case code == "tool_permission_denied":
+		return "permission"
+	case code == "tool_missing":
+		return "tool_missing"
+	case code == "tool_execution_error":
+		return "upstream_execution"
 	case errors.Is(err, remote.ErrInvalid):
 		return "gateway_internal"
 	}
@@ -169,6 +175,11 @@ func auditClass(err error, phase string, attempt remote.AttemptFailure) string {
 			}
 			return "not_found"
 		case fault.Invalid, fault.TooLarge:
+			return "local_validation"
+		case fault.Unprocessable:
+			if phase == "dispatch" {
+				return "upstream_execution"
+			}
 			return "local_validation"
 		case fault.Timeout:
 			return "timeout"

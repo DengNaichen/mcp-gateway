@@ -28,7 +28,7 @@ func CallHTTP(ctx context.Context, transport http.RoundTripper, s Server, t Tool
 	if t.HTTP != nil {
 		build = BuildMappedRequest
 	}
-	return schedule(ctx, operation{server: s.ID, write: !t.ReadOnly}, func(ctx context.Context) (any, error) {
+	return schedule(ctx, operation{server: s.ID, write: !t.ReadOnly, toolCall: true}, func(ctx context.Context) (any, error) {
 		req, err := build(ctx, s, t, args, lookup)
 		if err != nil {
 			return nil, err

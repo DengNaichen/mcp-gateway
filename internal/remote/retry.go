@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -225,6 +226,7 @@ type operation struct {
 	write         bool
 	handshakeOnly bool
 	interactive   bool
+	toolCall      bool
 }
 
 func schedule[T any](ctx context.Context, op operation, call func(context.Context) (T, error)) (T, error) {
@@ -304,6 +306,9 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 	e, ok := errors.AsType[*CallError](err)
 	if !ok {
 		r.Outcome = "non_retryable"
+		if op.toolCall && !op.handshakeOnly {
+			return v, classifyNonRetryableError(err)
+		}
 		return v, err
 	}
 	switch {
@@ -321,9 +326,58 @@ func schedule[T any](ctx context.Context, op operation, call func(context.Contex
 		r.Outcome = "exhausted"
 	default:
 		r.Outcome = "non_retryable"
+		if op.toolCall && !op.handshakeOnly && e.phase != "handshake" {
+			return v, nonRetryableCallFailure(e)
+		}
 		return v, err
 	}
 	return v, publicFailure(e, op.write, errors.Is(ctx.Err(), context.DeadlineExceeded) || e.Reason == "attempt_timeout")
+}
+
+func nonRetryableCallFailure(e *CallError) error {
+	switch {
+	case e.Status == http.StatusBadRequest:
+		return &fault.Error{Kind: fault.Invalid, Code: "tool_rejected", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status == http.StatusUnauthorized:
+		return &fault.Error{Kind: fault.Unauthorized, Code: "tool_auth_failed", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status == http.StatusForbidden:
+		return &fault.Error{Kind: fault.Forbidden, Code: "tool_permission_denied", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status == http.StatusNotFound:
+		return &fault.Error{Kind: fault.NotFound, Code: "tool_rejected", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status == http.StatusConflict:
+		return &fault.Error{Kind: fault.Conflict, Code: "tool_rejected", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status == http.StatusUnprocessableEntity:
+		return &fault.Error{Kind: fault.Unprocessable, Code: "tool_rejected", Message: e.Error(), PublicMessage: e.Error()}
+	case e.Status >= 400 && e.Status < 500:
+		return &fault.Error{Kind: fault.Unprocessable, Code: "tool_rejected", Message: e.Error(), PublicMessage: e.Error()}
+	default:
+		return e
+	}
+}
+
+func classifyNonRetryableError(err error) error {
+	if _, handshake := errors.AsType[*mcpHandshakeError](err); handshake {
+		return err
+	}
+	rpc, ok := errors.AsType[*jsonrpc.Error](err)
+	if !ok {
+		return err
+	}
+	msg := strings.TrimSpace(rpc.Message)
+	switch rpc.Code {
+	case -32602:
+		if msg == "" {
+			msg = "Invalid tool arguments"
+		}
+		return &fault.Error{Kind: fault.Invalid, Code: "tool_rejected", Message: msg, PublicMessage: msg}
+	case -32601:
+		if msg == "" {
+			msg = "Upstream tool not found"
+		}
+		return &fault.Error{Kind: fault.NotFound, Code: "tool_missing", Message: msg, PublicMessage: msg}
+	default:
+		return err
+	}
 }
 
 func Read[T any](ctx context.Context, id string, interactive bool, call func(context.Context) (T, error)) (T, error) {

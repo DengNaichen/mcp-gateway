@@ -227,9 +227,11 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 	}
 	upspan.End()
 	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			serviceFailure = fe.Kind != fault.Invalid && phase != "credentials"
+		if fe, ok := errors.AsType[*fault.Error](err); ok {
+			if fe.Code == "tool_execution_error" || fe.Code == "tool_rejected" || fe.Code == "tool_missing" {
+				err = redactUpstreamFault(fe, credentials, srv)
+			}
+			serviceFailure = isServiceFailure(fe, phase)
 			return result, err
 		}
 		serviceFailure = true
@@ -328,6 +330,30 @@ func denied() error {
 }
 func missingManaged() error {
 	return fault.New(fault.Unavailable, "Service requires a host-managed executor", nil)
+}
+
+func redactUpstreamFault(fe *fault.Error, credentials Credentials, srv registry.Server) error {
+	copyErr := *fe
+	if redacted, err := credentials.redact(copyErr.Message, srv); err == nil {
+		if text, ok := redacted.(string); ok {
+			copyErr.Message = text
+			copyErr.PublicMessage = text
+		}
+	}
+	return &copyErr
+}
+
+func isServiceFailure(fe *fault.Error, phase string) bool {
+	if phase == "credentials" {
+		return false
+	}
+	switch fe.Code {
+	case "tool_execution_error", "tool_rejected", "tool_permission_denied":
+		return false
+	case "tool_auth_failed", "tool_missing":
+		return true
+	}
+	return fe.Kind != fault.Invalid && fe.Kind != fault.Unprocessable
 }
 
 func (c Credentials) redact(data any, s registry.Server) (any, error) {
