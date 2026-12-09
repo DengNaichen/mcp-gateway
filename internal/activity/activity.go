@@ -42,31 +42,17 @@ type Repository interface {
 
 const (
 	recentEventLimit   = 100
-	pulseLoadLimit     = 2000
 	PulseBucketCount   = 48
 	PulseBucketMinutes = 15
 	pulseWindow        = time.Duration(PulseBucketCount*PulseBucketMinutes) * time.Minute
 )
-
-// PulseBucket aggregates gateway activity over a 15-minute window.
-type PulseBucket struct {
-	Start time.Time `json:"start"`
-	End   time.Time `json:"end"`
-	Total int       `json:"total"`
-	Error int       `json:"error"`
-}
-
-type pulseEntry struct {
-	time   time.Time
-	status string
-}
 
 type Service struct {
 	mu          sync.RWMutex
 	revision    uint64
 	latestAgent *Event
 	events      []Event
-	history     []pulseEntry
+	slots       map[int64]*PulseBucket
 	repo        Repository
 	encode      func(any) (json.RawMessage, error)
 }
@@ -78,7 +64,7 @@ func eventFromRow(row store.ActivityRow) Event {
 }
 
 func New(repo Repository, encode func(any) (json.RawMessage, error)) (*Service, error) {
-	rows, err := repo.Recent(pulseLoadLimit)
+	rows, err := repo.Recent(recentEventLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -86,22 +72,33 @@ func New(repo Repository, encode func(any) (json.RawMessage, error)) (*Service, 
 	if err != nil {
 		return nil, err
 	}
-	cutoff := time.Now().Add(-pulseWindow - time.Duration(PulseBucketMinutes)*time.Minute)
 	if encode == nil {
 		encode = func(detail any) (json.RawMessage, error) { return json.Marshal(detail) }
 	}
-	s := &Service{repo: repo, encode: encode, events: make([]Event, 0, min(len(rows), recentEventLimit))}
+	s := &Service{slots: make(map[int64]*PulseBucket), repo: repo, encode: encode, events: make([]Event, 0, min(len(rows), recentEventLimit))}
 	if latest != nil {
 		ev := eventFromRow(*latest)
 		s.latestAgent = &ev
 	}
-	for i, row := range rows {
-		if i < recentEventLimit {
-			s.events = append(s.events, eventFromRow(row))
+	for _, row := range rows {
+		s.events = append(s.events, eventFromRow(row))
+	}
+	end := PulseSlot(time.Now()).Add(pulseSlotDuration)
+	start := end.Add(-pulseWindow)
+	filter := store.ActivityFilter{Since: &start, Before: &end, Limit: 256}
+	for {
+		page, err := repo.Find(filter)
+		if err != nil {
+			return nil, err
 		}
-		if !row.Time.Before(cutoff) {
-			s.history = append(s.history, pulseEntry{time: row.Time, status: row.Status})
+		for _, row := range page {
+			s.count(Event(row))
 		}
+		if len(page) < filter.Limit {
+			break
+		}
+		last := page[len(page)-1]
+		filter.Before, filter.BeforeID = &last.Time, last.ID
 	}
 	return s, nil
 }
@@ -163,25 +160,11 @@ func (s *Service) pulse(now time.Time) []PulseBucket {
 
 	buckets := make([]PulseBucket, PulseBucketCount)
 	for i := range buckets {
-		bStart := start.Add(time.Duration(i) * pulseSlotDuration)
-		buckets[i] = PulseBucket{
-			Start: bStart,
-			End:   bStart.Add(pulseSlotDuration),
+		slot := start.Add(time.Duration(i) * pulseSlotDuration)
+		if stored := s.slots[slot.Unix()]; stored != nil {
+			buckets[i] = stored.clone()
 		}
-	}
-
-	for _, entry := range s.history {
-		if entry.time.Before(start) || !entry.time.Before(end) {
-			continue
-		}
-		idx := int(entry.time.Sub(start) / pulseSlotDuration)
-		if idx < 0 || idx >= PulseBucketCount {
-			continue
-		}
-		buckets[idx].Total++
-		if entry.status == "error" || entry.status == "failed" {
-			buckets[idx].Error++
-		}
+		buckets[i].Start, buckets[i].End = slot, slot.Add(pulseSlotDuration)
 	}
 	return buckets
 }
@@ -229,21 +212,18 @@ func (s *Service) observeAgent(e Event) {
 }
 
 func (s *Service) publish(e Event) {
-	now, status := e.Time, e.Status
-	cutoff := now.Add(-pulseWindow - time.Duration(PulseBucketMinutes)*time.Minute)
 	s.mu.Lock()
 	s.revision++
 	s.events = append([]Event{e}, s.events...)
 	if len(s.events) > recentEventLimit {
 		s.events = s.events[:recentEventLimit]
 	}
-	s.history = append([]pulseEntry{{time: now, status: status}}, s.history...)
-	kept := s.history[:0]
-	for _, item := range s.history {
-		if !item.time.Before(cutoff) {
-			kept = append(kept, item)
+	s.count(e)
+	cutoff := PulseSlot(time.Now()).Add(pulseSlotDuration - pulseWindow).Unix()
+	for slot := range s.slots {
+		if slot < cutoff {
+			delete(s.slots, slot)
 		}
 	}
-	s.history = kept
 	s.mu.Unlock()
 }

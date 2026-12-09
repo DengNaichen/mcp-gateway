@@ -358,9 +358,14 @@ func wireRunDetails(d maintenance.RunDetails) apitypes.MaintenanceRunDetails {
 
 // --- activity, setup, access ---
 
-func wireEvent(e activity.Event) apitypes.Event { return apitypes.Event(e) }
+func wireEvent(e activity.Event) apitypes.Event       { return apitypes.Event(e) }
+func wireTraffic(t activity.Traffic) apitypes.Traffic { return apitypes.Traffic(t) }
+
 func wirePulseBucket(b activity.PulseBucket) apitypes.PulseBucket {
-	return apitypes.PulseBucket(b)
+	return apitypes.PulseBucket{Start: b.Start, End: b.End, Total: b.Total, Error: b.Error, Success: b.Success, Pending: b.Pending, NoMatch: b.NoMatch, NeedsContext: b.NeedsContext, Kinds: b.Kinds, Eligible: b.Eligible, Returned: b.Returned, Paired: b.Paired,
+		Hosts: mapValues(b.Hosts, wireTraffic), Services: mapValues(b.Services, wireTraffic),
+		Tools: mapValues(b.Tools, func(t activity.ToolHits) apitypes.ToolHits { return apitypes.ToolHits(t) }),
+	}
 }
 func wireCheck(c gateway.ConnectionCheck) apitypes.ConnectionCheck {
 	return apitypes.ConnectionCheck(c)

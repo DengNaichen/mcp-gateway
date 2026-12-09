@@ -1804,11 +1804,30 @@ export interface components {
             published: boolean;
         };
         PulseBucket: {
+            eligible: number;
             /** Format: date-time */
             end: string;
             error: number;
+            hosts?: {
+                [key: string]: components["schemas"]["Traffic"];
+            } | null;
+            kinds?: {
+                [key: string]: number;
+            } | null;
+            needs_context: number;
+            no_match: number;
+            paired: number;
+            pending: number;
+            returned: number;
+            services?: {
+                [key: string]: components["schemas"]["Traffic"];
+            } | null;
             /** Format: date-time */
             start: string;
+            success: number;
+            tools?: {
+                [key: string]: components["schemas"]["ToolHits"];
+            } | null;
             total: number;
         };
         Registry: {
@@ -2123,6 +2142,15 @@ export interface components {
             description: string;
             read_only: boolean;
         };
+        ToolHits: {
+            access?: string;
+            event_id: string;
+            hits: number;
+            name?: string;
+            server_id?: string;
+            /** Format: date-time */
+            time: string;
+        };
         ToolList: {
             items: components["schemas"]["Tool"][] | null;
         };
@@ -2143,6 +2171,12 @@ export interface components {
             revision?: string;
             server_id: string;
             tags: string[] | null;
+        };
+        Traffic: {
+            calls: number;
+            errors: number;
+            unknown_access?: number;
+            writes: number;
         };
         WebhookResult: {
             accepted?: boolean;
@@ -2535,6 +2569,12 @@ export interface operations {
     get_events_query: {
         parameters: {
             query?: {
+                /** @description Exact request host key from a pulse bucket */
+                request_host?: string;
+                /** @description Inclusive RFC3339Nano timestamp */
+                since?: string;
+                /** @description Exclusive RFC3339Nano timestamp */
+                until?: string;
                 /** @description Repository ID */
                 repo_id?: string;
                 /** @description Service ID */

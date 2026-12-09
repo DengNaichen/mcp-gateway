@@ -280,5 +280,13 @@ PRAGMA user_version=13;
 			return fmt.Errorf("migrate v14: %w", err)
 		}
 	}
+	if version < 15 {
+		if err := RunTx(db, func(tx DBTX) error {
+			_, err := tx.Exec("CREATE INDEX IF NOT EXISTS activity_by_host_time_id ON activity(" + activityRequestHost + ",time DESC,id DESC); PRAGMA user_version=15")
+			return err
+		}); err != nil {
+			return fmt.Errorf("migrate v15: %w", err)
+		}
+	}
 	return nil
 }

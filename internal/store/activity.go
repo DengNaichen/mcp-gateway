@@ -33,6 +33,8 @@ type ActivityRow struct {
 // alone.
 type ActivityFilter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Action, SkillID string
+	RequestHost                                                           string
+	Since, Until                                                          *time.Time
 	Kind, RuleID, ApprovalID                                              string
 	HasTrace                                                              bool
 	Before                                                                *time.Time
@@ -66,6 +68,12 @@ const activityColumns = "id,time,kind,status,title,duration_ms,detail,repo_id,se
 
 // Retain the legacy HasTrace predicate for both existing and newly inserted events.
 const activityHasTrace = `kind IN ('discover','schema','invoke') AND instr(detail, '"trace"') > 0`
+
+const activityRequestHost = `CASE WHEN kind IN ('discover','invoke','agent_tool','agent','schema') THEN coalesce(
+	'agent:' || nullif(trim(json_extract(detail,'$.scope.agent')),''),
+	CASE WHEN kind='agent' THEN 'agent:' || nullif(trim(json_extract(detail,'$.agent')),'') END,
+	CASE WHEN kind='agent' THEN 'client:' || nullif(trim(json_extract(detail,'$.client')),'') END,
+	'unknown') END`
 
 func activityTimestamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
@@ -192,6 +200,18 @@ func (f ActivityFilter) where(extra ...string) (string, []any) {
 			clauses = append(clauses, field.column+" = ?")
 			args = append(args, field.value)
 		}
+	}
+	if f.RequestHost != "" {
+		clauses = append(clauses, activityRequestHost+" = ?")
+		args = append(args, f.RequestHost)
+	}
+	if f.Since != nil {
+		clauses = append(clauses, "time >= ?")
+		args = append(args, activityTimestamp(*f.Since))
+	}
+	if f.Until != nil {
+		clauses = append(clauses, "time < ?")
+		args = append(args, activityTimestamp(*f.Until))
 	}
 	if f.HasTrace {
 		clauses = append(clauses, "has_trace = 1")

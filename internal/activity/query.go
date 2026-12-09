@@ -30,6 +30,7 @@ var (
 // carries a later time.
 type Filter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
+	RequestHost, Since, Until                                                     string
 	Kind, RuleID, ApprovalID, After                                               string
 	HasTrace                                                                      bool
 	Limit                                                                         int
@@ -87,6 +88,20 @@ func (s *Service) Query(f Filter) (EventPage, error) {
 		Protocol: f.Protocol, Decision: f.Decision, Status: f.Status, Query: f.Query,
 		Action: f.Action, SkillID: f.SkillID,
 		Kind: f.Kind, RuleID: f.RuleID, ApprovalID: f.ApprovalID, HasTrace: f.HasTrace, Limit: limit,
+	}
+	filter.RequestHost = f.RequestHost
+	for _, dest := range []struct {
+		raw   string
+		field **time.Time
+	}{{f.Since, &filter.Since}, {f.Until, &filter.Until}} {
+		if dest.raw == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, dest.raw)
+		if err != nil {
+			return EventPage{}, ErrInvalidQuery
+		}
+		*dest.field = &t
 	}
 	if f.Before != "" {
 		parsed, id, err := parseCursor(f.Before)

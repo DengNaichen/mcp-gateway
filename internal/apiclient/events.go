@@ -27,6 +27,7 @@ import (
 func (c *Client) QueryEvents(ctx context.Context, filter apitypes.EventFilter) (apitypes.EventPage, error) {
 	query := url.Values{}
 	for _, field := range []struct{ key, value string }{
+		{"request_host", filter.RequestHost}, {"since", filter.Since}, {"until", filter.Until},
 		{"repo_id", filter.RepoID}, {"service_id", filter.ServiceID},
 		{"protocol", filter.Protocol}, {"decision", filter.Decision}, {"status", filter.Status},
 		{"q", filter.Query}, {"before", filter.Before}, {"action", filter.Action}, {"skill_id", filter.SkillID},
