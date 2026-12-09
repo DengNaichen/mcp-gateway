@@ -24,6 +24,7 @@ export function modelNeedsAttention(st: SettingsState): boolean {
   return !st.credentialsPersistent && st.profiles.some((x) => x.key_configured)
 }
 
+export const maxTools = (_: string) => session.boot.settings.max_tools
 export const settingsState = (_: string): SettingsState => ({
   profiles: session.boot.profiles ?? [],
   credentialsPersistent: session.boot.credentials_persistent,

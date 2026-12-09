@@ -1,14 +1,11 @@
 // overviewLocalState (overview.go): page-local UI state, module-level so it survives navigation like the Go page.
-export type DrawerKind = 'log' | 'service' | 'tool'
+export type DrawerKind = 'service' | 'tool' | 'history'
 
 class OverviewState {
   bannerDismissed = $state(false)
-  recentTab = $state(0) // 0: 调用, 1: 发现, 2: 全部
-  rightTab = $state(0) // 0: 服务, 1: 高频工具
   drawerOpen = $state(false)
-  drawerType = $state<DrawerKind>('log')
+  drawerType = $state<DrawerKind>('service')
   drawerId = $state('')
-  bindingRepo = $state(false)
 
   openDrawer(kind: DrawerKind, id: string) {
     this.drawerType = kind

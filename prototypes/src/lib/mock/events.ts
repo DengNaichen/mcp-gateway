@@ -400,6 +400,8 @@ export function events(s: ScenarioId): Event[] {
   return build(s).events
 }
 
+export const hasAgentRequest = (s: ScenarioId) => events(s).some(e => e.kind === 'agent')
+
 /** Approvals, newest first (Bootstrap.Approvals). */
 export function approvals(s: ScenarioId): Approval[] {
   return build(s).approvals
@@ -471,8 +473,13 @@ export async function tracePage(s: ScenarioId, _before: string) {
   return { items: events(s), next_cursor: '', has_more: false }
 }
 export async function refreshActivity() {}
-export async function queryActivity(s: ScenarioId, _filter: Record<string, string | number>) {
-  return { items: events(s), next_cursor: '', has_more: false }
+export async function queryActivity(s: ScenarioId, filter: Record<string, string | number>) {
+  const items = events(s).filter(ev => {
+    if (filter.RequestHost && (!['agent', 'invoke', 'discover', 'schema'].includes(ev.kind) || mockHost(ev) !== filter.RequestHost)) return false
+    const time = Date.parse(ev.time)
+    return (!filter.Since || time >= Date.parse(String(filter.Since))) && (!filter.Until || time < Date.parse(String(filter.Until)))
+  })
+  return { items, next_cursor: '', has_more: false }
 }
 
 const clockStart = Date.now()

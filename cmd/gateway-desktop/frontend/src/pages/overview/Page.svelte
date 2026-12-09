@@ -8,18 +8,18 @@
   import { scenario } from '$data/scenario.svelte'
   import { approvals as approvalsOf, events as eventsOf, pendingApprovals, pulse as pulseOf } from '$data/events'
   import { servers as serversOf } from '$data/services'
-  import { settingsSession } from '../settings/state.svelte'
-  import { untrack } from 'svelte'
-  import { Button, SectionHeader } from '@mcp-gateway/ui/sail'
+  import { maxTools } from '$data/settings'
+  import { Button, KeyValueRow, SectionHeader } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
   import { approvalStrip } from './approvals'
   import { logsState } from '../logs/state.svelte'
   import { requestAddService } from '../services/add/state.svelte'
   import { KpiGrid, SetupBanner } from '@mcp-gateway/ui/views/overview'
-  import { computeUsageBreakdown } from './aggregation'
+  import { breakdown } from './aggregation'
+  import { hostLabel } from '../logs/parse'
+  import DrawerShell from './DrawerShell.svelte'
   import ApprovalStrip from './ApprovalStrip.svelte'
   import CapabilityCard from './CapabilityCard.svelte'
-  import LogDrawer from './LogDrawer.svelte'
   import { buildSnapshot } from './model'
   import ServiceDrawer from './ServiceDrawer.svelte'
   import { ov } from './state.svelte'
@@ -33,25 +33,23 @@
   const events = $derived(eventsOf(s))
   const buckets = $derived(pulseOf(s))
   const allServers = $derived(serversOf(s))
-  const breakdown = $derived(computeUsageBreakdown(events, snap.toolByID, allServers, buckets))
+  const names = $derived(new Map(allServers.map(server => [server.id, server.name])))
+  const liveServices = $derived(new Set(snap.realServers.map(row => row.server.id)))
+  const hosts = $derived(breakdown(buckets, 'hosts', hostLabel))
+  const services = $derived(breakdown(buckets, 'services', id => names.get(id) || id || t('overview.service.unassigned')))
   const approval = $derived(approvalStrip(approvalsOf(s), pendingApprovals(s), logsState.decided))
-  const settings = $derived.by(() => {
-    const sc = s
-    return untrack(() => settingsSession(sc))
-  })
-  const maxTools = $derived(settings.profiles.find((p) => p.active)?.max_tools ?? 6)
   const showBanner = $derived(!ov.bannerDismissed && (!snap.toolsReady || !snap.hasAgentRequest))
   const isDayZero = $derived(snap.realServers.length === 0 && events.length === 0)
 
   // renderOverviewDrawer: resolve the target; a missing one closes the drawer.
-  const logTarget = $derived(ov.drawerType === 'log' ? events.find((e) => e.id === ov.drawerId) : undefined)
   const serviceTarget = $derived(ov.drawerType === 'service' ? snap.realServers.find((r) => r.server.id === ov.drawerId) : undefined)
   const toolTarget = $derived(ov.drawerType === 'tool' ? snap.toolByID.get(ov.drawerId) : undefined)
+  const history = $derived(ov.drawerType === 'history' ? snap.telemetry.topTools.find(tool => tool.id === ov.drawerId) : undefined)
   const toolServerName = $derived(
     toolTarget ? (snap.realServers.find((r) => r.server.id === toolTarget.server_id)?.server.name ?? toolTarget.server_id) : '',
   )
   $effect(() => {
-    if (ov.drawerOpen && !logTarget && !serviceTarget && !toolTarget) ov.drawerOpen = false
+    if (ov.drawerOpen && !history && !serviceTarget && !toolTarget) ov.drawerOpen = false
   })
 
   function addService() {
@@ -78,23 +76,33 @@
     ondismiss={() => (ov.bannerDismissed = true)} />{/if}
 
   {#if !isDayZero}
-    <KpiGrid telemetry={snap.telemetry} services={snap} serviceCount={snap.realServers.length} {maxTools} />
+    <KpiGrid telemetry={snap.telemetry} services={snap} serviceCount={snap.realServers.length} maxTools={maxTools(s)} />
 
     <TrendCard
       {buckets}
-      hosts={breakdown.trendHosts}
-      services={breakdown.trendServices}
-      hostBuckets={breakdown.hostBuckets}
-      serviceBuckets={breakdown.serviceBuckets}
+      hosts={hosts.rows}
+      services={services.rows}
+      {liveServices}
+      hostBuckets={hosts.stacked}
+      serviceBuckets={services.stacked}
     />
   {/if}
 
-  <CapabilityCard {snap} serviceTraffic={breakdown.allServices} />
+  <CapabilityCard {snap} {liveServices} serviceTraffic={services.rows.filter(row => row.id)} />
 </div>
 
 {#if ov.drawerOpen}
-  {#if logTarget}
-    <LogDrawer ev={logTarget} toolByID={snap.toolByID} />
+  {#if history}
+    <DrawerShell>
+      {#snippet header()}{t('overview.tool.history')}{/snippet}
+      {#snippet body()}
+        <strong>{history.name || history.id}</strong>
+        <KeyValueRow key="tool_id" value={history.id} mono />
+        {#if history.server_id}<KeyValueRow key="service_id" value={history.server_id} mono />{/if}
+        <KeyValueRow key={t('overview.tool.access')} value={history.access === 'write' ? t('overview.badge.write') : history.access === 'read' ? t('overview.tool.read_only') : t('overview.host.unknown')} />
+        <KeyValueRow key={t('overview.tool.last_selected')} value={new Date(history.time).toLocaleString()} />
+      {/snippet}
+    </DrawerShell>
   {:else if serviceTarget}
     <ServiceDrawer row={serviceTarget} />
   {:else if toolTarget}

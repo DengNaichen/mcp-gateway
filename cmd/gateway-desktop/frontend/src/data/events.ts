@@ -4,6 +4,7 @@ export const activityTime = Date.now
 export const approvalRevision = (_: string) => session.boot.approval_revision
 export const fetchPendingApprovals = (_: string) => call<Approval[] | null>('PendingApprovals')
 export { syncState } from './session.svelte'
+export const hasAgentRequest = (_: string) => Boolean(session.boot.setup.agent_last_request)
 export const events = (_: string) => session.boot.events ?? []
 export const approvals = (_: string) => session.boot.approvals ?? []
 export const pulse = (_: string) => session.boot.pulse ?? []

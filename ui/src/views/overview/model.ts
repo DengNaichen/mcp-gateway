@@ -2,6 +2,8 @@ export type OverviewMetrics = {
   sampleSize: number
   discoverCount: number
   invokeCount: number
+  schemaCount: number
+  pendingCount: number
   agentCount: number
   noMatchCount: number
   needsContextCount: number
@@ -24,5 +26,9 @@ export interface PulseBucket {
   start: string
   end: string
   total: number
+  success: number
+  pending: number
+  no_match: number
+  needs_context: number
   error: number
 }

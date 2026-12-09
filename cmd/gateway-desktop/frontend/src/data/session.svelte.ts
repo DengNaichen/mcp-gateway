@@ -142,8 +142,6 @@ export const session = {
     return initial.clients
   },
 }
-let updatedAt = $state(Date.now())
-export const snapshotTime = () => updatedAt
 let etag = ''
 let refreshQueue = Promise.resolve()
 export function refresh() {
@@ -153,7 +151,6 @@ export function refresh() {
       if (next.boot) {
         current = next.boot
         etag = next.etag
-        updatedAt = Date.now()
       }
       recordSyncSuccess()
     } catch (error) {

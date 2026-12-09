@@ -31,7 +31,7 @@
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
   const local = $derived(eventsOf(s))
   const headId = $derived(local[0]?.id ?? '')
-  const events = $derived(st.remote ?? local)
+  const events = $derived(st.remote ?? (st.hostWindow ? [] : local))
   const repos = $derived(reposStore(s).repositories)
   const toolById = $derived(toolByIdMap(s))
 
@@ -98,11 +98,11 @@
   const repoIDParam = $derived(repoKey === REPO_UNBOUND ? '' : repoKey)
   const serviceIDParam = $derived(serviceOpts.get(st.serviceLabel) ?? '')
   const kindParam = $derived(st.configOnly ? 'config' : '')
-  const filterKey = $derived(`${s}\0${queryParam}\0${protocolParam}\0${decisionParam}\0${repoIDParam}\0${serviceIDParam}\0${kindParam}`)
+  const filterKey = $derived(`${s}\0${queryParam}\0${protocolParam}\0${decisionParam}\0${repoIDParam}\0${serviceIDParam}\0${kindParam}\0${st.hostWindow?.RequestHost}\0${st.hostWindow?.Since}\0${st.hostWindow?.Until}`)
 
   function currentFilter() {
     return {
-      Query: queryParam, Protocol: protocolParam, Decision: decisionParam,
+      ...st.hostWindow, Query: queryParam, Protocol: protocolParam, Decision: decisionParam,
       RepoID: repoIDParam, ServiceID: serviceIDParam,
       Kind: kindParam, Limit: DEFAULT_LIMIT,
     }
@@ -217,7 +217,10 @@
     if (!kind || !raw) return
     const id = decodeURIComponent(raw)
     untrack(() => {
-      if (kind === 'event') {
+      if (kind === 'host' && path[2] && path[3]) {
+        version++
+        st.showHost(id, decodeURIComponent(path[2]), decodeURIComponent(path[3]))
+      } else if (kind === 'event') {
         st.selectedId = id
         const idx = events.findIndex((e) => e.id === id)
         if (idx >= 0) {

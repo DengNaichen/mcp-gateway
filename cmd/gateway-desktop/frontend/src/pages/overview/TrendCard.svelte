@@ -2,7 +2,7 @@
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { Segmented } from '@mcp-gateway/ui/sail'
-  import type { PulseBucket } from '@mcp-gateway/ui/views/overview'
+  import { formatPulseBucket, type PulseBucket } from '@mcp-gateway/ui/views/overview'
   import '@mcp-gateway/ui/styles/sail.css'
   import type { BreakdownRow, PulseStackedBucket } from './aggregation'
   import { ov } from './state.svelte'
@@ -10,13 +10,14 @@
   let {
     buckets,
     hosts,
-    services,
+    services, liveServices,
     hostBuckets,
     serviceBuckets,
   }: {
     buckets: PulseBucket[]
     hosts: BreakdownRow[]
     services: BreakdownRow[]
+    liveServices: Set<string>
     hostBuckets: PulseStackedBucket[]
     serviceBuckets: PulseStackedBucket[]
   } = $props()
@@ -28,13 +29,6 @@
   const hm = (iso: string) => {
     const d = new Date(iso)
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  }
-
-  function formatPulseBucket(b: PulseBucket): string {
-    const slot = `${hm(b.start)}–${hm(b.end)}`
-    if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
-    if (b.error > 0) return t('overview.pulse.bucket_stats', slot, b.total, Math.max(0, b.total - b.error), b.error)
-    return t('overview.pulse.bucket_all_ok', slot, b.total)
   }
 
   const rows = $derived(tab === 1 ? hosts : services)
@@ -62,34 +56,17 @@
     return { max, peakIdx }
   })
 
-  const activeMax = $derived.by(() => {
-    const list = tab === 0 ? buckets : stacked
-    let max = 1
-    for (const b of list) {
-      if (b.total > max) max = b.total
-    }
-    return max
-  })
-
-  const yMax = $derived(activeMax <= 2 ? Math.max(2, activeMax) : Math.ceil(activeMax / 2) * 2)
-
-  const MAX_BAR_H = 128
-  const MIN_BAR_H = 6
-
-  const barH = (total: number) => {
-    if (total <= 0) return 3
-    return Math.max(MIN_BAR_H, Math.min(MAX_BAR_H, Math.round((total / yMax) * MAX_BAR_H)))
-  }
-  const errH = (b: PulseBucket, h: number) => Math.max(3, Math.min(h - 3, Math.round(h * (b.error / b.total))))
+  const yMax = $derived(Math.max(2, Math.ceil(stats.max / 2) * 2))
+  const barH = (total: number) => 128 * total / yMax
 
   const formatStackedBucket = (b: PulseStackedBucket): string => {
     const slot = `${hm(b.start)}–${hm(b.end)}`
-    if (b.total === 0) return `${slot} 无请求`
+    if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
     const top = [...b.segments]
       .sort((a, b) => b.count - a.count)
       .map((s) => `${nameMap.get(s.id) ?? s.id} ${s.count}`)
       .join(' · ')
-    return `${slot} 共 ${b.total} 次（${top}）`
+    return t('overview.trend.stack', slot, b.total, top)
   }
 
   const readout = $derived.by(() => {
@@ -99,10 +76,10 @@
       return t('overview.pulse.no_requests')
     }
     if (hoveredIdx >= 0 && hoveredIdx < stacked.length) return formatStackedBucket(stacked[hoveredIdx])
-    return totalCalls > 0 ? `共 ${totalCalls} 次` : t('overview.pulse.no_requests')
+    return totalCalls > 0 ? t('overview.trend.total', totalCalls) : t('overview.pulse.no_requests')
   })
 
-  const sharePct = (calls: number) => (totalCalls > 0 ? Math.round((calls / totalCalls) * 100) : 0)
+  const sharePct = (calls: number) => (totalCalls > 0 ? (calls / totalCalls) * 100 : 0)
 </script>
 
 <div class="card sail-elev-card">
@@ -116,7 +93,7 @@
       <Segmented
         size="sm"
         value={tab}
-        options={['全部', '按宿主', '按服务']}
+        options={[t('overview.trend.all'), t('overview.trend.host'), t('overview.trend.service')]}
         onchange={(i) => {
           tab = i
           hoveredIdx = -1
@@ -147,14 +124,14 @@
             <div class="slot" title={formatPulseBucket(b)} onmouseenter={() => (hoveredIdx = i)} role="presentation">
               {#if b.total === 0}
                 <div class="zero"></div>
-              {:else if b.error === 0}
+              {:else if b.success === b.total}
                 <div class="bar ok" style:height="{h}px"></div>
               {:else if b.total - b.error <= 0}
                 <div class="bar err" style:height="{h}px"></div>
               {:else}
                 <div class="bar stack" style:height="{h}px">
-                  <div class="e" style:height="{errH(b, h)}px"></div>
-                  <div class="o"></div>
+                  <div class="e" style:height="{100 * b.error / b.total}%"></div>
+                  <div class="o" style:height="{100 * b.success / b.total}%"></div>
                 </div>
               {/if}
             </div>
@@ -201,28 +178,30 @@
           class:active={hoveredId === row.id}
           class:dim={hoveredId !== null && hoveredId !== row.id}
           type="button"
+          disabled={tab === 2 && !liveServices.has(row.id)}
           onmouseenter={() => (hoveredId = row.id)}
-          onclick={() => (tab === 2 ? ov.openDrawer('service', row.id) : route.go('/app/logs'))}
+          onclick={() => (tab === 2 ? ov.openDrawer('service', row.id) : route.go('/app/logs/host/' + [row.id, buckets[0].start, buckets[buckets.length - 1].end].map(encodeURIComponent).join('/')))}
         >
           <div class="item-top">
             <div class="item-name">
               <span class="sq" style:background={c}></span>
               <span class="name" title={row.label}>{row.label}</span>
             </div>
-            <span class="item-total tnum">{row.calls}<span class="unit">次</span></span>
+            <span class="item-total tnum">{row.calls}<span class="unit">{t('overview.trend.calls_unit')}</span></span>
           </div>
 
           <div class="item-track" aria-hidden="true">
-            <div class="item-fill" style:width="{Math.max(4, pct)}%" style:background={c}></div>
+            <div class="item-fill" style:width="{pct}%" style:background={c}></div>
           </div>
 
           <div class="item-meta tnum">
-            <span>{pct}%</span>
+            <span>{Number(pct.toFixed(1))}%</span>
             {#if row.writes > 0}
-              <span>{row.writes} 写</span>
+              <span>{t('overview.traffic.writes', row.writes)}</span>
             {/if}
+            {#if row.unknown_access}<span>{t('overview.traffic.unknown', row.unknown_access)}</span>{/if}
             {#if row.errors > 0}
-              <span class="meta-err">{row.errors} 失败</span>
+              <span class="meta-err">{t('overview.metric.failures', row.errors)}</span>
             {/if}
           </div>
         </button>
@@ -289,11 +268,11 @@
   .slot:hover .bar { opacity: 0.78; transition-duration: 0ms; }
   .bar.ok { background: var(--sail-success-ink); }
   .bar.err { background: var(--sail-danger-ink); }
-  .bar.stack { display: flex; flex-direction: column; }
+  .bar.stack { background: var(--sail-ink-faint); display: flex; flex-direction: column; }
   .bar.stack .e { width: 100%; background: var(--sail-danger-ink); flex-shrink: 0; }
-  .bar.stack .o { width: 100%; flex: 1 1 0; background: var(--sail-success-ink); }
-  .bar.stack-cat { display: flex; flex-direction: column-reverse; gap: 1.5px; }
-  .seg { width: 100%; min-height: 2px; transition: opacity var(--sail-duration-fast) var(--sail-ease); }
+  .bar.stack .o { width: 100%; background: var(--sail-success-ink); }
+  .bar.stack-cat { display: flex; flex-direction: column-reverse; }
+  .seg { width: 100%; min-height: 0; transition: opacity var(--sail-duration-fast) var(--sail-ease); }
   .seg.dim { opacity: 0.25; }
   .axis { display: flex; justify-content: space-between; width: 100%; font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
 
@@ -317,7 +296,8 @@
     cursor: pointer;
     transition: background-color var(--sail-duration-fast) var(--sail-ease), opacity var(--sail-duration-fast) var(--sail-ease);
   }
-  .item:hover,
+  .item:disabled { cursor: default; }
+  .item:enabled:hover,
   .item.active { background: var(--sail-bg-hover); }
   .item.dim { opacity: 0.52; }
   .item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sail-focus-ring); }

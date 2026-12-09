@@ -2,6 +2,7 @@
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { Checkbox, Segmented, Select } from '@mcp-gateway/ui/sail'
   import { FilterBar } from '@mcp-gateway/ui/views/logs'
+  import { hostLabel } from './parse'
   import { DECISIONS, PROTOCOLS, logsState as st } from './state.svelte'
 
   let { repoOptions, serviceOptions, filtered, total }: {
@@ -22,6 +23,7 @@
 <FilterBar bind:query={st.query} placeholder={t('ops.search-logs-placeholder')} {filtered} {total}
   {extraActiveCount} onreset={st.hasActiveFilters || st.showHandshakes ? reset : undefined}>
   {#snippet primary()}
+    {#if st.hostWindow}<span class="label" title={`${new Date(st.hostWindow.Since).toLocaleString()} – ${new Date(st.hostWindow.Until).toLocaleString()}`}>{hostLabel(st.hostWindow.RequestHost)} · 12h</span>{/if}
     <Segmented options={[all, ...DECISIONS.slice(1)]} bind:value={st.decisionIdx} />
   {/snippet}
   {#snippet extra()}
