@@ -79,7 +79,7 @@ func TestRecordRetentionAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 105; i++ {
-		s.Record("test", "ok", "event", time.Now(), i)
+		s.Record("invoke", "ok", "event", time.Now(), i)
 	}
 	events := s.Recent()
 	if len(events) != 100 {

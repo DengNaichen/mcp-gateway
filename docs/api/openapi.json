@@ -2320,6 +2320,9 @@
       "PulseBucket": {
         "additionalProperties": false,
         "properties": {
+          "eligible": {
+            "type": "integer"
+          },
           "end": {
             "format": "date-time",
             "type": "string"
@@ -2327,18 +2330,79 @@
           "error": {
             "type": "integer"
           },
+          "hosts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Traffic"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "needs_context": {
+            "type": "integer"
+          },
+          "no_match": {
+            "type": "integer"
+          },
+          "paired": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer"
+          },
+          "services": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Traffic"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "start": {
             "format": "date-time",
             "type": "string"
+          },
+          "success": {
+            "type": "integer"
+          },
+          "tools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolHits"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "total": {
             "type": "integer"
           }
         },
         "required": [
+          "eligible",
           "end",
           "error",
+          "needs_context",
+          "no_match",
+          "paired",
+          "pending",
+          "returned",
           "start",
+          "success",
           "total"
         ],
         "type": "object"
@@ -3761,6 +3825,36 @@
         ],
         "type": "object"
       },
+      "ToolHits": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "hits": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "hits",
+          "time"
+        ],
+        "type": "object"
+      },
       "ToolList": {
         "additionalProperties": false,
         "properties": {
@@ -3862,6 +3956,29 @@
           "read_only",
           "server_id",
           "tags"
+        ],
+        "type": "object"
+      },
+      "Traffic": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "unknown_access": {
+            "type": "integer"
+          },
+          "writes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "errors",
+          "writes"
         ],
         "type": "object"
       },
@@ -4464,6 +4581,30 @@
         "description": "Local loopback management route.",
         "operationId": "get_events_query",
         "parameters": [
+          {
+            "description": "Exact request host key from a pulse bucket",
+            "in": "query",
+            "name": "request_host",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive RFC3339Nano timestamp",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exclusive RFC3339Nano timestamp",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "description": "Repository ID",
             "in": "query",

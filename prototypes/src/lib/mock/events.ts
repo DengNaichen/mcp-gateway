@@ -70,7 +70,7 @@ const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 
 let seq = 0
 
-function buildTurn(turn: Turn, events: Event[], approvals: Map<string, Approval>) {
+function buildTurn(catalog: Map<string, Schemas['Tool']>, turn: Turn, events: Event[], approvals: Map<string, Approval>) {
   let cursor = mockNow - turn.startMin * 60_000
   const { repo, agent } = turn
   turn.steps.forEach((spec, i) => {
@@ -78,7 +78,7 @@ function buildTurn(turn: Turn, events: Event[], approvals: Map<string, Approval>
     const start = cursor + (i === 0 ? 0 : (spec.gap ?? 1500))
     const end = start + spec.dur
     cursor = end
-    const status = spec.status ?? 'success'
+    const status = spec.status ?? (spec.kind === 'discover' && spec.selected?.length ? 'selected' : 'success')
     const id = `evt_${String(seq).padStart(4, '0')}`
     const rootName = spec.kind === 'discover' ? 'discover_tools' : spec.kind === 'schema' ? 'get_tool_schema' : 'invoke_tool'
     const failed = status === 'error' || status === 'failed'
@@ -89,7 +89,7 @@ function buildTurn(turn: Turn, events: Event[], approvals: Map<string, Approval>
       start: iso(start + off), end: iso(start + off + dur), error, attributes,
     })
 
-    const service = spec.kind === 'discover' ? '' : serviceOf(spec.title)
+    const service = spec.kind === 'discover' ? '' : catalog.get(spec.title)?.server_id ?? serviceOf(spec.title)
     const selected = spec.selected ?? []
     let tokens: { prompt: number; output: number } | null = null
     if (spec.kind === 'discover' && spec.routing === 'model') {
@@ -131,12 +131,14 @@ function buildTurn(turn: Turn, events: Event[], approvals: Map<string, Approval>
       detail.model = spec.routing === 'model' ? 'gemini-3-flash' : ''
       detail.eligible = 41
       detail.servers = [...new Set(selected.map((x) => serviceOf(x.id)))]
-      detail.tools = selected.map((x) => ({ id: x.id, reason: x.reason ?? '' }))
+      detail.tools = selected.map((x) => ({ id: x.id, name: catalog.get(x.id)?.name, server_id: catalog.get(x.id)?.server_id, read_only: catalog.get(x.id)?.read_only, reason: x.reason ?? '' }))
       if (tokens) { detail.prompt_tokens = tokens.prompt; detail.output_tokens = tokens.output }
       if (spec.summary) detail.summary = spec.summary
       if (spec.question) detail.question = spec.question
     } else {
       detail.tool_id = spec.title
+      detail.read_only = catalog.get(spec.title)?.read_only
+      detail.dispatched = Boolean(spec.up)
     }
     if (spec.error) { detail.error = spec.error; detail.service_failure = Boolean(spec.up) }
     if (spec.fields) detail.fields = spec.fields
@@ -358,7 +360,7 @@ function turns(s: ScenarioId): Turn[] {
 function extras(s: ScenarioId): Event[] {
   if (s === 'empty') return []
   const mk = (n: number, minAgo: number, kind: string, title: string, agent: string, detail: Record<string, unknown>, dur = 3): Event => ({
-    id: `evt_x${String(n).padStart(3, '0')}`, time: minutesAgo(minAgo), kind, status: 'success', title, duration_ms: dur, protocol: kind === 'agent' ? 'mcp' : undefined, detail: { client: clientName(agent), ...detail },
+    id: `evt_x${String(n).padStart(3, '0')}`, time: minutesAgo(minAgo), kind, status: 'success', title, duration_ms: dur, protocol: kind === 'agent' ? 'mcp' : undefined, detail: { agent, client: clientName(agent), ...detail },
   })
   const hs = (n: number, minAgo: number, agent: string): Event[] => [
     mk(n, minAgo, 'agent', 'initialize', agent, { method: 'initialize' }, 4),
@@ -383,7 +385,8 @@ function build(s: ScenarioId): Built {
   seq = 0
   const events: Event[] = []
   const map = new Map<string, Approval>()
-  for (const t of turns(s)) buildTurn(t, events, map)
+  const catalog = new Map(tools(s).map(tool => [tool.id, tool]))
+  for (const t of turns(s)) buildTurn(catalog, t, events, map)
   events.push(...extras(s))
   events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : a.id < b.id ? 1 : -1))
   const approvals = [...map.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
@@ -407,28 +410,47 @@ export function pendingApprovals(s: ScenarioId): number {
   return approvals(s).filter((a) => a.status === 'pending').length
 }
 
+function mockHost(ev: Event): string {
+  const d = ev.detail as {scope?: {agent?: string}; agent?: string; client?: string}
+  const agent = d.scope?.agent || (ev.kind === 'agent' && d.agent)
+  if (agent) return 'agent:' + agent
+  return ev.kind === 'agent' && d.client ? 'client:' + d.client : 'unknown'
+}
+
 /** 48 buckets of 15 minutes (Bootstrap.Pulse), oldest first, ending after the mock clock. */
 export function pulse(s: ScenarioId): Schemas['PulseBucket'][] {
   const slot = 15 * 60_000
   const end = Math.ceil((mockNow + 1) / slot) * slot
   const start = end - 48 * slot
   const buckets: Schemas['PulseBucket'][] = Array.from({ length: 48 }, (_, i) => ({
-    start: iso(start + i * slot), end: iso(start + (i + 1) * slot), total: 0, error: 0,
+    start: iso(start + i * slot), end: iso(start + (i + 1) * slot),
+    total: 0, error: 0, success: 0, pending: 0, no_match: 0, needs_context: 0,
+    paired: 0, eligible: 0, returned: 0, kinds: {}, hosts: {}, services: {}, tools: {},
   }))
-  if (s === 'empty') return buckets
-  // Background traffic from older sessions, deterministic.
-  if (s !== 'first-run') {
-    buckets.forEach((b, i) => {
-      const n = ((i * 7 + 3) % 11) + (i > 30 ? 6 : 1)
-      b.total = i % 9 === 5 ? 0 : n
-      b.error = s === 'attention' && i > 36 ? Math.ceil(n / 3) : i % 13 === 4 ? 1 : 0
-    })
-  }
   for (const ev of events(s)) {
-    const idx = Math.floor((Date.parse(ev.time) - start) / slot)
-    if (idx < 0 || idx >= 48) continue
-    buckets[idx].total++
-    if (ev.status === 'error' || ev.status === 'failed') buckets[idx].error++
+    const b = buckets[Math.floor((Date.parse(ev.time) - start) / slot)]
+    if (!b || !['invoke', 'discover', 'agent', 'schema'].includes(ev.kind)) continue
+    const d = ev.detail as { scope?: {agent: string}; agent?: string; client?: string; read_only?: boolean; dispatched?: boolean; eligible?: number; tools?: {id: string; name?: string; server_id?: string; read_only?: boolean}[] }
+    const host = mockHost(ev)
+    b.total++
+    b.kinds![ev.kind] = (b.kinds![ev.kind] ?? 0) + 1
+    const failed = ev.status === 'error' || ev.status === 'failed'
+    if (failed) b.error++
+    else if (ev.status === 'pending' || ev.status === 'no_match' || ev.status === 'needs_context') b[ev.status]++
+    else b.success++
+    for (const [groups, key] of [[b.hosts!, host], [b.services!, ev.service_id ?? '']] as const) {
+      const row = groups[key] ??= {calls: 0, errors: 0, writes: 0, unknown_access: 0}
+      row.calls++
+      if (failed) row.errors++
+      if (ev.kind === 'invoke' && d.read_only === false && d.dispatched) row.writes++
+      if (ev.kind === 'invoke' && d.read_only === undefined) row.unknown_access = (row.unknown_access ?? 0) + 1
+    }
+    if (ev.status !== 'selected' || !d.tools) continue
+    if (d.eligible) { b.eligible += d.eligible; b.paired++; b.returned += d.tools.length }
+    for (const tool of d.tools) {
+      const hit = b.tools![tool.id] ??= {name: tool.name, server_id: tool.server_id, access: tool.read_only === undefined ? '' : tool.read_only ? 'read' : 'write', hits: 0, event_id: ev.id, time: ev.time}
+      hit.hits++
+    }
   }
   return buckets
 }

@@ -67,6 +67,9 @@ func (g *Runtime) Invoke(ctx context.Context, req InvokeRequest) (result InvokeR
 			detail["service_failure"] = serviceFailure
 		}
 		detail["phase"], detail["dispatched"] = phase, dispatched
+		if plan.tool.ID != "" {
+			detail["read_only"] = plan.tool.ReadOnly
+		}
 		if plan.tool.Revision != "" {
 			detail["revision"] = plan.tool.Revision
 		}
@@ -268,6 +271,7 @@ func (g *Runtime) prepare(ctx context.Context, id Identity, snapshot Snapshot, r
 	if req.CLIServiceID != "" && (!serverExists || tool.ServerID != req.CLIServiceID || srv.Kind != "cli") {
 		return fault.WithCode(fault.New(fault.NotFound, "No matching controlled CLI service", nil), "cli_service_not_found")
 	}
+	plan.tool = tool
 	audit.ServiceID = tool.ServerID
 	if serverExists {
 		audit.Protocol = srv.Kind

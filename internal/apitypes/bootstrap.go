@@ -49,6 +49,7 @@ type EventPage struct {
 // After, events come in the order they were committed.
 type EventFilter struct {
 	RepoID, ServiceID, Protocol, Decision, Status, Query, Before, Action, SkillID string
+	RequestHost, Since, Until                                                     string
 	Kind, RuleID, ApprovalID, After                                               string
 	HasTrace                                                                      bool
 	Limit                                                                         int
@@ -78,12 +79,39 @@ type SetupStatus struct {
 	AgentLastRequest *Event                      `json:"agent_last_request"`
 }
 
-// PulseBucket aggregates gateway requests over a 15-minute window.
+// PulseBucket covers [Start,End). Empty service keys group requests without a recorded service.
 type PulseBucket struct {
-	Start time.Time `json:"start"`
-	End   time.Time `json:"end"`
-	Total int       `json:"total"`
-	Error int       `json:"error"`
+	Start        time.Time           `json:"start"`
+	End          time.Time           `json:"end"`
+	Total        int                 `json:"total"`
+	Error        int                 `json:"error"`
+	Success      int                 `json:"success"`
+	Pending      int                 `json:"pending"`
+	NoMatch      int                 `json:"no_match"`
+	NeedsContext int                 `json:"needs_context"`
+	Kinds        map[string]int      `json:"kinds,omitempty"`
+	Hosts        map[string]Traffic  `json:"hosts,omitempty"`
+	Services     map[string]Traffic  `json:"services,omitempty"`
+	Eligible     int                 `json:"eligible"`
+	Returned     int                 `json:"returned"`
+	Paired       int                 `json:"paired"`
+	Tools        map[string]ToolHits `json:"tools,omitempty"`
+}
+
+type Traffic struct {
+	Calls         int `json:"calls"`
+	Errors        int `json:"errors"`
+	UnknownAccess int `json:"unknown_access,omitempty"`
+	Writes        int `json:"writes"`
+}
+
+type ToolHits struct {
+	Hits     int       `json:"hits"`
+	Name     string    `json:"name,omitempty"`
+	ServerID string    `json:"server_id,omitempty"`
+	Access   string    `json:"access,omitempty"`
+	EventID  string    `json:"event_id"`
+	Time     time.Time `json:"time"`
 }
 
 // Bootstrap is returned by GET /api/bootstrap: everything the control plane

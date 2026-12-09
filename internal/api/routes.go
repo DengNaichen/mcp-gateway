@@ -12,6 +12,9 @@ var apiRoutes = []route{
 	{Method: "GET", Path: "/api/bootstrap", Summary: "Everything the control plane needs for its first screen", Conditional: true, Responses: ok(apitypes.Bootstrap{})},
 	{Method: "GET", Path: "/api/events", Summary: "Recent activity", Responses: ok([]apitypes.Event{})},
 	{Method: "GET", Path: "/api/events/query", Summary: "Query audit activity with cursor pagination", Query: []query{
+		{"request_host", "string", "Exact request host key from a pulse bucket"},
+		{"since", "string", "Inclusive RFC3339Nano timestamp"},
+		{"until", "string", "Exclusive RFC3339Nano timestamp"},
 		{"repo_id", "string", "Repository ID"},
 		{"service_id", "string", "Service ID"},
 		{"protocol", "string", "Service protocol"},

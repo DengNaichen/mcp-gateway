@@ -11,6 +11,11 @@ func TestActivityQueryPlans(t *testing.T) {
 	assertQueryPlan(t, s, latestAgentActivity, "SEARCH activity USING INDEX activity_by_kind_time_id")
 	q, args := (ActivityFilter{Kind: "invoke", Limit: 20}).findQuery()
 	assertQueryPlan(t, s, q, "SEARCH activity USING INDEX activity_by_kind_time_id", args...)
+	now := time.Now()
+	q, args = (ActivityFilter{Since: &now, Limit: 256}).findQuery()
+	assertQueryPlan(t, s, q, "SEARCH activity USING INDEX activity_by_time_id", args...)
+	q, args = (ActivityFilter{RequestHost: "agent:codex", Since: &now, Until: &now, Limit: 20}).findQuery()
+	assertQueryPlan(t, s, q, "SEARCH activity USING INDEX activity_by_host_time_id", args...)
 	q, args = (ActivityFilter{HasTrace: true, Limit: 20}).findQuery()
 	assertQueryPlan(t, s, q, "SEARCH activity USING INDEX activity_by_trace_time_id", args...)
 }
