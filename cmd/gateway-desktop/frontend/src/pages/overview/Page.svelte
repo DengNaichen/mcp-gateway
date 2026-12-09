@@ -7,6 +7,7 @@
   import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import { scenario } from '$data/scenario.svelte'
   import { approvals as approvalsOf, events as eventsOf, activityTime, pulse as pulseOf } from '$data/events'
+  import { servers as serversOf } from '$data/services'
   import { settingsSession } from '../settings/state.svelte'
   import { untrack } from 'svelte'
   import { Button, SectionHeader } from '@mcp-gateway/ui/sail'
@@ -14,15 +15,16 @@
   import { APPROVAL_PENDING } from '../logs/parse'
   import { logsState } from '../logs/state.svelte'
   import { requestAddService } from '../services/add/state.svelte'
+  import { KpiGrid, SetupBanner } from '@mcp-gateway/ui/views/overview'
+  import { computeUsageBreakdown } from './aggregation'
   import ApprovalStrip from './ApprovalStrip.svelte'
-  import { KpiGrid, PulseCard, SetupBanner } from '@mcp-gateway/ui/views/overview'
+  import CapabilityCard from './CapabilityCard.svelte'
   import LogDrawer from './LogDrawer.svelte'
   import { buildSnapshot } from './model'
-  import RecentCard from './RecentCard.svelte'
-  import RightCard from './RightCard.svelte'
   import ServiceDrawer from './ServiceDrawer.svelte'
   import { ov } from './state.svelte'
   import ToolDrawer from './ToolDrawer.svelte'
+  import TrendCard from './TrendCard.svelte'
 
   let { path: _path }: PageProps = $props()
 
@@ -30,6 +32,8 @@
   const snap = $derived(buildSnapshot(s))
   const events = $derived(eventsOf(s))
   const buckets = $derived(pulseOf(s))
+  const allServers = $derived(serversOf(s))
+  const breakdown = $derived(computeUsageBreakdown(events, snap.toolByID, allServers, buckets))
   // PendingApprovals: pending, newest first; decisions made in the audit log apply here too.
   const pending = $derived(
     approvalsOf(s)
@@ -81,13 +85,16 @@
   {#if !isDayZero}
     <KpiGrid telemetry={snap.telemetry} services={snap} serviceCount={snap.realServers.length} {maxTools} />
 
-    <PulseCard {buckets} />
+    <TrendCard
+      {buckets}
+      hosts={breakdown.trendHosts}
+      services={breakdown.trendServices}
+      hostBuckets={breakdown.hostBuckets}
+      serviceBuckets={breakdown.serviceBuckets}
+    />
   {/if}
 
-  <div class="split">
-    <div class="cell"><RecentCard {events} toolByID={snap.toolByID} now={activityTime()} /></div>
-    <div class="cell"><RightCard {snap} /></div>
-  </div>
+  <CapabilityCard {snap} serviceTraffic={breakdown.allServices} />
 </div>
 
 {#if ov.drawerOpen}
@@ -103,7 +110,4 @@
 
 <style>
   .page { display: flex; flex-direction: column; gap: var(--sail-space-6); width: 100%; }
-  .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: var(--sail-space-5); align-items: stretch; width: 100%; }
-  .cell { display: flex; min-width: 0; }
-  .cell > :global(div) { flex: 1 1 auto; }
 </style>
