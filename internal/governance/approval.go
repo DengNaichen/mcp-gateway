@@ -33,16 +33,19 @@ func invalidApproval() error {
 	return forbiddenApproval("approval_invalid", "审批单无效、已过期或与当前调用不匹配")
 }
 
-func (s *Service) Approvals(status string, limit int) ([]Approval, int, error) {
+func (s *Service) Approvals(status, beforeID string, limit int) ([]Approval, int, error) {
 	switch status {
 	case "", "pending", "approved", "executing", "consumed", "denied", "expired":
 	default:
 		return nil, 0, invalid("未知审批状态")
 	}
+	if beforeID != "" && status == "" {
+		return nil, 0, invalid("before_id 需要指定审批状态")
+	}
 	if limit <= 0 {
 		limit = 100
 	}
-	return s.opts.Storage.ListApprovals(status, min(limit, 500), time.Now())
+	return s.opts.Storage.ListApprovals(status, beforeID, min(limit, 500), time.Now())
 }
 
 func (s *Service) ApprovalSnapshot(limit int, now time.Time) ([]Approval, int, uint64, error) {

@@ -118,6 +118,7 @@ type ToolHits struct {
 // needs to render its first screen.
 type Bootstrap struct {
 	Skills                []Skill                 `json:"skills"`
+	ApprovalRevision      string                  `json:"approval_revision"`
 	PendingApprovals      int                     `json:"pending_approvals"`
 	Approvals             []Approval              `json:"approvals"`
 	Registry              Registry                `json:"registry"`

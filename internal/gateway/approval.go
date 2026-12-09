@@ -9,8 +9,8 @@ import (
 
 type Approval = governance.Approval
 
-func (g *Gateway) Approvals(_ context.Context, status string, limit int) ([]Approval, int, error) {
-	return g.governance.Approvals(status, limit)
+func (g *Gateway) Approvals(_ context.Context, status, beforeID string, limit int) ([]Approval, int, error) {
+	return g.governance.Approvals(status, beforeID, limit)
 }
 
 // BootstrapApprovals captures the management list and its revision at now.

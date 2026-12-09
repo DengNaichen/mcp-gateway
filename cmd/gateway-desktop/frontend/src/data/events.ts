@@ -1,6 +1,9 @@
 import { session, call } from './session.svelte'
 import type { Approval } from './types'
-export { snapshotTime as activityTime, syncState } from './session.svelte'
+export const activityTime = Date.now
+export const approvalRevision = (_: string) => session.boot.approval_revision
+export const fetchPendingApprovals = (_: string) => call<Approval[] | null>('PendingApprovals')
+export { syncState } from './session.svelte'
 export const events = (_: string) => session.boot.events ?? []
 export const approvals = (_: string) => session.boot.approvals ?? []
 export const pulse = (_: string) => session.boot.pulse ?? []

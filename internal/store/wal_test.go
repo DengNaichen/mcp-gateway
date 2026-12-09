@@ -67,7 +67,7 @@ func TestWALReadersWhileWriterIsOpen(t *testing.T) {
 				done <- fmt.Errorf("ApprovalByID: %v, %w", a.Status, err)
 				return
 			}
-			if rows, pending, err := s.ListApprovals("", 1, now); err != nil || len(rows) != 1 || pending != 1 {
+			if rows, pending, err := s.ListApprovals("", "", 1, now); err != nil || len(rows) != 1 || pending != 1 {
 				done <- fmt.Errorf("ListApprovals: %v, pending %d, %w", rows, pending, err)
 				return
 			}

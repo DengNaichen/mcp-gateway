@@ -6,13 +6,13 @@
   import { openPlayground } from '../playground/state.svelte'
   import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { approvals as approvalsOf, events as eventsOf, activityTime, pulse as pulseOf } from '$data/events'
+  import { approvals as approvalsOf, events as eventsOf, pendingApprovals, pulse as pulseOf } from '$data/events'
   import { servers as serversOf } from '$data/services'
   import { settingsSession } from '../settings/state.svelte'
   import { untrack } from 'svelte'
   import { Button, SectionHeader } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
-  import { APPROVAL_PENDING } from '../logs/parse'
+  import { approvalStrip } from './approvals'
   import { logsState } from '../logs/state.svelte'
   import { requestAddService } from '../services/add/state.svelte'
   import { KpiGrid, SetupBanner } from '@mcp-gateway/ui/views/overview'
@@ -34,12 +34,7 @@
   const buckets = $derived(pulseOf(s))
   const allServers = $derived(serversOf(s))
   const breakdown = $derived(computeUsageBreakdown(events, snap.toolByID, allServers, buckets))
-  // PendingApprovals: pending, newest first; decisions made in the audit log apply here too.
-  const pending = $derived(
-    approvalsOf(s)
-      .filter((a) => a.status === APPROVAL_PENDING && !logsState.decided[a.id])
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
-  )
+  const approval = $derived(approvalStrip(approvalsOf(s), pendingApprovals(s), logsState.decided))
   const settings = $derived.by(() => {
     const sc = s
     return untrack(() => settingsSession(sc))
@@ -76,7 +71,7 @@
     {/snippet}
   </SectionHeader>
 
-  <ApprovalStrip {pending} now={activityTime()} />
+  <ApprovalStrip {...approval} />
 
   {#if showBanner}<SetupBanner toolsReady={snap.toolsReady} actionLabel={snap.toolsReady ? t('nav.clients') : t(snap.realServers.length ? 'overview.banner.enable_tools' : 'overview.banner.connect_service')}
     onaction={() => snap.toolsReady ? route.go('/app/clients') : snap.realServers.length ? route.go('/app/services') : addService()}

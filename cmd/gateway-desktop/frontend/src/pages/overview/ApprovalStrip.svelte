@@ -7,17 +7,21 @@
   import '@mcp-gateway/ui/styles/sail.css'
   import { approvalSourceLine, approvalTTLLabel } from '../logs/parse'
 
-  let { pending, now }: { pending: Approval[]; now: number } = $props()
-  const latest = $derived(pending[0])
+  import { deadlineClock } from '../logs/deadline-clock.svelte'
+
+  let { latest, total }: { latest: Approval | undefined; total: number } = $props()
+  const clock = deadlineClock(() => Boolean(latest?.pending_expires_at))
 </script>
 
-{#if latest}
+{#if total > 0}
   <div class="strip sail-elev-card">
     <StatusDot color="var(--sail-warning-ink)" />
-    <span class="title tnum">{t('approval.strip-title', pending.length)}</span>
-    <span class="src mono">{approvalSourceLine(latest)}</span>
-    <span class="ttl tnum">{approvalTTLLabel(latest, now)}</span>
-    <Button variant="primary" size="sm" onclick={() => route.go(`/app/logs/approval/${latest.id}`)}>{t('approval.strip-go')}</Button>
+    <span class="title tnum">{t('approval.strip-title', total)}</span>
+    {#if latest}
+      <span class="src mono">{approvalSourceLine(latest)}</span>
+      <span class="ttl tnum">{approvalTTLLabel(latest, clock())}</span>
+    {/if}
+    <Button variant="primary" size="sm" onclick={() => route.go(latest ? `/app/logs/approval/${latest.id}` : '/app/logs')}>{t('approval.strip-go')}</Button>
   </div>
 {/if}
 

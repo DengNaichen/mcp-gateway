@@ -74,7 +74,7 @@ VALUES(?,?,?,'http','svc','svc.write','{}','fixture',?,?)`, id, status, id, acti
 		}
 		b.ReportAllocs()
 		for b.Loop() {
-			if _, _, err := s.ListApprovals("", 50, now); err != nil {
+			if _, _, err := s.ListApprovals("", "", 50, now); err != nil {
 				b.Fatal(err)
 			}
 		}

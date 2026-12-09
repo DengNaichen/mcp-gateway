@@ -6,7 +6,7 @@
   import { t } from '@mcp-gateway/ui/core/i18n'
   import { route } from '@mcp-gateway/ui/core/router.svelte'
   import { scenario } from '$data/scenario.svelte'
-  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, activityTime, syncState } from '$data/events'
+  import { queryActivity, refreshActivity, decideApproval, approvals as approvalsOf, events as eventsOf, pendingApprovals, approvalRevision, fetchPendingApprovals, syncState } from '$data/events'
   import { reposStore } from '../repos/store.svelte'
   import { servers as serversOf, toolByIdMap } from '$data/services'
   import type { Approval, Event } from '$data/types'
@@ -40,7 +40,25 @@
     const d = st.decided[a.id]
     return d ? { ...a, status: d.status, decided_by: 'desktop-admin', decided_at: d.at, decision_note: d.note } : a
   }))
-  const pending = $derived(approvals.filter((a) => a.status === APPROVAL_PENDING))
+  const preview = $derived(approvalsOf(s).filter(a => a.status === APPROVAL_PENDING))
+  const overflow = $derived(pendingApprovals(s) > preview.length)
+  const revision = $derived(approvalRevision(s))
+  let fullQueue = $state.raw<Approval[] | null>(null)
+  let queueRetry = $state(0)
+  let queueError = $state('')
+  $effect(() => {
+    const sc = s
+    void revision
+    void queueRetry
+    fullQueue = null
+    queueError = ''
+    if (!overflow) return
+    let active = true
+    fetchPendingApprovals(sc).then(rows => { if (active) fullQueue = rows ?? [] })
+      .catch(error => { if (active) queueError = String(error) })
+    return () => { active = false }
+  })
+  const pending = $derived((fullQueue ?? preview).filter(a => !st.decided[a.id]))
 
   // buildLogsFilterOptions: label -> key maps, duplicates get "(id)".
   const repoOpts = $derived.by(() => {
@@ -251,7 +269,10 @@
     {/snippet}
   </SectionHeader>
 
-  <ApprovalQueue {pending} now={activityTime()} onDecide={decide} />
+  {#if queueError}
+    <AlertBox tone="danger" title={t('approval.queue-title')} detail={queueError} actionLabel={t('common.retry')} onaction={() => queueRetry++} />
+  {/if}
+  <ApprovalQueue {pending} onDecide={decide} />
 
   {#if st.cursor && filtered.length === 0}<Button size="sm" loading={loading} onclick={more}>{t('ops.load-more', DEFAULT_LIMIT)}</Button>{/if}
   {#if events.length > 0 || st.hasActiveFilters || st.showHandshakes}
