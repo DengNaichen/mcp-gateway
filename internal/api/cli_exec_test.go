@@ -204,6 +204,15 @@ esac
 		t.Fatalf("approved write did not execute: %+v", rw)
 	}
 	requireApprovalError(t, invoke(merge), "approval_invalid")
+	// Only the approved CLI dispatch contributes a write, even after retries.
+	snapshot := decodeM1Response[apitypes.Bootstrap](t, localApprovalRequest(f, "GET", "/api/bootstrap", ""), 200)
+	writes := 0
+	for _, bucket := range snapshot.Pulse {
+		writes += bucket.Services["gh"].Writes
+	}
+	if writes != 1 {
+		t.Fatalf("CLI writes = %d, want one dispatch", writes)
+	}
 
 	delete(merge, "approval_id")
 	id = requireChallenge(t, invoke(merge), "approval_required")

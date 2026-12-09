@@ -49,6 +49,14 @@ go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update
 | `POST /api/cli/exec` | 按固定能力白名单执行受控 CLI 服务子命令 |
 | `GET /api/skills`、`PUT /api/skills`、`DELETE /api/skills/{id}` | 管理声明式 Skill 准入白名单 |
 
+### Overview 请求统计
+
+`bootstrap.pulse` 从旧到新返回 48 个 15 分钟槽，含当前槽。每槽按记录时间划入左闭右开的区间。请求包括发现、调用、结构查询和客户端握手；配置和审批决定保留在审计日志中。成功、错误、未命中和待审批分别计数。宿主和服务两组各自覆盖槽内的全部请求，服务键为空表示当时未记录归属。
+
+`writes` 仅计入记录为可写且已派发的调用。历史记录缺少读写属性时归入 `unknown_access`，不按当前目录补录。上下文节省使用同一批已命中且记录了候选数及返回列表的发现请求。工具命中次数累计，名称、服务和读写属性取该槽最近一次选择的记录。
+
+日志下钻将宿主键原样传给 `/api/events/query` 的 `request_host`，以 `since`（含）和 `until`（不含）限定同一窗口。翻页使用独立的 `before` 游标。审批列表按状态翻页时，以末条记录的 ID 作为下一页的 `before_id`；bootstrap 中的 `pending_approvals` 是完整队列总数。
+
 ### 服务就绪
 
 `GET /api/setup/status` 的 `source_readiness` 以服务 ID 为键，`GET /api/bootstrap` 在 `setup` 中返回相同结构。每条结果包含服务状态、建议动作、工具总数与开放数。凭据元数据包含引用名称、配置状态和当前生效的 OAuth 状态，也可能包含可切换的 OAuth 目标。缺失的变量名出现在 `missing_vars`。仍然有效的调用失败出现在 `invoke_failure`，包含工具 ID、时间和脱敏描述。连接检查的时间、详情和历史标记仍由同一响应中的 `source_checks` 提供。

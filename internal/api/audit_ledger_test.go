@@ -91,7 +91,7 @@ func TestAuditLedgerPersistsSafeDiagnostics(t *testing.T) {
 	}
 	check(latest("invoke"), map[string]string{
 		"error_code": `"upstream_rate_limited"`, "error_class": `"rate_limit"`,
-		"phase": `"dispatch"`, "dispatched": "true", "upstream_status": "429",
+		"phase": `"dispatch"`, "dispatched": "true", "read_only": "true", "upstream_status": "429",
 	})
 
 	server.Headers = map[string]string{"Authorization": "Bearer ${AUDIT_TEST_MISSING_CREDENTIAL}"}
