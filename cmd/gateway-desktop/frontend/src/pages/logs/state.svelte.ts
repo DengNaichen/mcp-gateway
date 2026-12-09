@@ -19,6 +19,7 @@ class LogsState {
   serviceLabel = $state('')
   configOnly = $state(false)
   showHandshakes = $state(false)
+  hostWindow = $state.raw<{ RequestHost: string; Since: string; Until: string } | null>(null)
   selectedId = $state('')
   showRaw = $state(false)
   payloadTab = $state(0)
@@ -35,11 +36,22 @@ class LogsState {
   paginated = false
 
   get hasActiveFilters() {
-    return this.configOnly || this.query.trim() !== '' || this.protocolIdx !== 0 || this.decisionIdx !== 0
+    return this.hostWindow !== null || this.configOnly || this.query.trim() !== '' || this.protocolIdx !== 0 || this.decisionIdx !== 0
       || this.repoLabel !== t('ops.filter-all') && this.repoLabel !== '' || this.serviceLabel !== t('ops.filter-all') && this.serviceLabel !== ''
   }
 
+  showHost(id: string, since: string, until: string) {
+    this.resetFilters()
+    this.hostWindow = { RequestHost: id, Since: since, Until: until }
+    this.showHandshakes = true
+    this.selectedId = ''
+    this.remote = undefined
+    this.cursor = ''
+    this.paginated = false
+  }
+
   resetFilters() {
+    this.hostWindow = null
     this.configOnly = false
     this.query = ''
     this.protocolIdx = 0

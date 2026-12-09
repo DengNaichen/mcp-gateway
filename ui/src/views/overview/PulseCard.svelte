@@ -2,16 +2,8 @@
   // renderOverviewPulseCard: 48 x 15-minute buckets (metrics.go).
   import { t } from '../../core/i18n.js'
   import type { PulseBucket } from './model.js'
+  import { formatPulseBucket } from './pulse.js'
   import '../../styles/sail.css'
-  /** ovFormatPulseBucket. */
-  function formatPulseBucket(b: PulseBucket): string {
-    const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
-    const slot = `${hm(b.start)}–${hm(b.end)}`
-    if (b.total === 0) return slot + t('overview.pulse.bucket_no_requests')
-    if (b.error > 0) return t('overview.pulse.bucket_stats', slot, b.total, Math.max(0, b.total - b.error), b.error)
-    return t('overview.pulse.bucket_all_ok', slot, b.total)
-  }
-
   let { buckets }: { buckets: PulseBucket[] } = $props()
 
   // Local hover index only drives the top readout; bar highlights are pure CSS.
@@ -33,13 +25,7 @@
     return t('overview.pulse.no_requests')
   })
 
-  const barH = (total: number) => {
-    if (total <= 0) return 3
-    if (stats.max <= 1) return 42
-    const ratio = Math.sqrt(total) / Math.sqrt(stats.max)
-    return Math.max(6, Math.min(42, Math.round(6 + ratio * 36)))
-  }
-  const errH = (b: PulseBucket, h: number) => Math.max(3, Math.min(h - 3, Math.round(h * (b.error / b.total))))
+  const barH = (total: number) => 42 * total / stats.max
 </script>
 
 <div class="card sail-elev-card">
@@ -58,14 +44,14 @@
       <div class="slot" title={formatPulseBucket(b)} onmouseenter={() => (hoveredIdx = i)} role="presentation">
         {#if b.total === 0}
           <div class="zero"></div>
-        {:else if b.error === 0}
+        {:else if b.success === b.total}
           <div class="bar ok" style:height="{h}px"></div>
         {:else if b.total - b.error <= 0}
           <div class="bar err" style:height="{h}px"></div>
         {:else}
           <div class="bar stack" style:height="{h}px">
-            <div class="e" style:height="{errH(b, h)}px"></div>
-            <div class="o"></div>
+            <div class="e" style:height="{100 * b.error / b.total}%"></div>
+            <div class="o" style:height="{100 * b.success / b.total}%"></div>
           </div>
         {/if}
       </div>
@@ -102,8 +88,8 @@
   .slot:hover .bar { opacity: 0.85; transition-duration: 0ms; }
   .bar.ok { background: var(--sail-success-ink); }
   .bar.err { background: var(--sail-danger-ink); }
-  .bar.stack { display: flex; flex-direction: column; overflow: hidden; }
+  .bar.stack { background: var(--sail-ink-faint); display: flex; flex-direction: column; overflow: hidden; }
   .e { width: 100%; background: var(--sail-danger-ink); }
-  .o { width: 100%; flex: 1 1 0; background: var(--sail-success-ink); }
+  .o { width: 100%; background: var(--sail-success-ink); }
   .axis { display: flex; justify-content: space-between; width: 100%; font-size: var(--sail-text-2xs); color: var(--sail-ink-faint); }
 </style>

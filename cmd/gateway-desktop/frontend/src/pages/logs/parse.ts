@@ -9,7 +9,13 @@ const agentNames: Record<string, string> = {
 /** clientconfig.ClientDisplayName / app.AgentDisplayName. */
 export function agentName(id: string): string {
   if (!id || id === '*') return ''
-  return agentNames[id] ?? id
+  return Object.hasOwn(agentNames, id) ? agentNames[id] : id
+}
+
+export function hostLabel(id: string) {
+  if (id.startsWith('agent:')) return agentName(id.slice(6)) || id.slice(6)
+  if (id.startsWith('client:')) return id.slice(7)
+  return t('overview.host.unknown')
 }
 
 /** CliCommandSummary: "gh.pr.view" on service "gh" -> "gh pr view". */

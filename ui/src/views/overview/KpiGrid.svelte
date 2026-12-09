@@ -11,18 +11,15 @@
 
   const rateStr = $derived(tel.successRatePct === null ? '—' : `${tel.successRatePct.toFixed(1)}%`)
   const unmatched = $derived(tel.noMatchCount + tel.needsContextCount)
-  const rateHint = $derived(
-    tel.sampleSize === 0 ? t('overview.metric.no_requests')
-      : tel.errorCount > 0 ? t('overview.metric.rate_errors', tel.errorCount, unmatched)
-      : unmatched > 0 ? t('overview.metric.rate_unmatched', unmatched)
-      : t('overview.metric.rate_clean'),
-  )
+  const rateHint = $derived(tel.sampleSize === 0 ? t('overview.metric.no_requests')
+    : t('overview.metric.outcomes', tel.errorCount, unmatched, tel.pendingCount))
   const reqHint = $derived(
     t('overview.metric.requests_hint', tel.discoverCount, tel.invokeCount) +
+      (tel.schemaCount > 0 ? t('overview.metric.schemas', tel.schemaCount) : '') +
       (tel.agentCount > 0 ? t('overview.metric.requests_hint_agent', tel.agentCount) : ''),
   )
   const compStr = $derived(tel.compressionPct === null ? '—' : `~${Math.round(tel.compressionPct)}%`)
-  const keptPct = $derived(tel.compressionPct === null ? 0 : Math.max(4, Math.min(100, Math.round(100 - tel.compressionPct))))
+  const keptPct = $derived(tel.compressionPct === null ? 0 : 100 - tel.compressionPct)
   const svcHint = $derived(
     t('overview.metric.tools_available', services.enabledRealToolCount, services.realToolCount) +
       (services.errServerCount > 0 ? t('overview.metric.tools_need_fix', services.errServerCount)

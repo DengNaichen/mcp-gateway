@@ -23,7 +23,7 @@ test('bootstrap 304 preserves the rendered session and a later refresh applies a
   const { mod, cleanup } = await compileSessionModule(`
 export function observe(run) {
   return $effect.root(() => {
-    $effect(() => run(session.boot, snapshotTime()))
+    $effect(() => run(session.boot))
   })
 }
 `)
@@ -43,7 +43,7 @@ export function observe(run) {
     const { load, refresh, session, observe } = mod
     await load()
     const draws = []
-    const stop = observe((boot, time) => draws.push({ boot, time }))
+    const stop = observe(boot => draws.push(boot))
     try {
       flushSync()
       assert.equal(draws.length, 1)

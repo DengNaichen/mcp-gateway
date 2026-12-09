@@ -34,6 +34,8 @@ const p = (id: string, model: string, base_url: string, active: boolean, key_con
 const longModel = 'accounts/fireworks/models/deepseek-r1-distill-llama-70b-instruct-with-extremely-long-suffix-2026-12-05-preview'
 const longUrl = 'https://my-very-long-internal-llm-gateway.corp.example-company.internal.example.com/openai/deployments/production-eastus2-primary/v1'
 
+export const maxTools = (s: ScenarioId) => settingsState(s).profiles.find(p => p.active)?.max_tools ?? 6
+
 export function settingsState(s: ScenarioId): SettingsState {
   switch (s) {
     case 'first-run':

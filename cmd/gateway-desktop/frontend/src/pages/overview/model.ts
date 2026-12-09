@@ -1,6 +1,6 @@
 // overviewSnapshot (overview.go buildOverviewSnapshot) plus the setup status the banner reads.
 import type { ScenarioId } from '$data/scenario.svelte'
-import { events as eventsOf } from '$data/events'
+import { hasAgentRequest, pulse } from '$data/events'
 import { servers as serversOf, tools as toolsOf } from '$data/services'
 import type { Server, Tool } from '$data/types'
 import { hasError, isHealthyReady, needsAttention, type PresentedReadiness } from '../services/readiness'
@@ -45,12 +45,11 @@ export function buildSnapshot(s: ScenarioId): Snapshot {
     else if (needsAttention(r.readiness)) pending++
   }
 
-  const evs = eventsOf(s)
-  const telemetry = computeTelemetry(evs, [...toolByID.values()], serversOf(s))
+  const telemetry = computeTelemetry(pulse(s), serversOf(s))
   return {
     realServers, realToolCount, toolByID, readyServerCount: ready, errServerCount: err, pendingServerCount: pending,
     enabledRealToolCount: enabledTools,
-    maxTopHits: (telemetry.topTools[0]?.hits ?? 0) > 0 ? telemetry.topTools[0].hits : 1,
-    telemetry, toolsReady, hasAgentRequest: evs.some((e) => e.kind === 'agent'),
+    maxTopHits: telemetry.topTools[0]?.hits ?? 1,
+    telemetry, toolsReady, hasAgentRequest: hasAgentRequest(s),
   }
 }

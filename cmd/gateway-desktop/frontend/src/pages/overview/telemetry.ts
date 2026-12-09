@@ -1,73 +1,50 @@
 import type { OverviewMetrics } from '@mcp-gateway/ui/views/overview'
+import type { Schemas, Server, Tool } from '$data/types'
+import type { Pulse } from './aggregation'
 
-import type { Event, Server, Tool } from '$data/types'
+export type TopToolItem = Schemas['ToolHits'] & { id: string; serverName: string }
 
-export type TopToolItem = { id: string; name: string; serverId: string; serverName: string; readOnly: boolean; hits: number }
+export function toolDrawerKind(hit: TopToolItem, tool: Tool | undefined, liveServices: Set<string>) {
+  return tool && liveServices.has(tool.server_id) && (!hit.server_id || hit.server_id === tool.server_id) ? 'tool' : 'history'
+}
 
 export type GatewayTelemetry = OverviewMetrics & {
   toolHitCounts: Record<string, number>
   topTools: TopToolItem[]
 }
 
-type Obj = Record<string, unknown>
-const asObj = (v: unknown): Obj | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null)
-
-function toolId(item: unknown): string {
-  if (typeof item === 'string') return item
-  const m = asObj(item)
-  if (!m) return ''
-  if (typeof m.id === 'string' && m.id) return m.id
-  if (typeof m.tool_id === 'string' && m.tool_id) return m.tool_id
-  return ''
-}
-
-const avg = (sum: number, n: number) => (n > 0 ? sum / n : null)
-
-export function computeTelemetry(events: Event[], tools: Tool[], servers: Server[]): GatewayTelemetry {
-  let discoverCount = 0, invokeCount = 0, agentCount = 0, noMatchCount = 0, needsContextCount = 0, errorCount = 0
-  let eligibleSum = 0, eligibleSamples = 0, selectedSum = 0, selectedSamples = 0
-  const hits: Record<string, number> = {}
-
-  for (const ev of events) {
-    if (ev.kind === 'discover') discoverCount++
-    else if (ev.kind === 'invoke') invokeCount++
-    else if (ev.kind === 'agent') agentCount++
-
-    if (ev.status === 'error' || ev.status === 'failed') errorCount++
-    else if (ev.status === 'no_match') noMatchCount++
-    else if (ev.status === 'needs_context') needsContextCount++
-
-    const m = asObj(ev.detail)
-    if (!m) continue
-    if (typeof m.eligible === 'number' && m.eligible > 0) { eligibleSum += m.eligible; eligibleSamples++ }
-    if (Array.isArray(m.tools)) {
-      if (ev.status === 'selected') { selectedSum += m.tools.length; selectedSamples++ }
-      for (const item of m.tools) {
-        const id = toolId(item)
-        if (id) hits[id] = (hits[id] ?? 0) + 1
-      }
+export function computeTelemetry(buckets: Pulse[], servers: Server[]): GatewayTelemetry {
+  const hits = new Map<string, Schemas['ToolHits']>()
+  let total = 0, success = 0, errorCount = 0, pendingCount = 0, noMatchCount = 0, needsContextCount = 0
+  let discoverCount = 0, agentCount = 0, invokeCount = 0, schemaCount = 0
+  let eligible = 0, returned = 0, paired = 0
+  // Buckets arrive oldest first. Keep the last recorded metadata for each ID.
+  for (const b of buckets) {
+    total += b.total
+    success += b.success
+    errorCount += b.error
+    pendingCount += b.pending
+    noMatchCount += b.no_match
+    needsContextCount += b.needs_context
+    discoverCount += b.kinds?.discover ?? 0
+    invokeCount += (b.kinds?.invoke ?? 0) + (b.kinds?.agent_tool ?? 0)
+    schemaCount += b.kinds?.schema ?? 0
+    agentCount += b.kinds?.agent ?? 0
+    eligible += b.eligible
+    returned += b.returned
+    paired += b.paired
+    for (const [id, tool] of Object.entries(b.tools ?? {})) {
+      hits.set(id, { ...tool, hits: (hits.get(id)?.hits ?? 0) + tool.hits })
     }
   }
-
-  const avgEligible = avg(eligibleSum, eligibleSamples)
-  const avgSelectedOnHit = avg(selectedSum, selectedSamples)
-  const compressionPct = avgEligible === null || avgEligible <= 0 || avgSelectedOnHit === null
-    ? null
-    : Math.max(0, (1 - avgSelectedOnHit / avgEligible) * 100)
-
-  const toolById = new Map(tools.map((x) => [x.id, x]))
-  const serverById = new Map(servers.map((x) => [x.id, x]))
-  const topTools: TopToolItem[] = Object.entries(hits).map(([id, n]) => {
-    const reg = toolById.get(id)
-    const parts = id.split('.')
-    const serverId = reg?.server_id || (id.includes('.') ? parts[0] : id)
-    const name = reg?.name || (id.includes('.') ? parts.slice(1).join('.') : id)
-    return { id, name, serverId, serverName: serverById.get(serverId)?.name || serverId, readOnly: reg ? reg.read_only : true, hits: n }
-  }).sort((a, b) => b.hits - a.hits || (a.id < b.id ? -1 : 1)).slice(0, 6)
-
+  const names = new Map(servers.map(s => [s.id, s.name]))
+  const topTools = [...hits].sort(([a, x], [b, y]) => y.hits - x.hits || a.localeCompare(b)).slice(0, 6)
+    .map(([id, tool]) => ({ ...tool, id, serverName: names.get(tool.server_id ?? '') || tool.server_id || '' }))
   return {
-    sampleSize: events.length, discoverCount, invokeCount, agentCount, noMatchCount, needsContextCount, errorCount,
-    successRatePct: events.length > 0 ? ((events.length - errorCount) / events.length) * 100 : null,
-    avgEligible, avgSelectedOnHit, compressionPct, toolHitCounts: hits, topTools,
+    sampleSize: total, discoverCount, invokeCount, schemaCount, agentCount, noMatchCount, needsContextCount, errorCount, pendingCount,
+    successRatePct: total ? 100 * success / total : null,
+    avgEligible: paired ? eligible / paired : null, avgSelectedOnHit: paired ? returned / paired : null,
+    compressionPct: eligible ? Math.max(0, 100 * (1 - returned / eligible)) : null,
+    toolHitCounts: Object.fromEntries([...hits].map(([id, tool]) => [id, tool.hits])), topTools,
   }
 }

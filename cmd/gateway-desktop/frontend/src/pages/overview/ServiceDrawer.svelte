@@ -6,14 +6,14 @@
   import { AlertBox, Badge, Button, DescriptionDetail, KeyValueRow, StatusDot, SubtleCard } from '@mcp-gateway/ui/sail'
   import '@mcp-gateway/ui/styles/sail.css'
   import DrawerShell from './DrawerShell.svelte'
-  import { countTools, protocolLabel } from './logic'
+  import { serviceProtocolTag } from '../services/list/format'
   import type { ServiceRow } from './model'
   import { ov } from './state.svelte'
 
   let { row }: { row: ServiceRow } = $props()
   const srv = $derived(row.server)
   const r = $derived(row.readiness)
-  const c = $derived(countTools(row.tools))
+  const openTools = $derived(row.tools.filter(tool => tool.enabled).length)
   const shown = $derived(row.tools.slice(0, 8))
 
   function manage() {
@@ -32,11 +32,11 @@
     {#if r.alertTitle || r.alertDetail}<AlertBox tone={r.alertTone} title={r.alertTitle} detail={r.alertDetail} />{/if}
 
     <SubtleCard>
-      <KeyValueRow key={t('common.protocol')} value={protocolLabel(srv)} />
+      <KeyValueRow key={t('common.protocol')} value={serviceProtocolTag(srv)} />
       <KeyValueRow key={t('overview.drawer.current_status')} value={r.statusLabel} />
       <KeyValueRow key={t('overview.drawer.enable_switch')} value={srv.enabled ? t('common.enabled') : t('common.disabled')} />
       {#if r.checkLabel}<KeyValueRow key={t('common.last_check')} value={r.checkLabel} mono />{/if}
-      <KeyValueRow key={t('overview.drawer.open_tools')} value={`${c.open}/${c.total}`} mono />
+      <KeyValueRow key={t('overview.drawer.open_tools')} value={`${openTools}/${row.tools.length}`} mono />
     </SubtleCard>
 
     <DescriptionDetail raw={srv.description ?? ''} />
