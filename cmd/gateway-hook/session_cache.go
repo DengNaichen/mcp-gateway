@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofrs/flock"
-
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 )
 
@@ -37,14 +35,10 @@ func sessionCachePath(identity buildinfo.Identity, agent, sid string) string {
 func recordSessionCatalog(identity buildinfo.Identity, agent, sid string, next cacheEntry) (cacheEntry, bool) {
 	path := sessionCachePath(identity, agent, sid)
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	lock := sessionLock(dir)
+	if lock == nil {
 		return cacheEntry{}, false
 	}
-	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-		return cacheEntry{}, false
-	}
-	lock := flock.New(dir, flock.SetFlag(os.O_RDONLY))
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	if ok, err := lock.TryLockContext(ctx, time.Millisecond); err != nil || !ok {

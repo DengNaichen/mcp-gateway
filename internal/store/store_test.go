@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 
@@ -53,16 +55,21 @@ func TestDataDirectoryLockLifetime(t *testing.T) {
 		}
 		t.Fatalf("duplicate open: %v", err)
 	}
-	alias := filepath.Join(t.TempDir(), "alias")
-	if err := os.Symlink(dir, alias); err != nil {
-		t.Fatal(err)
-	}
-	if other, err := Open(alias); !errors.Is(err, ErrLocked) {
-		if other != nil {
-			_ = other.Close()
+	t.Run("symlink alias", func(t *testing.T) {
+		alias := filepath.Join(t.TempDir(), "alias")
+		if err := os.Symlink(dir, alias); err != nil {
+			if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+				t.Skip("creating symlinks requires Windows Developer Mode or SeCreateSymbolicLinkPrivilege")
+			}
+			t.Fatal(err)
 		}
-		t.Fatalf("symlink duplicate open: %v", err)
-	}
+		if other, err := Open(alias); !errors.Is(err, ErrLocked) {
+			if other != nil {
+				_ = other.Close()
+			}
+			t.Fatalf("symlink duplicate open: %v", err)
+		}
+	})
 	cmd := exec.Command(os.Args[0], "-test.run=^TestDataDirectoryLockHelper$")
 	cmd.Env = append(os.Environ(), "GATEWAY_STORE_LOCK_TEST_DIR="+dir)
 	if out, err := cmd.CombinedOutput(); err != nil {

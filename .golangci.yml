@@ -170,9 +170,10 @@ linters:
           allow:
             - github.com/DengNaichen/mcp-gateway/internal/buildinfo
             - github.com/DengNaichen/mcp-gateway/internal/i18n
+            - github.com/DengNaichen/mcp-gateway/internal/workspace$
           deny:
             - pkg: github.com/DengNaichen/mcp-gateway/internal
-              desc: "clientconfig may only import buildinfo and i18n"
+              desc: "clientconfig may only import buildinfo, i18n, and workspace path helpers"
         pluginapitest-layer:
           files: ["**/internal/pluginapitest/**"]
           list-mode: lax
@@ -356,6 +357,7 @@ linters:
             - github.com/charmbracelet/bubbletea$
             - github.com/charmbracelet/lipgloss$
             - github.com/charmbracelet/x/ansi$
+            - github.com/erikgeiser/coninput$
             - github.com/mattn/go-isatty$
             - github.com/muesli/termenv$
             - golang.org/x/sys/unix$

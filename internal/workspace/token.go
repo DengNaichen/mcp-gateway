@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -458,12 +459,19 @@ func readExistingScopeKey(keyPath string) ([]byte, error) {
 }
 
 func resolveHomeDir() (string, error) {
-	if h := strings.TrimSpace(os.Getenv("HOME")); h != "" {
-		return filepath.Clean(h), nil
+	if runtime.GOOS != "windows" {
+		if h := strings.TrimSpace(os.Getenv("HOME")); h != "" {
+			return filepath.Clean(h), nil
+		}
 	}
+	// UserHomeDir uses USERPROFILE on Windows. Git Bash may define HOME
+	// using MSYS syntax (for example /c/Users/me), not a Windows path.
 	h, err := os.UserHomeDir()
-	if err != nil || strings.TrimSpace(h) == "" {
+	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
+	}
+	if strings.TrimSpace(h) == "" || runtime.GOOS == "windows" && !filepath.IsAbs(h) {
+		return "", errors.New("resolve home directory: invalid home path")
 	}
 	return filepath.Clean(h), nil
 }

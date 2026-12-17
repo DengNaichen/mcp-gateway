@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -169,7 +168,7 @@ func TestHTTPWriteBeforeConnectAndOpaqueTransport(t *testing.T) {
 	var dials atomic.Int32
 	tr.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 		if dials.Add(1) == 1 {
-			return nil, syscall.ECONNREFUSED
+			return nil, connectionRefusedFixture
 		}
 		return (&net.Dialer{}).DialContext(ctx, network, address)
 	}
@@ -220,7 +219,7 @@ func TestNetworkRetryClassification(t *testing.T) {
 		{&net.DNSError{IsTimeout: true}, true}, {&net.DNSError{IsTemporary: true}, true}, {&net.DNSError{IsNotFound: true}, runtime.GOOS == "darwin"},
 		{&net.OpError{Op: "remote error", Err: errors.New("tls: internal error")}, true}, {x509.UnknownAuthorityError{}, false},
 		{&tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}, false}, {tls.RecordHeaderError{}, false},
-		{syscall.ECONNRESET, true}, {syscall.EPIPE, true}, {io.ErrUnexpectedEOF, true},
+		{connectionResetFixture, true}, {pipeClosedFixture, true}, {io.ErrUnexpectedEOF, true},
 		{http2.StreamError{Code: http2.ErrCodeRefusedStream}, true}, {context.Canceled, false},
 	} {
 		if got := networkReason(tc.err) != ""; got != tc.retry {

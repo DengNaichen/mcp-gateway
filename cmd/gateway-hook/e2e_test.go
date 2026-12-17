@@ -19,6 +19,7 @@ import (
 
 func TestLifecycleMultiRepoEndToEnd(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("TMP", t.TempDir())
 	t.Setenv("GATEWAY_AUTH_FILE", "")
 	data := t.TempDir()
 	g, svcs, err := gateway.New(data, "http://127.0.0.1:0")
@@ -71,7 +72,7 @@ func TestLifecycleMultiRepoEndToEnd(t *testing.T) {
 	repoB, _ := bind("repoB", "issues", "rw")
 
 	// A new hook process handles every event, as it would in the host.
-	bin := filepath.Join(t.TempDir(), "gateway-hook")
+	bin := filepath.Join(t.TempDir(), "gateway-hook.exe")
 	build := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", bin, ".")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build hook: %v\n%s", err, out)
