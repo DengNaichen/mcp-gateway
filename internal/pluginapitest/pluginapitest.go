@@ -58,7 +58,7 @@ func Check(t testing.TB, surface string, got any) {
 		t.Fatalf("no plugin contract snapshot %s for pluginApi.level %d; record it with\n  %s=1 go test ./... -run PluginContract", surface, api.Level, UpdateEnv)
 	case err != nil:
 		t.Fatal(err)
-	case !bytes.Equal(want, data):
+	case !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), data):
 		t.Fatalf(`the plugin contract surface %q changed, but pluginApi.level is still %d.
 
 Plugins are released from main and offered to every app that serves their

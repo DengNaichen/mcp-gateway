@@ -78,9 +78,13 @@ func TestRecordRetentionAndReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 105; i++ {
+	for i := 0; i < 104; i++ {
 		s.Record("invoke", "ok", "event", time.Now(), i)
 	}
+	// SQLite breaks ties by UUID. Give the newest event its own clock tick
+	// so the reload assertion compares an unambiguous head.
+	time.Sleep(20 * time.Millisecond)
+	s.Record("invoke", "ok", "event", time.Now(), 104)
 	events := s.Recent()
 	if len(events) != 100 {
 		t.Fatalf("retention: %d", len(events))
@@ -209,6 +213,8 @@ func TestFollowDeliversAnEventCommittedAfterALaterOne(t *testing.T) {
 				close(committed)
 			}()
 			<-repo.entered
+			// Ensure distinct timestamps even on coarse Windows clocks.
+			time.Sleep(20 * time.Millisecond)
 			s.Record("invoke", "ok", "second", time.Now(), nil)
 
 			// Polled while "first" is still uncommitted.

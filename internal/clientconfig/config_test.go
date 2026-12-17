@@ -147,13 +147,24 @@ func TestPermissionsAndReceiptRecovery(t *testing.T) {
 	h := t.TempDir()
 	m := New(h, filepath.Join(h, "receipts"), func(string) string { return "" })
 	c, _ := m.client("codex")
-	atomicWrite(c.Path, []byte("# original\n"))
-	os.Chmod(c.Path, 0600)
+	if err := atomicWrite(c.Path, []byte("# original\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(c.Path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(c.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if e := m.Write(c.ID, "http://localhost/mcp"); e != nil {
 		t.Fatal(e)
 	}
-	info, _ := os.Stat(c.Path)
-	if info.Mode().Perm() != 0600 {
+	info, err := os.Stat(c.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != before.Mode().Perm() {
 		t.Fatal("changed permissions")
 	}
 	// New process can revoke, even after an interrupted previous run.

@@ -32,6 +32,7 @@ func hookOutput(t *testing.T, input string, args ...string) string {
 func lifecycleData(t *testing.T) (string, []byte) {
 	t.Helper()
 	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("TMP", t.TempDir())
 	dir := t.TempDir()
 	key, err := workspace.EnsureScopeKey(dir)
 	if err != nil {
@@ -243,6 +244,7 @@ func TestPromptSuppressesWhenCacheUnavailable(t *testing.T) {
 
 func TestSessionCacheExpiryPruningAndChannels(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("TMP", t.TempDir())
 	identity := buildinfo.Current()
 	record := func(sid string) (cacheEntry, bool) {
 		return recordSessionCatalog(identity, "pi", sid, cacheEntry{ETag: "version", NonEmpty: true})
@@ -280,7 +282,7 @@ func TestSessionCacheExpiryPruningAndChannels(t *testing.T) {
 		}
 	}
 	record("new")
-	files, err := os.ReadDir(dir)
+	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil || len(files) != maxSessions {
 		t.Fatalf("pruned cache: %d, %v", len(files), err)
 	}

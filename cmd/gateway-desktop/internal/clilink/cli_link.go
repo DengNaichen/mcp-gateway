@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
@@ -15,7 +16,15 @@ const LocalBinDir = ".local/bin"
 
 func BundledRelativePath() string {
 	profile := buildinfo.Current()
-	return filepath.Join("."+profile.Slug, "bin", profile.CLI)
+	return filepath.Join("."+profile.Slug, "bin", ExecutableName())
+}
+
+func ExecutableName() string {
+	name := buildinfo.Current().CLI
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return name
 }
 
 const cliLinkScript = `set -eu

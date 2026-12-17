@@ -1,6 +1,6 @@
-import type { NavBadge } from '@mcp-gateway/ui/shell'
+import { shortcutLabel, type NavBadge } from '@mcp-gateway/ui/shell'
 import type { ScenarioId } from '$data/scenario.svelte'
-import { modelNeedsAttention } from '$data/settings'
+import { modelNeedsAttention, platformPreferences } from '$data/settings'
 import { settingsSession } from './state.svelte'
 import { untrack } from 'svelte'
 
@@ -9,5 +9,5 @@ import { untrack } from 'svelte'
 // survive a restart).
 export function badge(s: ScenarioId): NavBadge {
   const st = untrack(() => settingsSession(s))
-  return modelNeedsAttention(st) ? { kind: 'dot', tone: 'warning' } : { kind: 'shortcut', text: '⌘,' }
+  return modelNeedsAttention(st) ? { kind: 'dot', tone: 'warning' } : { kind: 'shortcut', text: shortcutLabel(platformPreferences().platform, ',') }
 }

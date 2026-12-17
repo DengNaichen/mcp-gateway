@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -376,6 +377,58 @@ func TestConflictProtectionForCursorAndOpenCode(t *testing.T) {
 	}
 }
 
+// installedHookCommand runs the command owned by the local plugin, using the
+// same host-specific configuration that a real client reads on Windows.
+func installedHookCommand(t *testing.T, root, host, slug string) *exec.Cmd {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		return exec.CommandContext(t.Context(), "sh", filepath.Join(root, "scripts", "run-gateway-hook"), host)
+	}
+	path := filepath.Join(root, "hooks", "hooks.json")
+	if host == ClientAntigravity {
+		path = filepath.Join(root, "hooks.json")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	key := "hooks"
+	if host == ClientAntigravity {
+		key = slug
+	}
+	var hooks struct {
+		PreToolUse []struct {
+			Command string
+			Hooks   []struct{ Command string }
+		}
+	}
+	if err := json.Unmarshal(doc[key], &hooks); err != nil || len(hooks.PreToolUse) != 1 {
+		t.Fatalf("invalid %s pre-tool hook: %v", host, err)
+	}
+	step := hooks.PreToolUse[0]
+	command := step.Command
+	if command == "" && len(step.Hooks) == 1 {
+		command = step.Hooks[0].Command
+	}
+	args := strings.Fields(command)
+	if len(args) < 2 || args[0] != "powershell.exe" {
+		t.Fatalf("expected generated PowerShell command for %s", host)
+	}
+	return exec.CommandContext(t.Context(), args[0], args[1:]...) //nolint:gosec // The test uses its own freshly generated hook command.
+}
+
+func fixtureHookBinary(t *testing.T, name string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(t.TempDir(), name)
+}
+
 func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 	home := t.TempDir()
 	dataDir := filepath.Join(home, "gwdata")
@@ -384,7 +437,7 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	hookBin := filepath.Join(t.TempDir(), "gateway-hook")
+	hookBin := fixtureHookBinary(t, "gateway-hook")
 	build := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway-hook: %v\n%s", err, out)
@@ -403,10 +456,10 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wrapper := filepath.Join(home, ".cursor", "plugins", "local", slug, "scripts", "run-gateway-hook")
+	root := filepath.Join(home, ".cursor", "plugins", "local", slug)
 	repoDir := t.TempDir()
 	ev := `{"hook_event_name":"preToolUse","tool_name":"MCP:discover_tools","workspace_roots":[` + mustJSON(repoDir) + `],"tool_input":{"intent":"check logs"}}`
-	cmd := exec.Command("sh", wrapper, "cursor")
+	cmd := installedHookCommand(t, root, ClientCursor, slug)
 	cmd.Stdin = strings.NewReader(ev)
 	var out, errBuf bytes.Buffer
 	cmd.Stdout = &out
@@ -443,9 +496,9 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	codexWrapper := filepath.Join(mgr.stateDir, "marketplaces", ClientCodex, "plugins", slug, "scripts", "run-gateway-hook")
+	codexRoot := filepath.Join(mgr.stateDir, "marketplaces", ClientCodex, "plugins", slug)
 	codexEvent := `{"hook_event_name":"PreToolUse","tool_name":"mcp__` + strings.ReplaceAll(slug, "-", "_") + `__discover_tools","cwd":` + mustJSON(repoDir) + `,"tool_input":{"intent":"check logs"}}`
-	codexCmd := exec.Command("sh", codexWrapper, "codex")
+	codexCmd := installedHookCommand(t, codexRoot, ClientCodex, slug)
 	codexCmd.Stdin = strings.NewReader(codexEvent)
 	codexOut, err := codexCmd.Output()
 	if err != nil {
@@ -471,9 +524,9 @@ func TestRenderedHookWrapperExecutesRealHookBinary(t *testing.T) {
 	if err := mgr.Install(ClientAntigravity, "http://127.0.0.1:8788/mcp"); err != nil {
 		t.Fatal(err)
 	}
-	agyWrapper := filepath.Join(home, ".gemini", "config", "plugins", slug, "scripts", "run-gateway-hook")
+	agyRoot := filepath.Join(home, ".gemini", "config", "plugins", slug)
 	agyEv := `{"conversationId":"agy-sess-1","hookEventName":"PreToolUse","cwd":` + mustJSON(repoDir) + `,"workspacePaths":[` + mustJSON(repoDir) + `],"toolCall":{"name":` + mustJSON("mcp_"+slug+"_discover_tools") + `,"args":{"intent":"check logs"}}}`
-	agyCmd := exec.Command("sh", agyWrapper, "antigravity")
+	agyCmd := installedHookCommand(t, agyRoot, ClientAntigravity, slug)
 	agyCmd.Stdin = strings.NewReader(agyEv)
 	var agyOut, agyErr bytes.Buffer
 	agyCmd.Stdout = &agyOut
@@ -522,7 +575,7 @@ func TestAntigravityLazyHooksCoexist(t *testing.T) {
 			t.Fatal(err)
 		}
 		ch.key = key
-		hookBin := filepath.Join(t.TempDir(), ch.slug+"-hook")
+		hookBin := fixtureHookBinary(t, ch.slug+"-hook")
 		build := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+ch.name, "-o", hookBin, "../../cmd/gateway-hook")
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("build %s hook: %v\n%s", ch.name, err, out)
@@ -572,7 +625,7 @@ func TestAntigravityLazyHooksCoexist(t *testing.T) {
 						t.Fatal(err)
 					}
 					event := `{"hookEventName":"PreToolUse","cwd":` + mustJSON(cwd) + `,"toolCall":{"name":"call_mcp_tool","args":` + string(raw) + `}}`
-					cmd := exec.Command("sh", "./scripts/run-gateway-hook", "antigravity")
+					cmd := installedHookCommand(t, ch.root, ClientAntigravity, ch.slug)
 					cmd.Dir = ch.root
 					cmd.Stdin = strings.NewReader(event)
 					out, err := cmd.Output()
@@ -662,6 +715,9 @@ func (r missingAgyRunner) Run(ctx context.Context, env []string, dir, binary str
 }
 
 func TestRealInstalledCLIsEndToEnd(t *testing.T) {
+	if os.Getenv("GATEWAY_TEST_REAL_CLIENT_CLIS") != "1" {
+		t.Skip("set GATEWAY_TEST_REAL_CLIENT_CLIS=1 with compatible real client CLIs on PATH")
+	}
 	home := t.TempDir()
 	slug := buildinfo.Current().Slug
 	cc := clientconfig.New(home, filepath.Join(home, "."+slug, "client-config"), func(string) string { return "" })

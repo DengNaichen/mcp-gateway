@@ -1,4 +1,5 @@
 export { default as AppShell } from './AppShell.svelte'
 export { default as QuickSearch } from './QuickSearch.svelte'
 export { default as Sidebar } from './Sidebar.svelte'
+export { isMacOS, shortcutLabel, hasShortcutModifier } from './shortcuts.js'
 export type { NavBadge, NavGroup, NavItem } from './navigation.js'

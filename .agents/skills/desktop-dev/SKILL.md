@@ -98,7 +98,7 @@ python3 .agents/skills/desktop-dev/scripts/verify-build-channels.py
 
 ### 3. 系统钥匙串与重启恢复
 
-macOS 桌面端默认将模型 Key 和服务 Header/Env 凭据保存到系统 Keychain；作用域由构建渠道和规范化数据目录确定。`GATEWAY_CREDENTIAL_STORE=memory` 显式改用内存，`keychain` 可为 macOS 无界面后端启用持久化。远程浏览器 OAuth TokenSource 仍遵循现有会话生命周期。
+macOS 桌面端默认将模型 Key 和服务 Header/Env 凭据保存到系统 Keychain；作用域由构建渠道和规范化数据目录确定。`GATEWAY_CREDENTIAL_STORE=memory` 显式改用内存，`keychain` 可为 macOS 无界面后端启用持久化。Windows 桌面端使用用户级 DPAPI；Windows 无界面后端可通过 `GATEWAY_CREDENTIAL_STORE=dpapi` 启用持久化。下方控制 socket 与 Keychain 验收脚本仅适用于 macOS。远程浏览器 OAuth TokenSource 仍遵循现有会话生命周期。
 
 ```sh
 make package

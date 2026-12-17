@@ -200,27 +200,38 @@ func (r execRunner) Run(ctx context.Context, env []string, dir, binary string, a
 }
 
 func mergeEnv(base, overrides []string) []string {
-	if len(overrides) == 0 {
+	if len(overrides) == 0 && runtime.GOOS != "windows" {
 		return base
 	}
 	idx := make(map[string]int, len(base))
-	out := append([]string(nil), base...)
-	for i, kv := range out {
-		if k, _, ok := strings.Cut(kv, "="); ok {
-			idx[k] = i
+	out := make([]string, 0, len(base)+len(overrides))
+	add := func(kv string, inherited bool) {
+		// Windows drive working directories have keys like =C:; the
+		// assignment delimiter is the second '=' in that case.
+		offset := 0
+		if runtime.GOOS == "windows" && strings.HasPrefix(kv, "=") {
+			offset = 1
 		}
+		if i := strings.IndexByte(kv[offset:], '='); i >= 0 {
+			key := kv[:offset+i]
+			if runtime.GOOS == "windows" {
+				key = strings.ToUpper(key)
+			}
+			if pos, exists := idx[key]; exists {
+				out[pos] = kv
+				return
+			}
+			idx[key] = len(out)
+		} else if !inherited {
+			return
+		}
+		out = append(out, kv)
+	}
+	for _, kv := range base {
+		add(kv, true)
 	}
 	for _, kv := range overrides {
-		k, _, ok := strings.Cut(kv, "=")
-		if !ok {
-			continue
-		}
-		if pos, exists := idx[k]; exists {
-			out[pos] = kv
-		} else {
-			idx[k] = len(out)
-			out = append(out, kv)
-		}
+		add(kv, false)
 	}
 	return out
 }

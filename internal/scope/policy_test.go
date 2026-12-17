@@ -1,6 +1,9 @@
 package scope
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestRulePrecedenceReplacesWholeRule(t *testing.T) {
 	rules := []ScopeRule{
@@ -28,7 +31,14 @@ func TestRulePrecedenceReplacesWholeRule(t *testing.T) {
 	}
 }
 func TestAnchorMatchingDoesNotAuthorizeByRemoteOrPathPrefix(t *testing.T) {
-	repos := []Repository{{ID: "root", RootPaths: []string{"/projects"}, RemoteHint: "github.com/org/repo"}, {ID: "child", RootPaths: []string{"/projects/app"}}, {ID: "git", GitCommonDirs: []string{"/git/repo/.git"}}}
+	base := t.TempDir()
+	path := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		return filepath.Join(base, p)
+	}
+	repos := []Repository{{ID: "root", RootPaths: []string{path("/projects")}, RemoteHint: "github.com/org/repo"}, {ID: "child", RootPaths: []string{path("/projects/app")}}, {ID: "git", GitCommonDirs: []string{path("/git/repo/.git")}}}
 	for _, tc := range []struct{ kind, common, root, want string }{
 		{"dir", "", "/projects/app/sub", "child"},
 		{"dir", "", "/projects/apple", "root"},
@@ -36,7 +46,7 @@ func TestAnchorMatchingDoesNotAuthorizeByRemoteOrPathPrefix(t *testing.T) {
 		{"git", "/unbound/.git", "/projects/app", ""},
 		{"git", "/git/repo/.git", "/worktrees/repo", "git"},
 	} {
-		got := matchConfiguredRepoByAnchors(repos, tc.kind, tc.common, tc.root)
+		got := matchConfiguredRepoByAnchors(repos, tc.kind, path(tc.common), path(tc.root))
 		id := ""
 		if got != nil {
 			id = got.ID

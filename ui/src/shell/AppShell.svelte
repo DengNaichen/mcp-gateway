@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { t } from '../core/i18n.js'
+  import { isMacOS, shortcutLabel } from './shortcuts.js'
 
-  let { title, crumb, onparent, onback, onforward, insetTitlebar = false, sidebar, children, overlays }: {
+  let { title, crumb, onparent, onback, onforward, platform = '', insetTitlebar, sidebar, children, overlays }: {
     title: string
     crumb?: string | null
     onparent?: () => void
     onback?: () => void
     onforward?: () => void
+    platform?: string
     insetTitlebar?: boolean
     sidebar: Snippet
     children: Snippet
@@ -15,15 +17,15 @@
   } = $props()
 </script>
 
-<div class="window">
-  <header class="chrome-bar" class:mac={insetTitlebar}>
+<div class="window" class:windows={platform.startsWith('windows/')}>
+  <header class="chrome-bar" class:mac={insetTitlebar ?? isMacOS(platform)}>
     <div class="nav-history" role="group" aria-label={t('app.topbar.history')}>
       <button
         type="button"
         class="chrome-btn"
         disabled={!onback}
         onclick={onback}
-        title="{t('app.topbar.back')} (⌘[)"
+        title="{t('app.topbar.back')} ({shortcutLabel(platform, '[')})"
         aria-label={t('app.topbar.back')}
       >
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -35,7 +37,7 @@
         class="chrome-btn"
         disabled={!onforward}
         onclick={onforward}
-        title="{t('app.topbar.forward')} (⌘])"
+        title="{t('app.topbar.forward')} ({shortcutLabel(platform, ']')})"
         aria-label={t('app.topbar.forward')}
       >
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -88,6 +90,12 @@
     align-items: center;
   }
   .chrome-bar.mac { padding-left: 84px; }
+  .windows .chrome-bar {
+    /* Reserve the native caption buttons without moving the macOS traffic lights. */
+    height: max(38px, var(--sail-native-titlebar-height, 38px));
+    padding-right: calc(var(--sail-space-4) + var(--sail-native-titlebar-inset-right, 0px));
+  }
+  .windows .viewport { scrollbar-gutter: stable; }
 
   .nav-history {
     --app-region: no-drag;

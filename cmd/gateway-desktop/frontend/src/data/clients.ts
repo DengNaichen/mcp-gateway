@@ -51,6 +51,8 @@ export type ClientCli = {
   linked: boolean
   /** Login shell PATH ("" = unknown, hint hidden). */
   loginPath: string
+  installPath?: string
+  resolvedPath?: string
   inPath: boolean
 }
 

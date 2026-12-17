@@ -42,7 +42,7 @@ try{const child=spawn(process.execPath,['adapter.mjs']);let out='';child.stdout.
  if (source.mode === 'invalid') tool.input_schema = {type:'nonsense'};
  const tools=source.mode === 'empty'?[]:[tool];
  fs.writeFileSync('output/manifest.json',JSON.stringify({summary:'维护版本 '+source.version,tools}));
- if(source.mode==='symlink-output') {fs.renameSync('output','moved-output');fs.symlinkSync('moved-output','output');}
+ if(source.mode==='symlink-output') {fs.renameSync('output','moved-output');fs.symlinkSync('moved-output','output',process.platform==='win32'?'junction':'dir');}
  send({type:'tool_execution_start',toolName:'write'});
  send({type:'agent_end'}); // This is deliberately NOT the completion signal.
  send({type:'message_end',message:{role:'assistant',stopReason:'stop'}});

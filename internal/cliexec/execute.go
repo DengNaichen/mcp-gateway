@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/exec"
@@ -31,7 +32,11 @@ func Run(ctx context.Context, dataDir string, s registry.Server, action string, 
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			slog.Warn("could not clean GitHub CLI working directory", "error", err)
+		}
+	}()
 	binDir, temp := filepath.Join(dir, "bin"), filepath.Join(dir, "tmp")
 	config, ghConfig := filepath.Join(dir, "config"), filepath.Join(dir, "gh")
 	for _, child := range []string{binDir, temp, config, ghConfig} {

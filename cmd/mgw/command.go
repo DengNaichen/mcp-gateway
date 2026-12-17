@@ -10,12 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"text/tabwriter"
 	"unicode"
 
@@ -101,6 +98,9 @@ func (c *command) secret(env string, forceStdin bool) (string, error) {
 		s = os.Getenv(env)
 	default:
 		line, err := c.privateLine("Secret: ")
+		if errors.Is(err, errSecretTerminal) || errors.Is(err, context.Canceled) {
+			return "", err
+		}
 		if err != nil && !(errors.Is(err, io.EOF) && len(line) > 0) {
 			return "", errors.New("cannot read secret input")
 		}
@@ -115,41 +115,26 @@ func (c *command) secret(env string, forceStdin bool) (string, error) {
 // privateLine preserves a pipe's buffered input between commands. For an
 // interactive reader, save the terminal mode before changing echo and restore
 // it on both normal completion and interrupt.
+var errSecretTerminal = errors.New("cannot mask input in this terminal; use PowerShell, cmd, or Windows Terminal, or provide the secret via stdin")
+
 func (c *command) privateLine(prompt string) (string, error) {
-	if !terminal(c.stdin) {
-		return c.input.ReadString('\n')
+	file, ok := c.stdin.(*os.File)
+	if ok {
+		if isatty.IsTerminal(file.Fd()) {
+			return c.readConsoleSecret(file, prompt)
+		}
+		// Legacy Mintty exposes a pipe, not a console handle. Never treat
+		// that interactive input as a redirected pipe and echo the secret.
+		if isatty.IsCygwinTerminal(file.Fd()) {
+			return "", errSecretTerminal
+		}
 	}
-	file := c.stdin.(*os.File)
-	ctx, stop := signal.NotifyContext(c.ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	stty := func(arg string) ([]byte, error) {
-		cmd := exec.Command("stty", arg)
-		cmd.Stdin = file
-		return cmd.Output()
-	} // #nosec G204 -- terminal mode from stty -g
-	saved, err := stty("-g")
-	if err != nil {
-		return "", errors.New("cannot inspect terminal input")
-	}
-	if _, err := stty("-echo"); err != nil {
-		return "", errors.New("cannot mask terminal input")
-	}
-	defer func() { _, _ = stty(strings.TrimSpace(string(saved))); _, _ = fmt.Fprintln(c.errOut) }()
-	if _, err := fmt.Fprint(c.errOut, prompt); err != nil {
-		return "", err
-	}
-	line := exec.CommandContext(ctx, "head", "-n", "1")
-	line.Stdin = file
-	raw, err := line.Output()
-	if err == nil && len(raw) == 0 {
-		return "", io.EOF
-	}
-	return string(raw), err
+	return c.input.ReadString('\n')
 }
 
 func terminal(w any) bool {
 	f, ok := w.(*os.File)
-	return ok && isatty.IsTerminal(f.Fd())
+	return ok && (isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd()))
 }
 func (c *command) agentOutput(v any) error {
 	if c.format == "table" {

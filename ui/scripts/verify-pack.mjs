@@ -10,7 +10,9 @@ const dir = mkdtempSync(join(tmpdir(), 'gateway-ui-consumer-'))
 const manifest = JSON.parse(readFileSync(join(ui, 'package.json'), 'utf8'))
 const write = (name, data) => writeFileSync(join(dir, name), data)
 function npm(cwd, ...args) {
-  execFileSync('npm', args, { cwd, stdio: 'inherit', env: { ...process.env, npm_config_offline: 'true', npm_config_cache: join(dir, 'cache') } })
+  const cli = process.env.npm_execpath
+  const [exe, ...argv] = cli ? [process.execPath, cli, ...args] : ['npm', ...args]
+  execFileSync(exe, argv, { cwd, stdio: 'inherit', env: { ...process.env, npm_config_offline: 'true', npm_config_cache: join(dir, 'cache') } })
 }
 
 try {

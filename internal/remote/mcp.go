@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -313,7 +312,7 @@ func ClosedMCP(err error) bool {
 // ClosedStdio recognizes a broken process pipe even if EOF wins the race with
 // the SDK marking its JSON-RPC connection closed.
 func ClosedStdio(err error) bool {
-	return errors.Is(err, mcp.ErrConnectionClosed) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) || errors.Is(err, syscall.EPIPE)
+	return errors.Is(err, mcp.ErrConnectionClosed) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.ErrClosedPipe) || pipeClosed(err)
 }
 
 func callMCP(ctx context.Context, stdio bool, session *mcp.ClientSession, t Tool, args map[string]any) (any, error) {

@@ -3,8 +3,9 @@
   import Icon from '../core/Icon.svelte'
   import type { IconName } from '../core/icons.js'
   import type { NavGroup, NavItem } from './navigation.js'
+  import { shortcutLabel } from './shortcuts.js'
 
-  let { active, brand, logo, groups, footerItems = [], footerAction, searchLabel, onsearch, onnavigate }: {
+  let { active, brand, logo, groups, footerItems = [], footerAction, searchLabel, platform = '', onsearch, onnavigate }: {
     active: string
     brand: string
     logo?: Snippet
@@ -12,6 +13,7 @@
     footerItems?: NavItem[]
     footerAction?: { label: string; icon: IconName; onclick: () => void }
     searchLabel?: string
+    platform?: string
     onsearch?: () => void
     onnavigate: (id: string) => void
   } = $props()
@@ -40,7 +42,7 @@
       type="button"
       class="search-btn"
       onclick={onsearch}
-      title="{searchLabel} (⌘K)"
+      title="{searchLabel} ({shortcutLabel(platform, 'K')})"
       aria-label={searchLabel}
     >
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

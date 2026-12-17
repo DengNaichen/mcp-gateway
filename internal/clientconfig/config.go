@@ -18,11 +18,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 
 	"github.com/gofrs/flock"
 	"github.com/pelletier/go-toml/v2"
@@ -153,7 +156,7 @@ func (m *Manager) load(c Client) (*receipt, error) {
 	}
 	var r receipt
 	e = json.Unmarshal(b, &r)
-	if e == nil && r.Path != c.Path {
+	if e == nil && (r.Path == "" || !workspace.SameFilePath(r.Path, c.Path)) {
 		e = errors.New(i18n.T("client.err-path-changed"))
 	}
 	return &r, e
@@ -166,6 +169,32 @@ func matchingReceipt(r *receipt, got map[string]any) *receipt {
 	}
 	return r
 }
+
+// managedTOMLBlock recognizes newline-only changes while still requiring one
+// exact block. Return offsets in the original data to preserve all other bytes.
+func managedTOMLBlock(data []byte, block string) []int {
+	if block == "" {
+		return nil
+	}
+	quoted := regexp.QuoteMeta(strings.ReplaceAll(block, "\r\n", "\n"))
+	pattern, err := regexp.Compile(strings.ReplaceAll(quoted, "\n", `\r?\n`))
+	if err != nil {
+		// An invalid or oversized receipt must never authorize an edit.
+		return nil
+	}
+	if spans := pattern.FindAllIndex(data, 2); len(spans) == 1 {
+		return spans[0]
+	}
+	return nil
+}
+
+func tomlLineEndings(block string, sample []byte) string {
+	if i := bytes.IndexByte(sample, '\n'); i > 0 && sample[i-1] == '\r' {
+		return strings.ReplaceAll(block, "\n", "\r\n")
+	}
+	return block
+}
+
 func (m *Manager) status(c Client, endpoint string) Status {
 	s := Status{ID: c.ID, Name: c.Name, Path: c.Path, State: i18n.T("client.state.not-configured"), CanWrite: true}
 	b, e := read(c.Path)
@@ -195,7 +224,7 @@ func (m *Manager) status(c Client, endpoint string) Status {
 	}
 	s.CanWrite = false
 	if r != nil && reflect.DeepEqual(got, r.Entry) {
-		if c.TOML && (r.Block == "" || bytes.Count(b, []byte(r.Block)) != 1) {
+		if c.TOML && managedTOMLBlock(b, r.Block) == nil {
 			s.State = i18n.T("client.state.config-changed")
 			s.Detail = i18n.T("client.detail-external-modification")
 			return s
@@ -293,12 +322,16 @@ func (m *Manager) write(id, endpoint string, update bool) error {
 		}
 		rec.Block = "\n[mcp_servers." + serverName + "]\n" + string(fields)
 		if got != nil {
-			if r.Block == "" || bytes.Count(b, []byte(r.Block)) != 1 {
+			span := managedTOMLBlock(b, r.Block)
+			if span == nil {
 				return errors.New(i18n.T("client.err-text-changed-not-updated"))
 			}
-			next = bytes.Replace(b, []byte(r.Block), []byte(rec.Block), 1)
+			start, end := span[0], span[1]
+			rec.Block = tomlLineEndings(rec.Block, b[start:end])
+			next = append(append(bytes.Clone(b[:start]), rec.Block...), b[end:]...)
 		} else {
-			next = append(bytes.Clone(b), []byte(rec.Block)...)
+			rec.Block = tomlLineEndings(rec.Block, b)
+			next = append(bytes.Clone(b), rec.Block...)
 		}
 	} else {
 		next, e = editJSON(c, b, want)
@@ -370,10 +403,11 @@ func (m *Manager) Revoke(id string) error {
 	}
 	var next []byte
 	if c.TOML {
-		if r.Block == "" || bytes.Count(b, []byte(r.Block)) != 1 {
+		span := managedTOMLBlock(b, r.Block)
+		if span == nil {
 			return errors.New(i18n.T("client.err-not-revoked-text-changed"))
 		}
-		next = bytes.Replace(b, []byte(r.Block), nil, 1)
+		next = append(bytes.Clone(b[:span[0]]), b[span[1]:]...)
 	} else {
 		next, e = editJSON(c, b, nil)
 		if e != nil {
