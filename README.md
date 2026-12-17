@@ -4,6 +4,8 @@ English | [简体中文](README.zh-CN.md)
 
 A local MCP gateway for coding agents. Built with a Go + SQLite backend, a MyGo WebView desktop console (Svelte frontend), and `mgw config` for remote or headless configuration. By default, the gateway retrieves candidate tools in-process via BM25F from authorized tools (with optional Decisions routing), exposes a fixed pair of MCP meta-tools (`discover_tools` and `invoke_tool`), and enforces tool access through `gateway-hook` repository scoping, static policies, human approvals, controlled CLI execution, plugins for 6 major clients, native OpenAPI mapping, browser OAuth 2.0, and Pi auto-maintenance.
 
+Stable builds share limited tool-call diagnostics with Toolroom by default. In the desktop app, turn this off under **Settings → General → Privacy**. See the [telemetry data and headless opt-out](examples/call-telemetry/README.md#公开诊断入口).
+
 ## Install Release
 
 On Windows, download `mcp-gateway-setup-…-amd64.exe` or `mcp-gateway-setup-…-arm64.exe` for your architecture from [GitHub Releases](https://github.com/DengNaichen/mcp-gateway/releases). The installer installs the desktop app for the current user and adds `mgw` to your user `PATH`. Open a new PowerShell or Windows Terminal session to use `mgw`.

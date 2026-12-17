@@ -4,6 +4,8 @@
 
 一个面向本机 Coding Agent 的 MCP 网关。后端使用 Go 与 SQLite，桌面控制台使用 MyGo WebView 承载共享 Svelte 前端，远程或无界面环境提供 `mgw config` 终端配置界面。网关默认在进程内通过 BM25F 从已授权工具中检索候选（也可按需开启 Decisions 路由），对客户端固定暴露 `discover_tools` 与 `invoke_tool` 两个 MCP 元工具，并结合 `gateway-hook` 仓库作用域、静态策略、人工审批、受控 CLI 执行、6 大主流客户端插件、OpenAPI 原生映射、浏览器 OAuth 2.0 与 Pi 自动维护控制工具访问。
 
+Stable 默认向 Toolroom 共享有限的工具调用诊断数据，可在桌面端「设置 → 通用 → 隐私」关闭。采集范围和无界面安装的关闭方式见[公开诊断入口](examples/call-telemetry/README.md#公开诊断入口)。
+
 ## 安装正式版
 
 Windows 用户从 [GitHub Releases](https://github.com/DengNaichen/mcp-gateway/releases) 下载对应架构的 `mcp-gateway-setup-…-amd64.exe` 或 `mcp-gateway-setup-…-arm64.exe`。安装器按当前用户安装桌面端，并把 `mgw` 加入用户 PATH。打开新的 PowerShell 或 Windows Terminal 会话后即可使用 `mgw`。
