@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -48,7 +49,14 @@ CREATE INDEX IF NOT EXISTS maintenance_pending_deliveries ON maintenance_deliver
 }
 
 func openSQLite(path string, readOnly bool) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: path}
+	// SQLite expects an RFC 8089 file URI rather than escaped backslashes.
+	// A DOS volume needs a leading slash; UNC paths already start with //.
+	volume := filepath.VolumeName(path)
+	uriPath := filepath.ToSlash(path)
+	if len(volume) == 2 && volume[1] == ':' && filepath.IsAbs(path) {
+		uriPath = "/" + uriPath
+	}
+	u := url.URL{Scheme: "file", Path: uriPath}
 	query := u.Query()
 	query.Add("_pragma", "busy_timeout(5000)")
 	query.Add("_pragma", "foreign_keys(1)")

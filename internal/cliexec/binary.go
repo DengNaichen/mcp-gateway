@@ -112,7 +112,7 @@ func snapshotBinary(s registry.Server, destination string) (*os.File, os.FileInf
 	if err != nil {
 		return nil, nil, err
 	}
-	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0500) //nolint:gosec // Private staging directory and a fixed filename.
+	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, snapshotMode) //nolint:gosec // Private staging directory and a fixed filename.
 	if err != nil {
 		return nil, nil, fault.New(fault.Internal, "Could not prepare the GitHub CLI executable", nil)
 	}
@@ -122,7 +122,7 @@ func snapshotBinary(s registry.Server, destination string) (*os.File, os.FileInf
 		return nil, nil, binaryChanged()
 	}
 	written, err := file.Stat()
-	if err != nil || file.Chmod(0500) != nil {
+	if err != nil || file.Chmod(snapshotMode) != nil {
 		return nil, nil, fault.New(fault.Internal, "Could not seal the GitHub CLI executable", nil)
 	}
 	if err := file.Close(); err != nil {

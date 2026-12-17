@@ -51,7 +51,7 @@ func gitOwnedByUser(path string, _ os.FileInfo) bool {
 }
 
 func searchableGitDir(path string) bool {
-	info, err := os.Stat(path)
+	info, err := os.Stat(path) //nolint:gosec // G703: only probe whether the workspace path is a directory.
 	return err == nil && info.IsDir()
 }
 

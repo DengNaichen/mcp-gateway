@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"golang.org/x/net/http2"
@@ -85,9 +84,9 @@ func networkReason(err error) string {
 		return "attempt_timeout"
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		return "eof"
-	case errors.Is(err, syscall.ECONNREFUSED):
+	case connectionRefused(err):
 		return "connection_refused"
-	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE), errors.Is(err, io.ErrClosedPipe):
+	case connectionReset(err), pipeClosed(err), errors.Is(err, io.ErrClosedPipe):
 		return "connection_reset"
 	}
 	if e, ok := errors.AsType[http2.StreamError](err); ok {

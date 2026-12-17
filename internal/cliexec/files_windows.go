@@ -77,13 +77,18 @@ func isExecutable(path string, _ os.FileInfo) bool {
 	return strings.EqualFold(filepath.Ext(path), ".exe")
 }
 
-func isSealedExecutable(info os.FileInfo) bool { return info.Mode()&0o200 == 0 }
+// openNoFollow denies write/delete sharing while the anchor is open. A
+// read-only attribute would make the temporary copy harder to remove.
+const snapshotMode = 0700
+
+func isSealedExecutable(os.FileInfo) bool { return true }
 
 func platformEnvironment(dir, config, temp string) []string {
 	systemDir, _ := windows.GetSystemDirectory()
+	systemRoot, _ := windows.GetWindowsDirectory()
 	return []string{
 		"USERPROFILE=" + dir, "APPDATA=" + config, "LOCALAPPDATA=" + config,
-		"TEMP=" + temp, "TMP=" + temp, "PATH=" + systemDir, "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"SYSTEMROOT=" + systemRoot, "TEMP=" + temp, "TMP=" + temp, "PATH=" + systemDir, "GIT_CONFIG_GLOBAL=" + os.DevNull,
 	}
 }
 

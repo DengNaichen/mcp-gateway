@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
+
 	"strings"
 	"testing"
 
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/clientconfig"
 	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
+	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
 
 func TestPluginCLIStatusInstallUpdateRemoveAndPrompt(t *testing.T) {
@@ -126,6 +129,8 @@ func TestPluginCLIDataDirParityWithDesktopAndChannelEnv(t *testing.T) {
 	slug := buildinfo.Current().Slug
 
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("GATEWAY_CLIENT_CONFIG_HOME", "")
 	t.Setenv("GATEWAY_DATA_DIR", "")
@@ -139,7 +144,7 @@ func TestPluginCLIDataDirParityWithDesktopAndChannelEnv(t *testing.T) {
 	if err := os.MkdirAll(desktopDataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	hookBin := filepath.Join(home, "."+slug, "bin", slug+"-hook")
+	hookBin := workspace.DefaultHookBinPath(home)
 	if err := os.MkdirAll(filepath.Dir(hookBin), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +196,26 @@ func TestPluginCLIDataDirParityWithDesktopAndChannelEnv(t *testing.T) {
 	}
 	if st.State != "已安装" {
 		t.Fatalf("expected 已安装 after channel env update, got %+v", st)
+	}
+	if runtime.GOOS == "windows" {
+		// Windows renders the actual command into hooks.json, not a shell wrapper.
+		hooks := filepath.Join(home, ".cursor", "plugins", "local", slug, "hooks", "hooks.json")
+		raw, err := os.ReadFile(hooks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Hooks map[string][]struct{ Command string }
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		steps := doc.Hooks["preToolUse"]
+		want := workspace.WindowsHookCommand(hookBin, "cursor", "--url", "http://127.0.0.1:8864", "--data", chDataDir)
+		if len(steps) != 1 || steps[0].Command != want {
+			t.Fatalf("expected the Windows command to use channel data directory %q", chDataDir)
+		}
+		return
 	}
 	wrapperPath := filepath.Join(home, ".cursor", "plugins", "local", slug, "scripts", "run-gateway-hook")
 	wrapperBytes, err := os.ReadFile(wrapperPath)

@@ -2,14 +2,9 @@ package main
 
 import (
 	"cmp"
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/DengNaichen/mcp-gateway/internal/workspace"
 )
@@ -95,21 +90,4 @@ func sanitizeCallerID(s string) string {
 		return s[:workspace.MaxHostIDLength]
 	}
 	return s
-}
-
-func currentParentProcessName() string {
-	if runtime.GOOS == "windows" {
-		return ""
-	}
-	ppid := os.Getppid()
-	if ppid <= 1 {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "ps", "-o", "comm=", "-p", strconv.Itoa(ppid)).Output() //nolint:gosec // G204: fixed ps binary with numeric parent PID
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
 }

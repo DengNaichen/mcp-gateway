@@ -8,7 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -83,7 +85,11 @@ func TestIdentifyGitWorktreesSubdirsEmptyAndBare(t *testing.T) {
 
 	symlinkWT := filepath.Join(realBase, "wt-link")
 	if err := os.Symlink(wtSub, symlinkWT); err != nil {
-		t.Fatal(err)
+		if runtime.GOOS != "windows" || !errors.Is(err, syscall.Errno(1314)) {
+			t.Fatal(err)
+		}
+		t.Log("symlink alias unavailable without Windows Developer Mode or SeCreateSymbolicLinkPrivilege; testing the worktree path directly")
+		symlinkWT = wtSub
 	}
 
 	// Poison GIT_DIR / GIT_WORK_TREE in process env to ensure Identify scrubs them.
@@ -207,21 +213,24 @@ func TestNormalizeRemote(t *testing.T) {
 }
 
 func TestHasPathPrefixAndValidateDirAnchor(t *testing.T) {
-	if !HasPathPrefix("/repo", "/repo") {
+	base := t.TempDir()
+	repo := filepath.Join(base, "repo")
+	if !HasPathPrefix(repo, repo) {
 		t.Fatal("exact path should match")
 	}
-	if !HasPathPrefix("/repo/sub/file", "/repo") {
+	if !HasPathPrefix(filepath.Join(repo, "sub", "file"), repo) {
 		t.Fatal("child path should match")
 	}
-	if HasPathPrefix("/repo-old", "/repo") {
+	if HasPathPrefix(filepath.Join(base, "repo-old"), repo) {
 		t.Fatal("/repo-old must NOT match /repo")
 	}
-	if HasPathPrefix("/repo-old/sub", "/repo") {
+	if HasPathPrefix(filepath.Join(base, "repo-old", "sub"), repo) {
 		t.Fatal("/repo-old/sub must NOT match /repo")
 	}
 
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	for _, bad := range []string{"", "relative/path", "/", home, "/tmp", "/private/tmp", "/Users"} {
 		if err := ValidateDirAnchor(bad); err == nil {
 			t.Errorf("ValidateDirAnchor(%q) succeeded, expected rejection", bad)
@@ -257,8 +266,12 @@ func TestScopeKeyTokensAndChannelContextFields(t *testing.T) {
 		t.Fatalf("unexpected key len %d", len(key))
 	}
 	st, err := os.Stat(ScopeKeyPath(dataDir))
-	if err != nil || st.Mode().Perm() != 0600 {
-		t.Fatalf("scope.key permissions = %v, err=%v", st.Mode().Perm(), err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows uses a protected DACL (covered by TestWindowsScopeKey).
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0600 {
+		t.Fatalf("scope.key permissions = %v", st.Mode().Perm())
 	}
 	keyAgain, err := LoadScopeKey(dataDir)
 	if err != nil || string(keyAgain) != string(key) {
@@ -483,7 +496,7 @@ func TestResolveHookBinaryDoesNotMutateHome(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	builtPath := filepath.Join(binDir, "gateway-hook")
+	builtPath := filepath.Join(binDir, executableName("gateway-hook"))
 	if err := os.WriteFile(builtPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -630,9 +643,10 @@ func FuzzVerifyTokenMutation(f *testing.F) {
 }
 
 func TestTokenHostTraceIDs(t *testing.T) {
+	cwd := t.TempDir()
 	key := make([]byte, ScopeKeyLength)
 	sign := func(c Claims) (Claims, error) {
-		c.Agent, c.Cwd, c.Op, c.ArgsHash = "claude", "/repo", "invoke_tool", "hash"
+		c.Agent, c.Cwd, c.Op, c.ArgsHash = "claude", cwd, "invoke_tool", "hash"
 		tok, err := SignToken(key, c)
 		if err != nil {
 			t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -232,12 +233,17 @@ func TestPluginReleaseCheckAndExplicitUpdate(t *testing.T) {
 	if err != nil || !strings.Contains(string(raw), mgr.updates.hookPath(version)) {
 		t.Fatalf("installed plugin does not use version-specific Hook: %v", err)
 	}
-	cmd := exec.Command("sh", wrapper, "antigravity")
-	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
-	out, err := cmd.Output()
-	if err != nil || string(out) != "{\"decision\":\"allow\"}\n" {
-		t.Fatalf("installed Hook failed: %q %v", out, err)
-	}
+	t.Run("execute POSIX release fixture", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("signed Darwin fixture contains a POSIX shell script; native Windows execution is covered by the installed-hook tests")
+		}
+		cmd := exec.CommandContext(t.Context(), "sh", wrapper, "antigravity")
+		cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+		out, err := cmd.Output()
+		if err != nil || string(out) != "{\"decision\":\"allow\"}\n" {
+			t.Fatalf("installed Hook failed: %q %v", out, err)
+		}
+	})
 
 	listingEmpty.Store(true)
 	if _, err := mgr.CheckUpdates(ctx); err != nil {
@@ -297,7 +303,12 @@ func TestPluginActionsRespectReplacementMarketplace(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			foreign := bytes.ReplaceAll(raw, []byte(r.InstallRoot), []byte(filepath.Join(home, "host-managed")))
+			old, replacement := []byte(r.InstallRoot), []byte(filepath.Join(home, "host-managed"))
+			if id == ClientClaude {
+				old, _ = json.Marshal(string(old))
+				replacement, _ = json.Marshal(string(replacement))
+			}
+			foreign := bytes.ReplaceAll(raw, old, replacement)
 			if bytes.Equal(raw, foreign) {
 				t.Fatal("test must replace the registered marketplace source")
 			}

@@ -26,6 +26,8 @@ func executableName(name string) string { return name }
 
 func isExecutable(_ string, info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
 
+const snapshotMode = 0500
+
 func isSealedExecutable(info os.FileInfo) bool { return info.Mode().Perm() == 0o500 }
 
 func platformEnvironment(_, _, _ string) []string {
