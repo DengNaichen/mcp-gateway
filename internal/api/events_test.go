@@ -34,6 +34,8 @@ func TestEventQueryFiltersByKindApprovalAndRule(t *testing.T) {
 	}
 	record("discover", request.AuditMeta{})
 	record("invoke", request.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
+	// This assertion depends on distinct event timestamps.
+	time.Sleep(20 * time.Millisecond)
 	record("approval", request.AuditMeta{RuleID: "pol-1", ApprovalID: "apv_1"})
 	record("invoke", request.AuditMeta{RuleID: "pol-2", ApprovalID: "apv_2"})
 
@@ -75,9 +77,9 @@ func TestEventQueryAfterFollowsWithoutDuplicates(t *testing.T) {
 		}
 		return out
 	}
-	for _, title := range []string{"one", "two"} {
-		record(title)
-	}
+	record("one")
+	time.Sleep(20 * time.Millisecond)
+	record("two")
 	shown := queryEvents(t, f, "", url.Values{"service_id": {"svc"}})
 	if got := titles(shown); !slices.Equal(got, []string{"two", "one"}) || shown.NextCursor != "" {
 		t.Fatalf("initial page: %v cursor=%q", got, shown.NextCursor)
