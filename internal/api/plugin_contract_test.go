@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -154,7 +155,17 @@ func TestPluginContractScopeToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := workspace.VerifyToken(key, token, workspace.VerifyParams{
+	// Keep the published Unix token vector byte-for-byte stable. Verify a
+	// native absolute cwd separately where /repo is not an absolute path.
+	nativeToken := token
+	if !filepath.IsAbs(claims.Cwd) {
+		claims.Cwd = t.TempDir()
+		nativeToken, err = workspace.SignToken(key, claims)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := workspace.VerifyToken(key, nativeToken, workspace.VerifyParams{
 		Channel: "stable", URLAgent: "claude", AllowedOps: []string{"discover_tools"}, ArgsHash: hash,
 	}, time.Unix(1700000030, 0)); err != nil {
 		t.Fatalf("contract vector does not verify: %v", err)

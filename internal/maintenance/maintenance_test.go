@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -91,6 +93,9 @@ func TestArtifactTraversalAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, filepath.Join(dir, "adapter.mjs")); err != nil {
+		if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+			t.Skip("Windows requires Create symbolic links privilege")
+		}
 		t.Fatal(err)
 	}
 	if _, err := regularArtifact(dir, "adapter.mjs"); err == nil {
