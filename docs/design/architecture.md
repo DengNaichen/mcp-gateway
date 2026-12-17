@@ -229,3 +229,5 @@ SDK 在发现和执行前检查快照中的已启用规则。宿主可以在发�
 | 自动更新 | 关闭（版本号附加 `-dev.<sha>[.dirty]`） | 启用 GitHub Releases Ed25519 签名更新源 |
 
 宿主通过 tooltrace.NewWithProvider 复用现有 TracerProvider，并负责关闭该 provider。审计记录器拥有自己的本地 span 收集器。
+
+桌面端通过本地数据目录中的诊断偏好文件控制公开遥测。该文件属于本机启动配置。网关在构建追踪导出器时读取它，桌面端的控制面请求仍使用 `/api/*`。
