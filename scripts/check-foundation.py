@@ -74,7 +74,7 @@ allowed.update({
     "github.com/DengNaichen/mcp-gateway/internal/buildinfo": set(),
     "github.com/DengNaichen/mcp-gateway/internal/i18n": set(),
     "github.com/DengNaichen/mcp-gateway/internal/workspace": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/buildinfo"},
-    "github.com/DengNaichen/mcp-gateway/internal/clientconfig": {"github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/i18n"},
+    "github.com/DengNaichen/mcp-gateway/internal/clientconfig": {"github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/argbind"},
     "github.com/DengNaichen/mcp-gateway/internal/clientplugin": {"github.com/DengNaichen/mcp-gateway/internal/argbind", "github.com/DengNaichen/mcp-gateway/internal/procutil", "github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/workspace", "github.com/DengNaichen/mcp-gateway/internal/clientplugin/github", "github.com/DengNaichen/mcp-gateway/plugins"},
     "github.com/DengNaichen/mcp-gateway/internal/clientplugin/github": set(),
     "github.com/DengNaichen/mcp-gateway/internal/uitext": set(),
@@ -152,7 +152,7 @@ for path in sorted((root / "internal").rglob("*.go")):
     if path.name.endswith("_test.go"):
         continue
     for name in re.findall(r"^func (ProcessEnvironment|ConfigureProcess|processEnvironment|configureProcess)\(", path.read_text(), re.MULTILINE):
-        process_definitions.setdefault(name, []).append(str(path.relative_to(root)))
+        process_definitions.setdefault(name, []).append(path.relative_to(root).as_posix())
 assert process_definitions == {
     "ProcessEnvironment": ["internal/procutil/environment.go"],
     "ConfigureProcess": ["internal/procutil/process_other.go", "internal/procutil/process_unix.go"],

@@ -142,7 +142,7 @@ func syncBinary(src, target string) error {
 	if closeErr := tmp.Close(); err != nil || closeErr != nil {
 		return fmt.Errorf("write %s: %w", target, errors.Join(err, closeErr))
 	}
-	return os.Rename(tmp.Name(), target)
+	return replaceBundledBinary(tmp.Name(), target)
 }
 
 func sameDigest(a, b string) bool {

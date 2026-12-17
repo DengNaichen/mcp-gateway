@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -150,7 +152,24 @@ func TestEventsFollowInterruptExitsZero(t *testing.T) {
 	defer host.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	cmd := mgwSubprocess(t, ctx, []string{"-url", host.URL, "events", "follow"})
+	args := []string{"-url", host.URL, "events", "follow"}
+	if runtime.GOOS == "windows" {
+		// os.Process.Signal(os.Interrupt) isn't implemented on Windows.
+		// Exercise the same follow cancellation path via its context.
+		done := make(chan error, 1)
+		go func() { done <- execute(ctx, args, strings.NewReader(""), io.Discard, io.Discard) }()
+		select {
+		case <-ready:
+			cancel()
+		case <-ctx.Done():
+			t.Error("follow failed to reach the gateway")
+		}
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancel follow: %v", err)
+		}
+		return
+	}
+	cmd := mgwSubprocess(t, ctx, args)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
