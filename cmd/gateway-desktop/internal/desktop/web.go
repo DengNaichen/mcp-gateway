@@ -19,6 +19,7 @@ import (
 	"github.com/DengNaichen/mcp-gateway/internal/buildinfo"
 	"github.com/DengNaichen/mcp-gateway/internal/clientplugin"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/telemetry"
 )
 
 type desktopService struct {
@@ -67,8 +68,9 @@ func (s *desktopService) Snapshot(ctx context.Context) (map[string]any, error) {
 		"boot": boot, "etag": etag, "info": info, "dataDir": rt.DataDir, "listenAddr": rt.ListenAddr,
 		"pluginVersion": buildinfo.PluginVersion(), "clients": s.clientSnapshotStub(local), "theme": local.ThemeSource(),
 		"lang": i18n.Current(), "login": mygo.App.OpenAtLogin(), "alwaysShowInDock": local.AlwaysShowInDock(),
-		"platform":         runtime.GOOS + "/" + runtime.GOARCH,
-		"automaticUpdates": buildinfo.Current().Channel == "stable" && updater.AutomaticChecks(),
+		"platform":           runtime.GOOS + "/" + runtime.GOARCH,
+		"communityTelemetry": telemetry.Enabled(rt.DataDir),
+		"automaticUpdates":   buildinfo.Current().Channel == "stable" && updater.AutomaticChecks(),
 	}, nil
 }
 

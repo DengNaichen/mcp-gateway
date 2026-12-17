@@ -1,0 +1,13 @@
+@community {
+	method POST
+	path /community/v1/traces
+}
+handle @community {
+	request_body {
+		max_size 256KiB
+	}
+	reverse_proxy 127.0.0.1:14320 {
+		header_up X-Toolroom-Client-IP {remote_host}
+		header_up -Authorization
+	}
+}

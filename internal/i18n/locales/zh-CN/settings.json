@@ -55,6 +55,9 @@
   "settings.profile.saved_memory": "已保存，密钥仅本次运行有效",
   "settings.profile.deleted": "模型配置已删除",
 
+  "settings.general.privacy": "隐私",
+  "settings.general.community_telemetry": "共享工具调用诊断",
+  "settings.general.community_telemetry_hint": "向 Toolroom 发送耗时、结果、客户端类型和随机安装标识。重新开启后需要重启。",
   "settings.general.appearance": "外观",
   "settings.general.theme": "主题",
   "settings.general.theme_system": "跟随系统",

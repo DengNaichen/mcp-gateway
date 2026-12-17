@@ -7,8 +7,24 @@
   import { toast } from '@mcp-gateway/ui/core/toast.svelte'
   let login = $state(platformPreferences().login)
   let alwaysShowInDock = $state(platformPreferences().alwaysShowInDock)
+  let communityTelemetry = $state(platformPreferences().communityTelemetry)
+  let savingTelemetry = $state(false)
   const isMac = $derived(platformPreferences().platform.startsWith('darwin/'))
   import { Group, Row } from '@mcp-gateway/ui/views/settings'
+
+  async function changeTelemetry(enabled: boolean) {
+    const previous = !enabled
+    savingTelemetry = true
+    try {
+      await setPreference('communityTelemetry', String(enabled))
+      communityTelemetry = enabled
+    } catch (error) {
+      communityTelemetry = previous
+      toast(String(error), 'danger')
+    } finally {
+      savingTelemetry = false
+    }
+  }
 
   const themeParam = ['', 'light', 'dark']
   const themeIdx = $derived(Math.max(0, themeParam.indexOf(route.param('theme'))))
@@ -72,3 +88,13 @@
     </Row>
   {/if}
 </Group>
+
+{#if platformPreferences().stable}
+  <Group title={t('settings.general.privacy')}>
+    <Row first label={t('settings.general.community_telemetry')} hint={t('settings.general.community_telemetry_hint')}>
+      {#snippet right()}
+        <Toggle bind:checked={communityTelemetry} disabled={savingTelemetry} onchange={changeTelemetry} label={t('settings.general.community_telemetry')} />
+      {/snippet}
+    </Row>
+  </Group>
+{/if}

@@ -1,0 +1,35 @@
+receivers:
+  otlp/community:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4320
+processors:
+  filter/community:
+    error_mode: ignore
+    traces:
+      span:
+        - 'not IsMatch(span.name, "^(discover_tools|invoke_tool|upstream[.]call|routing[.]bm25)$")'
+      spanevent:
+        - 'true'
+  transform/community:
+    trace_statements:
+      - keep_keys(resource.attributes, ["service.instance.id", "gateway.installation_id", "os.type"])
+      - set(resource.attributes["service.name"], "mcp-gateway-community")
+      - keep_keys(span.attributes, ["gateway.agent", "gateway.outcome"])
+      - set(span.status.message, "")
+  batch/community:
+    timeout: 1s
+exporters:
+  clickhouse/community:
+    endpoint: tcp://127.0.0.1:9000
+    database: telemetry
+    traces_table_name: otel_community_traces
+    username: mgw_collector
+    password: ${env:CLICKHOUSE_PASSWORD}
+    ttl: 720h
+service:
+  pipelines:
+    traces/community:
+      receivers: [otlp/community]
+      processors: [filter/community, transform/community, batch/community]
+      exporters: [clickhouse/community]
