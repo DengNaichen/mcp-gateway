@@ -378,6 +378,7 @@ linters:
             - github.com/DengNaichen/mcp-gateway/internal/i18n
             - github.com/DengNaichen/mcp-gateway/internal/sailpalette
             - github.com/DengNaichen/mcp-gateway/internal/tracetask
+            - github.com/DengNaichen/mcp-gateway/internal/telemetry
             - github.com/DengNaichen/mcp-gateway/internal/uitext
           deny:
             - pkg: github.com/DengNaichen/mcp-gateway/core

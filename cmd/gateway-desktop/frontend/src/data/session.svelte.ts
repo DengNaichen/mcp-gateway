@@ -107,6 +107,7 @@ type Snapshot = {
   listenAddr: string
   dataDir: string
   clients: ClientsSnapshot
+  communityTelemetry: boolean
   automaticUpdates: boolean
 }
 
@@ -121,6 +122,8 @@ export const session = {
       alwaysShowInDock: initial.alwaysShowInDock,
       platform: initial.platform,
       automaticUpdates: initial.automaticUpdates,
+      communityTelemetry: initial.communityTelemetry,
+      stable: initial.info.channel === "stable",
     }
   },
   get boot() {
@@ -164,6 +167,7 @@ export function refresh() {
 export function updatePreference(key: string, value: string) {
   if (key === 'login') initial.login = value === 'true'
   if (key === 'alwaysShowInDock') initial.alwaysShowInDock = value === 'true'
+  if (key === 'communityTelemetry') initial.communityTelemetry = value === 'true'
   if (key === 'automaticUpdates') initial.automaticUpdates = value === 'true'
   if (key === 'lang') initial.lang = value
   if (key === 'theme') initial.theme = value

@@ -212,6 +212,7 @@ while output.strip():
             "github.com/DengNaichen/mcp-gateway/internal/api", "github.com/DengNaichen/mcp-gateway/internal/apiclient", "github.com/DengNaichen/mcp-gateway/internal/apitypes",
             "github.com/DengNaichen/mcp-gateway/internal/buildinfo", "github.com/DengNaichen/mcp-gateway/internal/clientconfig", "github.com/DengNaichen/mcp-gateway/internal/clientplugin",
             "github.com/DengNaichen/mcp-gateway/internal/i18n", "github.com/DengNaichen/mcp-gateway/internal/sailpalette",
+            "github.com/DengNaichen/mcp-gateway/internal/telemetry",
         }
         assert internal <= desktop_allowed, f"gateway-desktop imports backend packages {sorted(internal - desktop_allowed)}; use internal/apitypes over HTTP"
     if name == "github.com/DengNaichen/mcp-gateway/cmd/mgw" or name.startswith("github.com/DengNaichen/mcp-gateway/cmd/mgw/"):

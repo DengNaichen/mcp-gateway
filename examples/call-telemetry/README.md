@@ -31,3 +31,10 @@ export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:14318/v1/traces
 页面每 15 秒读取同目录的 `daily.json` 和 `all.json` 中当前选中的快照。服务端定时用只读 ClickHouse 账号执行查询，分别传入演示实例 ID 和空串作为 `excluded_instance`，将结果原子替换为对应的 JSON 文件。浏览器通过 SSH 转发访问回环 HTTP 服务。
 
 近 7 天的安装调用分布按数据目录区分安装。启用 OTLP 后首次生成随机 UUID，保存为 `telemetry-installation-id`。重启复用同一标识，复制整个数据目录也会复制标识。资源属性为 `gateway.installation_id` 和 `os.type`，请求的 `gateway.agent` 来自已验证的宿主信息。看板按安装去重统计 `invoke_tool` 请求（含失败），分组前应用 Agent 和操作系统过滤。缺少安装标识的旧记录单独计数。静态看板快照只包含各区间的安装数。
+
+
+## 公开诊断入口
+
+Stable 网关默认开启公开诊断。桌面端在「设置 → 通用 → 隐私」可关闭。无界面安装可在网关数据目录创建空文件 `community-telemetry-disabled`。关闭后停止发送新的批次，重新开启需要重启网关。Dev 构建不自动上报。显式配置的 OTLP 环境变量优先。公开导出保留随机安装 ID、进程 ID、系统、受控的客户端类型与结果、span 类型与时序。工具名称、候选工具、宿主回合、输入与输出正文留在本机或用户配置的自托管导出链路。
+
+[公开入口](community-caddy.caddy) 接入 Caddy 的 HTTPS 站点，把公开请求转给仅监听回环地址的 [限流中继](community-ingress.py)。Caddy 覆盖来源 IP 请求头，中继仅将限量的 OTLP Protobuf 请求发送到 [公开采集管道](community-collector.yaml)。公开数据写入 `telemetry.otel_community_traces`，按 30 天保留。公开数据来自未经身份验证的来源，适合观察总体趋势。

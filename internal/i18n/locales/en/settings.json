@@ -55,6 +55,9 @@
   "settings.profile.saved_memory": "Saved. The key lasts for this run only.",
   "settings.profile.deleted": "Model profile deleted",
 
+  "settings.general.privacy": "Privacy",
+  "settings.general.community_telemetry": "Share tool-call diagnostics",
+  "settings.general.community_telemetry_hint": "Sends timing, outcomes, client type and a random installation ID to Toolroom. Restart after re-enabling.",
   "settings.general.appearance": "Appearance",
   "settings.general.theme": "Theme",
   "settings.general.theme_system": "System",

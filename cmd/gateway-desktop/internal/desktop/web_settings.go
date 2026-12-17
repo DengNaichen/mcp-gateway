@@ -12,6 +12,7 @@ import (
 
 	"github.com/DengNaichen/mcp-gateway/internal/apitypes"
 	"github.com/DengNaichen/mcp-gateway/internal/i18n"
+	"github.com/DengNaichen/mcp-gateway/internal/telemetry"
 )
 
 func (s *desktopService) SaveProfile(ctx context.Context, req apitypes.SaveModelProfileRequest) (apitypes.ModelProfile, error) {
@@ -75,6 +76,11 @@ func (s *desktopService) Preference(key, value string) error {
 		show := value == "true"
 		page.SetAlwaysShowInDock(show)
 		s.desktop.setAlwaysShowInDock(show)
+	case "communityTelemetry":
+		if buildinfo.Current().Channel != "stable" || (value != "true" && value != "false") {
+			return errors.New("invalid community telemetry preference")
+		}
+		return telemetry.SetEnabled(page.Runtime.DataDir, value == "true")
 	case "openExternal":
 		target, ok := externalURLs[value]
 		if !ok {

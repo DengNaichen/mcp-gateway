@@ -114,7 +114,7 @@ export function pingModel(form: Settings, _id: string, _key: string, _clear: boo
   return { kind: 'ok', model: form.model, durationMs: 420 }
 }
 
-export const platformPreferences = () => ({ login: false, alwaysShowInDock: true, platform: 'darwin/arm64', automaticUpdates: true })
+export const platformPreferences = () => ({ login: false, alwaysShowInDock: true, communityTelemetry: true, stable: true, platform: 'darwin/arm64', automaticUpdates: true })
 export async function setPreference(_key: string, _value: string) {}
 export async function openExternal(target: 'github' | 'issues') {
   const url = target === 'issues' ? 'https://github.com/DengNaichen/mcp-gateway/issues' : 'https://github.com/DengNaichen/mcp-gateway'
