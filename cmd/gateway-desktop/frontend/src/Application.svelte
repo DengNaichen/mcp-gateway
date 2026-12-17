@@ -5,16 +5,17 @@
   import { buildView } from '$pages/services/detail/store.svelte'
   import { ls } from '$pages/services/list/model.svelte'
   import { AlertBox } from '@mcp-gateway/ui/sail'
-  import { AppShell, Sidebar, QuickSearch } from '@mcp-gateway/ui/shell'
+  import { AppShell, Sidebar, QuickSearch, hasShortcutModifier } from '@mcp-gateway/ui/shell'
   import Icon from '@mcp-gateway/ui/core/Icon.svelte'
   import ToastHost from '@mcp-gateway/ui/core/ToastHost.svelte'
   import { toast } from '@mcp-gateway/ui/core/toast.svelte'
-  import { openExternal } from '$data/settings'
+  import { openExternal, platformPreferences } from '$data/settings'
   import { searchRegistry, openServiceTool } from '$pages/services/search'
   import { ToolSearchRows } from '@mcp-gateway/ui/views/services'
   import { onMount } from 'svelte'
   import { pages } from '$pages/index'
 
+  const platform = $derived(platformPreferences().platform)
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
   let systemDark = $state(systemTheme.matches)
   let loadRetry = $state(0)
@@ -29,13 +30,13 @@
   function shortcuts(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null
     const editable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-    if ((event.metaKey || event.ctrlKey) && event.key === ',') {
+    if (hasShortcutModifier(platform, event) && event.key === ',') {
       event.preventDefault()
       route.go('/app/settings')
-    } else if (!editable && (event.metaKey || event.ctrlKey) && event.key === '[') {
+    } else if (!editable && hasShortcutModifier(platform, event) && event.key === '[') {
       event.preventDefault()
       route.back()
-    } else if (!editable && (event.metaKey || event.ctrlKey) && event.key === ']') {
+    } else if (!editable && hasShortcutModifier(platform, event) && event.key === ']') {
       event.preventDefault()
       route.forward()
     }
@@ -43,6 +44,7 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = resolvedTheme
+    document.documentElement.dataset.platform = platform.split('/')[0] ?? ''
     document.documentElement.lang = route.param('lang') === 'en' ? 'en' : 'zh-CN'
   })
 
@@ -69,10 +71,10 @@
 <svelte:window onkeydown={shortcuts} />
 
   <AppShell title={crumb ? t('app.topbar.services') : t(page.labelKey)} {crumb} onparent={() => navigate(page.id)}
-    insetTitlebar={/mac/i.test(navigator.platform)}
+    {platform}
     onback={route.canBack ? () => route.back() : undefined} onforward={route.canForward ? () => route.forward() : undefined}>
     {#snippet sidebar()}
-      <Sidebar active={page.id} brand="MCP Gateway" onnavigate={navigate} onsearch={openSearch} searchLabel={t('services.search.trigger')}
+      <Sidebar {platform} active={page.id} brand="MCP Gateway" onnavigate={navigate} onsearch={openSearch} searchLabel={t('services.search.trigger')}
         groups={['workspace', 'observability'].map(group => ({ label: t('nav.group.' + group), items: items(group) }))}
         footerItems={items('footer')} footerAction={{ icon: 'github', label: 'GitHub · DengNaichen/mcp-gateway ↗',
           onclick: () => void openExternal('github').catch(e => toast(String(e), 'danger')) }}>
@@ -80,7 +82,7 @@
       </Sidebar>
     {/snippet}
     {#snippet overlays()}
-      <QuickSearch bind:this={search} hideTrigger label={t('services.search.trigger')} placeholder={t('services.search.placeholder')}>
+      <QuickSearch {platform} bind:this={search} hideTrigger label={t('services.search.trigger')} placeholder={t('services.search.placeholder')}>
         {#snippet results(query, close)}
           {@const results = searchRegistry(scenario(), query)}
           <ToolSearchRows results={results.tools.slice(0, 10)} compact onselect={(tool) => { openServiceTool(tool); close() }} />
@@ -119,6 +121,11 @@
   </AppShell>
 
 <style>
+  :global(:root[data-platform='windows']) {
+    --sail-native-titlebar-height: var(--mygo-titlebar-height, 38px);
+    --sail-native-titlebar-inset-right: var(--mygo-titlebar-inset-right, var(--mygo-titlebar-right, 0px));
+  }
+
   small { color: var(--sail-ink-faint); font-size: var(--sail-text-2xs); }
   .service {
     display: flex;

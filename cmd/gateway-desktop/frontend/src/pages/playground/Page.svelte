@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { hasShortcutModifier, shortcutLabel } from '@mcp-gateway/ui/shell'
+  import { platformPreferences } from '$data/settings'
 
   import { untrack } from 'svelte'
   import { playgroundState, replay } from './state.svelte'
@@ -159,7 +161,7 @@
   }
 
   function onIntentKey(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (e.key === 'Enter' && hasShortcutModifier(platformPreferences().platform, e)) {
       e.preventDefault()
       void runDiscover()
     }
@@ -192,7 +194,7 @@
     <!-- Composer -->
     <Card>
       <CardTitle title={t('ops.task-intent')}>
-        {#snippet right()}<kbd class="mono kbd">⌘+Enter</kbd>{/snippet}
+        {#snippet right()}<kbd class="mono kbd">{shortcutLabel(platformPreferences().platform, 'Enter')}</kbd>{/snippet}
       </CardTitle>
 
       <TextArea rows={3} placeholder={t('ops.task-intent-placeholder')} bind:value={st.intent} onkeydown={onIntentKey} />
