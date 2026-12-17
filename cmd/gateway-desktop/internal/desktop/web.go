@@ -157,7 +157,7 @@ func (s *desktopService) clientSnapshotStub(local *localServices) map[string]any
 		"geminiCommand":          clientplugin.GeminiSetupCommand(local.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
 		"plugins": []clientplugin.Status{}, "configs": []map[string]any{}, "prompts": map[string]string{},
 		"cli": map[string]any{
-			"name": info.CLI, "relPath": rel, "installed": false, "linked": false,
+			"name": clilink.ExecutableName(), "relPath": rel, "installed": false, "linked": false,
 			"loginPath": loginPath, "inPath": false,
 		},
 	}
@@ -182,28 +182,13 @@ func (s *desktopService) clientSnapshot(local *localServices) map[string]any {
 			})
 		}
 	}
-	rel := clilink.BundledRelativePath()
-	home, _ := os.UserHomeDir()
-	if override := os.Getenv("GATEWAY_CLIENT_CONFIG_HOME"); override != "" {
-		home = override
-	}
-	src := filepath.Join(home, rel)
-	_, statErr := os.Stat(src) //nolint:gosec // G703: fixed bundled CLI path below the locally configured client home.
-	link := filepath.Join(home, clilink.LocalBinDir, info.CLI)
-	loginPath := ""
-	if s.desktop != nil {
-		loginPath = s.desktop.loginPath
-	}
 	clients := map[string]any{
 		"loaded": true,
 		"slug":   info.Slug, "endpoint": local.Runtime.MCPURL, "pluginsAvailable": local.ClientPlugins != nil,
 		"supportsReleaseUpdates": local.ClientPlugins != nil && local.ClientPlugins.SupportsReleaseUpdates(),
 		"geminiCommand":          clientplugin.GeminiSetupCommand(local.Runtime.MCPURL), "showGemini": runtime.GOOS == "darwin",
 		"plugins": plugins, "configs": configs,
-		"cli": map[string]any{
-			"name": info.CLI, "relPath": rel, "installed": statErr == nil, "linked": clilink.PointsTo(link, src),
-			"loginPath": loginPath, "inPath": slices.Contains(filepath.SplitList(loginPath), filepath.Dir(link)),
-		},
+		"cli": s.cliSnapshot(),
 	}
 
 	prompts := map[string]string{}
@@ -215,6 +200,33 @@ func (s *desktopService) clientSnapshot(local *localServices) map[string]any {
 	clients["prompts"] = prompts
 	return clients
 }
+func (s *desktopService) cliSnapshot() map[string]any {
+	home, _ := os.UserHomeDir()
+	if override := os.Getenv("GATEWAY_CLIENT_CONFIG_HOME"); override != "" {
+		home = override
+	}
+	name, rel := clilink.ExecutableName(), clilink.BundledRelativePath()
+	if runtime.GOOS == "windows" {
+		exe, _ := os.Executable()
+		installed, resolved, inPath := clilink.WindowsStatus(exe, home)
+		return map[string]any{
+			"name": name, "relPath": rel, "installed": installed != "", "linked": false,
+			"loginPath": "", "inPath": inPath, "installPath": installed, "resolvedPath": resolved,
+		}
+	}
+	src := filepath.Join(home, rel)
+	_, statErr := os.Stat(src) //nolint:gosec // G703: fixed bundled CLI path below the locally configured client home.
+	link := filepath.Join(home, clilink.LocalBinDir, name)
+	loginPath := ""
+	if s.desktop != nil {
+		loginPath = s.desktop.loginPath
+	}
+	return map[string]any{
+		"name": name, "relPath": rel, "installed": statErr == nil, "linked": clilink.PointsTo(link, src),
+		"loginPath": loginPath, "inPath": slices.Contains(filepath.SplitList(loginPath), filepath.Dir(link)),
+	}
+}
+
 func (s *desktopService) ClientAction(ctx context.Context, kind, id, action string) (map[string]any, error) {
 	local, err := s.localClients()
 	if err != nil {

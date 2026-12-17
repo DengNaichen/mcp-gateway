@@ -1,11 +1,10 @@
 <script lang="ts">
-  // RenderClientCLI (clients_cli.go): bundled CLI status card (non-Windows branch).
   import { t } from '@mcp-gateway/ui/core/i18n'
   import type { ClientCli } from '$data/clients'
   import { copyWithToast } from '@mcp-gateway/ui/core/clipboard'
   import { Button, FlushCard, ListCardHeader, QuietStatus } from '@mcp-gateway/ui/sail'
 
-  let { cli }: { cli: ClientCli } = $props()
+  let { cli, windows, loaded }: { cli: ClientCli; windows: boolean; loaded: boolean } = $props()
   // LocalBinHint
   const hint = `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`
   const showHint = $derived(cli.linked && cli.loginPath !== '' && !cli.inPath)
@@ -16,18 +15,31 @@
 </script>
 
 <FlushCard>
-  <ListCardHeader title={cli.name} note={`~/${cli.relPath}`}>
+  <ListCardHeader title={cli.name} note={windows ? (cli.installPath || cli.resolvedPath || undefined) : `~/${cli.relPath}`}>
     {#snippet right()}
-      {#if cli.linked}
+      {#if loaded && windows}
+        {#if cli.inPath || (!cli.installed && cli.resolvedPath)}
+          <QuietStatus label={t('ops.cli-windows-ready')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
+        {:else}
+          <QuietStatus label={t(cli.installed ? 'ops.cli-windows-not-on-path' : 'ops.cli-missing')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" />
+        {/if}
+      {:else if loaded && cli.linked}
         <QuietStatus label={t('ops.cli-linked')} dotColor="var(--sail-success-ink)" textColor="var(--sail-ink-muted)" />
-      {:else if cli.installed}
+      {:else if loaded && cli.installed}
         <QuietStatus label={t('ops.cli-link-missing')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" />
-      {:else}
+      {:else if loaded}
         <QuietStatus label={t('ops.cli-missing')} dotColor="var(--sail-warning-ink)" textColor="var(--sail-ink-muted)" />
       {/if}
     {/snippet}
   </ListCardHeader>
-  {#if showHint}
+  {#if windows && loaded && cli.installed && !cli.inPath}
+    <div class="hint">
+      <div class="col">
+        <span class="lead">{t(cli.resolvedPath ? 'ops.cli-windows-shadowed' : 'ops.cli-windows-path-hint')}</span>
+        {#if cli.resolvedPath}<span class="code mono">{cli.resolvedPath}</span>{/if}
+      </div>
+    </div>
+  {:else if !windows && showHint}
     <div class="hint">
       <div class="col">
         <span class="lead">{t('ops.cli-path-missing')}</span>
