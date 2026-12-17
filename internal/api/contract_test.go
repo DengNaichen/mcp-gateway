@@ -44,7 +44,7 @@ func TestOpenAPIDocumentIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got, want) {
+	if !bytes.Equal(got, bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))) {
 		t.Fatalf("docs/api/openapi.json is stale; regenerate it with\n  go test ./internal/api -run TestOpenAPIDocumentIsCurrent -update")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,13 @@ func testGatewayOptions(t *testing.T, command string, policy *sandbox.Policy) (*
 	}
 	if command == "" {
 		command = filepath.Join(t.TempDir(), "pi-test")
+		if runtime.GOOS == "windows" {
+			if err := os.WriteFile(command+".mjs", fixture, 0600); err != nil {
+				t.Fatal(err)
+			}
+			command += ".cmd"
+			fixture = []byte("@node \"%~dp0pi-test.mjs\" %*\r\n")
+		}
 		if err := os.WriteFile(command, fixture, 0700); err != nil {
 			t.Fatal(err)
 		}

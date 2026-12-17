@@ -12,9 +12,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -154,6 +156,11 @@ func TestStdioSessionReuseReconfigurationAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	testStdioSession(t, executable)
+}
+
+func testStdioSession(t *testing.T, executable string) {
+	t.Helper()
 	service := New(Config{LookupEnv: func(string, string) string { return "runtime-secret" }})
 	t.Cleanup(func() { _ = service.Close() })
 	server := Server{ID: "counter", Kind: "mcp", Transport: "stdio", Command: executable, Args: []string{"-test.run=^TestStdioFixtureProcess$"}, Env: map[string]string{"GATEWAY_B2_STDIO_HELPER": "1", "COUNTER_MARKER": "${MARKER}"}}
@@ -464,7 +471,7 @@ func TestStdioHungStartupIsReaped(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b [1]byte
-	if _, err := conn.Read(b[:]); err != io.EOF {
+	if _, err := conn.Read(b[:]); err != io.EOF && !(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(10054))) {
 		t.Fatalf("hung subprocess still connected: %v", err)
 	}
 	u.sessionMu.Lock()

@@ -620,7 +620,7 @@ func TestEndToEndGatewayHookBinaryToGatewayMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	hookBin := filepath.Join(t.TempDir(), "gateway-hook")
+	hookBin := filepath.Join(t.TempDir(), "gateway-hook.exe")
 	buildCmd := exec.Command("go", "build", "-ldflags=-X github.com/DengNaichen/mcp-gateway/internal/buildinfo.channel="+buildinfo.Current().Channel, "-o", hookBin, "../../cmd/gateway-hook")
 	if out, err := buildCmd.CombinedOutput(); err != nil {
 		t.Fatalf("build gateway-hook: %v\n%s", err, out)
