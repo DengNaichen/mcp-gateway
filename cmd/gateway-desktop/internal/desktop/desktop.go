@@ -55,15 +55,27 @@ type desktopApp struct {
 	cleanupOnce      sync.Once
 }
 
-func (d *desktopApp) setupMenus() {
-	appMenu := mygo.NewMenu([]*mygo.MenuItem{
+func (d *desktopApp) menuItems(platform string) []*mygo.MenuItem {
+	settings := &mygo.MenuItem{Label: i18n.T("menu.settings"), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) { d.openSettings() }}
+	file := &mygo.MenuItem{Label: i18n.T("menu.file"), Submenu: []*mygo.MenuItem{
+		{Label: i18n.T("menu.open_window"), Accelerator: "CmdOrCtrl+1", Click: func(*mygo.MenuItem, *mygo.Window) { d.showMainWindow() }},
+		{Label: i18n.T("menu.refresh_data"), Accelerator: "CmdOrCtrl+R", Click: func(*mygo.MenuItem, *mygo.Window) { d.emit("refresh", "") }},
+		{Label: i18n.T("menu.copy_mcp_url"), Accelerator: "CmdOrCtrl+Shift+C", Click: func(*mygo.MenuItem, *mygo.Window) { d.copyMCPURL() }},
+		mygo.Separator(),
+		{Role: mygo.RoleClose},
+	}}
+	edit := &mygo.MenuItem{Role: mygo.RoleEditMenu}
+	view := &mygo.MenuItem{Label: i18n.T("menu.view"), Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}}
+	if platform != "darwin" {
+		file.Submenu = append(file.Submenu, settings, channelUpdateMenuItem(), mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleQuit})
+		return []*mygo.MenuItem{file, edit, view}
+	}
+	return []*mygo.MenuItem{
 		{Label: buildinfo.Current().Name, Submenu: []*mygo.MenuItem{
 			{Role: mygo.RoleAbout},
 			channelUpdateMenuItem(),
 			mygo.Separator(),
-			{Label: i18n.T("menu.settings"), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.openSettings()
-			}},
+			settings,
 			mygo.Separator(),
 			{Role: mygo.RoleServices},
 			mygo.Separator(),
@@ -73,27 +85,18 @@ func (d *desktopApp) setupMenus() {
 			mygo.Separator(),
 			{Role: mygo.RoleQuit},
 		}},
-		{Label: i18n.T("menu.file"), Submenu: []*mygo.MenuItem{
-			{Label: i18n.T("menu.open_window"), Accelerator: "CmdOrCtrl+1", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.showMainWindow()
-			}},
-			{Label: i18n.T("menu.refresh_data"), Accelerator: "CmdOrCtrl+R", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.emit("refresh", "")
-			}},
-			{Label: i18n.T("menu.copy_mcp_url"), Accelerator: "CmdOrCtrl+Shift+C", Click: func(*mygo.MenuItem, *mygo.Window) {
-				d.copyMCPURL()
-			}},
-			mygo.Separator(),
-			{Role: mygo.RoleClose},
-		}},
-		{Role: mygo.RoleEditMenu},
-		{Label: i18n.T("menu.view"), Submenu: []*mygo.MenuItem{
-			{Role: mygo.RoleToggleFullScreen},
-		}},
-		{Role: mygo.RoleWindowMenu},
-	})
-	mygo.App.SetMenu(appMenu)
+		file, edit, view, {Role: mygo.RoleWindowMenu},
+	}
+}
 
+// Keep the WebView2 .chrome-bar fallback aligned with the native caption.
+const desktopTitleBarHeight = 38
+
+func (d *desktopApp) setupMenus() {
+	mygo.App.SetMenu(mygo.NewMenu(d.menuItems(runtime.GOOS)))
+	if runtime.GOOS != "darwin" {
+		return
+	}
 	mygo.App.Dock.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Label: i18n.T("menu.open_window"), Click: func(*mygo.MenuItem, *mygo.Window) { d.showMainWindow() }},
 		{Label: i18n.T("menu.copy_mcp_url"), Click: func(*mygo.MenuItem, *mygo.Window) { d.copyMCPURL() }},
@@ -101,6 +104,12 @@ func (d *desktopApp) setupMenus() {
 }
 
 func (d *desktopApp) setupTray() {
+	quitAccelerator := "CmdOrCtrl+Q"
+	if runtime.GOOS == "windows" {
+		// The notification-area menu opens independently of the active window;
+		// its Exit item has no keyboard accelerator.
+		quitAccelerator = ""
+	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		{ID: "open", Label: i18n.T("menu.open_window"), Click: func(*mygo.MenuItem, *mygo.Window) {
 			d.showMainWindow()
@@ -113,7 +122,7 @@ func (d *desktopApp) setupTray() {
 		mygo.Separator(),
 		channelUpdateMenuItem(),
 		mygo.Separator(),
-		{ID: "quit", Label: i18n.T("menu.quit", buildinfo.Current().Name), Accelerator: "CmdOrCtrl+Q", Click: func(*mygo.MenuItem, *mygo.Window) {
+		{ID: "quit", Label: i18n.T("menu.quit", buildinfo.Current().Name), Accelerator: quitAccelerator, Click: func(*mygo.MenuItem, *mygo.Window) {
 			d.requestQuit()
 		}},
 	})
@@ -128,6 +137,10 @@ func (d *desktopApp) setupTray() {
 	if err != nil {
 		slog.Error("create system tray icon", "error", err)
 		return
+	}
+
+	if runtime.GOOS == "windows" {
+		tray.OnClick(d.showMainWindow)
 	}
 
 	d.mu.Lock()
@@ -257,7 +270,7 @@ func (d *desktopApp) openWindow(view string) {
 		win = mygo.NewWindow(mygo.WindowOptions{
 			Title: buildinfo.Current().Name + " · " + buildinfo.Current().Version, URL: url,
 			Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620, StateKey: "main",
-			TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 16, Y: 13}, TitleBarHeight: 38,
+			TitleBarStyle: mygo.TitleBarHidden, TrafficLightPosition: &mygo.Point{X: 16, Y: 13}, TitleBarHeight: desktopTitleBarHeight,
 			BackgroundColor: "light-dark(" + sailpalette.Light.BgSidebar + ", " + sailpalette.Dark.BgSidebar + ")",
 		})
 		win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })

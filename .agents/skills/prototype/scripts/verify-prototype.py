@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify generated assets, the private UI SDK and its two in-repository hosts."""
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,8 @@ GENERATED = ["../ui/src/styles/tokens.css", "../cmd/gateway-desktop/frontend/src
 
 def run(step, cmd, cwd=APP):
     print(f"==> {step}", flush=True)
+    if sys.platform == "win32" and cmd[0] == "npm":
+        cmd = [shutil.which("npm.cmd") or "npm.cmd", *cmd[1:]]
     result = subprocess.run(cmd, cwd=cwd)
     if result.returncode != 0:
         sys.exit(f"FAIL: {step}")

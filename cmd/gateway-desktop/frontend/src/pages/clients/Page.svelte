@@ -11,6 +11,7 @@
   } from '$data/clients'
   import { AlertBox, Button, FlushCard, Modal, Spinner } from '@mcp-gateway/ui/sail'
   import type { PageProps } from '../index'
+  import { platformPreferences } from '$data/settings'
   import CliCard from './CliCard.svelte'
   import GeminiGuide from './GeminiGuide.svelte'
   import HookModal from '$lib/HookModal.svelte'
@@ -198,7 +199,7 @@
   </div>
 {/if}</FlushCard>
 
-<CliCard cli={snap.cli} />
+<CliCard cli={snap.cli} windows={platformPreferences().platform.startsWith('windows/')} loaded={snap.loaded !== false} />
 
 <VerifyModal bind:open={verifyOpen} clientName={verifyName} prompt={clientVerificationPrompt(snap, verifyId)} />
 <HookModal bind:open={hookOpen} bind:agentIdx={hookIdx} />

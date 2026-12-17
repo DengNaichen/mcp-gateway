@@ -68,3 +68,10 @@
   --sail-duration-normal: 180ms;
   --sail-focus-ring-shadow: 0 0 0 2px var(--sail-focus-ring);
 }
+
+/* Native text and CJK fallback in Windows WebView2; retain the default stack elsewhere. */
+:root[data-platform='windows'] {
+  --sail-font-sans: "Segoe UI", "Microsoft YaHei UI", "Inter", system-ui, sans-serif;
+  --sail-font-display: "Segoe UI", "Microsoft YaHei UI", "Inter", system-ui, sans-serif;
+  --sail-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
