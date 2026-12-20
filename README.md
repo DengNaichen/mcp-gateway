@@ -29,7 +29,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 
 ## Run from Source
 
-Building the backend from source requires Go 1.27.4 or later. Building or running the Svelte desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
+Building the backend from source requires Go 1.27.5 or later. Building or running the Svelte desktop app and running `scripts/*.mjs` require Node.js 22.12+. If network access is restricted, set `GOPROXY=https://goproxy.cn,direct`.
 
 ```sh
 make setup          # Download Go dependencies
@@ -43,7 +43,7 @@ Local source runs and daily builds use the Dev channel (`127.0.0.1:8789`), while
 
 ### Embed the gateway or run a headless data plane
 
-The SDK requires Go 1.27.4 or later and uses the gateway module's versions. Set `GATEWAY_REV` to the release tag or commit you intend to embed, then run:
+The SDK requires Go 1.27.5 or later and uses the gateway module's versions. Set `GATEWAY_REV` to the release tag or commit you intend to embed, then run:
 
 ```sh
 go get "github.com/DengNaichen/mcp-gateway/core@${GATEWAY_REV}"

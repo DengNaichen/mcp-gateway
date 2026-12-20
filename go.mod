@@ -1,6 +1,6 @@
 module github.com/DengNaichen/mcp-gateway
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/blevesearch/snowballstem v0.9.0
