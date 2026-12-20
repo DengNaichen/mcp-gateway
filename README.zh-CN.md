@@ -31,7 +31,7 @@ curl -fsSL https://github.com/DengNaichen/mcp-gateway/releases/latest/download/i
 
 ## 从源码启动
 
-从源码构建后端需要 Go 1.27.4 或更高版本；打包桌面端与运行 `scripts/*.mjs` 需要 Node.js 22.12+。网络受限时可设置 `GOPROXY=https://goproxy.cn,direct`。
+从源码构建后端需要 Go 1.27.5 或更高版本；打包桌面端与运行 `scripts/*.mjs` 需要 Node.js 22.12+。网络受限时可设置 `GOPROXY=https://goproxy.cn,direct`。
 
 ```sh
 make setup          # 下载 Go 依赖
@@ -45,7 +45,7 @@ go test ./...       # 运行单元测试
 
 ### 嵌入 Go 应用或独立运行数据面
 
-SDK 需要 Go 1.27.4 或更高版本，版本号跟随仓库根模块。将 `GATEWAY_REV` 设为要集成的发布标签或提交，再运行：
+SDK 需要 Go 1.27.5 或更高版本，版本号跟随仓库根模块。将 `GATEWAY_REV` 设为要集成的发布标签或提交，再运行：
 
 ```sh
 go get "github.com/DengNaichen/mcp-gateway/core@${GATEWAY_REV}"

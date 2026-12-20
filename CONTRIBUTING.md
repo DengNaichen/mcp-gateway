@@ -4,7 +4,7 @@ Thank you for your interest in contributing to MCP Gateway. This guide covers lo
 
 ## Prerequisites
 
-- **Go** 1.27.4 or later (see [go.mod](go.mod))
+- **Go** 1.27.5 or later (see [go.mod](go.mod))
 - **Node.js** 22.12 or later (for the Svelte desktop frontend, prototypes, and `scripts/*.mjs`)
 - **Python 3** (for repository verification scripts)
 - **golangci-lint** `v2.15.0` (matches CI and local git hooks):

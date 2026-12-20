@@ -1,5 +1,5 @@
 // Package core embeds the gateway's tool discovery and invocation runtime.
-// It ships in the github.com/DengNaichen/mcp-gateway module and requires Go 1.27.4
+// It ships in the github.com/DengNaichen/mcp-gateway module and requires Go 1.27.5
 // or later.
 //
 // The host supplies verified identities, immutable catalog and policy snapshots,
